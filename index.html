@@ -1,0 +1,1219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>The Hundredth Lamb</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* one look by choice: a strip of linen hung on dark oak */
+  :root { --oak: #1f1813; --linen: #e6dcc2; --madder: #a5402d; --ink: #2a2833; color-scheme: dark; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--oak); color: var(--linen); overflow: hidden; box-sizing: border-box;
+    padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+    display: flex; align-items: center; justify-content: center;
+    touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  body.touch { align-items: flex-start; }
+  #stage { width: 100%; display: flex; justify-content: center; }
+  #cloth { display: block; max-width: 100%; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 14px 50px rgba(0, 0, 0, .55); background: #d9ccb0; }
+  .pad { position: fixed; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: none; gap: 14px; }
+  body.touch .pad { display: flex; }
+  #padL { left: max(18px, env(safe-area-inset-left, 0px)); }
+  #padR { right: max(18px, env(safe-area-inset-right, 0px)); }
+  .pad button { width: 62px; height: 62px; border-radius: 50%; border: 2px dashed var(--madder); background: rgba(230, 220, 194, .82); color: var(--ink);
+    font: 600 26px/1 Georgia, 'Times New Roman', serif; padding: 0; touch-action: none; box-shadow: 0 2px 8px rgba(0, 0, 0, .45); }
+  .pad button.on { background: var(--madder); color: var(--linen); border-color: var(--linen); }
+  .pad button:focus-visible { outline: 2px solid var(--linen); outline-offset: 3px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cloth" role="img" aria-label="The Hundredth Lamb: an embroidered tapestry you play. Arrow keys or A and D walk, Space leaps, hold Down or S to pass under the cloth."></canvas></div>
+<div class="pad" id="padL"><button id="btn-left" data-k="left" aria-label="Walk left">&#8592;</button><button id="btn-right" data-k="right" aria-label="Walk right">&#8594;</button></div>
+<div class="pad" id="padR"><button id="btn-under" data-k="down" aria-label="Hold to go under the cloth">&#8595;</button><button id="btn-leap" data-k="jump" aria-label="Leap">&#8593;</button></div>
+<script>
+(function(){
+'use strict';
+/* ---------- thread, needle and cloth: every mark in the game is a stitch ---------- */
+const TAU = Math.PI * 2;
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t * t * (3 - 2 * t);
+function rng(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function hash(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+
+/* wool dyed with madder, weld, woad and walnut */
+const P = {
+  linen: '#d9ccb0', ink: '#2a2833', red: '#a5402d', terra: '#c1683d', gold: '#c79a35', buff: '#d8b469',
+  blue: '#34526f', sky: '#7391a5', sage: '#74824f', green: '#41593f', wool: '#f0e8d2', flesh: '#d8a886',
+  night: '#1d2140', silver: '#cdd0d8', metal: '#e6c15c', brown: '#6b4a33', grey: '#8b8a86', white: '#f7f2e4',
+  rose: '#c98a7a', ice: '#bfd3da'
+};
+function rgb(h) { const n = parseInt(h.slice(1), 16); return [n >> 16, n >> 8 & 255, n & 255]; }
+function mix(h1, h2, t) { const a = rgb(h1), b = rgb(h2); return '#' + a.map((v, i) => Math.round(lerp(v, b[i], t)).toString(16).padStart(2, '0')).join(''); }
+const TH = [], THI = {};
+function cid(col) { let i = THI[col]; if (i === undefined) { i = TH.length; THI[col] = i; TH.push({ c: col, hi: mix(col, '#fff6e0', .4), lo: mix(col, '#1a1208', .3) }); } return i; }
+
+/* ---------- geometry helpers ---------- */
+function resample(p, step) {
+  let L = 0; const d = [0];
+  for (let i = 1; i < p.length; i++) { L += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); d.push(L); }
+  const n = Math.max(1, Math.round(L / step)), out = []; let k = 0;
+  for (let i = 0; i <= n; i++) {
+    const t = L * i / n; while (k < p.length - 2 && d[k + 1] < t) k++;
+    const s = d[k + 1] - d[k] || 1, u = (t - d[k]) / s;
+    out.push([lerp(p[k][0], p[k + 1][0], u), lerp(p[k][1], p[k + 1][1], u)]);
+  }
+  return out;
+}
+function curve(p, closed, seg) {
+  seg = seg || 8; const n = p.length, out = [];
+  const g = i => closed ? p[(i % n + n) % n] : p[clamp(i, 0, n - 1)];
+  const m = closed ? n : n - 1;
+  for (let i = 0; i < m; i++) {
+    const a = g(i - 1), b = g(i), c = g(i + 1), d = g(i + 2);
+    for (let s = 0; s < seg; s++) {
+      const t = s / seg, t2 = t * t, t3 = t2 * t;
+      out.push([.5 * (2 * b[0] + (c[0] - a[0]) * t + (2 * a[0] - 5 * b[0] + 4 * c[0] - d[0]) * t2 + (3 * b[0] - a[0] - 3 * c[0] + d[0]) * t3),
+      .5 * (2 * b[1] + (c[1] - a[1]) * t + (2 * a[1] - 5 * b[1] + 4 * c[1] - d[1]) * t2 + (3 * b[1] - a[1] - 3 * c[1] + d[1]) * t3)]);
+    }
+  }
+  if (!closed) out.push(p[n - 1]);
+  return out;
+}
+function ell(cx, cy, rx, ry, n, rot) {
+  const o = [], c = Math.cos(rot || 0), s = Math.sin(rot || 0); n = n || 20;
+  for (let i = 0; i < n; i++) { const a = i / n * TAU, x = Math.cos(a) * rx, y = Math.sin(a) * ry; o.push([cx + x * c - y * s, cy + x * s + y * c]); }
+  return o;
+}
+function arc(cx, cy, r, a0, a1, n) { const o = []; n = n || 12; for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); o.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return o; }
+function xf(pts, dx, dy, sc, rot) {
+  const c = Math.cos(rot || 0), s = Math.sin(rot || 0); sc = sc || 1;
+  return pts.map(p => [dx + (p[0] * c - p[1] * s) * sc, dy + (p[0] * s + p[1] * c) * sc]);
+}
+/* parallel rows across a polygon: the laid threads */
+function hatch(poly, ang, gap) {
+  const c = Math.cos(-ang), s = Math.sin(-ang), c2 = Math.cos(ang), s2 = Math.sin(ang);
+  const q = poly.map(p => [p[0] * c - p[1] * s, p[0] * s + p[1] * c]);
+  let y0 = Infinity, y1 = -Infinity; for (const p of q) { if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+  const segs = [];
+  for (let y = y0 + gap * .5; y < y1; y += gap) {
+    const xs = [];
+    for (let i = 0; i < q.length; i++) {
+      const a = q[i], b = q[(i + 1) % q.length];
+      if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+    }
+    xs.sort((m, n) => m - n);
+    for (let k = 0; k + 1 < xs.length; k += 2) {
+      const xa = xs[k], xb = xs[k + 1]; if (xb - xa < .5) continue;
+      segs.push([xa * c2 - y * s2, xa * s2 + y * c2, xb * c2 - y * s2, xb * s2 + y * c2]);
+    }
+  }
+  return segs;
+}
+
+/* ---------- the recorder: collects stitches in the order a hand would make them ---------- */
+class Rec {
+  constructor(seed) { this.ops = []; this.r = rng(seed || 1); }
+  j(a) { return (this.r() - .5) * 2 * a; }
+  st(x1, y1, x2, y2, col, w, out) { this.ops.push([x1, y1, x2, y2, w || 1.5, cid(col), out ? 1 : 0]); return this; }
+  /* stem stitch: slightly slanted, overlapping, like rope */
+  stem(pts, col, w, len, closed) {
+    w = w || 1.5; const q = resample(closed ? pts.concat([pts[0]]) : pts, len || 4.4);
+    for (let i = 0; i + 1 < q.length; i++) {
+      const a = q[i], b = q[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+      const nx = -dy / l * w * .26, ny = dx / l * w * .26, ex = dx / l * w * .45, ey = dy / l * w * .45;
+      this.st(a[0] - nx - ex, a[1] - ny - ey, b[0] + nx + ex, b[1] + ny + ey, col, w, 1);
+    }
+    return this;
+  }
+  /* running stitch: over, under, over */
+  run(pts, col, w, len, gap) {
+    len = len || 4; gap = gap || 3; const q = resample(pts, len + gap);
+    for (let i = 0; i + 1 < q.length; i++) {
+      const a = q[i], b = q[i + 1], t = len / (len + gap);
+      this.st(a[0], a[1], lerp(a[0], b[0], t), lerp(a[1], b[1], t), col, w || 1.4, 1);
+    }
+    return this;
+  }
+  /* laid and couched work: long threads laid side by side, then tied down across */
+  fill(poly, col, o) {
+    o = o || {}; const gap = o.gap || 1.5, w = o.w || 1.65, max = o.len || 14, ang = o.a || 0;
+    const cols = [col, col, mix(col, '#120c04', .09), mix(col, '#fff4dc', .1)];
+    let row = 0;
+    for (const s of hatch(poly, ang, gap)) {
+      const L = Math.hypot(s[2] - s[0], s[3] - s[1]), n = Math.max(1, Math.round(L / max)), ph = (row++ % 2) * .5;
+      let t0 = 0;
+      for (let k = 1; k <= n + 1; k++) {
+        const t1 = clamp((k - ph) / n, 0, 1); if (t1 - t0 < .02) continue;
+        this.st(lerp(s[0], s[2], t0) + this.j(.25), lerp(s[1], s[3], t0) + this.j(.25), lerp(s[0], s[2], t1) + this.j(.25), lerp(s[1], s[3], t1) + this.j(.25), cols[this.r() * 4 | 0], w);
+        t0 = t1; if (t1 >= 1) break;
+      }
+    }
+    if (o.couch) {
+      const cc = o.couch === true ? mix(col, '#120c04', .28) : o.couch;
+      for (const s of hatch(poly, ang + Math.PI / 2, o.cg || 6.5)) {
+        const L = Math.hypot(s[2] - s[0], s[3] - s[1]), n = Math.max(1, Math.round(L / 9));
+        for (let k = 0; k < n; k++) this.st(lerp(s[0], s[2], k / n), lerp(s[1], s[3], k / n), lerp(s[0], s[2], (k + .8) / n), lerp(s[1], s[3], (k + .8) / n), cc, .85);
+      }
+    }
+    return this;
+  }
+  shape(poly, col, ink, o) { this.fill(poly, col, o); if (ink) this.stem(poly, ink, (o && o.ow) || 1.3, 4, true); return this; }
+  knot(x, y, col, r) { this.ops.push([x, y, x + .01, y + .01, (r || 1.6) * 2, cid(col), 0]); return this; }
+  cross(x, y, s, col, w) { this.st(x - s, y - s, x + s, y + s, col, w || 1.3); this.st(x - s, y + s, x + s, y - s, col, w || 1.3); return this; }
+  star(x, y, r, col, w) { for (let i = 0; i < 4; i++) { const a = i * Math.PI / 4, k = i % 2 ? .6 : 1; this.st(x - Math.cos(a) * r * k, y - Math.sin(a) * r * k, x + Math.cos(a) * r * k, y + Math.sin(a) * r * k, col, w || 1.1); } return this; }
+}
+
+/* draw stitches: a shadow on the cloth, the wool itself, a glint along the twist */
+function drawOps(g, ops, a, b) {
+  g.lineCap = 'round';
+  for (let i = a; i < b; i++) {
+    const o = ops[i], t = TH[o[5]], w = o[4];
+    g.lineWidth = w; g.strokeStyle = 'rgba(24,16,8,.32)';
+    g.beginPath(); g.moveTo(o[0] + .45, o[1] + .7); g.lineTo(o[2] + .45, o[3] + .7); g.stroke();
+    g.strokeStyle = t.c; g.beginPath(); g.moveTo(o[0], o[1]); g.lineTo(o[2], o[3]); g.stroke();
+    const dx = o[2] - o[0], dy = o[3] - o[1];
+    g.lineWidth = w * .34; g.strokeStyle = t.hi; g.globalAlpha = .6;
+    g.beginPath(); g.moveTo(o[0] + dx * .2 - .2 * w, o[1] + dy * .2 - .24 * w); g.lineTo(o[0] + dx * .8 - .2 * w, o[1] + dy * .8 - .24 * w); g.stroke();
+    g.globalAlpha = 1;
+  }
+}
+/* the pattern transferred to the cloth before any thread is laid */
+function drawSketch(g, ops, col) {
+  g.lineCap = 'round'; g.lineWidth = .7; g.strokeStyle = col; g.beginPath();
+  for (let i = 0; i < ops.length; i++) { const o = ops[i]; if (!o[6]) continue; g.moveTo(o[0], o[1]); g.lineTo(o[2], o[3]); }
+  g.stroke();
+}
+
+/* plain-weave linen */
+function makeLinen(S) {
+  const n = 160, c = document.createElement('canvas'); c.width = c.height = Math.round(n * S);
+  const g = c.getContext('2d'), k = c.width / n; g.scale(k, k);
+  g.fillStyle = P.linen; g.fillRect(0, 0, n, n);
+  const r = rng(11), cell = 2, m = n / cell, row = [], colv = [];
+  for (let i = 0; i < m; i++) { row.push(r()); colv.push(r()); }
+  for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+    const over = (i + j) & 1, v = (over ? row[j] : colv[i]) * .5 + r() * .5;
+    if (over) { g.fillStyle = 'rgba(255,248,228,' + (.10 + v * .2) + ')'; g.fillRect(i * cell, j * cell + .25, cell, cell - .5); }
+    else { g.fillStyle = 'rgba(96,74,40,' + (.05 + v * .13) + ')'; g.fillRect(i * cell + .25, j * cell, cell - .5, cell); }
+    g.fillStyle = 'rgba(60,44,20,.16)'; g.fillRect(i * cell + cell - .35, j * cell + cell - .35, .5, .5);
+  }
+  for (let i = 0; i < 26; i++) { const x = 8 + r() * (n - 30), y = 4 + r() * (n - 8), h = r() < .5; g.fillStyle = 'rgba(255,246,222,.22)'; g.fillRect(x, y, h ? 6 + r() * 10 : 1.2, h ? 1.2 : 6 + r() * 10); }
+  return c;
+}
+
+/* ---------- stitched capitals ---------- */
+const GLY = {
+  A: '06 20 46|13 33', B: '00 06|~00 30 41 42 33 03|~03 33 44 45 36 06', C: '~41 30 10 01 05 16 36 45', D: '00 06|~00 20 41 45 26 06',
+  E: '40 00 06 46|03 33', F: '40 00 06|03 33', G: '~41 30 10 01 05 16 36 45 43|43 23', H: '00 06|40 46|03 43', I: '10 16|00 20|06 26',
+  J: '~30 35 26 16 05', K: '00 06|40 03 46', L: '00 06 46', M: '06 00 23 40 46', N: '06 00 46 40', O: '~10 30 41 45 36 16 05 01 10',
+  P: '00 06|~00 30 41 42 33 03', Q: '~10 30 41 45 36 16 05 01 10|34 46', R: '00 06|~00 30 41 42 33 03|23 46', S: '~41 30 10 01 02 13 33 44 45 36 16 05',
+  T: '00 40|20 26', U: '~00 04 16 36 44 40', V: '00 26 40', W: '00 16 23 36 40', X: '00 46|40 06', Y: '00 23 40|23 26', Z: '00 40 06 46',
+  ':': '02|04', '.': '06', '-': '03 33', '<': '03 43|22 03 24', '>': '03 43|22 43 24', '^': '26 20|02 20 42', '_': '20 26|04 26 44', '+': '20 26|01 41'
+};
+const GW = { I: 2, ':': 0, '.': 0, '-': 3 };
+function textW(str, sz) { const u = sz / 6; let w = 0; for (const ch of str) w += ch === ' ' ? u * 3.4 : ((GW[ch] !== undefined ? GW[ch] : 4) + 1.7) * u; return w - u * 1.7; }
+function text(R, str, x, y, sz, cols, w) {
+  const u = sz / 6; let cx = x, wi = 0; w = w || Math.max(1.3, sz / 13);
+  for (const ch of str) {
+    if (ch === ' ') { cx += u * 3.4; wi++; continue; }
+    const gl = GLY[ch], col = cols[wi % cols.length];
+    if (gl) for (let pl of gl.split('|')) {
+      const sm = pl[0] === '~'; if (sm) pl = pl.slice(1);
+      let pts = pl.split(' ').map(s => [cx + (+s[0]) * u, y + (+s[1]) * u]);
+      if (pts.length === 1) R.knot(pts[0][0], pts[0][1], col, w * .85);
+      else { if (sm) pts = curve(pts, false, 5); R.stem(pts, col, w, Math.max(3, u * 1.1)); }
+    }
+    cx += ((GW[ch] !== undefined ? GW[ch] : 4) + 1.7) * u;
+  }
+  return cx - x;
+}
+
+'use strict';
+/* ---------- figures: shepherd, sheep, raven, wolf ---------- */
+let VS = 2;                       // device pixels per cloth unit
+const SPR = {};
+function sprite(key, w, h, ox, oy, build, sc) {
+  let s = SPR[key]; if (s && s.S === VS) return s;
+  sc = sc || 1;
+  const c = document.createElement('canvas'); c.width = Math.ceil(w * VS); c.height = Math.ceil(h * VS);
+  const g = c.getContext('2d'); g.scale(VS, VS); g.translate(ox, oy); g.scale(sc, sc);
+  const R = new Rec(hash(key)); build(R); drawOps(g, R.ops, 0, R.ops.length);
+  return SPR[key] = { c, ox, oy, w, h, S: VS };
+}
+function blit(g, s, x, y, flip, alpha) {
+  if (alpha !== undefined) g.globalAlpha = alpha;
+  if (flip) { g.save(); g.translate(x, y); g.scale(-1, 1); g.drawImage(s.c, -s.ox, -s.oy, s.w, s.h); g.restore(); }
+  else g.drawImage(s.c, x - s.ox, y - s.oy, s.w, s.h);
+  if (alpha !== undefined) g.globalAlpha = 1;
+}
+const rot = (pts, cx, cy, a) => { const c = Math.cos(a), s = Math.sin(a); return pts.map(p => [cx + (p[0] - cx) * c - (p[1] - cy) * s, cy + (p[0] - cx) * s + (p[1] - cy) * c]); };
+
+function bShepherd(R, pose, f, ink) {
+  const a = pose === 'walk' ? f / 6 * TAU : 0, sw = pose === 'walk' ? Math.sin(a) : 0;
+  const b = pose === 'walk' ? -Math.abs(Math.cos(a)) * 1.4 : (pose === 'idle' && f ? -.7 : 0);
+  let la = sw * .62, lb = -sw * .62; if (pose === 'jump') { la = .95; lb = -.55; }
+  const hy = -17 + b, fl = pose === 'jump' ? 3.2 : sw * 1.5;
+  const leg = (hx, ang, col) => {
+    const fx = hx + Math.sin(ang) * 17, fy = hy + Math.cos(ang) * 17;
+    R.stem([[hx, hy], [(hx + fx) / 2 + Math.sin(ang) * 1.5, (hy + fy) / 2], [fx, fy]], col, 2.5, 4);
+    R.st(fx - 1, fy - .6, fx + 4.6, fy - .2, ink, 2.2);
+  };
+  R.stem([[-3, -32 + b], [-4 - sw * 5, -24 + b]], mix(P.red, '#000000', .22), 2.2, 4);
+  leg(-1.5, lb, mix(P.blue, '#000000', .18)); leg(1.5, la, P.blue);
+  const tunic = curve([[-5, -35 + b], [5, -35 + b], [7.5, -24 + b], [9 + fl, -13 + b], [0, -11.5 + b], [-9 - fl, -13 + b], [-7, -24 + b]], true, 4);
+  R.fill(tunic, P.red, { a: Math.PI / 2 + .12, gap: 1.35, len: 9 }); R.stem(tunic, ink, 1.1, 3.5, true);
+  R.stem([[-9 - fl, -13 + b], [0, -11.5 + b], [9 + fl, -13 + b]], P.gold, 1.4, 3);
+  R.stem([[-6.5, -25 + b], [7, -25 + b]], P.gold, 1.3, 3);
+  R.stem([[-4, -45 + b], [-10 - fl, -43 + b], [-13 - fl, -37 + b]], P.blue, 2.1, 3.5);
+  const hood = curve([[-5, -35 + b], [-6, -42 + b], [-2.5, -47 + b], [3, -47 + b], [6, -44 + b], [1.5, -43.5 + b], [-.5, -40 + b], [0, -35.5 + b]], true, 4);
+  R.fill(hood, P.blue, { a: .9, gap: 1.3, len: 8 });
+  R.fill(ell(2.6, -40 + b, 3.5, 4.1, 12), P.flesh, { a: .2, gap: 1.15, len: 8 });
+  R.stem(hood, ink, 1, 3.5, true); R.stem(arc(2.6, -40 + b, 3.9, -1.25, 1.5, 6), ink, .9, 3);
+  R.knot(4.3, -41 + b, ink, .75); R.st(5.9, -39.6 + b, 7.1, -39 + b, ink, 1);
+  const cx = 11.5, lx = cx + 7, ly = -43 + b;
+  R.stem([[cx, -1], [cx, -47 + b]], P.brown, 1.9, 4.5);
+  R.stem(curve([[cx, -47 + b], [cx + .5, -53 + b], [cx + 4.5, -56 + b], [cx + 8, -53 + b], [cx + 7, -49 + b]], false, 5), P.brown, 1.9, 3.5);
+  R.st(lx, -49 + b, lx, ly - 3.5, ink, .9);
+  for (let i = 0; i < 8; i++) { const an = i / 8 * TAU + .2; R.st(lx + Math.cos(an) * 5.4, ly + Math.sin(an) * 5.4, lx + Math.cos(an) * 8.4, ly + Math.sin(an) * 8.4, P.metal, 1.1); }
+  R.fill(ell(lx, ly, 3.4, 3.8, 10), P.metal, { gap: 1.2, len: 6 }); R.stem(ell(lx, ly, 3.6, 4, 10), P.gold, .9, 3, true); R.knot(lx, ly, '#fff6cf', 1.3);
+  R.stem([[3, -32 + b], [7.5, -27.5 + b], [cx - .5, -29 + b]], P.red, 2.3, 4); R.knot(cx, -29 + b, P.flesh, 1.5);
+}
+const LANTERN = [18.5, -43];
+function sprShepherd(pose, f, ink) { return sprite('sh' + pose + f + ink, 60, 72, 26, 64, R => bShepherd(R, pose, f, ink)); }
+
+function bSheep(R, lamb, f) {
+  const ink = P.ink, sw = f === 1 ? 2.2 : f === 2 ? -2.2 : 0, legs = [[-8, sw], [-4, -sw], [5, sw], [9, -sw]];
+  for (const l of legs) R.stem([[l[0], -8], [l[0] + l[1], 0]], ink, 1.5, 4);
+  const hx = 13.5, hy = -18;
+  if (lamb) { R.stem(ell(hx, hy - .5, 7, 7, 16), P.metal, 1.3, 3, true); for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + (i - 1) * 1.15; R.st(hx + Math.cos(a) * 4.6, hy - .5 + Math.sin(a) * 4.6, hx + Math.cos(a) * 6.6, hy - .5 + Math.sin(a) * 6.6, P.red, 1.1); } }
+  R.st(11, -20, 8, -22.5, lamb ? P.wool : ink, 1.8);
+  R.fill(ell(hx, hy, 4.4, 3.4, 12, .35), lamb ? P.white : ink, { gap: 1.2, len: 6 });
+  if (lamb) R.stem(ell(hx, hy, 4.5, 3.5, 12, .35), P.grey, .8, 3, true);
+  R.knot(hx + 1.2, hy - .8, lamb ? ink : P.silver, .65);
+  for (let i = 0; i < 46; i++) { const a = R.r() * TAU, d = Math.sqrt(R.r()); R.knot(Math.cos(a) * d * 11.5, -14.5 + Math.sin(a) * d * 7, mix(P.wool, P.buff, R.r() * .24), 2 + R.r() * .7); }
+  R.knot(-12.5, -15, P.wool, 1.8);
+}
+function sprSheep(lamb, f, v) { return sprite('shp' + lamb + f + (v || 0), 46, 40, 22, 34, R => bSheep(R, lamb, f), lamb ? .8 : 1); }
+
+function bRaven(R, f) {
+  const d = P.ink, w = mix(P.ink, P.blue, .55);
+  for (const t of [[-17, -2], [-17.5, 1], [-16, 3.6]]) R.st(-9, 0, t[0], t[1], d, 1.8);
+  const wing = f ? [[-4, 1], [-10, 13], [-3, 9.5], [1, 14], [4.5, 1]] : [[-4, -3], [-10, -16], [-3, -12], [1, -18], [4.5, -3]];
+  R.fill(wing, w, { a: f ? 1.2 : -1.2, gap: 1.4, len: 8 }); R.stem(wing, P.grey, .8, 3.5, true);
+  const body = curve([[-11, 0], [-4, -4.2], [5, -4.2], [10, -1.5], [5, 3], [-4, 3.2]], true, 4);
+  R.fill(body, d, { a: .15, gap: 1.3, len: 9 }); R.stem(body, P.grey, .7, 3.5, true);
+  R.knot(9, -3, d, 3); R.st(11.5, -3, 16.5, -1.4, P.gold, 1.5); R.knot(10, -3.7, P.silver, .7);
+}
+function sprRaven(f) { return sprite('rv' + f, 46, 44, 23, 22, R => bRaven(R, f)); }
+
+/* the wolf: pose run | walk | stand | lie ; mended = sewn whole with wool */
+function bWolf(R, pose, f, mended) {
+  const lie = pose === 'lie', run = pose === 'run';
+  const dy = lie ? 30 : run ? [0, -3, -5, -2][f] : 0;
+  const body = P.night, fur = mix(P.night, P.sky, .38), line = P.silver;
+  const T = pts => pts.map(p => [p[0], p[1] + dy]);
+  const tw = run ? [0, 5, 9, 4][f] : lie ? 18 : 12;
+  const tail = curve(T([[-62, -64], [-88, -80 + tw], [-112, -74 + tw * 1.4], [-126, -54 + tw * 1.6], [-106, -60 + tw * 1.4], [-88, -64 + tw], [-66, -50]]), true, 4);
+  R.fill(tail, fur, { a: .3, gap: 1.6 }); R.stem(tail, line, 1.2, 4, true);
+  const FA = run ? [1.0, .4, -.6, -.1] : pose === 'walk' ? [.35, .1, -.3, -.05] : [0, 0, 0, 0];
+  const HA = run ? [-1.0, -.3, .7, .2] : pose === 'walk' ? [-.3, -.05, .35, .1] : [0, 0, 0, 0];
+  const leg = (ax, ay, ang, col) => {
+    const kx = ax + Math.sin(ang) * 24, ky = ay + Math.cos(ang) * 24, a2 = ang * .35 - .25;
+    const px = kx + Math.sin(a2) * 22, py = ky + Math.cos(a2) * 22;
+    R.stem([[ax, ay], [kx, ky]], col, 8, 5); R.stem([[kx, ky], [px, py]], col, 5.5, 5); R.st(px - 1, py - 1, px + 6, py - .5, col, 4.5); R.stem([[ax + 3, ay], [kx + 3, ky], [px + 2.5, py]], line, .9, 4);
+  };
+  const far = mix(body, '#000000', .3);
+  if (lie) { R.stem([[14, -10], [50, -5]], far, 7, 5); R.fill(ell(-46, -17, 22, 14, 16), far, { gap: 1.7 }); }
+  else { leg(18, -44 + dy, FA[(f + 2) % 4], far); leg(-54, -46 + dy, HA[(f + 2) % 4], far); }
+  const torso = curve(T([[-66, -62], [-52, -74], [-24, -78], [8, -84], [30, -82], [44, -70], [40, -52], [26, -40], [0, -34], [-34, -40], [-58, -42], [-70, -52]]), true, 5);
+  R.fill(torso, body, { a: .08, gap: 1.7, len: 16, couch: fur, cg: 8 }); R.stem(torso, line, 1.5, 4.5, true);
+  if (run || !mended) for (let i = 0; i < 9; i++) { const x = -50 + i * 11; R.st(x, -77 - (i > 4 ? 5 : 0) + dy, x - 6, -84 - (i > 4 ? 5 : 0) + dy, line, 1.1); }
+  if (mended) {
+    R.run(T([[-58, -66], [-30, -70], [0, -74], [26, -74]]), P.wool, 1.6, 4, 3);
+    for (const q of [[-40, -56], [-12, -50], [14, -60], [-26, -62], [4, -44]]) for (let k = 0; k < 4; k++) R.cross(q[0] + (k % 2) * 4.4, q[1] + dy + (k >> 1) * 4.4, 1.7, k % 3 ? P.wool : P.metal, 1.3);
+  }
+  if (lie) { R.stem([[20, -12], [56, -5]], body, 7.5, 5); R.stem([[22, -15], [58, -8]], line, .9, 4); const h = ell(-44, -16, 21, 13, 16); R.fill(h, body, { gap: 1.7, couch: fur }); R.stem(h, line, 1.2, 4, true); }
+  else { leg(26, -46 + dy, FA[f], body); leg(-46, -46 + dy, HA[f], body); }
+  const hd = lie ? .32 : 0, H = pts => T(rot(pts, 30, -70, hd));
+  for (const e of [[[42, -88], [38, -105], [51, -92]], [[51, -91], [52, -106], [61, -88]]]) { const q = H(e); R.fill(q, fur, { gap: 1.4, a: 1.3 }); R.stem(q, line, 1, 3.5, true); }
+  const ja = run ? [.36, .22, .06, .2][f] : lie ? .04 : .1;
+  R.stem(H([[56, -56], [78, -53 + ja * 22]]), P.red, 2.4, 4);
+  const jaw = H(rot([[48, -58], [62, -56], [84, -52], [88, -48.5], [66, -47], [48, -49]], 50, -56, ja));
+  R.fill(jaw, body, { gap: 1.5 }); R.stem(jaw, line, 1.1, 4, true);
+  const up = H(curve([[24, -78], [44, -90], [58, -88], [66, -80], [86, -70], [93, -64], [90, -59], [70, -60], [58, -57], [44, -56], [30, -56]], true, 3));
+  R.fill(up, body, { a: -.3, gap: 1.6, couch: fur, cg: 9 }); R.stem(up, line, 1.3, 4, true);
+  for (let x = 68; x <= 88; x += 5) { const q = H([[x, -60], [x - .6, -56]]); R.st(q[0][0], q[0][1], q[1][0], q[1][1], P.white, 1.4); }
+  for (let x = 66; x <= 82; x += 5.3) { const q = H(rot([[x, -55.5], [x + .5, -59]], 50, -56, ja)); R.st(q[0][0], q[0][1], q[1][0], q[1][1], P.white, 1.3); }
+  const e = H([[63, -77], [57, -81], [68, -80], [92, -64]]);
+  R.knot(e[0][0], e[0][1], mended ? P.metal : '#e0492c', 2.1); R.knot(e[0][0] + .5, e[0][1], P.ink, .8);
+  R.st(e[1][0], e[1][1], e[2][0], e[2][1], line, 1.2); R.knot(e[3][0], e[3][1], P.ink, 2);
+}
+function sprWolf(pose, f, mended) { return sprite('wf' + pose + f + (mended ? 1 : 0), 250, 132, 132, 112, R => bWolf(R, pose, f, mended)); }
+
+'use strict';
+/* ---------- scenery: each builder lays stitches into a recorder ---------- */
+function sTree(R, x, y, h, o) {
+  o = o || {}; const ink = o.ink || P.ink, tc = o.trunk || [P.brown, P.gold, P.brown], lf = o.leaf || [P.green, P.sage, P.gold];
+  const lean = R.j(h * .12), n = o.n || 5;
+  const cl = curve([[x, y], [x + lean * .3 + R.j(3), y - h * .3], [x + lean, y - h * .62], [x + lean * 1.2, y - h * .8]], false, 6);
+  for (let k = -1; k <= 1; k++) R.stem(cl.map((p, i) => [p[0] + k * 2.5 * (1 - i / cl.length * .55), p[1]]), tc[k + 1], 1.9, 4.5);
+  R.st(x - 3, y - 3, x - 10, y + 1, tc[0], 1.8, 1); R.st(x + 3, y - 3, x + 10, y + 1, tc[2], 1.8, 1);
+  for (let i = 0; i < n; i++) {
+    const t = .38 + .62 * i / (n - 1), p = cl[Math.round(t * (cl.length - 1))], side = i % 2 ? 1 : -1, L = h * (.44 - .2 * t) + R.j(4), up = h * (.1 + .1 * t);
+    let ex = p[0] + side * L, ey = p[1] - up; if (i === n - 1) { ex = p[0] + R.j(4); ey = p[1] - h * .2; }
+    const br = curve([p, [p[0] + (ex - p[0]) * .55, p[1] - up * .15], [ex, ey]], false, 6); R.stem(br, tc[i % 3], 1.6, 4);
+    const q = br[br.length - 3], base = Math.atan2(ey - q[1], ex - q[0]);
+    if (o.bare) {
+      for (const d of [-.6, .5]) R.st(ex, ey, ex + Math.cos(base + d) * 9, ey + Math.sin(base + d) * 9, tc[0], 1.3, 1);
+      if (o.snow) for (let k = 0; k < 4; k++) { const b = br[2 + k * 3 | 0] || br[br.length - 1]; R.knot(b[0], b[1] - 2.2, P.white, 1.5); }
+    } else for (let j = -1; j <= 1; j++) {
+      const an = base + j * .75, cx = ex + Math.cos(an) * 7.5, cy = ey + Math.sin(an) * 7.5, lp = ell(cx, cy, 8.5, 3.8, 10, an);
+      R.fill(lp, lf[(i + j + 3) % lf.length], { a: an, gap: 1.4, len: 9 }); R.stem(lp, ink, .9, 3.5, true);
+    }
+  }
+}
+function sHill(R, x1, x2, y, h, cols) {
+  for (let k = 0; k < cols.length; k++) {
+    const s = 1 - k * .24, m = (x1 + x2) / 2, w = (x2 - x1) / 2 * s, pts = [];
+    for (let i = 0; i <= 28; i++) { const t = i / 28, px = m - w + 2 * w * t, py = y - h * s * Math.pow(Math.sin(Math.PI * t), .8), gy = ground(px); if (gy === null || py < gy - 2) pts.push([px, py]); }
+    if (pts.length > 2) R.stem(pts, cols[k], 1.6, 5);
+  }
+}
+/* the ground is a line, as in every old hanging: no earth, only where feet go */
+function sGround(R, pts, cols, deco) {
+  R.stem(pts, cols[0], 2, 5);
+  R.stem(pts.map((p, i) => [p[0], p[1] + 4.6 + Math.sin(p[0] * .05) * .8]), cols[1], 1.4, 5);
+  const q = resample(pts, 38);
+  for (let i = 1; i < q.length - 1; i++) {
+    const p = q[i], x = p[0] + R.j(10), y = p[1], k = R.r();
+    if (deco === 'snow') { for (let s = 0; s < 3; s++) R.knot(x + s * 3.4 - 3, y - 1.6 - (s === 1 ? 1.4 : 0), P.white, 1.7); }
+    else if (deco === 'sand') { R.knot(x, y + 9, cols[2], 1); R.knot(x + 7, y + 11, cols[1], .9); }
+    else if (k < .62) { for (const d of [-.5, 0, .5]) R.st(x, y - 1, x + d * 6, y - 6 - R.r() * 3, cols[2], 1.2); }
+    else if (k < .85) { R.st(x, y - 1, x + 1, y - 9, cols[2], 1.1); R.knot(x + 1, y - 10, cols[3] || P.red, 1.5); }
+    else R.knot(x, y + 9, P.grey, 1.5);
+  }
+}
+function sChapel(R, x, y, ink) {
+  ink = ink || P.ink;
+  const nave = [[x + 26, y], [x + 26, y - 50], [x + 116, y - 50], [x + 116, y]];
+  R.fill(nave, P.buff, { gap: 1.7, couch: P.terra, cg: 9, len: 16 }); R.stem(nave, ink, 1.4, 4.5, true);
+  const roof = [[x + 20, y - 50], [x + 40, y - 82], [x + 106, y - 82], [x + 122, y - 50]];
+  R.fill(roof, P.red, { a: .0, gap: 1.6, couch: P.gold, cg: 7 }); R.stem(roof, ink, 1.4, 4.5, true);
+  const tw = [[x, y], [x, y - 84], [x + 28, y - 84], [x + 28, y]];
+  R.fill(tw, mix(P.buff, P.grey, .35), { a: Math.PI / 2, gap: 1.7, couch: P.brown, cg: 10 }); R.stem(tw, ink, 1.4, 4.5, true);
+  const sp = [[x - 3, y - 84], [x + 14, y - 116], [x + 31, y - 84]];
+  R.fill(sp, P.blue, { a: 1.1, gap: 1.6 }); R.stem(sp, ink, 1.3, 4.5, true);
+  R.st(x + 14, y - 116, x + 14, y - 132, P.gold, 1.8, 1); R.st(x + 8, y - 126, x + 20, y - 126, P.gold, 1.8, 1);
+  const arch = (cx, w, h, col) => { const a = [[cx - w, y], [cx - w, y - h]].concat(arc(cx, y - h, w, Math.PI, TAU, 8), [[cx + w, y]]); R.fill(a, col, { a: Math.PI / 2, gap: 1.5 }); R.stem(a, ink, 1.2, 4, true); };
+  arch(x + 86, 10, 22, P.blue);
+  for (const wx of [x + 46, x + 64]) { const a = [[wx - 4, y - 22], [wx - 4, y - 34]].concat(arc(wx, y - 34, 4, Math.PI, TAU, 6), [[wx + 4, y - 22]]); R.fill(a, P.ink, { gap: 1.4 }); R.stem(a, P.gold, 1, 3.5, true); }
+  const b = [[x + 9, y - 58], [x + 9, y - 68]].concat(arc(x + 14, y - 68, 5, Math.PI, TAU, 6), [[x + 19, y - 58]]); R.fill(b, P.ink, { gap: 1.4 }); R.knot(x + 14, y - 62, P.metal, 2);
+}
+function sFold(R, x1, x2, y) {
+  for (let k = 0; k < 3; k++) { const pts = []; for (let x = x1; x <= x2; x += 5.5) pts.push([x, y - 7 - k * 7 + Math.sin((x - x1) / 22 * Math.PI + k * Math.PI) * 1.6]); R.stem(pts, k % 2 ? P.buff : P.brown, 1.6, 4.5); }
+  for (let x = x1; x <= x2 + 1; x += 22) R.stem([[x, y + 1], [x + R.j(1), y - 27]], P.brown, 2.4, 4.5);
+}
+function sSun(R, x, y, r, o) {
+  o = o || {}; const c1 = o.c1 || P.metal, c2 = o.c2 || P.red;
+  for (let i = 0; i < 16; i++) {
+    const a = i / 16 * TAU, L = r * (i % 2 ? 1.5 : 1.85), w = .13;
+    const tri = [[x + Math.cos(a - w) * r * 1.08, y + Math.sin(a - w) * r * 1.08], [x + Math.cos(a) * L, y + Math.sin(a) * L], [x + Math.cos(a + w) * r * 1.08, y + Math.sin(a + w) * r * 1.08]];
+    R.fill(tri, i % 2 ? c2 : c1, { a: a, gap: 1.3 }); R.stem(tri, o.ink || P.gold, .9, 3.5, true);
+  }
+  R.fill(ell(x, y, r, r, 26), c1, { a: .6, gap: 1.6, couch: P.gold, cg: 6 });
+  R.stem(ell(x, y, r, r, 26), o.ink || P.gold, 1.5, 4, true); R.stem(ell(x, y, r * .62, r * .62, 20), c2, 1.3, 4, true);
+  R.stem(ell(x, y, r * .28, r * .28, 12), P.gold, 1.2, 3, true);
+}
+function sThorn(R, x, y, w, h, cols) {
+  cols = cols || [P.brown, mix(P.red, P.brown, .5), P.red];
+  const n = Math.max(3, w / 9 | 0);
+  for (let i = 0; i < n; i++) {
+    const bx = x - w / 2 + (i + .5) * w / n, hh = h * (.7 + R.r() * .3), sway = R.j(w * .25);
+    const c = curve([[bx, y], [bx + sway, y - hh * .4], [bx - sway * .6, y - hh * .75], [bx + sway * .5, y - hh]], false, 6);
+    R.stem(c, cols[i % 2], 1.7, 4.5);
+    for (let k = 2; k < c.length - 1; k += 2) { const p = c[k], d = (k % 4 ? 1 : -1); R.st(p[0], p[1], p[0] + d * 5.5, p[1] - 3.5, cols[i % 2], 1.2); }
+    if (R.r() < .6) R.knot(c[c.length - 1][0], c[c.length - 1][1], cols[2], 1.7);
+  }
+}
+/* a tall ringed waymark cross, as stands at Gosforth */
+function sCross(R, x, y, ink) {
+  ink = ink || P.ink; const st = mix(P.buff, P.grey, .5);
+  for (const b of [[14, 0, 6], [10, 6, 6]]) { const q = [[x - b[0], y - b[1]], [x - b[0], y - b[1] - b[2]], [x + b[0], y - b[1] - b[2]], [x + b[0], y - b[1]]]; R.fill(q, st, { gap: 1.6 }); R.stem(q, ink, 1.1, 4, true); }
+  const sh = [[x - 4.5, y - 12], [x - 3, y - 62], [x + 3, y - 62], [x + 4.5, y - 12]]; R.fill(sh, st, { a: Math.PI / 2, gap: 1.5 }); R.stem(sh, ink, 1.1, 4, true);
+  const zz = []; for (let i = 0; i <= 10; i++) zz.push([x + (i % 2 ? 2 : -2), y - 15 - i * 4.4]); R.stem(zz, P.red, 1, 4);
+  R.stem(ell(x, y - 70, 8, 8, 16), ink, 1.6, 3.5, true);
+  for (const a of [[x - 3, y - 60, x - 3, y - 82], [x + 3, y - 60, x + 3, y - 82], [x - 11, y - 73, x + 11, y - 73], [x - 11, y - 67, x + 11, y - 67]]) R.st(a[0], a[1], a[2], a[3], ink, 1.3, 1);
+  R.fill([[x - 2.5, y - 81], [x + 2.5, y - 81], [x + 2.5, y - 61], [x - 2.5, y - 61]], st, { gap: 1.4 }); R.fill([[x - 10.5, y - 72.5], [x + 10.5, y - 72.5], [x + 10.5, y - 67.5], [x - 10.5, y - 67.5]], st, { gap: 1.4 });
+  R.knot(x, y - 70, P.red, 1.6);
+}
+function sHalo(R, x, y) { R.stem(ell(x, y - 70, 15, 15, 24), P.metal, 1.7, 3.5, true); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; R.st(x + Math.cos(a) * 18.5, y - 70 + Math.sin(a) * 18.5, x + Math.cos(a) * 24, y - 70 + Math.sin(a) * 24, i % 2 ? P.metal : P.red, 1.3); } }
+function sSea(R, x1, x2, y, rows, cols) {
+  for (let r = 0; r < rows; r++) for (let x = x1 - (r % 2) * 14; x < x2; x += 28) {
+    const a = arc(x + 14, y + r * 12 + 5, 14, Math.PI * 1.08, Math.PI * 1.92, 6).filter(p => p[0] >= x1 - 2 && p[0] <= x2 + 2);
+    if (a.length > 1) R.stem(a, cols[(r + (x / 28 | 0)) % cols.length], 1.5, 4.5);
+  }
+}
+function sDivider(R, x, cols) {
+  R.stem([[x - 5, 60], [x - 5, 480]], cols[0], 1.6, 5); R.stem([[x + 5, 60], [x + 5, 480]], cols[0], 1.6, 5);
+  for (let y = 64, i = 0; y < 476; y += 7, i++) R.st(x - 3.2, y + 5, x + 3.2, y, cols[1 + i % 2], 1.7);
+}
+function sStars(R, x1, x2, y1, y2, n, cols) { for (let i = 0; i < n; i++) { const x = lerp(x1, x2, R.r()), y = lerp(y1, y2, R.r()); if (R.r() < .5) R.star(x, y, 2.5 + R.r() * 2.5, cols[i % cols.length], 1); else R.knot(x, y, cols[i % cols.length], .9 + R.r() * .5); } }
+/* the tree at the middle of the world; boughs are the places to stand */
+function sGreatTree(R, x, y, boughs, ink) {
+  const tr = curve([[x - 46, y + 2], [x - 26, y - 30], [x - 21, y - 150], [x - 15, y - 300], [x + 15, y - 300], [x + 21, y - 150], [x + 26, y - 30], [x + 46, y + 2]], false, 5);
+  R.fill(tr, P.brown, { a: Math.PI / 2, gap: 1.8, len: 18, couch: P.gold, cg: 11 }); R.stem(tr, ink, 1.6, 5);
+  for (const s of [-1, 1]) R.stem(curve([[x + s * 30, y - 10], [x + s * 56, y - 2], [x + s * 78, y + 3]], false, 5), P.brown, 2.4, 5);
+  for (const b of boughs) {
+    const s = b.x > x ? 1 : -1, tx = x + s * 17, ex = b.x + s * b.w / 2, py = b.y, m = (tx + ex) / 2;
+    const poly = [[tx, py], [ex, py]].concat(curve([[ex, py + 3], [m, py + 9], [tx, py + 22]], false, 5));
+    R.fill(poly, P.brown, { a: 0, gap: 1.7, len: 16 }); R.stem(poly, ink, 1.4, 4.5, true);
+    for (let k = 0; k < 5; k++) {
+      const lx = lerp(m, ex + s * 8, k / 4), ly = py + 8 + (k % 2) * 7 - (k === 4 ? 10 : 0), an = s > 0 ? .5 + k * .2 : Math.PI - .5 - k * .2;
+      const lp = ell(lx + Math.cos(an) * 8, ly + Math.sin(an) * 8, 9, 4, 10, an);
+      R.st(lx, ly - 4, lx + Math.cos(an) * 4, ly + Math.sin(an) * 4, P.brown, 1.2);
+      R.fill(lp, [P.gold, P.sage, P.metal, P.green, P.terra][k], { a: an, gap: 1.4, len: 9 }); R.stem(lp, ink, .9, 3.5, true);
+    }
+  }
+  for (let i = 0; i < 13; i++) {
+    const a = Math.PI + i / 12 * Math.PI, rr = 44 + (i % 3) * 14, cx = x + Math.cos(a) * rr * 1.5, cy = y - 306 + Math.sin(a) * rr * .5 + 16, an = a + R.j(.4);
+    R.st(x, y - 296, cx, cy, P.brown, 1.4, 1);
+    const lp = ell(cx + Math.cos(an) * 8, cy + Math.sin(an) * 8, 10, 4.4, 10, an); R.fill(lp, [P.metal, P.sage, P.gold, P.green][i % 4], { a: an, gap: 1.4, len: 9 }); R.stem(lp, ink, .9, 3.5, true);
+  }
+}
+function sCloud(R, x, y, w, cols) {
+  const n = Math.max(3, w / 22 | 0);
+  for (let i = 0; i < n; i++) { const cx = x + i * w / n + w / n / 2, r = w / n / 2 * (1 + (i % 2) * .25); R.stem(arc(cx, y, r, Math.PI, TAU, 7), cols[i % cols.length], 1.5, 4.5); }
+  R.stem([[x, y + 3.5], [x + w, y + 3.5]], cols[1 % cols.length], 1.3, 5);
+  R.stem(arc(x + w, y - 2, 5.5, -1.2, 2.2, 6), cols[0], 1.3, 3.5); R.stem(arc(x, y - 2, 5.5, 1, 4.4, 6), cols[0], 1.3, 3.5);
+}
+function sFlight(R, x, y, n, col) {
+  for (let i = 0; i < n; i++) { const bx = x + i * 17 + R.j(4), by = y + (i % 2 ? -7 : 5) + R.j(3); R.stem(curve([[bx - 6, by - 3], [bx - 2, by - 5], [bx, by], [bx + 2, by - 5], [bx + 6, by - 3]], false, 3), col, 1.2, 3); }
+}
+
+'use strict';
+/* ---------- moving things and border creatures ---------- */
+function bShip(R) {
+  const ink = P.ink;
+  R.stem([[0, 0], [0, -114]], P.brown, 2.8, 5);
+  R.st(0, -112, -74, -10, ink, .8, 1); R.st(0, -112, 74, -10, ink, .8, 1);
+  for (let i = 0; i < 6; i++) {
+    const x0 = -42 + i * 14, band = [[x0, -104], [x0 + 14, -104], [x0 + 14 + (i > 2 ? 1.5 : -1.5), -46], [x0 + (i > 2 ? 1.5 : -1.5), -46]];
+    R.fill(band, i % 2 ? P.buff : P.red, { a: Math.PI / 2, gap: 1.6, len: 14 });
+  }
+  R.stem([[-42, -104], [42, -104], [43.5, -46], [-43.5, -46]], ink, 1.3, 4.5, true);
+  R.fill([[-4, -96], [4, -96], [4, -54], [-4, -54]], P.metal, { a: Math.PI / 2, gap: 1.4 }); R.fill([[-17, -86], [17, -86], [17, -78], [-17, -78]], P.metal, { gap: 1.4 });
+  R.stem([[-48, -105], [48, -105]], P.brown, 2.3, 5);
+  const hull = curve([[-92, -44], [-84, -18], [-64, 0], [0, 3], [64, 0], [84, -18], [92, -44], [86, -18], [62, 17], [0, 24], [-62, 17], [-86, -18]], true, 5);
+  R.fill(hull, P.terra, { a: 0, gap: 1.7, len: 18, couch: P.brown, cg: 9 }); R.stem(hull, ink, 1.6, 5, true);
+  R.stem(curve([[-80, -8], [-58, 9], [0, 13], [58, 9], [80, -8]], false, 6), P.gold, 1.3, 5);
+  for (let i = -2; i <= 2; i++) { const c = [P.red, P.blue, P.gold][(i + 2) % 3]; R.fill(ell(i * 24, 9, 6.5, 6.5, 14), c, { gap: 1.4 }); R.stem(ell(i * 24, 9, 6.5, 6.5, 14), ink, 1, 3.5, true); R.knot(i * 24, 9, P.metal, 1.5); }
+  R.stem(curve([[92, -44], [95, -56], [104, -60], [110, -53], [105, -48]], false, 5), ink, 2, 4); R.knot(106, -53, P.red, 1.4); R.st(110, -53, 117, -51, P.red, 1.2);
+  R.stem(curve([[-92, -44], [-95, -56], [-103, -58], [-106, -51], [-101, -48]], false, 5), ink, 2, 4);
+}
+function sprShip() { return sprite('ship', 240, 156, 120, 126, bShip); }
+function bCoil(R, v) {
+  const out = curve([[-30, 104], [-30, 62], [-28, 26], [-17, 6], [0, 0], [17, 6], [28, 26], [30, 62], [30, 104]], false, 5);
+  const inn = curve([[12, 104], [12, 62], [11, 36], [6, 24], [0, 21], [-6, 24], [-11, 36], [-12, 62], [-12, 104]], false, 5);
+  const poly = out.concat(inn);
+  R.fill(poly, v ? P.sage : P.green, { a: 0, gap: 1.6, len: 10, couch: P.gold, cg: 6 });
+  R.stem(out, P.ink, 1.5, 4.5); R.stem(inn, P.gold, 1.4, 4.5);
+  for (let i = 0; i < 7; i++) { const a = Math.PI * (1.12 + i * .127), x = Math.cos(a) * 21, y = 24 + Math.sin(a) * 19; R.st(x - 3, y - 2, x, y + 2, P.metal, 1.2); R.st(x, y + 2, x + 3, y - 2, P.metal, 1.2); }
+}
+function sprCoil(v) { return sprite('coil' + v, 72, 118, 36, 8, R => bCoil(R, v)); }
+function bSerpHead(R) {
+  const h = curve([[-24, 12], [-18, 2], [0, 0], [24, 1], [42, 10], [42, 19], [22, 23], [2, 26], [-10, 40], [-10, 122], [-32, 122], [-32, 40]], true, 4);
+  R.fill(h, P.green, { a: .2, gap: 1.6, len: 12, couch: P.gold, cg: 7 }); R.stem(h, P.ink, 1.6, 4.5, true);
+  R.stem([[12, 19], [40, 16]], P.ink, 1.3, 4); R.st(42, 15, 52, 12, P.red, 1.4); R.st(42, 15, 52, 19, P.red, 1.4);
+  R.knot(20, 9, P.metal, 3); R.knot(20.6, 9, P.ink, 1.2);
+  for (let i = 0; i < 4; i++) R.st(-30 - (i % 2), 44 + i * 10, -38, 40 + i * 10, P.red, 1.6);
+}
+function sprSerpHead() { return sprite('shead', 100, 136, 42, 8, bSerpHead); }
+function bFloe(R, w) {
+  const p = [[-w / 2, 1.5], [-w / 2 + 5, 0], [w / 2 - 5, 0], [w / 2, 1.5], [w / 2 - 5, 10], [0, 13], [-w / 2 + 7, 10]];
+  R.fill(p, P.ice, { gap: 1.6, len: 12 }); R.stem(p, P.sky, 1.2, 4.5, true);
+  R.st(-w / 2 + 8, 2.2, w / 2 - 12, 2.2, P.white, 1.3); R.st(-w / 4, 6, w / 5, 6, P.white, 1.1);
+}
+function sprFloe(w) { return sprite('floe' + w, w + 12, 24, w / 2 + 6, 5, R => bFloe(R, w)); }
+function bTuft(R) { R.star(0, 0, 8.5, P.metal, 1); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; R.knot(Math.cos(a) * 3.4 * (i ? 1 : 0), Math.sin(a) * 2.8 * (i ? 1 : 0), mix(P.white, P.buff, R.r() * .15), 2.2); } R.st(4, -3, 7.5, -6.5, P.wool, 1.1); }
+function sprTuft() { return sprite('tuft', 22, 22, 11, 11, bTuft); }
+function bFlame(R, on) {
+  const f = curve([[0, -12], [4, -4], [5, 2], [0, 7], [-5, 2], [-4, -4]], true, 4);
+  if (on) { R.fill(f, P.metal, { a: Math.PI / 2, gap: 1.3, len: 8 }); R.stem(f, P.red, 1.1, 3.5, true); R.st(0, -3, 0, 4, '#fff6cf', 1.6); }
+  else R.run(f.concat([f[0]]), P.grey, 1, 2.6, 2.4);
+}
+function sprFlame(on) { return sprite('fl' + on, 18, 28, 9, 16, R => bFlame(R, on)); }
+function bPatchEdge(R, w, h, col) {
+  const r = 7, pts = [].concat(arc(r, r, r, Math.PI, Math.PI * 1.5, 4), arc(w - r, r, r, Math.PI * 1.5, TAU, 4), arc(w - r, h - r, r, 0, Math.PI / 2, 4), arc(r, h - r, r, Math.PI / 2, Math.PI, 4));
+  const q = resample(pts.concat([pts[0]]), 5.2), cx = w / 2, cy = h / 2;
+  for (let i = 0; i < q.length - 1; i++) { const p = q[i], dx = clamp(p[0], r, w - r) - p[0], dy = clamp(p[1], r, h - r) - p[1], l = Math.hypot(dx, dy) || 1; R.st(p[0], p[1], p[0] + dx / l * 4.2, p[1] + dy / l * 4.2, col, 1.1); }
+  R.stem(pts, col, 1.3, 4.5, true);
+}
+function bTally(R, n, col) { for (let i = 0; i < n; i++) { const g = i / 5 | 0, k = i % 5, x = g * 19; if (k < 4) R.st(x + k * 3.6, 0, x + k * 3.6 + R.j(.5), 11, col, 1.4); else R.st(x - 2.5, 9, x + 13.5, 2, P.red, 1.4); } }
+
+/* small creatures and signs for the borders */
+function bMotif(R, kind, x, y, c, ink) {
+  const c0 = c[0], c1 = c[1];
+  if (kind === 'bird') {
+    for (const t of [[-15, -3], [-16, 1], [-14, 4]]) R.st(x - 7, y, x + t[0], y + t[1], c1, 1.5);
+    const b = ell(x, y, 9, 5.2, 12, -.2); R.fill(b, c0, { gap: 1.4, len: 8 }); R.stem(b, ink, .9, 3.5, true);
+    R.stem(arc(x - 1, y - 1, 5, .2, 2.4, 5), c1, 1.3, 3); R.knot(x + 9, y - 6, c0, 3); R.st(x + 11.5, y - 6, x + 15.5, y - 5, c1, 1.3); R.knot(x + 9.6, y - 6.6, ink, .6);
+    R.st(x - 1, y + 5, x - 2, y + 11, ink, 1); R.st(x + 3, y + 5, x + 3, y + 11, ink, 1);
+  } else if (kind === 'beast') {
+    R.stem(curve([[x - 11, y - 3], [x - 17, y - 10], [x - 10, y - 15], [x - 6, y - 11]], false, 5), c1, 1.5, 3.5);
+    for (const lx of [-8, -4, 5, 9]) R.st(x + lx, y + 3, x + lx + (lx % 2 ? 1 : -1), y + 12, c0, 1.8);
+    const b = ell(x, y - 1, 12, 5.8, 14); R.fill(b, c0, { gap: 1.4, len: 9 }); R.stem(b, ink, .9, 3.5, true);
+    const h = ell(x + 13, y - 7, 5, 4, 10, -.3); R.fill(h, c0, { gap: 1.3 }); R.stem(h, ink, .9, 3, true);
+    R.st(x + 11, y - 10, x + 10, y - 14, c1, 1.4); R.st(x + 14, y - 10.5, x + 15, y - 14, c1, 1.4); R.knot(x + 14.5, y - 7.5, ink, .6);
+  } else if (kind === 'cross') {
+    for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2, q = xf([[2, -1.6], [12, -5.5], [12, 5.5], [2, 1.6]], x, y, 1, a); R.fill(q, c0, { a: a, gap: 1.35 }); R.stem(q, ink, .9, 3.5, true); }
+    R.knot(x, y, c1, 2.3);
+  } else if (kind === 'knot') {
+    for (let i = 0; i < 3; i++) { const a = i / 3 * TAU - Math.PI / 2; R.stem(ell(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 9.5, 5, 14, a), i % 2 ? c1 : c0, 1.5, 3.5, true); }
+    R.stem(ell(x, y, 6.5, 6.5, 12), c1, 1.1, 3, true);
+  } else if (kind === 'fish') {
+    const t = [[x - 10, y], [x - 17, y - 6], [x - 16, y + 6]]; R.fill(t, c1, { gap: 1.4 }); R.stem(t, ink, .9, 3.5, true);
+    const b = ell(x, y, 12, 5.2, 14); R.fill(b, c0, { gap: 1.4, len: 9 }); R.stem(b, ink, .9, 3.5, true);
+    R.knot(x + 7.5, y - 1, ink, .7); for (const sx of [-4, 1]) R.stem(arc(x + sx, y, 3.4, -1, 1, 4), c1, 1, 3);
+  } else if (kind === 'leaf') {
+    const st = curve([[x - 14, y + 8], [x - 4, y + 2], [x + 4, y - 3], [x + 14, y - 9]], false, 5); R.stem(st, c1, 1.3, 4);
+    for (let i = 1; i < 5; i++) { const p = st[i * 3], s = i % 2 ? 1 : -1; for (let k = 0; k < 3; k++) R.st(p[0], p[1], p[0] + 3 + k * 1.6, p[1] + s * (7 - k * 1.5), c0, 1.4); }
+  } else if (kind === 'star') {
+    R.star(x, y, 10, c0, 1.5); R.star(x, y, 5, c1, 1.2); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2; R.knot(x + Math.cos(a) * 12, y + Math.sin(a) * 12, c1, 1.2); }
+  } else if (kind === 'lamb') {
+    for (const lx of [-6, -2, 4, 7]) R.st(x + lx, y + 3, x + lx, y + 10, ink, 1.2);
+    for (let i = 0; i < 16; i++) { const a = R.r() * TAU, d = Math.sqrt(R.r()); R.knot(x + Math.cos(a) * d * 8.5, y - 1 + Math.sin(a) * d * 5, P.wool, 1.9); }
+    R.fill(ell(x + 10, y - 5, 3.4, 2.8, 8, .3), ink, { gap: 1.2 });
+  } else if (kind === 'ship') {
+    R.stem(curve([[x - 15, y - 2], [x - 10, y + 7], [x + 10, y + 7], [x + 15, y - 2]], false, 5), c0, 1.8, 3.5); R.st(x, y + 6, x, y - 12, ink, 1.2, 1);
+    const s = [[x - 8, y - 10], [x + 8, y - 10], [x + 7, y]], s2 = s.concat([[x - 7, y]]); R.fill(s2, c1, { a: Math.PI / 2, gap: 1.5 }); R.stem(s2, ink, .8, 3.5, true);
+  }
+}
+
+'use strict';
+/* ---------- the hanging: six panels, read left to right ---------- */
+const WORLD_W = 12800, FT = 54, FB = 486;
+const PAN = [
+  { x0: 0, x1: 1600, tint: [255, 255, 255], ink: P.ink, g: [P.green, P.buff, P.sage, P.red], deco: 'grass', bm: ['bird', 'cross', 'leaf', 'beast'], bc: [[P.red, P.gold], [P.blue, P.gold], [P.green, P.red], [P.gold, P.blue]] },
+  { x0: 1600, x1: 4200, tint: [198, 212, 222], ink: P.ink, g: [P.white, P.sky, P.blue], deco: 'snow', bm: ['bird', 'star', 'knot', 'beast'], bc: [[P.ink, P.gold], [P.white, P.blue], [P.blue, P.white], [P.blue, P.silver]] },
+  { x0: 4200, x1: 6800, tint: [142, 180, 186], ink: P.ink, g: [P.buff, P.terra, P.brown], deco: 'sand', bm: ['fish', 'knot', 'ship', 'cross'], bc: [[P.blue, P.gold], [P.white, P.blue], [P.red, P.buff], [P.gold, P.red]] },
+  { x0: 6800, x1: 9600, tint: [62, 66, 108], dawn: [226, 198, 190], ink: P.silver, g: [P.silver, P.sky, P.sky, P.rose], deco: 'night', bm: ['beast', 'star', 'knot', 'star'], bc: [[P.sky, P.silver], [P.silver, P.metal], [P.rose, P.silver], [P.metal, P.silver]] },
+  { x0: 9600, x1: 11400, tint: [124, 114, 152], dawn: [246, 212, 182], ink: P.ink, g: [P.gold, P.green, P.sage, P.metal], deco: 'grass', bm: ['leaf', 'cross', 'bird', 'knot'], bc: [[P.gold, P.green], [P.metal, P.red], [P.wool, P.gold], [P.gold, P.red]] },
+  { x0: 11400, x1: 12800, tint: [255, 246, 220], ink: P.ink, g: [P.green, P.gold, P.sage, P.red], deco: 'grass', bm: ['lamb', 'cross', 'bird', 'leaf'], bc: [[P.wool, P.gold], [P.red, P.gold], [P.blue, P.gold], [P.green, P.red]] }
+];
+const panAt = x => { for (let i = 0; i < PAN.length; i++) if (x < PAN[i].x1) return i; return PAN.length - 1; };
+const TERR = [
+  [[0, 400], [300, 402], [600, 398], [860, 400], [1060, 398], [1094, 398], [1098, 366], [1250, 364], [1262, 364], [1266, 398], [1376, 400]],
+  [[1440, 400], [1600, 398], [1800, 392], [2000, 396], [2004, 366], [2200, 360], [2400, 356], [2600, 372], [2800, 380], [3000, 392], [3090, 396]],
+  [[3700, 396], [3900, 388], [4200, 392], [4380, 398], [4440, 400]],
+  [[5900, 394], [5960, 380], [6040, 380], [6100, 394]],
+  [[6580, 400], [6640, 392], [6800, 396], [7000, 394], [7300, 398], [7392, 398], [7396, 368], [7600, 366], [7700, 380], [7800, 384]],
+  [[7870, 384], [8100, 390], [8192, 390], [8196, 360], [8298, 358], [8302, 330], [8480, 328], [8600, 360], [8700, 372]],
+  [[8780, 372], [9000, 380], [9200, 380]],
+  [[9260, 380], [9400, 384], [9600, 388], [9800, 392], [10200, 396], [10900, 396], [11400, 394], [12000, 398], [12800, 398]]
+];
+function ground(x) {
+  for (const t of TERR) {
+    if (x < t[0][0] || x > t[t.length - 1][0]) continue;
+    for (let i = 1; i < t.length; i++) if (x <= t[i][0]) { const a = t[i - 1], b = t[i]; return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0] || 1); }
+  }
+  return null;
+}
+const SEA = [[1376, 1440, 410], [3090, 3700, 408], [4440, 5900, 412], [6100, 6580, 412]];
+const waterAt = x => { for (const s of SEA) if (x >= s[0] && x <= s[1]) return s[2]; return null; };
+
+const OBJS = [], PLATS = [], HEDGES = [], TUFTS = [], RAVENS = [], CPS = [], FLOCK = [], HOLD = {};
+function addObj(seed, fn, o) {
+  const R = new Rec(seed); fn(R); o = o || {};
+  let x1 = Infinity, x2 = -Infinity; for (const p of R.ops) { x1 = Math.min(x1, p[0], p[2]); x2 = Math.max(x2, p[0], p[2]); }
+  const ob = { ops: R.ops, x1: x1 - 4, x2: x2 + 4, n: 0, on: false, hold: o.hold || null, trig: o.trig !== undefined ? o.trig : x1, dur: o.dur || 0, pan: panAt((x1 + x2) / 2) };
+  if (o.hold) HOLD[o.hold] = (HOLD[o.hold] || []).concat([ob]);
+  OBJS.push(ob); return ob;
+}
+function cap(x, y, str, sz, cols, o) { addObj(hash(str), R => text(R, str, x, y, sz || 15, cols), o); }
+
+function buildWorld() {
+  let sd = 100; const S = () => ++sd;
+  /* borders */
+  for (let x = 0; x < WORLD_W; x += 200) {
+    const p = PAN[panAt(x + 100)], c = p.bc;
+    addObj(S(), R => { R.stem([[x, 51.5], [x + 200, 51.5]], c[0][0], 1.7, 5); R.stem([[x, 55.5], [x + 200, 55.5]], p.ink, 1.3, 5); R.stem([[x, 484.5], [x + 200, 484.5]], p.ink, 1.3, 5); R.stem([[x, 488.5], [x + 200, 488.5]], c[0][0], 1.7, 5); });
+  }
+  for (let i = 0, x = 0; x < WORLD_W; x += 100, i++) {
+    const p = PAN[panAt(x + 50)], k = (i * 7 + 3) % 4, k2 = (i * 5 + 1) % 4;
+    addObj(S(), R => { R.stem([[x - 9, 47], [x + 9, 5]], p.bc[1][0], 1.6, 4.5); R.stem([[x - 3, 47], [x + 15, 5]], p.bc[0][1], 1.6, 4.5); bMotif(R, p.bm[k], x + 54, 27, p.bc[k], p.ink); });
+    addObj(S(), R => { R.stem([[x + 9, 535], [x - 9, 493]], p.bc[1][0], 1.6, 4.5); R.stem([[x + 15, 535], [x - 3, 493]], p.bc[0][1], 1.6, 4.5); bMotif(R, p.bm[k2], x + 54, 514, p.bc[k2], p.ink); });
+  }
+  for (const x of [1600, 4200, 6800, 9600, 11400]) addObj(S(), R => sDivider(R, x, [PAN[panAt(x - 1)].ink, P.red, P.gold]));
+  /* hills behind */
+  const hills = [[620, 1040, 400, 90, [P.sage, P.buff]], [1250, 1590, 400, 66, [P.buff, P.sage]], [1650, 2000, 396, 80, [P.white, P.sky]], [2500, 3060, 384, 110, [P.white, P.sky, P.white]], [3720, 4180, 394, 90, [P.sky, P.white]],
+  [6850, 7380, 398, 84, [P.sky, P.blue]], [8320, 8480, 329, 50, [P.sky]], [9650, 10150, 394, 70, [P.rose, P.gold]], [11450, 12050, 398, 96, [P.sage, P.gold, P.sage]], [12200, 12700, 398, 60, [P.gold, P.sage]]];
+  for (const h of hills) addObj(S(), R => sHill(R, h[0], h[1], h[2], h[3], h[4]));
+  const W2 = [P.white, P.sky], CL = [[360, 170, 90, [P.sky, P.blue]], [980, 200, 110, [P.blue, P.sky]], [1420, 160, 80, [P.sky, P.blue]], [1750, 170, 120, W2], [2380, 150, 100, W2], [2880, 190, 130, W2], [3500, 150, 110, W2], [4040, 180, 90, W2],
+  [4470, 160, 110, W2], [4980, 150, 90, W2], [5620, 170, 120, W2], [6260, 150, 100, W2], [11640, 150, 100, [P.gold, P.rose]], [12470, 210, 120, [P.rose, P.gold]]];
+  for (const c of CL) addObj(S(), R => sCloud(R, c[0], c[1], c[2], c[3]));
+  for (const f of [[700, 190, 4, P.ink], [5150, 200, 3, P.white], [3300, 210, 3, P.ink], [11900, 140, 5, P.blue]]) addObj(S(), R => sFlight(R, f[0], f[1], f[2], f[3]));
+  /* water */
+  const seaCols = [[P.sky, P.blue, P.white], [P.sky, P.blue, P.white], [P.blue, '#2c6a73', P.sky], [P.blue, '#2c6a73', P.sky]];
+  SEA.forEach((s, i) => { for (let x = s[0]; x < s[1]; x += 240) addObj(S(), R => sSea(R, x, Math.min(x + 240, s[1]), s[2] + (i > 1 ? 8 : 4), i === 0 ? 3 : i === 1 ? 5 : 5, seaCols[i])); });
+  /* the ground line */
+  for (const t of TERR) {
+    const d = resample(t, 6); let seg = [d[0]];
+    for (let i = 1; i < d.length; i++) {
+      seg.push(d[i]);
+      if (d[i][0] - seg[0][0] > 230 || i === d.length - 1) { const pts = seg, p = PAN[panAt((pts[0][0] + pts[pts.length - 1][0]) / 2)]; addObj(S(), R => sGround(R, pts, p.g, p.deco)); seg = [d[i]]; }
+    }
+    const a = t[0], b = t[t.length - 1], pa = PAN[panAt(a[0])], pb = PAN[panAt(b[0])];
+    if (a[0] > 0) addObj(S(), R => R.stem(curve([[a[0], a[1]], [a[0] - 3, a[1] + 16], [a[0] + 5, a[1] + 44]], false, 5), pa.g[0], 1.8, 5));
+    if (b[0] < WORLD_W) addObj(S(), R => R.stem(curve([[b[0], b[1]], [b[0] + 3, b[1] + 16], [b[0] - 5, b[1] + 44]], false, 5), pb.g[0], 1.8, 5));
+  }
+  /* trees */
+  const TR = [[470, 150], [960, 170], [1330, 140], [1760, 150, 1], [2450, 160, 1], [2760, 140, 1], [3040, 150, 1], [3780, 150, 1], [4020, 160, 1], [4290, 130], [6720, 140],
+  [6960, 150, 2], [7280, 160, 2], [7650, 150, 2], [7960, 150, 2], [8380, 140, 2], [8830, 150, 2], [9040, 150, 2], [9330, 150, 2], [9880, 130, 3], [11080, 150, 3], [11290, 140, 3], [11560, 160], [11820, 170], [12240, 150]];
+  for (const t of TR) {
+    const gy = ground(t[0]), k = t[2] || 0, p = PAN[panAt(t[0])];
+    const o = k === 1 ? { bare: 1, snow: 1, trunk: [P.brown, P.ink, P.brown] } : k === 2 ? { bare: 1, trunk: [P.silver, P.sky, P.silver], ink: P.silver } : k === 3 ? { leaf: [P.gold, P.metal, P.terra], trunk: [P.brown, P.gold, P.brown] } : { ink: p.ink };
+    addObj(S(), R => sTree(R, t[0], gy + 1, t[1], o));
+  }
+  /* buildings, suns, stars */
+  addObj(S(), R => sChapel(R, 70, 401));
+  addObj(S(), R => sFold(R, 560, 900, 399));
+  addObj(S(), R => sSun(R, 7180, 170, 30), { hold: 'sun0' });
+  for (let x = 6850; x < 9560; x += 300) addObj(S(), R => sStars(R, x, x + 300, 112, 250, 9, [P.metal, P.silver, P.wool]));
+  for (let x = 9640; x < 11300; x += 400) addObj(S(), R => sStars(R, x, x + 400, 118, 200, 5, [P.metal, P.wool]));
+  const BOUGHS = [{ x: 10345, y: 338, w: 110 }, { x: 10525, y: 284, w: 170 }, { x: 10380, y: 230, w: 160 }, { x: 10540, y: 176, w: 200 }];
+  addObj(S(), R => sGreatTree(R, 10450, 397, BOUGHS, P.ink), { dur: 2.6 });
+  for (const b of BOUGHS) PLATS.push({ x: b.x, y: b.y, w: b.w, kind: 'bough', dx: 0, dy: 0, safe: 0 });
+  addObj(S(), R => { sThorn(R, 10598, 177, 60, 34, [P.red, P.brown, P.metal]); R.stem(arc(10598, 176, 26, Math.PI, TAU, 10), P.red, 1.6, 4.5); R.stem(arc(10598, 176, 19, Math.PI * 1.05, TAU * .98, 8), P.brown, 1.4, 4.5); }, { hold: 'thicket' });
+  addObj(S(), R => sSun(R, 10870, 200, 36), { hold: 'dawn', dur: 2.5 });
+  addObj(S(), R => sSun(R, 12120, 170, 42, { c2: P.terra }), { dur: 2.2 });
+  addObj(S(), R => sFold(R, 12300, 12640, 399));
+  addObj(S(), R => sChapel(R, 12650, 399));
+  /* thorns */
+  const HD = [[1895, 34, 24], [2325, 44, 120], [3905, 44, 120], [7520, 34, 24], [8020, 40, 120], [8900, 34, 24], [9100, 40, 120], [9515, 150, 130]];
+  for (const h of HD) {
+    const gy = ground(h[0]), night = h[0] > 6800;
+    HEDGES.push({ x: h[0], w: h[1], h: h[2], y: gy });
+    for (let x = h[0] - h[1] / 2; x < h[0] + h[1] / 2 - 1; x += 50) { const w = Math.min(50, h[0] + h[1] / 2 - x); addObj(S(), R => sThorn(R, x + w / 2, ground(x + w / 2) + 2, w, h[2], night ? [P.rose, P.terra, P.metal] : undefined)); }
+  }
+  /* waymarks */
+  [260, 1540, 4120, 6000, 6880, 8440, 9700].forEach((x, i) => {
+    const gy = ground(x); CPS.push({ x, y: gy, lit: i === 0 });
+    if (i) { addObj(S(), R => sCross(R, x, gy + 1, PAN[panAt(x)].ink)); addObj(S(), R => sHalo(R, x, gy + 1), { hold: 'cp' + i }); }
+  });
+  /* words */
+  const K = P.ink, RD = P.red, BL = P.blue, SV = P.silver, MT = P.metal;
+  cap(232, 82, 'THE HUNDREDTH LAMB', 30, [K, RD, K], { dur: 2.4 });
+  cap(234, 128, '< > WALK   ^ LEAP', 10, [BL]);
+  cap(770, 72, 'HERE THE SHEPHERD COUNTS', 15, [K, RD]); cap(770, 96, 'NINETY AND NINE', 15, [RD, K]);
+  cap(1150, 72, 'AND ONE IS NOT', 15, [K, RD]);
+  cap(1670, 72, 'HERE COMES THE WOLF-WINTER', 15, [K, BL]);
+  cap(2040, 298, '_ HOLD : GO UNDER THE CLOTH', 10, [BL]);
+  cap(2600, 72, 'THREE YEARS WITHOUT A SUMMER', 15, [BL, K]);
+  cap(3200, 72, 'THE RAVENS CARRY WORD OF IT', 15, [K, BL]);
+  cap(4260, 72, 'HERE THE SERPENT GIRDS THE SEA', 15, [K, RD]);
+  cap(5260, 72, 'ITS BACK IS THE ONLY ROAD', 15, [RD, K]);
+  cap(6900, 72, 'HERE THE WOLF SWALLOWS THE SUN', 15, [SV, MT]);
+  cap(7900, 72, 'AND UNPICKS THE WORLD BEHIND HIM', 15, [MT, SV]);
+  cap(9740, 72, 'HERE STANDS THE TREE', 15, [P.wool, MT]); cap(9740, 96, 'AND THE LAMB IN ITS THORNS', 15, [MT, P.wool]);
+  cap(10660, 72, 'THE WOLF COMES UNRAVELLING', 15, [P.wool, MT], { hold: 'wolfcome' });
+  cap(10660, 96, 'THE SHEPHERD MENDS HIM WITH WOOL', 15, [RD, K], { hold: 'mend' });
+  cap(11480, 72, 'AND THE WOLF SHALL DWELL WITH THE LAMB', 15, [K, RD]);
+  cap(12330, 104, 'FINIS', 34, [RD], { hold: 'finis', dur: 2.5 });
+  /* things that move */
+  const fl = (x, w, m, safe) => PLATS.push({ x, x0: x, y: 398, y0: 398, w, kind: 'floe', m, safe, dx: 0, dy: 0 });
+  fl(3150, 70, 0, 1); fl(3275, 60, 1, 0); fl(3400, 64, 2, 0); fl(3540, 60, 1, 0); fl(3640, 56, 0, 1);
+  PLATS.push({ x: 4520, x0: 4520, x1: 5080, y: 401, w: 124, kind: 'ship', safe: 1, dx: 0, dy: 0 });
+  for (let k = 0; k < 7; k++) PLATS.push({ x: 5220 + k * 105, y: 372, y0: 372, w: 48, kind: 'coil', k, amp: 46, sp: 1.3, ph: .9, dx: 0, dy: 0 });
+  for (let k = 0; k < 4; k++) PLATS.push({ x: 6170 + k * 100, y: 370, y0: 370, w: 48, kind: 'coil', k, amp: 50, sp: 1.75, ph: 1.0, dx: 0, dy: 0 });
+  PLATS.push({ x: 6537, y: 366, y0: 366, w: 58, kind: 'head', dx: 0, dy: 0 });
+  /* wool to gather */
+  const TF = [[900], [1000], [1180], [1408, 346], [1500], [1895, 330], [2100], [2500], [2750], [3150, 372], [3400, 348], [3640, 372], [3800], [4050],
+  [4300], [4650, 340], [4900, 330], [5325, 296], [5535, 290], [5745, 296], [6000, 352], [6270, 288], [6470, 288], [6700],
+  [7200], [7520, 316], [7835, 326], [8250], [8400, 296], [8740, 316], [8900, 322], [9230, 326], [9350],
+  [9900], [10345, 312], [10545, 258], [10360, 204], [10900], [11700], [11900]];
+  TF.forEach((t, i) => TUFTS.push({ id: i, x: t[0], y: t[1] || ground(t[0]) - 22, got: false }));
+  for (const r of [[2720, 250], [2900, 240], [3420, 256], [3990, 250], [4760, 250], [4960, 244]]) RAVENS.push({ hx: r[0], hy: r[1], x: r[0], y: r[1], st: 0, cd: 0, tx: 0, ty: 0, ph: r[0] * .01, face: 1 });
+  const fr = rng(5);
+  for (let i = 0; i < 8; i++) FLOCK.push({ x: 585 + i * 38 + fr() * 14, y: 400, v: i, face: fr() < .5 ? 1 : -1, t: fr() * 9 });
+  for (let i = 0; i < 9; i++) FLOCK.push({ x: 12320 + i * 36 + fr() * 12, y: 398.5, v: i + 8, face: fr() < .5 ? 1 : -1, t: fr() * 9 });
+}
+
+'use strict';
+/* ---------- sound: a drone, a plucked lyre, a bell; all made here, nothing loaded ---------- */
+const AU = { ctx: null, mood: -1, beat: 0, deg: 3, wseq: 0, wt: 0, n: 0 };
+const MOOD = [
+  { root: 146.83, sc: [0, 2, 3, 5, 7, 9, 10], bt: .46 }, { root: 164.81, sc: [0, 1, 3, 5, 7, 8, 10], bt: .56 }, { root: 196, sc: [0, 2, 4, 5, 7, 9, 10], bt: .4 },
+  { root: 138.59, sc: [0, 1, 3, 6, 7, 8], bt: .25 }, { root: 146.83, sc: [0, 2, 3, 5, 7, 10], bt: .6 }, { root: 146.83, sc: [0, 2, 4, 7, 9], bt: .38 }
+];
+function auInit() {
+  if (AU.ctx) { if (AU.ctx.state === 'suspended') AU.ctx.resume(); return; }
+  try {
+    const C = window.AudioContext || window.webkitAudioContext, c = new C(); AU.ctx = c;
+    AU.master = c.createGain(); AU.master.gain.value = .6;
+    const comp = c.createDynamicsCompressor(); AU.master.connect(comp); comp.connect(c.destination);
+    const d = c.createDelay(1); d.delayTime.value = .36; const fb = c.createGain(); fb.gain.value = .34;
+    const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1700;
+    AU.send = c.createGain(); AU.send.gain.value = .55; AU.send.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(AU.master);
+    AU.dg = c.createGain(); AU.dg.gain.value = 0; AU.df = c.createBiquadFilter(); AU.df.type = 'lowpass'; AU.df.frequency.value = 380;
+    AU.df.connect(AU.dg); AU.dg.connect(AU.master); AU.dg.connect(AU.send);
+    AU.dr = [0, 1, 2].map(i => { const o = c.createOscillator(); o.type = i === 2 ? 'triangle' : 'sawtooth'; o.detune.value = [-6, 7, 0][i]; o.connect(AU.df); o.start(); return o; });
+    AU.dg.gain.linearRampToValueAtTime(.075, c.currentTime + 5);
+    const len = c.sampleRate, b = c.createBuffer(1, len, len), ch = b.getChannelData(0); for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1; AU.noise = b;
+    auMood(AU.mood < 0 ? 0 : AU.mood, true);
+  } catch (e) { AU.ctx = null; }
+}
+function auMood(m, force) {
+  if (m === AU.mood && !force) return; AU.mood = m; if (!AU.ctx) return;
+  const r = MOOD[m].root, t = AU.ctx.currentTime;
+  [r / 2, r / 2 * 1.498, r / 4].forEach((f, i) => AU.dr[i].frequency.setTargetAtTime(f, t, 1.2));
+  AU.df.frequency.setTargetAtTime(m === 3 ? 260 : m === 5 ? 620 : 400, t, 1.5);
+}
+function auFreq(deg) { const M = MOOD[Math.max(0, AU.mood)], n = M.sc.length, o = Math.floor(deg / n); return M.root * Math.pow(2, (M.sc[((deg % n) + n) % n] + 12 * o) / 12); }
+function pluck(f, vol, dec, when) {
+  const c = AU.ctx; if (!c) return; const t = c.currentTime + (when || 0), g = c.createGain();
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + (dec || 1.3));
+  const o = c.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(g);
+  const o2 = c.createOscillator(), g2 = c.createGain(); o2.frequency.value = f * 2.003; g2.gain.value = .32; o2.connect(g2); g2.connect(g);
+  g.connect(AU.master); g.connect(AU.send); o.start(t); o2.start(t); o.stop(t + (dec || 1.3) + .1); o2.stop(t + (dec || 1.3) + .1);
+}
+function bell(f, vol) {
+  const c = AU.ctx; if (!c) return; const t = c.currentTime;
+  [[1, 1, 3.8], [2.76, .5, 2], [5.4, .25, 1.1], [.5, .5, 4.5]].forEach(p => {
+    const o = c.createOscillator(), g = c.createGain(); o.frequency.value = f * p[0];
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol * p[1], t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + p[2]);
+    o.connect(g); g.connect(AU.master); g.connect(AU.send); o.start(t); o.stop(t + p[2] + .1);
+  });
+}
+function hiss(vol, dur, f0, f1, type, q) {
+  const c = AU.ctx; if (!c) return; const t = c.currentTime, s = c.createBufferSource(); s.buffer = AU.noise; s.loop = true;
+  const f = c.createBiquadFilter(); f.type = type || 'bandpass'; f.Q.value = q || 1; f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(AU.master); s.start(t, Math.random() * .5); s.stop(t + dur + .05);
+}
+function glide(type, f0, f1, f2, dur, vol, vib) {
+  const c = AU.ctx; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(), lp = c.createBiquadFilter();
+  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dur * .4); o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  if (vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 5.5; lg.gain.value = vib; l.connect(lg); lg.connect(o.frequency); l.start(t); l.stop(t + dur); }
+  lp.type = 'lowpass'; lp.frequency.value = 1400; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + dur * .2); g.gain.linearRampToValueAtTime(0, t + dur);
+  o.connect(lp); lp.connect(g); g.connect(AU.master); g.connect(AU.send); o.start(t); o.stop(t + dur + .05);
+}
+const SFX = {
+  jump() { pluck(auFreq(9), .06, .25); },
+  land() { hiss(.16, .09, 240, 90, 'lowpass'); },
+  wool() { const c = AU.ctx; if (!c) return; if (c.currentTime - AU.wt > 2.6) AU.wseq = 0; AU.wt = c.currentTime; const d = [4, 5, 7, 8, 9, 11, 12, 14][AU.wseq++ % 8]; pluck(auFreq(d), .22, 1.4); pluck(auFreq(d + 7), .07, .9, .09); },
+  hurt() { hiss(.3, .28, 2600, 500, 'bandpass', 2); pluck(auFreq(0) * .5, .22, .7); pluck(auFreq(0) * .53, .18, .7); },
+  under() { hiss(.12, .3, 1800, 300, 'bandpass', 1.5); },
+  rise() { hiss(.1, .22, 400, 1700, 'bandpass', 1.5); },
+  caw() { glide('sawtooth', 620, 520, 400, .16, .09); setTimeout(() => glide('sawtooth', 600, 500, 380, .16, .08), 190); },
+  howl() { glide('triangle', 196, 330, 233, 2.2, .2, 9); },
+  whine() { glide('sine', 520, 600, 380, .8, .06, 12); },
+  bell() { bell(auFreq(7), .2); },
+  bigbell() { bell(MOOD[5].root, .32); setTimeout(() => bell(MOOD[5].root * 1.5, .22), 900); setTimeout(() => bell(MOOD[5].root * 2, .2), 1800); },
+  splash() { hiss(.3, .45, 900, 200, 'lowpass'); },
+  thump(v) { const c = AU.ctx; if (!c) return; const t = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(82, t); o.frequency.exponentialRampToValueAtTime(40, t + .16); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .22); o.connect(g); g.connect(AU.master); o.start(t); o.stop(t + .25); },
+  unravel() { for (let i = 0; i < 9; i++) pluck(auFreq(12 - i), .1, .4, i * .07); },
+  stitch(i) { pluck(auFreq(2 + i), .16, 1.2); },
+  bleat() { glide('sawtooth', 520, 560, 470, .32, .05, 26); }
+};
+/* the lyre wanders through the mode; the hunt has a heartbeat */
+function auTick(dt, chase, near) {
+  if (!AU.ctx) return; const M = MOOD[Math.max(0, AU.mood)];
+  AU.beat -= dt; if (AU.beat > 0) return; AU.beat += M.bt; AU.n++;
+  if (chase) { if (AU.n % 2 === 0) SFX.thump(.25 + near * .35); else if (near > .5) SFX.thump(.2); }
+  const r = Math.random();
+  if (AU.n % 8 === 0) pluck(auFreq(0) * .5, .13, 2.2);
+  if (r < (chase ? .5 : .42)) { AU.deg = clamp(AU.deg + [-2, -1, -1, 1, 1, 2, 3][Math.random() * 7 | 0], 0, 11); pluck(auFreq(AU.deg), .08 + Math.random() * .05, 1.6); }
+}
+
+'use strict';
+/* ---------- the play: a shepherd, a thread, a wolf ---------- */
+const H = 540, CW = 400, SAVE = 'hundredth-lamb';
+const G = { W: 960, t: 0, cam: 0, mode: 'play', keys: {}, parts: [], trail: [], cpTrail: 0, wool: 0, dawn: 0, dark: 0, shake: 0, stage: 0, rev: 0, unpickX: -1e9, sunrise: null, mendReady: false, acc: 0, last: 0, endT: 0 };
+const pl = { x: 250, y: 400, vx: 0, vy: 0, ground: true, plat: null, face: 1, under: false, um: 1, inv: 0, lights: 3, cj: 0, jb: 0, anim: 0, safe: null, cp: 0 };
+const wolf = { mode: 'off', x: 0, y: 396, f: 0, ft: 0, mended: false, face: 1, mend: 0, sn: 0 };
+const lamb = { st: 'thorn', x: 10598, y: 176, f: 0, face: -1, bt: 2 };
+
+/* --- cloth chunks: finished stitches are kept, new ones are added as they are made --- */
+const chunks = new Map(); let chunkObjs = [];
+function indexChunks() {
+  const n = Math.ceil(WORLD_W / CW); chunkObjs = Array.from({ length: n }, () => []);
+  for (const o of OBJS) for (let i = Math.max(0, Math.floor(o.x1 / CW)); i <= Math.min(n - 1, Math.floor(o.x2 / CW)); i++) chunkObjs[i].push(o);
+}
+const sketchCol = o => (o.pan === 3 || (o.pan === 4 && G.dawn < .5)) ? 'rgba(226,230,246,.3)' : 'rgba(46,66,110,.36)';
+function getChunk(i) {
+  let c = chunks.get(i);
+  if (!c) {
+    if (chunks.size > 8) { let far = -1, fd = -1; for (const k of chunks.keys()) { const d = Math.abs(k - i); if (d > fd) { fd = d; far = k; } } chunks.delete(far); }
+    const cv = document.createElement('canvas'); cv.width = Math.round(CW * VS); cv.height = Math.round(H * VS);
+    c = { c: cv, g: cv.getContext('2d'), dirty: true }; chunks.set(i, c);
+  }
+  if (c.dirty) {
+    const g = c.g; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.c.width, c.c.height); g.setTransform(VS, 0, 0, VS, -i * CW * VS, 0);
+    for (const o of chunkObjs[i]) { if (o.n < o.ops.length && !o.hold) drawSketch(g, o.ops, sketchCol(o)); if (o.n >= 1) drawOps(g, o.ops, 0, o.n | 0); }
+    c.dirty = false;
+  }
+  return c;
+}
+function eachChunk(o, fn) { for (let i = Math.max(0, Math.floor(o.x1 / CW)); i <= Math.floor(o.x2 / CW); i++) { const c = chunks.get(i); if (c) fn(c, i); } }
+function reveal(name) { for (const o of HOLD[name] || []) o.on = true; }
+function stitchObjs(dt) {
+  const rx = pl.x + Math.min(430, G.W * .52); if (rx > G.rev) G.rev = rx;
+  const wx = wolf.mended ? -1e9 : G.unpickX;
+  for (const o of OBJS) {
+    if (!o.on) { if (!o.hold && o.trig < G.rev) o.on = true; else continue; }
+    if (o.x2 < wx && o.x1 > 6800) {
+      if (o.n > 0) {
+        for (let k = 0; k < 5; k++) { const q = o.ops[Math.random() * o.ops.length | 0]; if (Math.abs(q[0] - G.cam - G.W / 2) < G.W) G.parts.push({ x: q[0], y: q[1], vx: 0, vy: -40, t: 0, life: 1.1, col: TH[q[5]].c, kind: 1 }); }
+        o.n = 0; eachChunk(o, c => c.dirty = true);
+      }
+      continue;
+    }
+    const full = o.ops.length;
+    if (o.n < full) {
+      const n2 = Math.min(full, o.n + full / (o.dur || (.45 + full / 1400)) * dt), a = o.n | 0, b = n2 | 0;
+      if (b > a) eachChunk(o, (c, i) => { if (c.dirty) return; c.g.setTransform(VS, 0, 0, VS, -i * CW * VS, 0); drawOps(c.g, o.ops, a, b); });
+      o.n = n2;
+    }
+  }
+}
+function unpickObj(name) { for (const o of HOLD[name] || []) { o.on = false; o.hold = name; o.n = 0; eachChunk(o, c => c.dirty = true); burst((o.x1 + o.x2) / 2, 160, P.red, 14); } }
+
+/* --- small helpers --- */
+function burst(x, y, col, n) { for (let i = 0; i < n; i++) { const a = Math.random() * TAU, s = 40 + Math.random() * 110; G.parts.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 40, t: 0, life: .5 + Math.random() * .4, col, kind: 0 }); } }
+function save() { try { localStorage.setItem(SAVE, JSON.stringify({ cp: pl.cp, wool: TUFTS.filter(t => t.got).map(t => t.id) })); } catch (e) { } }
+function snapData() { return { cp: pl.cp, wool: TUFTS.filter(t => t.got).map(t => t.id) }; }
+function placeAtCp() {
+  const c = CPS[pl.cp]; pl.x = c.x; pl.y = c.y; pl.vx = pl.vy = 0; pl.ground = true; pl.plat = null; pl.lights = 3; pl.inv = 1.6; pl.under = false; pl.um = 1; pl.safe = { x: c.x, y: c.y };
+  if (G.stage === 1) { wolf.mode = 'chase'; wolf.x = c.x - 430; wolf.y = c.y; G.unpickX = wolf.x - 70; }
+}
+function hurt(dir) {
+  if (pl.inv > 0 || G.mode !== 'play') return; pl.lights--; pl.inv = 1.3; G.shake = .28; SFX.hurt(); burst(pl.x, pl.y - 24, P.red, 9);
+  if (pl.lights <= 0) { G.mode = 'unravel'; G.unr = 0; pl.under = false; SFX.unravel(); return; }
+  if (dir) { pl.vx = dir * 230; pl.vy = -250; pl.ground = false; pl.plat = null; }
+}
+function fall(wet) {
+  if (G.mode !== 'play') return; if (wet) { SFX.splash(); burst(pl.x, pl.y - 6, P.white, 12); }
+  pl.inv = 0; hurt(0); if (G.mode !== 'play') return;
+  const s = pl.safe || CPS[pl.cp]; pl.vx = pl.vy = 0; pl.ground = true; pl.inv = 1.6;
+  if (s.plat) { pl.plat = s.plat; pl.x = s.plat.x; pl.y = s.plat.y; } else { pl.plat = null; pl.x = s.x; pl.y = s.y; }
+}
+
+/* --- one step of the world: 1/120 s --- */
+function step(h) {
+  G.t += h; const k = G.keys, T = G.t;
+  for (const p of PLATS) {
+    const ox = p.x, oy = p.y;
+    if (p.kind === 'floe') { if (p.m === 1) p.y = p.y0 + Math.sin(T * 2 + p.x0) * 5; else if (p.m === 2) p.x = p.x0 + Math.sin(T * 1.1) * 46; }
+    else if (p.kind === 'coil') p.y = p.y0 + Math.sin(T * p.sp - p.k * p.ph) * p.amp;
+    else if (p.kind === 'head') p.y = p.y0 + Math.sin(T * 1.2) * 14;
+    else if (p.kind === 'ship') { const on = pl.plat === p; let v = 0; if (on && p.x < p.x1) v = 85; else if (!on && pl.x < p.x - p.w / 2 - 12 && p.x > p.x0) v = -240; p.x = clamp(p.x + v * h, p.x0, p.x1); p.y = 401 + Math.sin(T * 1.6) * 2.5; }
+    p.dx = p.x - ox; p.dy = p.y - oy;
+  }
+  if (G.mode === 'unravel') {
+    G.unr += h; let n = 1 + (G.unr * 14 | 0);
+    while (n-- > 0 && G.trail.length > G.cpTrail + 1) G.trail.pop();
+    const e = G.trail[G.trail.length - 1]; if (e) { pl.x = e.x; pl.y = e.y; }
+    if (G.trail.length <= G.cpTrail + 1 || G.unr > 6) { G.mode = 'play'; placeAtCp(); SFX.bell(); }
+    return;
+  }
+  /* shepherd */
+  let ax = (k.right ? 1 : 0) - (k.left ? 1 : 0);
+  const wantU = !!k.down && !G.mendReady;
+  if (pl.under) { pl.um -= h / 1.45; if (!wantU || pl.um <= 0) { pl.under = false; SFX.rise(); } }
+  else { pl.um = Math.min(1, pl.um + h * .6); if (wantU && pl.um > .3) { pl.under = true; SFX.under(); } }
+  if (G.mendReady && k.down) ax = 0;
+  pl.vx = lerp(pl.vx, ax * (pl.under ? 195 : 172), 1 - Math.exp(-h * (pl.ground ? 16 : 9)));
+  if (ax) pl.face = ax;
+  pl.cj -= h; pl.jb -= h; pl.inv -= h; if (pl.ground) pl.cj = .1;
+  if (k.jp) { pl.jb = .13; k.jp = false; }
+  if (pl.jb > 0 && pl.cj > 0 && !pl.under) { pl.vy = -525; pl.ground = false; pl.plat = null; pl.cj = 0; pl.jb = 0; SFX.jump(); }
+  if (!k.jump && pl.vy < 0) pl.vy += 1700 * h;
+  pl.vy = Math.min(720, pl.vy + 1500 * h);
+  let nx = clamp(pl.x + pl.vx * h, 30, WORLD_W - 40);
+  const dir = Math.sign(nx - pl.x);
+  if (dir) { const pg = ground(nx + dir * 3); if (pg !== null && pl.y - pg > 9) { nx = pl.x; pl.vx = 0; } }
+  if (!pl.under) for (const hd of HEDGES) {
+    const r = hd.w / 2 + 5; if (pl.y <= hd.y - hd.h + 4) continue;
+    if (Math.abs(nx - hd.x) < r) { const s = pl.x < hd.x ? -1 : 1; if (Math.abs(pl.x - hd.x) >= r) { nx = pl.x; pl.vx = 0; } else nx = pl.x + s * 150 * h; hurt(s); }
+  }
+  pl.x = nx; const py = pl.y;
+  if (pl.ground) {
+    if (pl.plat) { const p = pl.plat; pl.x += p.dx; pl.y = p.y; if (Math.abs(pl.x - p.x) > p.w / 2 + 4) { pl.ground = false; pl.plat = null; pl.vy = 0; } }
+    else { const g2 = ground(pl.x); if (g2 === null || g2 - pl.y > 14) { pl.ground = false; pl.vy = 0; } else { pl.y = g2; pl.vy = 0; } }
+  }
+  if (!pl.ground) {
+    pl.y += pl.vy * h;
+    if (pl.vy >= 0) {
+      const g2 = ground(pl.x);
+      if (g2 !== null && pl.y >= g2 && py <= g2 + 12) { pl.y = g2; pl.ground = true; pl.vy = 0; SFX.land(); }
+      else for (const p of PLATS) if (Math.abs(pl.x - p.x) <= p.w / 2 + 3 && py <= p.y + 5 + Math.max(0, p.dy) && pl.y >= p.y) { pl.y = p.y; pl.plat = p; pl.ground = true; pl.vy = 0; SFX.land(); break; }
+    }
+  }
+  if (Math.abs(pl.vx) > 20 && pl.ground) pl.anim += Math.abs(pl.vx) * h / 7.5;
+  const wy = waterAt(pl.x);
+  if (wy !== null && pl.y > wy + (pl.ground ? 3 : 16)) fall(true); else if (pl.y > 505) fall(false);
+  if (pl.ground && G.mode === 'play') {
+    if (pl.plat) { if (pl.plat.safe) pl.safe = { plat: pl.plat }; }
+    else if (ground(pl.x - 26) !== null && ground(pl.x + 26) !== null && !HEDGES.some(q => Math.abs(q.x - pl.x) < q.w / 2 + 40)) pl.safe = { x: pl.x, y: pl.y };
+  }
+  const tl = G.trail, lt = tl[tl.length - 1];
+  if (!lt || Math.hypot(lt.x - pl.x, lt.y - pl.y) > 5) { tl.push({ x: pl.x, y: pl.y, u: pl.under }); if (tl.length > 3200) { tl.splice(0, 600); G.cpTrail = Math.max(0, G.cpTrail - 600); } }
+  /* wool, waymarks, ravens */
+  if (!pl.under) for (const t of TUFTS) if (!t.got && Math.abs(t.x - pl.x) < 20 && Math.abs(t.y - (pl.y - 22)) < 30) { t.got = true; G.wool++; SFX.wool(); burst(t.x, t.y, P.metal, 7); }
+  CPS.forEach((c, i) => { if (i > pl.cp && pl.x > c.x - 12 && Math.abs(pl.y - c.y) < 60) { pl.cp = i; pl.lights = 3; c.lit = true; reveal('cp' + i); G.cpTrail = G.trail.length; SFX.bell(); burst(c.x, c.y - 70, P.metal, 16); save(); } });
+  for (const r of RAVENS) {
+    r.cd -= h;
+    if (r.st === 0) {
+      r.x = r.hx + Math.sin(T * .8 + r.ph) * 90; r.y = r.hy + Math.sin(T * 2.1 + r.ph) * 9; r.face = Math.cos(T * .8 + r.ph) > 0 ? 1 : -1;
+      if (!pl.under && r.cd <= 0 && Math.abs(pl.x - r.x) < 175 && pl.y - r.y < 190 && pl.y > r.y) { r.st = 1; r.tx = pl.x + pl.vx * .35; r.ty = pl.y - 24; SFX.caw(); }
+    } else {
+      const tx = r.st === 1 ? r.tx : r.hx + Math.sin(T * .8 + r.ph) * 90, ty = r.st === 1 ? r.ty : r.hy, d = Math.hypot(tx - r.x, ty - r.y), v = (r.st === 1 ? 310 : 190) * h;
+      r.face = tx > r.x ? 1 : -1;
+      if (d <= v + 2) { if (r.st === 1) r.st = 2; else { r.st = 0; r.cd = 2.2; } } else { r.x += (tx - r.x) / d * v; r.y += (ty - r.y) / d * v; }
+    }
+    if (r.st === 1 && !pl.under && Math.hypot(r.x - pl.x, r.y - (pl.y - 24)) < 20) { hurt(r.x < pl.x ? 1 : -1); r.st = 2; }
+  }
+  script(h);
+}
+
+/* --- the wolf and the lamb --- */
+function script(h) {
+  const T = G.t;
+  if (G.stage === 0 && pl.x > 7080) { G.stage = 1; wolf.mode = 'chase'; wolf.x = pl.x - 440; wolf.y = ground(Math.max(6600, wolf.x)) || 396; SFX.howl(); }
+  if (wolf.mode === 'chase') {
+    const d = pl.x - (wolf.x + 84), v = pl.under ? 96 : d > 330 ? 240 : d < 110 ? 126 : 158;
+    wolf.x = Math.min(wolf.x + v * h, 9345); const g2 = ground(wolf.x + 30); if (g2 !== null) wolf.y = lerp(wolf.y, g2, 1 - Math.exp(-h * 12));
+    wolf.ft += h * (wolf.x >= 9345 ? 3 : 11); wolf.f = (wolf.ft | 0) % 4; G.unpickX = Math.max(G.unpickX, wolf.x - 70);
+    if (d < 0 && pl.x < 9440 && G.mode === 'play') { pl.lights = 1; pl.inv = 0; hurt(0); }
+    if (pl.x > 9610) { G.stage = 2; wolf.mode = 'bay'; pl.cj = 0; }
+    wolf.sn -= h; if (wolf.sn < 0) { wolf.sn = 3.5 + Math.random() * 3; if (d < 500) SFX.howl(); }
+  }
+  if (lamb.st === 'thorn') {
+    lamb.bt -= h; if (lamb.bt < 0 && Math.abs(pl.x - lamb.x) < 520) { lamb.bt = 2.6 + Math.random() * 2; SFX.bleat(); lamb.f = 1; } if (lamb.bt < 2.2) lamb.f = 0;
+    if (G.stage === 2 && Math.hypot(pl.x - lamb.x, pl.y - lamb.y) < 34) {
+      lamb.st = 'follow'; G.stage = 3; unpickObj('thicket'); SFX.bleat(); SFX.bell(); reveal('wolfcome');
+      wolf.mode = 'arrive'; wolf.x = 9660; wolf.y = ground(9660); setTimeout(SFX.howl, 500);
+    }
+  } else if (lamb.st === 'follow') {
+    const e = G.trail[Math.max(0, G.trail.length - 9)]; if (e) { const ox = lamb.x; lamb.x = lerp(lamb.x, e.x, 1 - Math.exp(-h * 14)); lamb.y = lerp(lamb.y, e.y, 1 - Math.exp(-h * 18)); if (Math.abs(lamb.x - ox) > .15) { lamb.face = lamb.x > ox ? 1 : -1; lamb.f = 1 + ((T * 9 | 0) % 2); } else lamb.f = 0; }
+  } else if (lamb.st === 'home') {
+    if (lamb.x < 12416) { lamb.x += 95 * h; lamb.face = 1; lamb.f = 1 + ((T * 9 | 0) % 2); } else lamb.f = 0; lamb.y = ground(lamb.x);
+  }
+  if (wolf.mode === 'arrive') {
+    wolf.x += 205 * h; wolf.y = ground(wolf.x); wolf.ft += h * 11; wolf.f = (wolf.ft | 0) % 4; wolf.face = 1;
+    if (wolf.x >= 10190) { wolf.mode = 'lie'; G.stage = 4; SFX.whine(); }
+  }
+  G.mendReady = false;
+  if (G.stage === 4) {
+    const near = Math.abs(pl.x - (wolf.x + 80)) < 105 && pl.ground && !pl.plat;
+    G.mendReady = near;
+    if (near && G.keys.down) { const m0 = wolf.mend; wolf.mend = Math.min(1, wolf.mend + h / 2.8); if ((m0 * 9 | 0) !== (wolf.mend * 9 | 0)) SFX.stitch(wolf.mend * 9 | 0); pl.face = wolf.x + 40 > pl.x ? 1 : -1; }
+    else wolf.mend = Math.max(0, wolf.mend - h * .12);
+    if (wolf.mend >= 1) { G.stage = 5; wolf.mended = true; G.sunrise = { t: 0, x: wolf.x + 86, y: wolf.y - 34 }; reveal('mend'); SFX.bigbell(); burst(wolf.x + 30, wolf.y - 50, P.wool, 26); }
+  }
+  if (G.sunrise) {
+    const s = G.sunrise; s.t += h;
+    if (s.t > 3.4 && !s.done) { s.done = true; reveal('dawn'); }
+    if (s.t > 1.2) G.dawn = Math.min(1, G.dawn + h / 5);
+    if (s.t > 4.2 && wolf.mode === 'lie') wolf.mode = 'follow';
+    if (s.t > 9 && G.dawn >= 1) G.sunrise = null;
+  }
+  if (wolf.mode === 'follow') {
+    const tx = G.stage === 6 ? 12170 : pl.x - pl.face * 150, d = tx - wolf.x;
+    if (Math.abs(d) > 26) { wolf.x += Math.sign(d) * Math.min(150, Math.abs(d) * 2 + 30) * h; wolf.face = d > 0 ? 1 : -1; wolf.ft += h * 6; wolf.f = (wolf.ft | 0) % 4; wolf.walk = true; }
+    else { wolf.walk = false; if (G.stage === 6) { wolf.mode = 'rest'; wolf.face = 1; } }
+    const g2 = ground(wolf.x); if (g2 !== null) wolf.y = g2;
+  }
+  if (G.stage === 5 && pl.x > 12230 && lamb.st === 'follow') { G.stage = 6; reveal('finis'); lamb.st = 'home'; SFX.bigbell(); G.endT = 0; try { localStorage.removeItem(SAVE); } catch (e) { } }
+  if (G.stage === 6) G.endT += h;
+}
+
+'use strict';
+/* ---------- drawing the frame ---------- */
+function panTint(i) { const p = PAN[i]; return p.dawn ? p.tint.map((v, k) => lerp(v, p.dawn[k], G.dawn)) : p.tint; }
+function tintAt(x) {
+  x = clamp(x, 0, WORLD_W - 1); const i = panAt(x), p = PAN[i], B = 190; let c = panTint(i), o = null, t = 1;
+  if (x - p.x0 < B && i > 0) { o = panTint(i - 1); t = .5 + (x - p.x0) / B * .5; } else if (p.x1 - x < B && i < PAN.length - 1) { o = panTint(i + 1); t = .5 + (p.x1 - x) / B * .5; }
+  if (o) { t = ease(t); c = c.map((v, k) => lerp(o[k], v, t)); }
+  return 'rgb(' + (c[0] | 0) + ',' + (c[1] | 0) + ',' + (c[2] | 0) + ')';
+}
+function rrect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+const fadeIn = x => clamp((G.rev - x) / 90, 0, 1);
+const vis = (x, m) => x > G.cam - (m || 80) && x < G.cam + G.W + (m || 80);
+function thread(g, pts, col, w, a) {
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.globalAlpha = (a === undefined ? 1 : a) * .35; g.strokeStyle = '#1a1208'; g.lineWidth = w;
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0] + .5, p[1] + .8) : g.moveTo(p[0] + .5, p[1] + .8)); g.stroke();
+  g.globalAlpha = a === undefined ? 1 : a; g.strokeStyle = col; g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); g.globalAlpha = 1;
+}
+function drawFray(g, amt) {
+  const T = G.t, f = wolf.face, lie = wolf.mode === 'lie', cols = [P.silver, P.sky, '#e0492c', '#5b6390'];
+  for (let i = 0; i < 14; i++) {
+    const bx = wolf.x + f * (-66 + i * 8), by = wolf.y - (lie ? 50 : 80) - (i > 8 ? 3 : 0), L = (28 + (i * 37) % 52) * amt, pts = [];
+    for (let s = 0; s <= 6; s++) pts.push([bx - f * s * L / 6 * (lie ? .5 : 1), by - s * (lie ? 9 : 2.2) * amt + Math.sin(T * (lie ? 3 : 7) + i * 1.7 + s * 1.2) * (1 + s * 1.5)]);
+    thread(g, pts, cols[i % 4], 1.15, .9);
+  }
+}
+function render() {
+  const g = G.g, cw = G.cv.width, chh = G.cv.height, T = G.t;
+  const sh = G.shake > 0 ? G.shake * 14 : 0, cx = Math.round((G.cam + (Math.random() - .5) * sh) * VS), sy = Math.round((Math.random() - .5) * sh * VS);
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
+  g.save(); g.translate(-(((cx % G.linW) + G.linW) % G.linW), 0); g.fillStyle = G.linen; g.fillRect(0, 0, cw + G.linW, chh); g.restore();
+  const gr = g.createLinearGradient(0, 0, cw, 0); for (let i = 0; i <= 6; i++) gr.addColorStop(i / 6, tintAt(G.cam + G.W * i / 6));
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = gr; g.fillRect(0, 0, cw, chh); g.globalCompositeOperation = 'source-over';
+  g.setTransform(VS, 0, 0, VS, -cx, sy);
+  for (let i = Math.max(0, Math.floor(G.cam / CW)); i <= Math.min(chunkObjs.length - 1, Math.floor((G.cam + G.W) / CW)); i++) g.drawImage(getChunk(i).c, i * CW, 0, CW, H);
+  /* things afloat */
+  g.save(); g.beginPath(); g.rect(G.cam - 20, FT + 3, G.W + 40, FB - FT - 6); g.clip();
+  for (const p of PLATS) {
+    if (p.kind === 'bough' || !vis(p.x, 160)) continue; const a = fadeIn(p.x); if (a <= 0) continue;
+    const s = p.kind === 'floe' ? sprFloe(p.w) : p.kind === 'ship' ? sprShip() : p.kind === 'coil' ? sprCoil(p.k % 2) : sprSerpHead();
+    blit(g, s, p.kind === 'head' ? p.x - 4 : p.x, p.y, false, a);
+  }
+  g.restore();
+  for (let i = 0; i < SEA.length; i++) {
+    const s = SEA[i]; if (s[1] < G.cam || s[0] > G.cam + G.W || s[0] > G.rev) continue;
+    const wv = sprite('wave' + (i > 1 ? 1 : 0), 232, 22, 4, 13, R => sSea(R, 0, 224, 0, 1, i > 1 ? [P.sky, P.white, P.sky] : [P.white, P.sky, P.white]));
+    g.save(); g.beginPath(); g.rect(s[0] + 2, s[2] - 16, Math.min(s[1], G.rev) - s[0] - 4, 60); g.clip();
+    for (let r = 0; r < 2; r++) { const off = Math.sin(T * .9 + r * 1.7) * 8 + r * 14; for (let x = Math.floor((G.cam - 30) / 224) * 224; x < G.cam + G.W + 30; x += 224) blit(g, wv, x + off, s[2] - 1 + r * 10 + Math.sin(T * 1.3 + r) * 1.2); }
+    g.restore();
+  }
+  /* the thread that follows the shepherd */
+  const tl = G.trail; g.lineCap = 'round'; g.lineJoin = 'round';
+  for (let pass = 0; pass < 2; pass++) {
+    g.strokeStyle = pass ? P.red : 'rgba(26,18,8,.3)'; g.lineWidth = 1.5; g.beginPath(); let open = false;
+    for (let i = 1; i < tl.length; i++) {
+      const a = tl[i - 1], b = tl[i]; if (b.x < G.cam - 20 || a.x > G.cam + G.W + 20 || Math.abs(b.x - a.x) + Math.abs(b.y - a.y) > 40 || (b.u && i % 2)) { open = false; continue; }
+      const o = pass ? 0 : .7; if (!open) { g.moveTo(a.x + o * .6, a.y - 1.5 + o); open = true; } g.lineTo(b.x + o * .6, b.y - 1.5 + o);
+    }
+    g.stroke();
+  }
+  /* creatures */
+  for (const s of FLOCK) { if (!vis(s.x)) continue; const a = fadeIn(s.x), hop = G.stage === 6 && s.x > 12000 ? -Math.abs(Math.sin(T * 5 + s.t)) * 7 : 0; if (a > 0) blit(g, sprSheep(0, ((T * 1.1 + s.t) | 0) % 6 === 0 ? 1 : 0, s.v), s.x, s.y + hop, s.face < 0, a); }
+  const tf = sprTuft(); for (const t of TUFTS) if (!t.got && vis(t.x) && t.x < G.rev) blit(g, tf, t.x, t.y + Math.sin(T * 2.4 + t.x) * 2.5, false, fadeIn(t.x));
+  for (const r of RAVENS) if (vis(r.x) && r.hx < G.rev) blit(g, sprRaven(r.st === 1 ? 0 : ((T * 7 + r.ph) | 0) % 2), r.x, r.y, r.face < 0, fadeIn(r.hx));
+  if (wolf.mode !== 'off' && vis(wolf.x, 200)) {
+    const m = wolf.mode, pose = m === 'chase' || m === 'arrive' ? 'run' : m === 'lie' || m === 'rest' ? 'lie' : m === 'follow' && wolf.walk ? 'walk' : 'stand';
+    blit(g, sprWolf(pose, pose === 'run' || pose === 'walk' ? wolf.f : 0, wolf.mended), wolf.x, wolf.y + 1, wolf.face < 0);
+    if (!wolf.mended) drawFray(g, 1 - wolf.mend * .85);
+    if (G.stage === 4 && wolf.mend > 0) {
+      const pts = [[-40, -26], [-12, -20], [14, -30], [-26, -34], [4, -14], [30, -24], [-52, -22], [44, -34], [-6, -36], [22, -12]], n = Math.ceil(wolf.mend * 10);
+      for (let i = 0; i < n; i++) { const x = wolf.x + pts[i][0], y = wolf.y + pts[i][1]; thread(g, [[x - 2.4, y - 2.4], [x + 2.4, y + 2.4]], i % 3 ? P.wool : P.metal, 1.5); thread(g, [[x - 2.4, y + 2.4], [x + 2.4, y - 2.4]], i % 3 ? P.wool : P.metal, 1.5); }
+      const q = pts[n - 1], hx = pl.x + pl.face * 11, hy = pl.y - 29;
+      thread(g, curve([[hx, hy], [(hx + wolf.x + q[0]) / 2, hy - 22 + Math.sin(T * 5) * 5], [wolf.x + q[0], wolf.y + q[1]]], false, 6), P.wool, 1.3);
+    }
+    if (G.mendReady && wolf.mend < 1) blit(g, sprite('prompt', 64, 20, 4, 4, R => text(R, '_ HOLD', 0, 0, 10, [P.metal, P.wool])), wolf.x + 62, wolf.y - 108 + Math.sin(T * 4) * 3);
+  }
+  if (G.sunrise && !G.sunrise.done) { const s = G.sunrise, u = ease(clamp(s.t / 3.4, 0, 1)); blit(g, sprite('sunmove', 150, 150, 75, 75, R => sSun(R, 0, 0, 36)), lerp(s.x, 10870, u), lerp(s.y, 200, u) - Math.sin(u * Math.PI) * 60, false, clamp(s.t * 2, 0, 1)); }
+  if (lamb.x < G.rev) blit(g, sprSheep(1, lamb.f), lamb.x, lamb.y + (lamb.st === 'thorn' ? -1 : 0), lamb.face < 0, fadeIn(lamb.x));
+  /* shepherd */
+  const night = panAt(pl.x) === 3 && G.dawn < .5, lx = pl.x + pl.face * LANTERN[0], ly = pl.y + LANTERN[1];
+  if (G.mode === 'play') {
+    const pose = !pl.ground ? 'jump' : Math.abs(pl.vx) > 22 ? 'walk' : 'idle', f = pose === 'walk' ? (pl.anim | 0) % 6 : pose === 'idle' ? (T * 1.6 | 0) % 2 : 0;
+    const a = pl.under ? .2 : pl.inv > 0 && (T * 14 | 0) % 2 ? .45 : 1;
+    blit(g, sprShepherd(pose, f, night ? P.silver : P.ink), pl.x, pl.y + 1, pl.face < 0, a);
+    if (pl.um < .995) for (let i = 0; i < 8; i++) if (i / 8 < pl.um) { const an = Math.PI * (1.15 + i * .1); thread(g, [[pl.x + Math.cos(an) * 17, pl.y - 44 + Math.sin(an) * 17], [pl.x + Math.cos(an + .06) * 17, pl.y - 44 + Math.sin(an + .06) * 17]], pl.under ? P.metal : P.sky, 2); }
+    g.globalCompositeOperation = 'screen'; const rr = 52 + G.dark * 70 + Math.sin(T * 9) * 2, lg = g.createRadialGradient(lx, ly, 2, lx, ly, rr);
+    lg.addColorStop(0, 'rgba(255,214,130,' + (pl.under ? .08 : .2 + G.dark * .3) + ')'); lg.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = lg; g.fillRect(lx - rr, ly - rr, rr * 2, rr * 2); g.globalCompositeOperation = 'source-over';
+  } else { const e = tl[tl.length - 1]; if (e) { g.fillStyle = P.red; g.beginPath(); g.arc(e.x, e.y - 1.5, 2.6, 0, TAU); g.fill(); } }
+  /* loose ends */
+  for (const p of G.parts) {
+    const a = clamp(1 - p.t / p.life, 0, 1);
+    if (p.kind === 2) { g.fillStyle = 'rgba(26,18,8,.25)'; g.beginPath(); g.arc(p.x + .5, p.y + .8, 1.5, 0, TAU); g.fill(); g.fillStyle = P.white; g.globalAlpha = a; g.beginPath(); g.arc(p.x, p.y, 1.5, 0, TAU); g.fill(); g.globalAlpha = 1; }
+    else thread(g, [[p.x, p.y], [p.x - p.vx * .035, p.y - p.vy * .035]], p.col, 1.4, a);
+  }
+  for (const s of G.snow) {
+    const x = G.cam + (((s.x - G.cam) % G.W) + G.W) % G.W, a = clamp(Math.min(x - 1560, 4240 - x) / 160, 0, 1) * .9; if (a <= 0) continue;
+    g.fillStyle = 'rgba(30,40,60,.22)'; g.beginPath(); g.arc(x + .5, s.y + .8, s.r, 0, TAU); g.fill(); g.globalAlpha = a; g.fillStyle = P.white; g.beginPath(); g.arc(x, s.y, s.r, 0, TAU); g.fill(); g.globalAlpha = 1;
+  }
+  /* night, and the edge of the cloth */
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const dk = G.dark * clamp((G.cam + G.W / 2 - 6950) / 420, 0, 1) * (1 - G.dawn);
+  if (dk > .01) { const px = (lx - G.cam) * VS, py = ly * VS, dg = g.createRadialGradient(px, py, 46 * VS, px, py, 350 * VS); dg.addColorStop(0, 'rgba(6,8,26,0)'); dg.addColorStop(1, 'rgba(6,8,26,' + (.62 * dk) + ')'); g.fillStyle = dg; g.fillRect(0, 0, cw, chh); }
+  const vg = g.createRadialGradient(cw / 2, chh / 2, chh * .5, cw / 2, chh / 2, Math.hypot(cw, chh) * .56); vg.addColorStop(0, 'rgba(40,26,10,0)'); vg.addColorStop(1, 'rgba(40,26,10,.3)'); g.fillStyle = vg; g.fillRect(0, 0, cw, chh);
+  /* patches sewn on top: lantern lights, and the wool tally */
+  g.setTransform(VS, 0, 0, VS, 0, 0);
+  const patch = (x, y, w, h) => { g.fillStyle = 'rgba(20,12,4,.28)'; rrect(g, x + 1.5, y + 2.5, w, h, 7); g.fill(); g.fillStyle = '#ece2c8'; rrect(g, x, y, w, h, 7); g.fill(); blit(g, sprite('pe' + w, w + 6, h + 6, 3, 3, R => bPatchEdge(R, w, h, P.red)), x, y); };
+  patch(12, 8, 82, 38); for (let i = 0; i < 3; i++) blit(g, sprFlame(i < pl.lights ? 1 : 0), 31 + i * 22, 29 + (i < pl.lights ? Math.sin(T * 6 + i) * .6 : 0));
+  if (G.wool > 0) { const gs = Math.ceil(G.wool / 5), w = 38 + gs * 19, x = G.W - 12 - w; patch(x, 8, w, 38); blit(g, sprite('wi', 26, 26, 13, 13, R => { R.fill(ell(0, 0, 9.5, 9.5, 18), P.blue, { gap: 1.4 }); bTuft(R); }), x + 17, 27); blit(g, sprite('tally' + G.wool, gs * 19 + 8, 18, 4, 3, R => bTally(R, G.wool, P.ink)), x + 31, 21); }
+}
+
+'use strict';
+/* ---------- loop, input, boot ---------- */
+function tick(dt) {
+  const chase = wolf.mode === 'chase';
+  const tgt = clamp(pl.x - G.W * (chase ? .56 : .42) + pl.face * 30, 0, WORLD_W - G.W);
+  G.cam += (tgt - G.cam) * (1 - Math.exp(-dt * (G.mode === 'unravel' ? 9 : 4.5)));
+  if (G.stage < 5) G.rev = Math.min(G.rev, 11380);
+  stitchObjs(dt);
+  G.shake = Math.max(0, G.shake - dt);
+  G.dark += ((G.stage >= 1 && G.stage < 5 ? 1 : 0) - G.dark) * Math.min(1, dt * .7);
+  for (let i = G.parts.length - 1; i >= 0; i--) {
+    const p = G.parts[i]; p.t += dt;
+    if (p.kind === 1) { const tx = wolf.x + wolf.face * 82, ty = wolf.y - 54; p.vx += (tx - p.x) * 9 * dt; p.vy += (ty - p.y) * 9 * dt; p.vx *= .95; p.vy *= .95; if (Math.hypot(tx - p.x, ty - p.y) < 14) p.t = 99; }
+    else p.vy += 300 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt; if (p.t > p.life) G.parts.splice(i, 1);
+  }
+  for (const s of G.snow) { s.y += s.v * dt; s.x += Math.sin(G.t * .7 + s.p) * 9 * dt; if (s.y > FB - 4) { s.y = FT + 4; s.x = Math.random() * 4000; } }
+  const pi = panAt(pl.x);
+  auMood(pi < 3 ? pi : pi === 3 ? (G.dawn > .5 ? 5 : 3) : pi === 4 ? (G.stage >= 5 ? 5 : 4) : 5);
+  auTick(dt, chase, chase ? clamp(1 - (pl.x - wolf.x - 84) / 420, 0, 1) : 0);
+}
+function frame(ts) {
+  const dt = Math.min(.05, (ts - G.last) / 1000 || 0); G.last = ts; G.acc += dt;
+  while (G.acc >= 1 / 120) { step(1 / 120); G.acc -= 1 / 120; }
+  tick(dt); render(); requestAnimationFrame(frame);
+}
+function resize() {
+  const touch = document.body.classList.contains('touch'), portrait = innerHeight > innerWidth;
+  const aw = Math.max(200, document.getElementById('stage').clientWidth), ah = Math.max(200, innerHeight - (touch && portrait ? 132 : 0));
+  const W = clamp(H * aw / ah, 420, 1300), cssW = Math.min(aw, ah * W / H), cssH = cssW * H / W;
+  VS = Math.max(.5, Math.round(Math.min(cssH * (window.devicePixelRatio || 1) / H, 3) * 100) / 100);
+  G.W = W; G.cv.width = Math.round(W * VS); G.cv.height = Math.round(H * VS); G.cv.style.width = cssW + 'px'; G.cv.style.height = cssH + 'px';
+  const lin = makeLinen(VS); G.linW = lin.width; G.linen = G.g.createPattern(lin, 'repeat'); chunks.clear();
+  G.cam = clamp(G.cam, 0, WORLD_W - G.W);
+}
+function bindInput() {
+  const map = { ArrowLeft: 'left', a: 'left', A: 'left', ArrowRight: 'right', d: 'right', D: 'right', ArrowUp: 'jump', w: 'jump', W: 'jump', ' ': 'jump', ArrowDown: 'down', s: 'down', S: 'down', Shift: 'down' };
+  const set = (k, v) => { if (v && k === 'jump' && !G.keys.jump) G.keys.jp = true; G.keys[k] = v; };
+  addEventListener('keydown', e => { const k = map[e.key]; if (!k) return; e.preventDefault(); auInit(); if (!e.repeat) set(k, true); });
+  addEventListener('keyup', e => { const k = map[e.key]; if (k) { e.preventDefault(); set(k, false); } });
+  addEventListener('blur', () => { G.keys = {}; });
+  addEventListener('pointerdown', e => { auInit(); if (e.pointerType === 'touch' && !document.body.classList.contains('touch')) { document.body.classList.add('touch'); resize(); } });
+  for (const b of document.querySelectorAll('[data-k]')) {
+    const k = b.dataset.k, up = e => { e.preventDefault(); set(k, false); b.classList.remove('on'); };
+    b.addEventListener('pointerdown', e => { e.preventDefault(); auInit(); set(k, true); b.classList.add('on'); try { b.setPointerCapture(e.pointerId); } catch (x) { } });
+    b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up); b.addEventListener('lostpointercapture', up);
+    b.addEventListener('contextmenu', e => e.preventDefault());
+  }
+  addEventListener('resize', resize);
+}
+function start(data) {
+  G.cv = document.getElementById('cloth'); G.g = G.cv.getContext('2d');
+  buildWorld(); for (const k of ['sun0', 'thicket']) for (const o of HOLD[k]) o.hold = null; indexChunks();
+  G.snow = []; const sr = rng(9); for (let i = 0; i < 70; i++) G.snow.push({ x: sr() * 4000, y: FT + sr() * (FB - FT), v: 22 + sr() * 30, p: sr() * 9, r: 1 + sr() * .8 });
+  let sv = data && data.cp !== undefined ? data : null;
+  if (!sv) try { sv = JSON.parse(localStorage.getItem(SAVE)); } catch (e) { }
+  if (sv && sv.cp > 0 && sv.cp < CPS.length) {
+    pl.cp = sv.cp; for (const id of sv.wool || []) if (TUFTS[id] && !TUFTS[id].got) { TUFTS[id].got = true; G.wool++; }
+    for (let i = 1; i <= pl.cp; i++) { CPS[i].lit = true; reveal('cp' + i); }
+    G.stage = sv.cp === 5 ? 1 : sv.cp === 6 ? 2 : 0;
+    if (G.stage === 2) { wolf.mode = 'bay'; wolf.x = 9345; wolf.y = ground(9345); G.unpickX = 9275; }
+    if (G.stage) G.dark = 1;
+    placeAtCp();
+    for (const o of OBJS) if ((o.on || !o.hold) && o.trig < pl.x - 200) { o.on = true; o.n = o.ops.length; }
+  }
+  G.cam = pl.x - 400; bindInput(); resize();
+  if (window.__lamb) window.__lamb(G, pl, wolf, lamb, { step, ground, PLATS, HEDGES, RAVENS, CPS, TUFTS });
+  try { if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(snapData); } catch (e) { }
+  requestAnimationFrame(frame);
+}
+(function () {
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+})();
+
+})();
+</script>
+</body>
+</html>

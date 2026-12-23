@@ -1,0 +1,16 @@
+[package]
+name = "haymaker-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The browser build: WebGL2 renderer, screens, sound hookup, Workshop API."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+haymaker-core.workspace = true
+haymaker-forge.workspace = true
+haymaker-synth.workspace = true
+serde.workspace = true
+serde_json.workspace = true

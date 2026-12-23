@@ -1,0 +1,40 @@
+// Stage 2, low road. The smugglers' cut, knee deep and badly wired.
+{
+  "name": "THE UNDERCROFT", "place": "SMUGGLERS' CUT", "clock": "3:05 AM",
+  "length": 2100, "depth": 112, "music": "under", "boss_music": "boss",
+  "mood": {
+    "key":"#a8d8c0","ambient":"#3f5a68","rim":"#ffb45a","key_dir":[-0.3,0.8,0.52],"rim_dir":[-0.86,0.30,-0.40],
+    "haze":"#1f5a52","haze_amount":0.5,"sky":["#06100f","#0a1c1b","#0f2a28","#143a34"],
+    "rain":0.12,"wind":0.0,"wet":1.0,"saturation":1.08,"contrast":1.1
+  },
+  "sky": {"kit":"void"},
+  "far": [], "mid": [],
+  "floor": {"kit":"flags","color":"#4e5f5c","seed":12},
+  "wall": [
+    {"kit":"tunnel","x":0,"w":420,"color":"#5a6a5e","seed":1},
+    {"kit":"tunnel","x":420,"w":420,"color":"#566660","seed":2,"grate":true},
+    {"kit":"tunnel","x":840,"w":420,"color":"#5e6656","seed":3,"stash":true},
+    {"kit":"tunnel","x":1260,"w":420,"color":"#566660","seed":4,"grate":true},
+    {"kit":"tunnel","x":1680,"w":420,"color":"#5a6a5e","seed":5,"stash":true}
+  ],
+  "front": [{"kit":"post","x":820}],
+  "lamps": [
+    {"x":210,"y":125,"z":2,"color":"#ffb45a","r":200,"power":1.1,"mode":"flame"},{"x":630,"y":125,"z":2,"color":"#ffb45a","r":200,"power":1.1,"mode":"flame"},
+    {"x":1050,"y":125,"z":2,"color":"#ffb45a","r":200,"power":1.1,"mode":"flame"},{"x":1470,"y":125,"z":2,"color":"#ffb45a","r":200,"power":1.1,"mode":"flame"},
+    {"x":1890,"y":125,"z":2,"color":"#ffb45a","r":200,"power":1.1,"mode":"flame"}
+  ],
+  "props": [
+    {"item":"barrel","x":320,"z":10,"holds":"dumplings"},{"item":"crate","x":860,"z":8,"holds":"star"},{"item":"crate","x":905,"z":12,"holds":"oar"},
+    {"item":"drum","x":1180,"z":20},{"item":"barrel","x":1300,"z":10,"holds":"chips"},{"item":"crate","x":1720,"z":8,"holds":"chips"},{"item":"barrel","x":2040,"z":10,"holds":"star"}
+  ],
+  "hazards": [
+    {"kind":"shock","x":640,"z":60,"w":120,"d":54,"every":220,"on":70,"dmg":9},
+    {"kind":"shock","x":1080,"z":40,"w":120,"d":54,"every":240,"on":70,"dmg":9},
+    {"kind":"shock","x":1760,"z":70,"w":130,"d":54,"every":200,"on":60,"dmg":9}
+  ],
+  "encounters": [
+    {"x":140,"waves":[[{"who":"grit","tint":"silt","from":"right"},{"who":"slick","from":"right","delay":20},{"who":"grit","tint":"silt","from":"left"}],[{"who":"wick","from":"right"},{"who":"grit","tint":"brack","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":20}]],"overlap":1},
+    {"x":780,"waves":[[{"who":"ballast","tint":"tar","from":"right"},{"who":"slick","tint":"viper","from":"left"}],[{"who":"ballast","tint":"tar","from":"left"},{"who":"siren","tint":"scylla","from":"right"},{"who":"wick","tint":"ash","from":"right","delay":40}]],"overlap":1},
+    {"x":1460,"boss":true,"before":"divers","after":"divers_down","start":["music:boss"],"waves":[[{"who":"bulkhead","from":"right","hp":1.7,"z":30},{"who":"bulkhead","tint":"abyss","from":"right","hp":1.7,"z":90,"delay":30}]]}
+  ]
+}

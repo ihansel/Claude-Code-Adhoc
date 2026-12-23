@@ -1,0 +1,38 @@
+// The Commodore. The theme upside down, on his own organ.
+{
+  "title":"THE COMMODORE","bpm":148,"echo":[3,0.40],"room":[2.0,0.86],"gain":0.95,
+  "tracks":{
+    "kick":{"drum":"kick","stem":"base","gain":0.95},
+    "snare":{"drum":"snare","stem":"base","gain":0.95},
+    "hat":{"drum":"hat","stem":"base","gain":0.9,"pan":0.2},
+    "crash":{"drum":"crash","stem":"base","gain":0.9,"pan":-0.25},
+    "tomlo":{"drum":"tomlo","stem":"base","gain":0.8,"pan":0.3},
+    "bass":{"inst":"growl","stem":"base","oct":2,"gain":0.85},
+    "organ":{"inst":"organ","stem":"base","oct":4,"gain":0.62},
+    "choir":{"inst":"choir","stem":"base","chord":true,"oct":4,"gain":0.72},
+    "bell":{"inst":"bell","stem":"base","gain":0.72},
+    "chug":{"inst":"chug","stem":"battle","oct":2,"gain":0.78},
+    "fifth":{"inst":"chug","stem":"battle","oct":2,"gain":0.48},
+    "lead":{"inst":"guitar","stem":"battle","gain":0.86},
+    "brass":{"inst":"brass","stem":"battle","chord":true,"oct":4,"gain":0.62}
+  },
+  "parts":{
+    "stairs":{"chords":"Dm Dm Bb A7",
+      "kick":"X...x...X...x...","snare":"....X.......X...","hat":"x.xxx.xxx.xxx.xx","crash":"X...............|................|................|................",
+      "bass":"0! . 0 0 0! . 0 0 0! . 0 0 0! . 7 0",
+      "organ":["D5 A4 F4 A4 D5 A4 F4 A4 E5 A4 G4 A4 F5 A4 E5 A4","D5 A4 F4 A4 D5 A4 F4 A4 C#5 A4 G4 A4 E5 A4 C#5 A4","D5 Bb4 F4 Bb4 D5 Bb4 F4 Bb4 F5 Bb4 D5 Bb4 G5 Bb4 F5 Bb4","E5 C#5 A4 C#5 G5 E5 C#5 E5 Bb5 G5 E5 G5 A5 G5 E5 C#5"],
+      "choir":"x---------------","chug":"0! . 0 0 0! . 0 0 0! . 0 0 0! . 7 0","fifth":"7! . . . 7! . . . 7! . . . 7! . . .","brass":"................|................|X---....X---....|X---X---X---X---"},
+    "sermon":{"chords":"Dm Bb Gm A7 Dm F Em7b5 A7",
+      "kick":"X..x..X.X..x..X.","snare":"....X.......X... ....X.......X.xx","hat":"x.x.x.x.x.x.x.x.","crash":"X...............|................|................|................|X...............|................|................|................",
+      "bass":"0! . 0 0 0! . 0 0 0! . 0 0 0! . 7 0",
+      "organ":"c3 c2 c1 c2 c4 c2 c1 c2 c5 c2 c1 c2 c4 c2 c3 c2","choir":"x---------------",
+      "chug":"0! 0 0 0! 0 0 0! 0 0! 0 0 0! 0 0 0! 0","fifth":"7! . . 7! . . 7! . 7! . . 7! . . 7! .",
+      "lead":["D5! - - - - - A4 - G4 - F4! - - - - -","E5 - - F5 - - G5 - A5! - - - - - - -","Bb5! - - - - - G5 - F5 - D5 - - - - -","E5 - - - G5 - - - ~C#6! - - - A5 - - -","~D6! - - - - - A5 - G5 - F5 - - - - -","A5 - - G5 - - F5 - C5 - - - F5 - - -","G5! - - - Bb5 - - - ~D6 - - - Bb5 - - -","~A5! - - - G5 - E5 - C#5 - - - A4 - - -"],"brass":"X-----..........|X-----......X-..|X-----..........|X---X---X---X---"},
+    "sink":{"chords":"Bb C Dm Dm Bb Gm A7sus4 A7",
+      "kick":"X.......X.....x.","snare":"........X.......|........X.......|........X.......|........X.....xx|........X.......|........X.......|........X...X...|X...X...X.X.XXXX","tomlo":"....x..x....x..x","crash":"X...............|................|X...............|................|X...............|................|X...............|................",
+      "bass":"0! - - - - - 0 - 0! - - - 7 - - -","choir":"x---------------","organ":"c0 c1 c2 c3 c2 c1 c0 c1 c2 c3 c4 c5 c4 c3 c2 c1",
+      "bell":["F5! . . . . . D5 . . . . . Bb5 . . .","G5 . . . . . E5 . . . . . C5 . . .","A5! . . . . . F5 . . . . . D5 . . .","A4 . . . D5 . . . E5 . . . F5 . . .","F5! . . . . . D5 . . . . . Bb5 . . .","Bb5 . . . . . G5 . . . . . D5 . . .","D6! . . . . . A5 . . . . . E5 . . .","C#6 . . . A5 . . . E5 . . . C#5 . . ."],
+      "chug":"0! - - - - - - - 0! - - - - - - -","fifth":"7! - - - - - - - 7! - - - - - - -","brass":"X-------X-------"}
+  },
+  "order":["stairs","sermon","sink","stairs","sermon"],"loop":0
+}

@@ -1,0 +1,18 @@
+[package]
+name = "haymaker-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "haymaker"
+path = "src/main.rs"
+
+[dependencies]
+haymaker-forge.workspace = true
+haymaker-core.workspace = true
+haymaker-synth.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+png = "0.17"
+flate2 = "1"

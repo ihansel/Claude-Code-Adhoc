@@ -1,0 +1,19 @@
+// The wall of apron. Belly first, brains later.
+{
+  "name": "BALLAST", "title": "UNDERTOW PORTER",
+  "look": {
+    "build": {"height":1.90,"shoulders":1.12,"chest":1.26,"waist":1.7,"belly":1.4,"hips":1.35,"arms":1.35,"forearms":1.30,"hands":1.15,"thighs":1.42,"calves":1.32,"neck":1.4,"jaw":1.35,"muscle":0.3,"head":1.0,"leg_len":0.9},
+    "top":"tee","legs":"cargo","shoes":"waders","hands":"gloves","hair":"bald","face":["moustache"],"gear":["apron"],
+    "palette": {"top":"#e6dfd0","leather":"#e8ecec .5","legs":"#4b5f74","legs2":"#3b4c5e","shoe":"#3c6b5a .6","sole":"#e2d9b8","glove":"#e2643a .6","skin":"#dd9f7c .4","beard":"#b05a2a"}
+  },
+  "tints": {"tar": {"leather":"#3a3a44 .5","top":"#b0452f","shoe":"#2c2a30 .6","glove":"#d8b13a .6","skin":"#8b573b .4","beard":"#1f1a1a"}},
+  "stats": {"hp":92,"walk":0.95,"run":2.9,"depth":0.6,"weight":2.0,"poise":13,"power":1.1,"score":500},
+  "moves": {
+    "slap":   {"clip":"backfist","windup":14,"trail":"hand_l","cues":[{"at":4,"sfx":"whoosh"}],"hits":[{"at":5,"to":12,"joint":"hand_l","r":20,"dmg":9,"stun":24,"push":3.6,"stop":8,"sfx":"hit_mid"}]},
+    "belly":  {"clip":"dash_shoulder","windup":26,"tell":true,"armor":[0,26],"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":1,"to":24,"vx":5.2}],"hits":[{"at":4,"to":24,"joint":"chest","r":34,"z":18,"dmg":13,"push":6,"lift":4.6,"stop":10,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":5,"heavy":true}]},
+    "stomp":  {"clip":"pound","windup":20,"tell":true,"cues":[{"at":12,"sfx":"quake","fx":"quake"}],"hits":[{"at":11,"to":16,"joint":"around","r":84,"z":30,"dmg":12,"push":3,"lift":5,"stop":10,"react":"launch","sfx":"hit_heavy","heavy":true}]}
+  },
+  "anims": {"poses":{"guard":{"hip":[0,0.86,0],"pel":[36,8,0],"ch":[38,20,0],"hd":[34,0,0],"hr":[0.42,-0.66,0.62],"hl":[0.72,-0.56,-0.42],"er":[-0.8,-0.2,1],"el":[-0.2,-0.3,-1],"fr":[-0.32,0,0.24],"fl":[0.30,0,-0.22],"tr":[0,58],"tl":[0,20],"gr":0.55,"gl":0.55,"face":[0,0,1],"wp":[60,0]}},
+    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":28,"n":2,"e":"io"},{"hip":[0.02,0.83,0],"ch":[40,25,0],"hr":[0.46,-0.70,0.60],"hl":[0.76,-0.60,-0.40],"d":28,"n":2,"e":"io"}]}}},
+  "brain": {"nerve":0.35,"ring":110,"tactics":[{"move":"slap","max":56,"weight":3,"cool":70},{"move":"belly","min":60,"max":200,"weight":3,"cool":130},{"move":"stomp","max":74,"weight":1,"cool":150}]}
+}

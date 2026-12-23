@@ -1,0 +1,10 @@
+// The Marigold, three hundred asleep, and nothing out there to steer by.
+{
+  "length": 1100, "depth": 118, "pan": [0, 120, 700],
+  "mood": {"key":"#8fa4e0","ambient":"#3f4a80","rim":"#7fb0e0","key_dir":[-0.35,0.75,0.56],"rim_dir":[0.86,0.34,-0.38],"haze":"#22345e","haze_amount":0.7,
+    "sky":["#060a18","#0f1a38","#1f3058","#35507a"],"rain":0.9,"wind":0.9,"wet":1.0,"storm":true,"saturation":1.08,"contrast":1.1},
+  "sky": {"kit":"stormsky"},
+  "floor": {"kit":"water","color":"#1c3056","seed":5},
+  "wall": [{"kit":"ferry","x":170,"w":330,"color":"#2a3f6a"},{"kit":"reef","x":690,"w":330,"color":"#4a5468"}],
+  "lamps": [{"x":290,"y":60,"z":12,"color":"#ffc46a","r":190,"power":1.0,"mode":"steady"},{"x":400,"y":52,"z":12,"color":"#ffc46a","r":170,"power":0.9,"mode":"steady"},{"x":300,"y":160,"z":0,"color":"#fff0c0","r":70,"power":0.6,"mode":"pulse"}]
+}

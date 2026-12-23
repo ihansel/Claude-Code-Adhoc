@@ -1,0 +1,17 @@
+// By morning the Row was selling fish again.
+{
+  "length": 900, "depth": 118, "pan": [0, 60, 620],
+  "mood": {"key":"#ffe2bc","ambient":"#9a8ab4","rim":"#ffb87a","key_dir":[0.55,0.62,0.56],"rim_dir":[0.86,0.30,-0.40],"haze":"#d89a8a","haze_amount":0.55,
+    "sky":["#4a6aa8","#8a90c0","#e8a894","#ffd49a"],"rain":0.0,"wet":0.8,"saturation":1.12,"contrast":1.02},
+  "sky": {"kit":"night","stars":0.0},
+  "far": [{"kit":"skyline","seed":3,"color":"#6a6a9c","light":"#ffe2a0","height":120}],
+  "mid": [{"kit":"harbor","seed":9,"color":"#5a5280","light":"#ffd08a","height":150}],
+  "floor": {"kit":"asphalt","color":"#7c7480","seed":4},
+  "wall": [{"kit":"shop","x":0,"w":250,"color":"#9a5a48","sign":"NOODLES","neon":"#ff5a4a","awning":["#c8382e","#efe2c4"],"goods":"noodle","floors":2},
+    {"kit":"alley","x":250,"w":110,"color":"#6a6480","steam":true},
+    {"kit":"shop","x":360,"w":290,"color":"#6a8088","sign":"EEL KING","neon":"#3fe0c8","awning":["#1f6d78","#e6e2d0"],"goods":"fish","floors":2,"vert":"EELS"},
+    {"kit":"warehouse","x":650,"w":250,"color":"#7a8a7c","number":"7"}],
+  "lamps": [{"x":126,"y":100,"z":-4,"color":"#ffb070","r":160,"power":0.4,"mode":"steady"},{"x":505,"y":100,"z":-4,"color":"#ffd0a0","r":160,"power":0.4,"mode":"steady"}],
+  "props": [{"item":"crate","x":560,"z":14},{"item":"icebox","x":606,"z":20}],
+  "cast": [{"who":"bosun","clip":"relax","x":200,"z":34},{"who":"rook","clip":"victory","x":310,"z":54},{"who":"juno","clip":"relax","x":420,"z":42,"left":true}]
+}

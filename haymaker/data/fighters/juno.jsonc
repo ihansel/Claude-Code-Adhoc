@@ -1,0 +1,46 @@
+// Fast hands, faster feet. Low damage, huge mobility, air game.
+{
+  "name": "JUNO", "title": "THE NIGHT COURIER", "hero": true,
+  "bio": "Knows every roof in Port Calder. Her brother is asleep in cabin nine of the Marigold.",
+  "power": 2, "speed": 5, "reach": 4,
+  "look": {
+    "build": {"height":1.73,"bust":0.8,"shoulders":0.82,"chest":0.84,"waist":0.76,"hips":1.04,"arms":0.80,"forearms":0.84,"hands":0.90,"muscle":0.5,"neck":0.76,"jaw":0.78,"nose":0.72,"thighs":1.08,"calves":1.04,"feet":0.98,"leg_len":1.03},
+    "top":"crop","over":"jacket","sleeve":0.62,"legs":"tights","shoes":"sneakers","hands":"fingerless","hair":"ponytail","gear":["belt","satchel","stripe"],
+    "palette": {"over":"#ef8f2c .15","over2":"#2b2a33","top":"#f3eddc","top2":"#19b5a5","legs":"#34344a .2","legs2":"#19b5a5","shoe":"#ece5d6","sole":"#e84f3d","skin":"#a4683f .35","lip":"#8c3a3a","hair":"#2a1a20 .5","accent":"#19c0ae","leather":"#5a3b2c .4","glove":"#e6e0d0"}
+  },
+  "tints": {"p2": {"over":"#7a49b8 .15","legs":"#2b3a3a .2","legs2":"#e8c43a","accent":"#e8c43a","top2":"#e8c43a","hair":"#c23a5a .5","sole":"#7a49b8"}},
+  "stats": {"hp":88,"walk":2.1,"run":4.5,"jump":7.2,"power":0.86,"depth":1.4,"weight":0.85},
+  "binds": {
+    "chain": ["kick1","kick2","back","round"],
+    "finish_lift":"rise","finish_push":"round","charge":"rise","back":"backkick",
+    "dash":"flykick","air":"air_kick","air_down":"dive","air_neutral":"airspin",
+    "special":"heli","special_dir":"slide","special_air":"dive","superm":"express",
+    "pummel":"knee","throw_fwd":"spin","throw_back":"spin_back","swing":"swing","stab":"stab","toss":"toss"
+  },
+  "anims": {"poses":{"guard":{"hip":[-0.04,0.86,0],"pel":[58,2,0],"ch":[62,8,0],"hd":[34,4,0],"hr":[0.22,-0.30,0.44],"hl":[0.86,-0.02,-0.16],"er":[-0.6,-1,0.5],"el":[0.1,-1,-0.35],"fr":[-0.40,0,0.16],"fl":[0.30,0.07,-0.14],"tr":[10,56],"tl":[32,10],"gr":0.7,"gl":0.5,"face":[0,0,0.7],"wp":[60,0]}},
+    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":11,"n":2,"e":"io"},{"hip":[0.02,0.835,0],"ch":[64,12,0],"hr":[0.26,-0.36,0.44],"hl":[0.88,-0.10,-0.16],"fr":[-0.40,0.03,0.16],"tr":[26,56],"fl":[0.30,0,-0.14],"tl":[8,10],"d":11,"n":2,"e":"io"}]}}},
+  "moves": {
+    "kick1": {"clip":"kick_low","trail":"foot_r","cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":8,"joint":"foot_r","dmg":5,"stun":18,"push":1.2,"stop":5,"react":"low","sfx":"hit_light"}],"cancel":7},
+    "kick2": {"clip":"kick_mid","trail":"foot_r","speed":1.1,"cues":[{"at":3,"sfx":"whoosh_s"}],"glide":[{"at":3,"to":7,"vx":1.4}],"hits":[{"at":4,"to":10,"joint":"foot_r","dmg":6,"stun":20,"push":1.4,"stop":6,"sfx":"hit_mid"}],"cancel":9},
+    "back":  {"clip":"backfist","trail":"hand_l","speed":1.15,"cues":[{"at":3,"sfx":"whoosh_s"}],"glide":[{"at":3,"to":7,"vx":1.8}],"hits":[{"at":5,"to":10,"joint":"hand_l","r":18,"dmg":6,"stun":22,"push":1.2,"stop":6,"sfx":"hit_mid"}],"cancel":10},
+    "round": {"name":"NIGHT SHIFT","clip":"roundhouse","trail":"foot_r","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":4,"to":9,"vx":2.4}],"hits":[{"at":6,"to":14,"joint":"foot_r","r":20,"dmg":14,"push":6.6,"lift":4.4,"stop":11,"react":"launch","sfx":"hit_heavy","fx":"bang","bowl":true,"shake":4}]},
+    "rise":  {"name":"STAIRWELL","clip":"axe_kick","trail":"foot_r","speed":1.15,"cues":[{"at":4,"sfx":"whoosh"}],"hits":[{"at":4,"to":10,"joint":"foot_r","r":26,"dmg":11,"push":0.7,"lift":8.4,"stop":10,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":3}],"cancel":9},
+    "backkick": {"name":"RETURN TO SENDER","clip":"back_kick","trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"hits":[{"at":4,"to":12,"joint":"foot_r","r":18,"dmg":10,"push":-5,"lift":4,"stop":9,"react":"launch","sfx":"hit_mid"}]},
+    "flykick": {"name":"SHORTCUT","clip":"dash_kick","trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":0,"to":19,"vx":5.6}],"hits":[{"at":4,"to":21,"joint":"foot_r","r":18,"dmg":11,"push":6,"lift":4.4,"stop":9,"react":"launch","sfx":"hit_heavy","fx":"bang","bowl":true}]},
+    "air_kick":  {"name":"OVERPASS","clip":"air_kick","air":true,"trail":"foot_r","cues":[{"at":2,"sfx":"whoosh"}],"hits":[{"at":3,"to":26,"joint":"foot_r","r":18,"dmg":8,"push":4,"lift":4,"stop":7,"react":"launch","sfx":"hit_mid"}]},
+    "airspin":   {"name":"ROUNDABOUT","clip":"spin_kick","air":true,"trail":"foot_r","speed":1.4,"cues":[{"at":4,"sfx":"whoosh"}],"hits":[{"at":5,"to":10,"joint":"around","r":46,"dmg":5,"push":0.6,"lift":4.2,"stop":5,"stun":26,"sfx":"hit_mid"},{"at":11,"to":18,"joint":"foot_r","r":24,"dmg":7,"push":3.4,"lift":4.6,"stop":8,"react":"launch","sfx":"hit_mid"}],"cancel":11},
+    "dive":  {"name":"DROP-OFF","clip":"dive_kick","air":true,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":3,"to":5,"vx":5,"vy":-5.4}],"hits":[{"at":4,"to":44,"joint":"foot_r","r":20,"dmg":10,"push":2,"lift":5,"stop":8,"react":"launch","sfx":"hit_mid","fx":"bang"}]},
+    "heli":  {"name":"ROTOR","clip":"heli","trail":"foot_r","cost_hp":8,"invuln":[0,30],"glide":[{"at":4,"to":5,"vx":0,"vy":4.6},{"at":5,"to":30,"vx":1.2}],"cues":[{"at":4,"sfx":"whoosh"},{"at":14,"sfx":"whoosh"},{"at":23,"sfx":"whoosh"}],
+              "hits":[{"at":5,"to":10,"joint":"around","r":62,"dmg":4,"stun":20,"push":0.4,"stop":3},{"at":11,"to":16,"joint":"around","r":62,"dmg":4,"stun":20,"push":0.4,"stop":3,"lift":3},{"at":17,"to":22,"joint":"around","r":62,"dmg":4,"stun":20,"push":0.4,"stop":3,"lift":3},{"at":23,"to":32,"joint":"around","r":66,"dmg":10,"push":5,"lift":5.6,"stop":9,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":4}]},
+    "slide": {"name":"UNDERPASS","clip":"dash_slide","trail":"foot_r","cost_hp":6,"invuln":[2,16],"cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":2,"to":20,"vx":6.6}],"hits":[{"at":4,"to":24,"joint":"foot_r","r":18,"dmg":12,"push":0.5,"lift":7.2,"stop":8,"react":"launch","sfx":"hit_mid","fx":"bang","otg":true}],"cancel":12},
+    "express": {"name":"EXPRESS DELIVERY","clip":"heli","trail":"foot_r","speed":0.62,"cost_meter":100,"invuln":[0,60],"glide":[{"at":4,"to":31,"vx":3.4,"home":2}],"cues":[{"at":4,"sfx":"whoosh"},{"at":10,"sfx":"whoosh"},{"at":16,"sfx":"whoosh"},{"at":23,"sfx":"whoosh","fx":"burst"}],
+              "hits":[{"at":5,"to":7,"joint":"around","r":78,"z":44,"dmg":7,"stun":30,"push":0.4,"stop":4,"fx":"bang"},{"at":8,"to":10,"joint":"around","r":78,"z":44,"dmg":7,"stun":30,"push":0.4,"stop":4,"fx":"bang"},{"at":11,"to":13,"joint":"around","r":78,"z":44,"dmg":7,"stun":30,"push":0.4,"stop":4,"fx":"bang"},{"at":14,"to":16,"joint":"around","r":78,"z":44,"dmg":7,"stun":30,"push":0.4,"stop":4,"fx":"bang"},{"at":17,"to":21,"joint":"around","r":78,"z":44,"dmg":7,"stun":30,"push":0.4,"stop":5,"fx":"bang"},
+                      {"at":24,"to":32,"joint":"around","r":92,"z":54,"dmg":32,"push":6,"lift":9,"stop":18,"react":"launch","sfx":"hit_super","fx":"super","shake":14,"bowl":true}]},
+    "knee":  {"clip":"clinch_knee","speed":1.2,"hits":[{"at":5,"to":11,"joint":"knee_r","r":24,"dmg":5,"stun":20,"push":0,"stop":7,"react":"low","sfx":"hit_mid"}]},
+    "spin":  {"name":"CURBSIDE","clip":"spinthrow","invuln":[0,26],"cues":[{"at":5,"sfx":"whoosh"},{"at":14,"sfx":"whoosh"}],"throw":{"track":[[0,26,0,0],[5,30,12,-40],[9,4,20,-80],[13,-32,24,-90],[17,-4,26,-90],[19,40,30,-90]],"release":19,"dmg":12,"vx":7.8,"vy":3}},
+    "spin_back": {"name":"BACK ALLEY","clip":"spinthrow","invuln":[0,26],"cues":[{"at":5,"sfx":"whoosh"}],"throw":{"track":[[0,26,0,0],[5,30,12,-40],[9,4,20,-80],[13,-36,28,-90]],"release":13,"dmg":12,"vx":-7.8,"vy":3}},
+    "swing": {"clip":"swing","trail":"item","speed":1.15,"cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":5,"to":9,"vx":2}],"hits":[{"at":6,"to":13,"joint":"item","r":14,"z":17,"dmg":5,"stun":26,"push":3.4,"stop":8}],"cancel":13},
+    "stab":  {"clip":"stab","speed":1.15,"cues":[{"at":5,"sfx":"whoosh_s"}],"glide":[{"at":5,"to":9,"vx":2.8}],"hits":[{"at":6,"to":12,"joint":"item","r":14,"dmg":4,"stun":24,"push":2,"stop":7}],"cancel":11},
+    "toss":  {"clip":"toss","speed":1.2,"shot":{"at":9,"item":"held","vx":9.5,"vy":0.8}}
+  }
+}

@@ -1,0 +1,24 @@
+// Boss 1. Runs the fish market. Hits people with the merchandise.
+{
+  "name": "BIG MOE HADDOCK", "title": "KING OF FISHMARKET ROW",
+  "look": {
+    "build": {"height":2.22,"shoulders":1.24,"chest":1.36,"waist":1.66,"belly":1.2,"hips":1.34,"arms":1.5,"forearms":1.6,"hands":1.35,"thighs":1.42,"calves":1.35,"feet":1.15,"neck":1.5,"jaw":1.5,"muscle":0.7,"head":1.0,"nose":1.3,"leg_len":0.92},
+    "top":"tank","legs":"cargo","shoes":"waders","hands":"gloves","hair":"mohawk","face":["moustache","scar"],"gear":["apron","chain"],
+    "palette": {"top":"#c8d3d6","leather":"#d6413a .5","legs":"#37424f","legs2":"#2a333e","shoe":"#d9a92e .6","sole":"#e8dcb0","glove":"#3f7f8a .6","skin":"#d88f6c .4","hair":"#e8622e .3","beard":"#e8622e","lip":"#8a4438","metal":"#e6bf52 .9"}
+  },
+  "stats": {"hp":420,"walk":1.15,"run":3.0,"depth":0.72,"weight":3.2,"poise":56,"power":1.0,"grab":false,"score":5000},
+  "wields": "swordfish",
+  "moves": {
+    "fish":   {"clip":"swing","windup":20,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":14,"joint":"item","r":14,"z":20,"dmg":2,"push":5.4,"lift":4,"stop":11,"react":"launch","shake":5,"fx":"ice","sfx":"hit_fish"}]},
+    "skewer": {"clip":"stab","windup":26,"tell":true,"cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":5,"to":15,"vx":6.6}],"hits":[{"at":6,"to":16,"joint":"item","r":14,"dmg":5,"push":6.4,"lift":4,"stop":11,"react":"launch","fx":"ice","sfx":"hit_fish","shake":5}]},
+    "chop":   {"clip":"overhead","windup":22,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"},{"at":12,"sfx":"quake","fx":"quake"}],"hits":[{"at":9,"to":16,"joint":"item","r":20,"z":24,"dmg":7,"push":3,"lift":6,"stop":13,"react":"launch","fx":"ice","sfx":"hit_fish","heavy":true,"shake":8}]},
+    "belly":  {"clip":"dash_shoulder","windup":26,"tell":true,"armor":[0,30],"glide":[{"at":1,"to":24,"vx":6.6}],"cues":[{"at":4,"sfx":"whoosh"}],"hits":[{"at":4,"to":24,"joint":"chest","r":42,"z":20,"dmg":15,"push":7,"lift":4.6,"stop":11,"react":"launch","sfx":"hit_heavy","fx":"bang","heavy":true,"shake":6}]},
+    "roar":   {"clip":"power_up","armor":[0,40],"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":16,"joint":"around","r":92,"z":44,"dmg":5,"push":6,"lift":3.4,"stop":6,"react":"launch","heavy":true}]}
+  },
+  "anims": {"poses":{"guard":{"hip":[-0.02,0.88,0],"pel":[38,-4,0],"ch":[42,-2,0],"hd":[36,4,0],"hr":[0.42,-0.36,0.58],"hl":[0.54,-0.80,-0.52],"er":[-0.8,-0.6,0.8],"el":[-0.3,-0.2,-1],"fr":[-0.30,0,0.22],"fl":[0.30,0,-0.20],"tr":[0,54],"tl":[0,20],"gr":1,"gl":0.6,"face":[0,0,1],"wp":[58,0]}},
+    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":26,"n":2,"e":"io"},{"hip":[0,0.86,0],"ch":[44,3,0],"hr":[0.46,-0.42,0.56],"wp":[50,0],"d":26,"n":2,"e":"io"}]}}},
+  "brain": {"nerve":0.8,"ring":120,"boss":true,
+    "tactics":[{"move":"fish","min":10,"max":128,"weight":3,"cool":70},{"move":"skewer","min":110,"max":260,"weight":2.4,"cool":100},{"move":"chop","min":20,"max":120,"weight":1.6,"cool":110,"below":0.7},{"move":"belly","min":80,"max":240,"weight":2.4,"cool":110,"below":0.5},{"move":"roar","max":70,"weight":1.4,"cool":160,"below":0.6}],
+    "barks":[[0.66,"FRESH! TODAY!"],[0.33,"NOBODY HAGGLES WITH MOE!"]],
+    "calls":[[0.6,"grit",2],[0.3,"grit",2]]}
+}

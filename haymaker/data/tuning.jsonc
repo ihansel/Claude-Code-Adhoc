@@ -1,0 +1,23 @@
+// Global feel. Start here when the whole game should hit harder, float more
+// or play kinder. Every value can be dragged live in the Workshop.
+{
+  "gravity": 0.34,
+  "hitstop": 1.0,        // multiplies every hit's freeze
+  "shake": 1.0,
+  "knockback": 1.0,
+  "hero_damage": 1.0,
+  "enemy_damage": 1.0,
+  "enemy_hp": 1.0,
+  "buffer": 12,          // ticks an early press is remembered
+  "chain_window": 26,    // ticks to continue a combo after a hit
+  "combo_timeout": 130,
+  "juggle_weight": 0.11, // bodies get heavier with every juggle hit
+  "wall_bounce": 0.62,
+  "parry_window": 11,
+  "dodge_invuln": 18,
+  "attackers": 2,        // enemies allowed to attack one hero at once
+  "aggression": 0.5,
+  "regain": 0.45,        // green health won back per point of damage dealt
+  "depth_range": 15,
+  "slowmo_ko": 40
+}

@@ -1,0 +1,20 @@
+// The acrobat. Never where you just punched.
+{
+  "name": "SIREN", "title": "UNDERTOW LOOKOUT",
+  "look": {
+    "build": {"height":1.72,"bust":0.8,"shoulders":0.80,"chest":0.82,"waist":0.72,"hips":1.04,"arms":0.76,"forearms":0.80,"hands":0.85,"muscle":0.45,"neck":0.72,"jaw":0.76,"nose":0.7,"thighs":1.06,"calves":1.02,"feet":0.95,"leg_len":1.05},
+    "top":"longsleeve","legs":"tights","shoes":"boots","hands":"gloves","hair":"braid","face":["lipstick"],"gear":["belt","stripe","padr"],
+    "palette": {"top":"#1f6a72 .5","legs":"#1b4d59 .5","legs2":"#f2c14a","shoe":"#d8433a .5","glove":"#d8433a .5","hair":"#e9d9a4 .5","accent":"#d8433a","skin":"#e6b08c .3","lip":"#c22f3a","belt":"#f2c14a .4","metal":"#f2c14a .8","leather":"#7a2620"}
+  },
+  "tints": {"scylla": {"top":"#5a2a6a .5","legs":"#3b1e4c .5","legs2":"#7fe0d0","shoe":"#e8e2f0 .5","glove":"#e8e2f0 .5","hair":"#1c1a24 .5","accent":"#7fe0d0","skin":"#8c5a40 .3","belt":"#7fe0d0 .4","metal":"#c9c2dc .8"}},
+  "stats": {"hp":44,"walk":1.9,"run":4.4,"depth":1.3,"weight":0.8,"score":350},
+  "moves": {
+    "high":  {"clip":"roundhouse","windup":10,"trail":"foot_r","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":3,"to":8,"vx":2}],"hits":[{"at":6,"to":13,"joint":"foot_r","r":16,"dmg":9,"stun":24,"push":3,"stop":8,"sfx":"hit_mid"}]},
+    "fly":   {"clip":"dash_kick","windup":15,"tell":true,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":2,"to":20,"vx":6}],"hits":[{"at":4,"to":21,"joint":"foot_r","r":16,"dmg":10,"push":4.4,"lift":4.2,"stop":8,"react":"launch","sfx":"hit_mid"}]},
+    "spin":  {"clip":"spin_kick","windup":9,"trail":"foot_r","cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":3,"to":14,"vx":2.6}],"hits":[{"at":5,"to":15,"joint":"around","r":46,"dmg":9,"push":4,"lift":3.6,"stop":8,"react":"launch","sfx":"hit_mid"}]},
+    "sweep": {"clip":"sweep","windup":10,"trail":"foot_r","hits":[{"at":5,"to":13,"joint":"foot_r","r":14,"dmg":7,"push":1,"lift":3.6,"stop":7,"react":"launch","sfx":"hit_mid"}]}
+  },
+  "anims": {"poses":{"guard":{"hip":[-0.06,0.90,0],"pel":[64,0,0],"ch":[66,2,0],"hd":[36,2,0],"hr":[0.10,-0.52,0.50],"hl":[0.80,-0.30,-0.10],"er":[-1,-0.5,0.5],"el":[0,-1,-0.3],"fr":[-0.24,0,0.12],"fl":[0.26,0.16,-0.10],"tr":[8,60],"tl":[44,8],"gr":0.9,"gl":0.9,"face":[0,0,0.8],"wp":[60,0]}},
+    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":13,"n":2,"e":"io"},{"hip":[-0.03,0.875,0],"ch":[68,5,0],"hl":[0.78,-0.36,-0.10],"fl":[0.28,0.06,-0.10],"tl":[30,8],"d":13,"n":2,"e":"io"}]}}},
+  "brain": {"nerve":0.6,"ring":125,"evade":0.9,"runs":true,"tactics":[{"move":"high","min":16,"max":64,"weight":3,"cool":70},{"move":"sweep","min":10,"max":60,"weight":1.4,"cool":80},{"move":"spin","min":30,"max":80,"weight":1.5,"cool":100},{"move":"fly","min":80,"max":190,"weight":2.6,"cool":120}]}
+}

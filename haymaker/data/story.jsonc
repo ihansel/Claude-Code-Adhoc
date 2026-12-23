@@ -1,0 +1,66 @@
+// The arc. Nodes chain through "next"; a choice node branches it. Scenes are
+// referenced by stages. A line with who "lead" and text "@key" is spoken by
+// whichever hero player one picked, in their own words (lead_lines).
+{
+  "title": "TIDEBREAKERS", "subtitle": "ONE NIGHT. ONE LIGHT.",
+  "start": "intro",
+  "nodes": [
+    {"kind":"panels","id":"intro","next":"s1","panels":[
+      {"art":"sea","text":"For a hundred years the Calder light brought every ship home."},
+      {"art":"gang","text":"Nine weeks ago the Undertow cut the lamp. Boats that miss the channel hit the reef. What washes up, they sell."},
+      {"art":"ferry","text":"Tonight the night ferry Marigold is coming in with three hundred asleep aboard. She reaches the reef at ten past five."},
+      {"art":"heroes","text":"The harbour police are paid to be elsewhere. That leaves three people, and their fists."}]},
+    {"kind":"stage","id":"s1","stage":"fishmarket","next":"p1"},
+    {"kind":"perk","id":"p1","next":"c1"},
+    {"kind":"choice","id":"c1","title":"TWO WAYS TO THE POINT","choices":[["HIGH ROAD: jump the night freight tram","s2a"],["LOW ROAD: the smugglers' cut under the city","s2b"]]},
+    {"kind":"stage","id":"s2a","stage":"tram","next":"p2"},
+    {"kind":"stage","id":"s2b","stage":"undercroft","next":"p2"},
+    {"kind":"perk","id":"p2","next":"s3"},
+    {"kind":"stage","id":"s3","stage":"lighthouse","next":"end"},
+    {"kind":"panels","id":"end","next":"credits","panels":[
+      {"art":"lamp","text":"At nine minutes past five the Calder light came back on."},
+      {"art":"ferry_safe","text":"The Marigold turned eleven degrees to port and slid past the reef with a metre to spare. Nobody aboard woke up."},
+      {"art":"dawn","text":"By morning the Row was selling fish again. Somebody had left the lamp room door open, and the kettle on."}]},
+    {"kind":"credits","id":"credits","next":""}
+  ],
+  "scenes": {
+    "moe": [
+      {"who":"haddock","side":"right","text":"Market's shut, sweetheart. Unless you're here to be weighed.","mood":"laugh"},
+      {"who":"lead","side":"left","text":"@moe","mood":"calm"},
+      {"who":"haddock","side":"right","text":"The Commodore owns the light. I own the street. And THIS is a two hundred pound swordfish.","mood":"angry"}],
+    "moe_down": [
+      {"who":"haddock","side":"right","text":"Ugh... he's up at the Point. Lamp room. He's waiting for the ferry...","mood":"hurt"},
+      {"who":"lead","side":"left","text":"@moe_down","mood":"calm"}],
+    "volt": [
+      {"who":"volt","side":"right","text":"This is a freight service. Passengers will be ejected. At speed.","mood":"calm"},
+      {"who":"lead","side":"left","text":"@volt","mood":"angry"}],
+    "volt_down": [
+      {"who":"volt","side":"right","text":"Next stop... Gallows Point. Mind... the gap.","mood":"hurt"}],
+    "divers": [
+      {"who":"bulkhead","side":"right","text":"Nobody walks the cut but us.","mood":"angry"},
+      {"who":"lead","side":"left","text":"@divers","mood":"calm"}],
+    "divers_down": [
+      {"who":"lead","side":"left","text":"@divers_down","mood":"calm"}],
+    "vane": [
+      {"who":"vane","side":"right","text":"Listen to it. Forty foot of water, and nothing out there to steer by.","mood":"calm"},
+      {"who":"lead","side":"left","text":"@vane","mood":"angry"},
+      {"who":"vane","side":"right","text":"The sea was here before your lamp. I only took the sign down.","mood":"laugh"}],
+    "vane_down": [
+      {"who":"vane","side":"right","text":"It'll go dark again. It always... goes dark...","mood":"hurt"},
+      {"who":"lead","side":"left","text":"@vane_down","mood":"calm"}]
+  },
+  "lead_lines": {
+    "rook": {
+      "moe":"I've been hit with worse fish than that.","moe_down":"Then he's about to get a visitor.",
+      "volt":"I'll stand.","divers":"Good. I was starting to feel lonely.","divers_down":"Nine weeks I've been afraid of that water.",
+      "vane":"I was on the boat you put on that reef.","vane_down":"Then somebody will light it again."},
+    "juno": {
+      "moe":"I've got a delivery for the Point. You're in the way.","moe_down":"Knew it. Express, then.",
+      "volt":"I never pay for the tram.","divers":"Shortcut's a shortcut.","divers_down":"Never telling anyone I came this way.",
+      "vane":"My brother is on that ferry.","vane_down":"Cabin nine. Sleep well, you idiot."},
+    "bosun": {
+      "moe":"Your father sold honest fish, Moe.","moe_down":"Thirty-one years I climbed those stairs. One more time.",
+      "volt":"Son, I have thrown bigger than you off smaller trains.","divers":"I carried lamp oil down this cut before you were born.","divers_down":"Mind the wiring, lads. It bites.",
+      "vane":"You broke my lamp.","vane_down":"Not while I have matches."}
+  }
+}

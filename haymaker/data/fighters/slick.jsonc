@@ -1,0 +1,20 @@
+// The knife. Fast in, fast out, throws what he cannot reach.
+{
+  "name": "SLICK", "title": "UNDERTOW CUTTER",
+  "look": {
+    "build": {"height":1.76,"shoulders":0.92,"chest":0.90,"arms":0.86,"forearms":0.88,"waist":0.84,"thighs":0.88,"calves":0.90,"muscle":0.6,"neck":0.9},
+    "top":"tank","over":"vest","legs":"tights","shoes":"sneakers","hands":"fingerless","hair":"mohawk","face":["mask"],"gear":["belt","kneepads"],
+    "palette": {"over":"#3b2c52 .3","over2":"#241b34","top":"#2a2733","legs":"#23222c .3","shoe":"#d7d2c8","sole":"#7c4bc0","accent":"#d3364a","hair":"#57e08a .3","skin":"#dba27c .3","glove":"#2a2733","metal":"#8d94a4 .9"}
+  },
+  "tints": {"viper": {"over":"#7a2430 .3","over2":"#4a141e","hair":"#ff9d2e .3","accent":"#22242e","sole":"#d3364a","skin":"#9a6242 .3"}},
+  "stats": {"hp":38,"walk":1.8,"run":4.2,"depth":1.2,"weight":0.85,"score":300},
+  "wields": "knife",
+  "moves": {
+    "stab":  {"clip":"stab","windup":12,"cues":[{"at":4,"sfx":"whoosh_s"}],"glide":[{"at":4,"to":10,"vx":4}],"hits":[{"at":6,"to":12,"joint":"item","r":12,"dmg":0,"stun":24,"push":2.4,"stop":7,"react":"low","fx":"slash","sfx":"hit_blade"}]},
+    "slide": {"clip":"dash_slide","windup":14,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":3,"to":22,"vx":5.6}],"hits":[{"at":4,"to":23,"joint":"foot_r","r":14,"dmg":8,"push":1.4,"lift":5,"stop":7,"react":"launch","sfx":"hit_mid"}]},
+    "throw": {"clip":"toss","windup":16,"tell":true,"shot":{"at":9,"item":"tknife","vx":6.4,"vy":0.5}}
+  },
+  "anims": {"poses":{"guard":{"hip":[-0.02,0.76,0],"pel":[56,14,0],"ch":[60,28,0],"hd":[34,2,0],"hr":[0.60,-0.50,0.46],"hl":[0.72,-0.06,-0.34],"er":[-0.7,-0.7,0.8],"el":[0,-0.8,-0.8],"fr":[-0.42,0,0.18],"fl":[0.32,0,-0.18],"tr":[24,54],"tl":[0,16],"gr":1,"gl":0.3,"face":[0,0,1],"wp":[28,0]}},
+    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":15,"n":2,"e":"io"},{"hip":[0.05,0.74,0],"ch":[50,30,0],"hr":[0.74,-0.40,0.40],"hl":[0.62,-0.16,-0.40],"wp":[48,0],"d":15,"n":2,"e":"io"}]}}},
+  "brain": {"nerve":0.65,"ring":120,"evade":0.5,"runs":true,"tactics":[{"move":"stab","min":10,"max":74,"weight":3,"cool":80},{"move":"slide","min":70,"max":150,"weight":2,"cool":110},{"move":"throw","min":120,"max":330,"weight":1.6,"cool":140}]}
+}

@@ -1,0 +1,310 @@
+//! Sculpts for things: weapons, crates, food, the odd frozen fish.
+
+use crate::body::{Face, Sculpt};
+use crate::look::mat;
+use crate::math::*;
+use crate::sdf::*;
+
+fn part(m: u8) -> Part {
+    Part::new(m)
+}
+fn ell(x: f32, y: f32, z: f32) -> Shape {
+    Shape::Ellipsoid(v3(x, y, z))
+}
+fn at(s: Shape, x: f32, y: f32, z: f32) -> Prim {
+    Prim::new(s, M3::ID, v3(x, y, z), 0.0)
+}
+fn rod(a: V3, b: V3, r1: f32, r2: f32) -> Prim {
+    Prim::bone(a, b, r1, r2, 0.0)
+}
+
+pub const NO_FACE: Face = Face {
+    show: false,
+    eyes: [(V3::ZERO, V3::ZERO); 2],
+    mouth: [V3::ZERO; 3],
+    fwd: V3::ZERO,
+    up: V3::ZERO,
+    fem: false,
+    shut: 0.0,
+    open: 0.0,
+    anger: 0.0,
+    brow: 0,
+    hide_mouth: true,
+    hide_near: true,
+};
+
+/// Weapons lie along +X with the grip at the origin; everything else stands on
+/// the ground.
+pub fn parts(model: &str) -> Vec<Part> {
+    let x = v3(1.0, 0.0, 0.0);
+    match model {
+        "pipe" => vec![
+            part(mat::METAL).add(rod(v3(-0.10, 0.0, 0.0), v3(0.62, 0.0, 0.0), 0.024, 0.024)),
+            part(mat::METAL).add(Prim::new(Shape::Cyl(0.045, 0.040, 0.008), M3::rot_z(-1.5708), v3(0.60, 0.0, 0.0), 0.0)).group(2),
+            part(mat::METAL).add(rod(v3(0.60, 0.0, 0.0), v3(0.60, 0.09, 0.0), 0.030, 0.030)).group(3),
+            part(mat::LEATHER).add(rod(v3(-0.08, 0.0, 0.0), v3(0.09, 0.0, 0.0), 0.030, 0.030)).bump(Bump::Ribs(0.006, 200.0), M3::along(x, x), V3::ZERO).group(4),
+        ],
+        "oar" => vec![
+            part(mat::WOOD).add(rod(v3(-0.18, 0.0, 0.0), v3(0.72, 0.0, 0.0), 0.022, 0.024)),
+            part(mat::WOOD).add(Prim::new(ell(0.20, 0.072, 0.018), M3::ID, v3(0.84, 0.0, 0.0), 0.0)).group(1),
+            part(mat::ACCENT).add(Prim::new(ell(0.205, 0.075, 0.021), M3::ID, v3(0.84, 0.0, 0.0), 0.0)).slab(v3(0.93, 0.0, 0.0), x, -0.03, 0.03).group(2),
+            part(mat::LEATHER).add(rod(v3(-0.10, 0.0, 0.0), v3(0.10, 0.0, 0.0), 0.028, 0.028)).group(3),
+        ],
+        "knife" => vec![
+            part(mat::METAL).add(at(Shape::Box(v3(0.15, 0.026, 0.008), 0.005), 0.20, 0.004, 0.0)).cut(Cut::Plane(v3(0.45, 0.9, 0.0).norm(), 0.155)),
+            part(mat::LEATHER).add(rod(v3(-0.06, 0.0, 0.0), v3(0.05, 0.0, 0.0), 0.021, 0.019)).group(1),
+            part(mat::ACCENT).add(at(Shape::Box(v3(0.010, 0.036, 0.016), 0.006), 0.055, 0.0, 0.0)).group(2),
+        ],
+        "bottle" => vec![
+            part(mat::GLOW).add(rod(v3(0.06, 0.0, 0.0), v3(0.22, 0.0, 0.0), 0.046, 0.046)).add(Prim { k: 0.05, ..rod(v3(-0.06, 0.0, 0.0), v3(0.06, 0.0, 0.0), 0.018, 0.022) }),
+            part(mat::TOP).add(rod(v3(0.09, 0.0, 0.0), v3(0.19, 0.0, 0.0), 0.049, 0.049)).slab(v3(0.14, 0.0, 0.0), x, -0.045, 0.045).group(1),
+        ],
+        // The Haddock family heirloom.
+        "swordfish" => {
+            let body = Prim::new(ell(0.52, 0.145, 0.10), M3::ID, v3(0.62, 0.0, 0.0), 0.0);
+            vec![
+                part(mat::LEGS)
+                    .add(body)
+                    .add(Prim { k: 0.10, ..rod(v3(0.05, 0.0, 0.0), v3(0.40, 0.0, 0.0), 0.034, 0.10) })
+                    .decal(at(Shape::Box(v3(0.7, 0.10, 0.4), 0.0), 0.62, -0.115, 0.0), mat::TOP)
+                    .decal(at(ell(0.026, 0.026, 0.3), 0.98, 0.030, 0.0), mat::EYE)
+                    .decal(at(ell(0.013, 0.013, 0.3), 0.985, 0.030, 0.0), mat::PUPIL)
+                    .group(1),
+                part(mat::METAL).add(rod(v3(1.06, 0.005, 0.0), v3(1.62, 0.02, 0.0), 0.038, 0.007)).group(2),
+                part(mat::LEGS2).add(Prim::new(ell(0.13, 0.20, 0.013), M3::rot_z(0.55), v3(0.80, 0.16, 0.0), 0.0)).cut(Cut::Plane(v3(0.0, -1.0, 0.0), -0.08)).group(3),
+                part(mat::LEGS2).add(Prim::new(ell(0.055, 0.17, 0.014), M3::rot_z(-0.65), v3(-0.05, 0.10, 0.0), 0.0)).add(Prim::new(ell(0.055, 0.17, 0.014), M3::rot_z(0.65), v3(-0.05, -0.10, 0.0), 0.0)).group(4),
+                part(mat::LEGS2).add(Prim::new(ell(0.13, 0.035, 0.012), M3::rot_z(0.9), v3(0.70, -0.13, 0.08), 0.0)).group(5),
+                part(mat::GLOW).add(Prim::new(ell(0.10, 0.045, 0.05), M3::rot_z(0.2), v3(0.55, 0.11, 0.05), 0.0)).add(Prim::new(ell(0.06, 0.04, 0.05), M3::ID, v3(0.30, 0.06, 0.06), 0.0)).group(6),
+            ]
+        }
+        "baton" => vec![
+            part(mat::INK).add(rod(v3(-0.12, 0.0, 0.0), v3(0.12, 0.0, 0.0), 0.028, 0.026)).bump(Bump::Ribs(0.006, 160.0), M3::along(x, x), V3::ZERO),
+            part(mat::METAL).add(rod(v3(0.12, 0.0, 0.0), v3(0.62, 0.0, 0.0), 0.020, 0.018)).group(1),
+            part(mat::GLOW).add(at(ell(0.05, 0.040, 0.040), 0.66, 0.0, 0.0)).add(at(Shape::Torus(0.030, 0.012), 0.44, 0.0, 0.0)).group(2),
+        ],
+        "anchor" => {
+            let mut v = vec![part(mat::METAL)
+                .add(rod(v3(0.02, 0.0, 0.0), v3(0.98, 0.0, 0.0), 0.046, 0.058))
+                .add(Prim { k: 0.04, ..rod(v3(0.98, 0.0, 0.0), v3(0.84, 0.30, 0.0), 0.062, 0.044) })
+                .add(Prim { k: 0.04, ..rod(v3(0.98, 0.0, 0.0), v3(0.84, -0.30, 0.0), 0.062, 0.044) })
+                .group(1)];
+            for s in [1.0f32, -1.0] {
+                v.push(part(mat::METAL).add(Prim::new(ell(0.13, 0.075, 0.035), M3::rot_z(1.05 * s), v3(0.78, 0.34 * s, 0.0), 0.0)).group(2));
+            }
+            v.push(part(mat::WOOD).add(rod(v3(0.17, -0.22, 0.0), v3(0.17, 0.22, 0.0), 0.034, 0.034)).group(3));
+            v.push(part(mat::ACCENT).add(rod(v3(0.40, 0.0, 0.0), v3(0.62, 0.0, 0.0), 0.062, 0.062)).slab(v3(0.51, 0.0, 0.0), x, -0.07, 0.07).group(4));
+            v
+        }
+        "flare" => vec![
+            part(mat::ACCENT).add(rod(v3(-0.10, 0.0, 0.0), v3(0.12, 0.0, 0.0), 0.028, 0.028)),
+            part(mat::GLOW).add(at(ell(0.065, 0.055, 0.055), 0.17, 0.0, 0.0)).group(1),
+        ],
+        "crate" => {
+            let mut v = vec![part(mat::WOOD).add(at(Shape::Box(v3(0.235, 0.215, 0.20), 0.012), 0.0, 0.215, 0.0))];
+            for y in [0.035, 0.395] {
+                v.push(part(mat::LEATHER).add(at(Shape::Box(v3(0.25, 0.035, 0.215), 0.008), 0.0, y, 0.0)).group(1));
+            }
+            for s in [1.0f32, -1.0] {
+                v.push(part(mat::LEATHER).add(at(Shape::Box(v3(0.032, 0.18, 0.212), 0.006), 0.215 * s, 0.215, 0.0)).group(2));
+            }
+            v.push(part(mat::LEATHER).add(Prim::new(Shape::Box(v3(0.24, 0.030, 0.206), 0.006), M3::rot_z(0.70), v3(0.0, 0.215, 0.0), 0.0)).cut(Cut::Inside(at(Shape::Box(v3(0.20, 0.17, 0.3), 0.0), 0.0, 0.215, 0.0))).group(3));
+            v
+        }
+        "barrel" => {
+            let b = Prim::new(ell(0.235, 0.52, 0.235), M3::ID, v3(0.0, 0.33, 0.0), 0.0);
+            let y = v3(0.0, 1.0, 0.0);
+            let mut v = vec![part(mat::WOOD).add(b).slab(v3(0.0, 0.33, 0.0), y, -0.33, 0.32).bump(Bump::Hair(0.02, 60.0), M3::rot_y(0.4), V3::ZERO)];
+            for (h, w) in [(0.09, 0.025), (0.24, 0.02), (0.44, 0.02), (0.59, 0.025)] {
+                v.push(part(mat::METAL).shell(&[b], 0.010).slab(v3(0.0, h, 0.0), y, -w, w).group(1));
+            }
+            v
+        }
+        "drum" => {
+            let mut v = vec![part(mat::ACCENT)
+                .add(at(Shape::Cyl(0.34, 0.215, 0.015), 0.0, 0.34, 0.0))
+                .decal(at(Shape::Box(v3(0.5, 0.075, 0.5), 0.0), 0.0, 0.36, 0.0), mat::TOP)
+                .decal(Prim::new(Shape::Box(v3(0.05, 0.05, 0.5), 0.0), M3::rot_z(0.785), v3(0.0, 0.36, 0.0), 0.0), mat::INK)];
+            for h in [0.02, 0.23, 0.46, 0.67] {
+                v.push(part(mat::ACCENT).add(at(Shape::Torus(0.212, 0.016), 0.0, h, 0.0)).group(1));
+            }
+            v
+        }
+        "pot" => {
+            // Lobster pot: a netted half-cylinder.
+            let b = Prim::new(Shape::Cyl(0.27, 0.21, 0.01), M3::rot_z(1.5708), v3(0.0, 0.10, 0.0), 0.0);
+            let up = v3(0.0, 1.0, 0.0);
+            let mut v = vec![part(mat::INK).add(b).cut(Cut::Plane(-up, 0.0)).bump(Bump::Ribs(0.04, 90.0), M3::rot_z(0.8), V3::ZERO)];
+            for i in 0..4 {
+                let q = -0.27 + 0.18 * i as f32;
+                v.push(part(mat::WOOD).shell(&[b], 0.014).slab(v3(q, 0.0, 0.0), x, -0.018, 0.018).cut(Cut::Plane(-up, 0.0)).group(1));
+            }
+            v.push(part(mat::WOOD).add(at(Shape::Box(v3(0.30, 0.022, 0.22), 0.006), 0.0, 0.022, 0.0)).group(2));
+            v.push(part(mat::ACCENT).add(at(ell(0.07, 0.055, 0.055), 0.10, 0.35, 0.05)).group(3));
+            v
+        }
+        "icebox" => vec![
+            part(mat::TOP).add(at(Shape::Box(v3(0.30, 0.17, 0.19), 0.02), 0.0, 0.17, 0.0)).decal(at(Shape::Box(v3(0.20, 0.05, 0.5), 0.0), 0.0, 0.18, 0.0), mat::LEGS),
+            part(mat::GLOW).add(at(ell(0.09, 0.07, 0.08), -0.14, 0.35, 0.0)).add(at(ell(0.09, 0.08, 0.08), 0.02, 0.36, 0.02)).add(at(ell(0.08, 0.06, 0.08), 0.16, 0.35, -0.02)).group(1),
+            part(mat::LEGS).add(Prim::new(ell(0.17, 0.05, 0.03), M3::rot_z(0.25), v3(-0.05, 0.41, 0.07), 0.0)).add(Prim::new(ell(0.03, 0.07, 0.015), M3::rot_z(0.3), v3(-0.22, 0.37, 0.07), 0.01)).group(2),
+        ],
+        "bin" => vec![
+            part(mat::METAL).add(rod(v3(0.0, 0.0, 0.0), v3(0.0, 0.52, 0.0), 0.175, 0.21)).slab(V3::ZERO, v3(0.0, 1.0, 0.0), 0.0, 0.50).bump(Bump::Hair(0.03, 70.0), M3::ID, V3::ZERO),
+            part(mat::METAL).add(at(ell(0.235, 0.07, 0.235), 0.0, 0.51, 0.0)).group(1),
+            part(mat::METAL).add(at(Shape::Box(v3(0.05, 0.018, 0.018), 0.01), 0.0, 0.60, 0.0)).group(2),
+        ],
+        // Food and loot.
+        "chips" => vec![
+            part(mat::TOP).add(rod(v3(0.0, 0.0, 0.0), v3(0.0, 0.16, 0.0), 0.055, 0.12)).slab(V3::ZERO, v3(0.0, 1.0, 0.0), 0.0, 0.15).decal(at(Shape::Box(v3(0.3, 0.018, 0.3), 0.0), 0.0, 0.07, 0.0), mat::ACCENT),
+            part(mat::WOOD).add(Prim::new(ell(0.13, 0.055, 0.06), M3::rot_z(0.35), v3(0.02, 0.21, 0.03), 0.0)).bump(Bump::Folds(0.02, 40.0), M3::ID, V3::ZERO).group(1),
+            part(mat::GLOW).all(&(0..7).map(|i| { let a = i as f32 * 0.9; rod(v3(-0.07 + 0.025 * i as f32, 0.13, -0.02), v3(-0.10 + 0.036 * i as f32, 0.25 + 0.02 * a.sin(), -0.03), 0.015, 0.015) }).collect::<Vec<_>>()).group(2),
+        ],
+        "dumplings" => vec![
+            part(mat::WOOD).add(at(Shape::Cyl(0.045, 0.17, 0.01), 0.0, 0.05, 0.0)).bump(Bump::Ribs(0.02, 150.0), M3::ID, V3::ZERO),
+            part(mat::TOP).add(at(ell(0.065, 0.055, 0.06), -0.08, 0.12, 0.02)).add(at(ell(0.065, 0.055, 0.06), 0.07, 0.12, 0.04)).add(at(ell(0.065, 0.055, 0.06), 0.0, 0.13, -0.05)).group(1),
+        ],
+        "apple" => vec![
+            part(mat::ACCENT).add(at(ell(0.085, 0.078, 0.085), 0.0, 0.08, 0.0)),
+            part(mat::WOOD).add(rod(v3(0.0, 0.14, 0.0), v3(0.02, 0.19, 0.0), 0.009, 0.008)).group(1),
+            part(mat::LEGS).add(Prim::new(ell(0.045, 0.012, 0.022), M3::rot_z(0.4), v3(0.06, 0.18, 0.0), 0.0)).group(2),
+        ],
+        "purse" => vec![
+            part(mat::LEATHER).add(at(ell(0.12, 0.10, 0.08), 0.0, 0.10, 0.0)).add(Prim { k: 0.03, ..rod(v3(0.0, 0.16, 0.0), v3(0.0, 0.22, 0.0), 0.03, 0.05) }),
+            part(mat::GLOW).add(at(Shape::Torus(0.034, 0.012), 0.0, 0.185, 0.0)).add(at(ell(0.035, 0.03, 0.02), 0.13, 0.03, 0.03)).add(at(ell(0.035, 0.03, 0.02), -0.12, 0.03, 0.05)).group(1),
+        ],
+        "star" => {
+            let mut v = vec![];
+            for i in 0..5 {
+                let a = i as f32 * std::f32::consts::TAU / 5.0;
+                v.push(Prim { k: 0.03, ..rod(v3(0.0, 0.16, 0.0), v3(a.sin() * 0.14, 0.16 + a.cos() * 0.14, 0.0), 0.06, 0.012) });
+            }
+            vec![part(mat::GLOW).all(&v)]
+        }
+        // Charms: one per trick, centred on the origin so they can spin.
+        "i_fist" => {
+            let mut v = vec![part(mat::ACCENT).add(at(Shape::Box(v3(0.095, 0.085, 0.10), 0.05), -0.02, 0.01, 0.0))];
+            for i in 0..4 {
+                let z = 0.075 - 0.05 * i as f32;
+                v.push(part(mat::ACCENT).add(rod(v3(0.055, 0.045, z), v3(0.075, -0.035, z), 0.036, 0.032)).group(2 + i as u8));
+            }
+            v.push(part(mat::ACCENT).add(rod(v3(-0.03, -0.02, 0.10), v3(0.06, -0.055, 0.105), 0.036, 0.032)).group(7));
+            v.push(part(mat::TOP).add(rod(v3(-0.13, -0.01, 0.0), v3(-0.20, -0.02, 0.0), 0.078, 0.088)).group(8));
+            v.push(part(mat::GLOW).add(Prim::new(Shape::Torus(0.082, 0.015), M3::rot_z(1.5708), v3(-0.135, -0.01, 0.0), 0.0)).group(9));
+            v
+        }
+        "i_heart" => vec![part(mat::ACCENT)
+            .add(Prim::new(ell(0.085, 0.13, 0.075), M3::rot_z(0.62), v3(-0.055, 0.02, 0.0), 0.0))
+            .add(Prim::new(ell(0.085, 0.13, 0.075), M3::rot_z(-0.62), v3(0.055, 0.02, 0.0), 0.04))
+            .decal(at(ell(0.028, 0.042, 0.3), -0.085, 0.065, 0.0), mat::TOP)],
+        "i_boot" => vec![
+            part(mat::ACCENT).add(rod(v3(-0.05, 0.15, 0.0), v3(-0.05, -0.05, 0.0), 0.062, 0.058)).add(Prim { k: 0.05, ..rod(v3(-0.04, -0.085, 0.0), v3(0.10, -0.10, 0.0), 0.055, 0.045) }),
+            part(mat::TOP).add(at(Shape::Box(v3(0.115, 0.018, 0.058), 0.012), 0.03, -0.145, 0.0)).group(1),
+            part(mat::TOP).add(Prim::new(Shape::Cyl(0.022, 0.072, 0.01), M3::ID, v3(-0.05, 0.155, 0.0), 0.0)).group(2),
+            part(mat::GLOW).add(Prim::new(ell(0.085, 0.028, 0.012), M3::rot_z(-0.45), v3(-0.135, 0.02, 0.06), 0.0)).add(Prim::new(ell(0.065, 0.022, 0.012), M3::rot_z(-0.3), v3(-0.135, -0.03, 0.06), 0.0)).add(Prim::new(ell(0.085, 0.028, 0.012), M3::rot_z(-0.45), v3(-0.135, 0.02, -0.06), 0.0)).group(3),
+        ],
+        "i_star" => {
+            let mut v = vec![];
+            for i in 0..5 {
+                let a = i as f32 * std::f32::consts::TAU / 5.0;
+                v.push(Prim { k: 0.04, ..rod(V3::ZERO, v3(a.sin() * 0.16, a.cos() * 0.16, 0.0), 0.075, 0.012) });
+            }
+            vec![part(mat::GLOW).all(&v)]
+        }
+        "i_ring" => {
+            let r = M3::rot_z(-0.75);
+            vec![
+                part(mat::GLOW).add(at(Shape::Torus(0.165, 0.014), 0.0, -0.13, 0.0)).add(at(Shape::Torus(0.105, 0.012), 0.0, -0.13, 0.0)),
+                part(mat::WOOD).add(rod(v3(-0.02, -0.03, 0.0), v3(0.15, 0.15, 0.0), 0.021, 0.024)).group(1),
+                part(mat::METAL).add(Prim::new(Shape::Box(v3(0.055, 0.115, 0.058), 0.012), r.mul(&M3::rot_z(1.5708)), v3(-0.025, -0.035, 0.0), 0.0)).group(2),
+                part(mat::ACCENT).add(Prim::new(Shape::Box(v3(0.062, 0.030, 0.066), 0.012), r.mul(&M3::rot_z(1.5708)), v3(-0.025, -0.035, 0.0), 0.0)).group(3),
+            ]
+        }
+        "i_flame" => vec![
+            part(mat::ACCENT).add(rod(v3(0.0, -0.08, 0.0), v3(0.02, 0.17, 0.0), 0.10, 0.004)).add(Prim { k: 0.04, ..rod(v3(-0.06, -0.06, 0.0), v3(-0.10, 0.08, 0.0), 0.06, 0.004) }).add(Prim { k: 0.04, ..rod(v3(0.06, -0.06, 0.0), v3(0.115, 0.05, 0.0), 0.06, 0.004) }),
+            part(mat::GLOW).add(rod(v3(0.0, -0.09, 0.055), v3(0.0, 0.05, 0.065), 0.062, 0.004)).add(rod(v3(0.0, -0.09, -0.055), v3(0.0, 0.05, -0.065), 0.062, 0.004)).group(1),
+        ],
+        "i_bomb" => vec![
+            part(mat::INK).add(at(ell(0.125, 0.125, 0.125), 0.0, -0.03, 0.0)),
+            part(mat::METAL).add(Prim::new(Shape::Cyl(0.025, 0.045, 0.006), M3::rot_z(-0.4), v3(0.05, 0.095, 0.0), 0.0)).group(1),
+            part(mat::WOOD).add(rod(v3(0.055, 0.11, 0.0), v3(0.10, 0.155, 0.0), 0.011, 0.011)).group(2),
+            part(mat::GLOW).add(at(ell(0.035, 0.035, 0.035), 0.115, 0.17, 0.0)).group(3),
+        ],
+        "i_clock" => {
+            let face = M3::rot_x(1.5708);
+            vec![
+                part(mat::ACCENT).add(Prim::new(Shape::Cyl(0.032, 0.15, 0.012), face, V3::ZERO, 0.0)),
+                part(mat::TOP).add(Prim::new(Shape::Cyl(0.037, 0.122, 0.004), face, V3::ZERO, 0.0)).group(1),
+                part(mat::INK).add(rod(v3(0.0, 0.0, 0.040), v3(0.0, 0.085, 0.040), 0.011, 0.008)).add(rod(v3(0.0, 0.0, 0.040), v3(0.055, -0.03, 0.040), 0.011, 0.008)).add(rod(v3(0.0, 0.0, -0.040), v3(0.0, 0.085, -0.040), 0.011, 0.008)).add(rod(v3(0.0, 0.0, -0.040), v3(0.055, -0.03, -0.040), 0.011, 0.008)).group(2),
+                part(mat::GLOW).add(at(ell(0.03, 0.03, 0.03), 0.0, 0.175, 0.0)).group(3),
+            ]
+        }
+        "i_shield" => {
+            let b = [at(Shape::Box(v3(0.125, 0.075, 0.030), 0.03), 0.0, 0.065, 0.0), Prim { k: 0.02, ..Prim::new(ell(0.125, 0.19, 0.032), M3::ID, v3(0.0, -0.005, 0.0), 0.0) }];
+            vec![
+                part(mat::METAL).all(&b),
+                part(mat::ACCENT).add(Prim::new(ell(0.092, 0.14, 0.046), M3::ID, v3(0.0, 0.01, 0.0), 0.0)).group(1),
+                part(mat::GLOW).all(&[(0.05f32, 1.0f32), (0.05, -1.0), (-0.02, 1.0), (-0.02, -1.0)].iter().flat_map(|(y, s)| [0.044f32, -0.044].map(|z| rod(v3(0.0, y - 0.035, z), v3(0.055 * s, y + 0.015, z * 0.8), 0.013, 0.013))).collect::<Vec<_>>()).group(2),
+            ]
+        }
+        "i_spike" => {
+            let mut v = vec![part(mat::ACCENT).add(at(ell(0.10, 0.09, 0.10), 0.0, -0.02, 0.0))];
+            for i in 0..13 {
+                let a = i as f32 * 2.399;
+                let y = 1.0 - (i as f32 + 0.5) / 13.0 * 1.7;
+                let r = (1.0 - y * y).max(0.0).sqrt();
+                let d = v3(a.cos() * r, y, a.sin() * r);
+                v.push(part(mat::TOP).add(rod(d * 0.075 - v3(0.0, 0.02, 0.0), d * 0.18 - v3(0.0, 0.02, 0.0), 0.030, 0.003)).group(1 + i as u8));
+            }
+            v
+        }
+        "i_pipe" => vec![
+            part(mat::METAL).add(rod(v3(-0.12, -0.13, 0.0), v3(0.10, 0.11, 0.0), 0.030, 0.030)),
+            part(mat::METAL).add(rod(v3(0.10, 0.11, 0.0), v3(0.04, 0.17, 0.0), 0.036, 0.036)).group(1),
+            part(mat::ACCENT).add(rod(v3(-0.13, -0.14, 0.0), v3(-0.05, -0.055, 0.0), 0.037, 0.037)).bump(Bump::Ribs(0.006, 200.0), M3::rot_z(-0.8), V3::ZERO).group(2),
+            part(mat::ACCENT).add(rod(v3(0.12, -0.13, 0.03), v3(-0.10, 0.11, 0.03), 0.022, 0.016)).group(3),
+        ],
+        "i_wind" => {
+            let mut v = vec![];
+            for (i, (y, l, r)) in [(0.075f32, 0.05f32, 0.050f32), (0.0, 0.095, 0.040), (-0.085, 0.02, 0.045)].iter().enumerate() {
+                let up = if i == 2 { -1.0 } else { 1.0 };
+                let mut q = vec![rod(v3(-0.17, *y, 0.0), v3(*l, *y, 0.0), 0.012, 0.020)];
+                for k in 0..7 {
+                    let a = |k: i32| k as f32 * 0.62 - 1.57;
+                    let pt = |k: i32| v3(l + a(k).cos() * r, y + up * (r + a(k).sin() * r), 0.0);
+                    q.push(Prim { k: 0.01, ..rod(pt(k), pt(k + 1), 0.020, 0.016) });
+                }
+                v.push(part(if i == 1 { mat::GLOW } else { mat::ACCENT }).all(&q).group(1 + i as u8));
+            }
+            v
+        }
+        "plank" => vec![part(mat::WOOD).add(at(Shape::Box(v3(0.14, 0.022, 0.03), 0.006), 0.0, 0.0, 0.0)).bump(Bump::Hair(0.02, 80.0), M3::ID, V3::ZERO)],
+        "shard" => vec![part(mat::METAL).add(at(ell(0.07, 0.035, 0.03), 0.0, 0.0, 0.0))],
+        _ => vec![part(mat::ACCENT).add(at(ell(0.1, 0.1, 0.1), 0.0, 0.1, 0.0))],
+    }
+}
+
+/// Builds a thing turned by `deg` in the screen plane, with a little depth so
+/// the light has something to catch.
+pub fn thing(model: &str, deg: f32, yaw: f32) -> Sculpt {
+    let r = M3::rot_z(deg.to_radians()).mul(&M3::rot_y(yaw));
+    let mv = |p: &Prim| Prim { rot: r.mul(&p.rot), pos: r.apply(p.pos), ..*p };
+    let mut out = parts(model);
+    for p in &mut out {
+        for q in &mut p.prims {
+            *q = mv(q);
+        }
+        for d in &mut p.decals {
+            d.vol = mv(&d.vol);
+        }
+        for c in &mut p.cuts {
+            *c = match c {
+                Cut::Plane(n, k) => Cut::Plane(r.apply(*n), *k),
+                Cut::Inside(q) => Cut::Inside(mv(q)),
+                Cut::Outside(q) => Cut::Outside(mv(q)),
+            };
+        }
+        p.frame = r.mul(&p.frame);
+        p.origin = r.apply(p.origin);
+        p.finish();
+    }
+    Sculpt { parts: out, face: NO_FACE }
+}

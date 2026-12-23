@@ -1,0 +1,49 @@
+// Under the city. Dub in C minor: drips, a marimba lost in the pipes, and a
+// bass that comes up through the floor.
+{
+  "title":"THE CUT","bpm":96,"swing":0.14,"echo":[3,0.58],"room":[2.0,0.86],"gain":1.0,
+  "tracks":{
+    "kick":{"drum":"kick2","stem":"base","gain":0.95},
+    "rim":{"drum":"rim","stem":"base","gain":0.9,"pan":0.25},
+    "shake":{"drum":"shaker","stem":"base","gain":0.9,"pan":-0.3},
+    "drip":{"drum":"drip","stem":"base","gain":0.6,"pan":0.6},
+    "bass":{"inst":"sub","stem":"base","oct":2,"gain":1.1},
+    "mar":{"inst":"marimba","stem":"base","oct":4,"gain":0.72,"pan":-0.2,"echo":0.4},
+    "pad":{"inst":"choir","stem":"base","chord":true,"oct":4,"gain":0.40},
+    "flute":{"inst":"flute","stem":"base","gain":0.55,"pan":0.15},
+    "snare":{"drum":"snare","stem":"battle","gain":1.0},
+    "hat":{"drum":"hat","stem":"battle","gain":1.0,"pan":0.2},
+    "open":{"drum":"open","stem":"battle","gain":0.8,"pan":0.2},
+    "tom":{"drum":"tom","stem":"battle","gain":0.7,"pan":-0.35},
+    "tomlo":{"drum":"tomlo","stem":"battle","gain":0.8,"pan":0.35},
+    "anvil":{"drum":"anvil","stem":"battle","gain":0.6,"pan":-0.5},
+    "grit":{"inst":"growl","stem":"battle","oct":2,"gain":0.72},
+    "stab":{"inst":"organ","stem":"battle","chord":true,"oct":4,"gain":0.72,"echo":0.35},
+    "lead":{"inst":"guitar","stem":"battle","gain":0.70,"echo":0.3}
+  },
+  "parts":{
+    "wade":{"chords":"Cm9 Cm9 Abmaj7 G7b9",
+      "kick":"X.........x..... X......x..x.....","rim":"........x....... ........x.....x.","shake":"..x...x...x...x.","drip":"......x.........|................|...........x....|...x............",
+      "bass":["0! - - . . . 0 . . 3 . . -2 - . .","0! - - . . . 0 . 7 - . 5 . 3 . ."],
+      "mar":["c0! . c2 . . c3 . c1 . . c4 . c2 . . .","c0! . c2 . . c5 . c3 . . c4 . c1 . c2 ."],
+      "pad":"x---------------",
+      "snare":"........X....... ........X.....oo","hat":"x.x.x.xxx.x.x.x.","tom":"................|..............x.","tomlo":"................|...............x","anvil":"......x.........",
+      "grit":["0! . 0 . . . 0 . . 3 . . -2 . . 0","0! . 0 . . . 0 . 7 . . 5 . 3 . 2"],"stab":"..x...x...x...x."},
+    "echoes":{"chords":"Cm9 Bb6 Abmaj7 G7b9 Fm9 Cm9 Dm7b5 G7b9",
+      "kick":"X.........x..... X......x..x.....","rim":"........x....... ........x.....x.","shake":"..x...x...x...x.","drip":"................|......x.........|................|.............x..",
+      "bass":["0! - - . . . 0 . . 3 . . -2 - . .","0! - - . . . 0 . 7 - . 5 . 3 . ."],
+      "mar":["c0 . . c2 . . c4 . . c3 . . c5 . . .","c0 . . c2 . . c4 . . c5 . c3 . c2 . ."],
+      "pad":"x---------------",
+      "flute":["G4 - - - - - - - Bb4 - - C5 - - Eb5 -","~D5 - - - - - - - . . . . F4 - G4 -","Ab4 - - - - - C5 - Eb5 - - - ~G5 - - -","~F5 - - - Eb5 - D5 - B4 - - - - - - -","C5 - - - - - Ab4 - C5 - - - F5 - - -","~Eb5 - - - - - D5 - C5 - - - - - - -","F5 - - - - - D5 - Ab5 - - - F5 - - -","~G5 - - - - - - - B4 - - - D5 - - -"],
+      "snare":"........X....... ........X.....oo","hat":"x.x.x.xxx.x.x.x.","open":"......x.........","tom":"................|..............x.","tomlo":"................|............x..x",
+      "grit":["0! . 0 . . . 0 . . 3 . . -2 . . 0","0! . 0 . . . 0 . 7 . . 5 . 3 . 2"],"stab":"..x...x...x...x."},
+    "flood":{"chords":"Cm7 Cm7 Fm7 Abmaj7,G7",
+      "kick":"X..x......x..x.. X..x......x.x...","rim":"........x.......","shake":"x.xxx.xxx.xxx.xx",
+      "bass":["0! - . 0 . . 12 . 10 - . 7 . 3 . 5"],
+      "mar":["c0! . c2 . . c3 . c1 . . c4 . c2 . . ."],"pad":"x---------------",
+      "snare":"........X..o.... ........X..o.oXX","hat":"xxxxxxxxxxxxxxxx","anvil":"..x...x...x...x.","tom":"................|..........x.x...","tomlo":"................|..............xx",
+      "grit":["0! . 0 0 . . 12 . 10 . 10 7 . 3 . 5"],
+      "lead":["C5! - - - Eb5 - F5 - ~F#5 - F5 - Eb5 - C5 -","Bb4 - C5 - - - - - . . G4 . Bb4 . C5 .","Ab5! - - - G5 - F5 - Eb5 - - - F5 - - -","~G5! - - - - - F5 . B4 - D5 - F5 - ~G5 -"],"stab":"..x...x...x...x."}
+  },
+  "order":["wade","echoes","flood","wade","flood"],"loop":0
+}

@@ -1,0 +1,6 @@
+{
+  "title":"LAMP OUT","bpm":70,"echo":[3,0.5],"room":[2.4,0.88],"gain":1.0,
+  "tracks":{"pad":{"inst":"choir","chord":true,"oct":4,"gain":0.8},"bass":{"inst":"sub","oct":2,"gain":0.9},"bell":{"inst":"bell","gain":0.7}},
+  "parts":{"a":{"chords":"Dm Bb Gm A7sus4,A7 Dm","pad":"x---------------","bass":"0 - - - - - - - - - - - - - . .","bell":["A5! - - - F5 - - - D5 - - - . . . .","D5 - - - F5 - - - Bb4 - - - . . . .","G5 - - - D5 - - - Bb4 - - - . . . .","E5 - - - D5 - - - C#5 - - - . . . .","D5 - - - A4 - - - D4 - - - . . . ."]}},
+  "order":["a"],"loop":9
+}

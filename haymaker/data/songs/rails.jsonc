@@ -1,0 +1,51 @@
+// The night freight. Four on the floor, an engine for a bass line, and wide
+// house chords going by like windows.
+{
+  "title":"NIGHT FREIGHT","bpm":132,"echo":[3,0.48],"room":[1.4,0.80],"gain":0.95,
+  "tracks":{
+    "kick":{"drum":"kick","stem":"base","gain":0.95},
+    "hat":{"drum":"hat","stem":"base","gain":0.9,"pan":0.2},
+    "shake":{"drum":"shaker","stem":"base","gain":1.1,"pan":-0.35},
+    "bass":{"inst":"acid","stem":"base","oct":2,"gain":1.0},
+    "arp":{"inst":"pluck","stem":"base","oct":4,"gain":0.50},
+    "pad":{"inst":"pad","stem":"base","chord":true,"oct":4,"gain":0.62},
+    "clap":{"drum":"clap","stem":"battle","gain":0.95},
+    "snare":{"drum":"snare","stem":"battle","gain":0.55},
+    "open":{"drum":"open","stem":"battle","gain":1.0,"pan":0.1},
+    "crash":{"drum":"crash","stem":"battle","gain":0.8,"pan":0.3},
+    "anvil":{"drum":"anvil","stem":"battle","gain":0.55,"pan":-0.5},
+    "stab":{"inst":"stab","stem":"battle","chord":true,"oct":4,"gain":0.82},
+    "lead":{"inst":"lead","stem":"battle","gain":0.80},
+    "swell":{"drum":"swell","stem":"base","gain":0.6}
+  },
+  "parts":{
+    "roll":{"chords":"Am9 Am9 Fmaj9 G6",
+      "kick":"X...X...X...X...","hat":"..x...x...x...x.","shake":"x,xx,xx,x,xx,xx,",
+      "bass":["0! . 0 12? . 0! . 10 0 . 12! . 0 . 7 10"],
+      "arp":"c0 c2 c4 c1 c3 c5 c2 c4","pad":"x---------------",
+      "clap":"....X.......X...","open":"..x...x...x...x.","anvil":"...x......x..... ..........x..x..",
+      "crash":"X...............|................|................|................",
+      "stab":"X..x..x...x..x.. ..x..x..x..x..x.","swell":"................|................|................|x..............."},
+    "tune":{"chords":"Am9 Am9 Fmaj9 Fmaj9 Dm9 Dm9 Em7 G6",
+      "kick":"X...X...X...X...","hat":"..x...x...x...x.","shake":"x,xx,xx,x,xx,xx,",
+      "bass":["0! . 0 12? . 0! . 10 0 . 12! . 0 . 7 10"],
+      "arp":"c0 c2 c4 c1 c3 c5 c2 c4","pad":"x---------------",
+      "clap":"....X.......X...","snare":"...............o ....x.......x..x","open":"..x...x...x...x.","anvil":"...x......x..... ..........x..x..",
+      "crash":"X...............|................|................|................|X...............|................|................|................",
+      "stab":"X..x..x...x..x.. ..x..x..x..x..x.",
+      "lead":["A4! . . C5 . . E5 - - - D5 . C5 . D5 .","~E5 - - - - - . . G5 . E5 . D5 . C5 .","A4! . . C5 . . E5 - - - F5 . E5 . C5 .","~D5 - - - - - . . . . . . E4 . G4 .","F5! . . E5 . . D5 - - - C5 . D5 . F5 .","~A5! - - - - - . . G5 . F5 . E5 . D5 .","E5 - - - B4 - - - D5 - - - G5 - - -","B5! - - - A5 . G5 . D5 - - - E5 . G5 ."]},
+    "climb":{"chords":"Fmaj9 G6 Em7 Am9 Fmaj9 G6 Bbmaj7 E7",
+      "kick":"X...X...X...X...","hat":"..x...x...x...x.","shake":"xxxxxxxxxxxxxxxx",
+      "bass":["0! 0 . 0 12 . 0 . 0! 0 . 0 12 . 10 7"],
+      "arp":"c0 c1 c2 c3 c4 c5 c4 c3","pad":"x---------------",
+      "clap":"....X.......X...","snare":"................|............x..x|................|........x..xx.xx","open":"..x...x...x...x.",
+      "crash":"X...............|................|................|................|X...............|................|................|................",
+      "stab":"X-----..x-..x-..",
+      "lead":["A5! - - - - - G5 . E5 - - - C5 - - -","B4 - - - - - D5 . G5 - - - - - - -","G5! - - - - - E5 . B4 - - - D5 - - -","~E5 - - - - - - - . . C5 . D5 . E5 .","A5! - - - - - G5 . E5 - - - A5 - - -","~B5 - - - - - D6 . B5 - - - G5 - - -","~D6! - - - - - Bb5 . A5 - - - F5 - - -","~G#5 - - - - - - - B5! . G#5 . E5 . D5 ."],
+      "swell":"................|................|................|................|................|................|................|x..............."},
+    "tunnel":{"chords":"Am9 Am9 Fmaj9 E7",
+      "kick":"X...X...X...X...|X...X...X...X...|X...X...X...X...|X...X...X.x.xxxx","shake":"x,xx,xx,x,xx,xx,","bass":["0! . 0 12? . 0! . 10 0 . 12! . 0 . 7 10"],
+      "arp":"c0 . c4 . c3 . c5 .","anvil":"x..x..x...x..x..","clap":"....X.......X...|....X.......X...|....X.......X...|....X...X.X.XXXX","open":"..x...x...x...x.","stab":"X---------------","swell":"................|................|................|x..............."}
+  },
+  "order":["roll","tune","climb","tunnel","tune"],"loop":0
+}

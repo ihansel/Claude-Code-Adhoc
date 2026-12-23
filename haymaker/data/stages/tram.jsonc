@@ -1,0 +1,38 @@
+// Stage 2, high road. The night freight tram, wide open.
+{
+  "name": "THE 3:05 TO THE POINT", "place": "ELEVATED LINE", "clock": "3:05 AM",
+  "length": 1900, "depth": 112, "music": "rails", "boss_music": "boss",
+  "mood": {
+    "key":"#ffd2a0","ambient":"#6a5a86","rim":"#ff9a5a","key_dir":[-0.5,0.62,0.6],"rim_dir":[0.88,0.28,-0.38],
+    "haze":"#8a4a52","haze_amount":0.42,"sky":["#1a1433","#4a2a55","#a8485a","#f08a4a"],
+    "rain":0.0,"wind":1.0,"wet":0.25,"saturation":1.12,"contrast":1.05,"drift":7.0
+  },
+  "sky": {"kit":"night","stars":0.15,"moon":0},
+  "far": [{"kit":"skyline","seed":21,"color":"#5a3558","light":"#ffd08a","height":130}],
+  "mid": [{"kit":"rooftops","seed":14,"color":"#33203f","light":"#ffb45a","height":120}],
+  "floor": {"kit":"deck","color":"#6e5a4c","seed":8},
+  "wall": [
+    {"kit":"tramcab","x":0,"w":240,"color":"#a8382e","sign":"47"},
+    {"kit":"rail","x":240,"w":300,"color":"#4b4f5e"},
+    {"kit":"boxcar","x":540,"w":330,"color":"#3f6a66","sign":"CALDER LINE"},
+    {"kit":"rail","x":870,"w":330,"color":"#4b4f5e"},
+    {"kit":"boxcar","x":1200,"w":280,"color":"#a8752e","sign":"FRAGILE"},
+    {"kit":"rail","x":1480,"w":420,"color":"#4b4f5e"}
+  ],
+  "front": [],
+  "lamps": [
+    {"x":190,"y":130,"z":0,"color":"#ffd08a","r":180,"power":0.9,"mode":"steady"},
+    {"x":560,"y":140,"z":0,"color":"#ff6a4a","r":130,"power":0.9,"mode":"pulse"},
+    {"x":860,"y":140,"z":0,"color":"#ff6a4a","r":130,"power":0.9,"mode":"pulse"},
+    {"x":1340,"y":150,"z":0,"color":"#ffd08a","r":200,"power":0.9,"mode":"steady"}
+  ],
+  "props": [
+    {"item":"crate","x":420,"z":12,"holds":"pipe"},{"item":"barrel","x":700,"z":10,"holds":"dumplings"},{"item":"drum","x":980,"z":64},
+    {"item":"crate","x":1120,"z":8,"holds":"chips"},{"item":"crate","x":1160,"z":14,"holds":"star"},{"item":"barrel","x":1500,"z":8,"holds":"chips"}
+  ],
+  "encounters": [
+    {"x":110,"waves":[[{"who":"grit","tint":"brack","from":"drop","x":400},{"who":"grit","tint":"brack","from":"drop","x":520,"delay":16}],[{"who":"siren","from":"drop","x":150},{"who":"siren","from":"drop","x":500,"delay":20},{"who":"grit","tint":"brack","from":"right"}]],"overlap":1},
+    {"x":640,"waves":[[{"who":"wick","from":"right"},{"who":"slick","tint":"viper","from":"drop","x":200},{"who":"grit","tint":"brack","from":"left"}],[{"who":"bulkhead","from":"right"},{"who":"siren","from":"drop","x":120,"delay":30}]],"overlap":1},
+    {"x":1260,"boss":true,"before":"volt","after":"volt_down","start":["music:boss"],"waves":[[{"who":"volt","from":"drop","x":470,"z":56}]]}
+  ]
+}

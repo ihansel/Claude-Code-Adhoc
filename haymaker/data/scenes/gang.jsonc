@@ -1,0 +1,17 @@
+// The Undertow on the quay, under a dead lamp.
+{
+  "length": 900, "depth": 118, "pan": [60, 0, 620],
+  "mood": {"key":"#8f9ad8","ambient":"#434a80","rim":"#d85a5a","key_dir":[-0.35,0.75,0.56],"rim_dir":[0.80,0.36,-0.46],"haze":"#3a2f58","haze_amount":0.6,
+    "sky":["#0c0c20","#241a40","#4a2a4c","#8a3a40"],"rain":0.8,"wind":0.5,"wet":0.95,"saturation":1.1,"contrast":1.12},
+  "sky": {"kit":"night","stars":0.1},
+  "far": [{"kit":"skyline","seed":8,"color":"#2c2448","light":"#ff9a6a","height":110}],
+  "mid": [{"kit":"harbor","seed":9,"color":"#1c1838","light":"#ff7a4a","height":150}],
+  "floor": {"kit":"flags","color":"#4e4a66","seed":4},
+  "wall": [{"kit":"parapet","x":-40,"w":800,"color":"#565672","seed":3}],
+  "lamps": [{"x":180,"y":110,"z":-6,"color":"#ff5a4a","r":260,"power":1.3,"mode":"ember"},{"x":520,"y":110,"z":-6,"color":"#ff5a4a","r":260,"power":1.3,"mode":"ember"},{"x":350,"y":60,"z":120,"color":"#ffb070","r":240,"power":0.7,"mode":"ember"}],
+  "props": [{"item":"crate","x":96,"z":14},{"item":"crate","x":136,"z":8},{"item":"barrel","x":590,"z":12},{"item":"drum","x":636,"z":26}],
+  "cast": [
+    {"who":"grit","x":150,"z":34},{"who":"slick","x":214,"z":22},{"who":"ballast","x":262,"z":52},
+    {"who":"haddock","x":424,"z":52,"left":true},{"who":"volt","x":502,"z":30,"left":true},{"who":"siren","x":556,"z":54,"left":true},
+    {"who":"vane","x":346,"z":57}]
+}

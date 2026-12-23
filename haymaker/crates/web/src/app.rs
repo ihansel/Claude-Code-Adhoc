@@ -1,0 +1,849 @@
+//! The game around the fights: screens, story, saves, input.
+
+use crate::art::*;
+use crate::env;
+use crate::fx::Fx;
+use crate::hud::*;
+use crate::render::*;
+use crate::snd::Snd;
+use crate::text::*;
+use crate::view;
+use haymaker_core::bot::Bot;
+use haymaker_core::data::*;
+use haymaker_core::kit::Kit;
+use haymaker_core::sim::*;
+use haymaker_core::stage::{Entry, Phase};
+use haymaker_forge::math::*;
+use haymaker_forge::pak::Pak;
+use serde::{Deserialize, Serialize};
+use std::rc::Rc;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Opts {
+    pub sfx: u32,
+    pub music: u32,
+    pub level: usize,
+    pub crt: bool,
+    pub shake: u32,
+    pub flash: bool,
+    pub hi: u32,
+    pub cleared: u32,
+}
+impl Default for Opts {
+    fn default() -> Self {
+        Opts { sfx: 8, music: 7, level: 1, crt: false, shake: 10, flash: true, hi: 50000, cleared: 0 }
+    }
+}
+pub const LEVELS: [&str; 3] = ["EASY", "NORMAL", "HARD"];
+
+/// One player's run through the story.
+#[derive(Clone, Debug, Default)]
+pub struct Hero {
+    pub e: Entry,
+    pub perks: Vec<String>,
+    pub kos: u32,
+    pub best: u32,
+}
+#[derive(Clone, Debug, Default)]
+pub struct Camp {
+    pub heroes: Vec<Hero>,
+    pub node: String,
+    pub credits: u32,
+    pub stages: u32,
+    pub time: u32,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Mode {
+    Story,
+    Demo,
+    Train,
+    /// Started from the Workshop.
+    Lab,
+}
+
+pub enum Scr {
+    Title { menu: bool, sel: usize },
+    Select { cur: [usize; 2], lock: [u32; 2], two: bool, train: bool },
+    Panels { i: usize, shown: f32 },
+    Choice { sel: usize },
+    Perk { who: usize, picks: Vec<String>, sel: usize, done: f32 },
+    Play(Mode),
+    Tally { done: f32 },
+    Continue { t: f32 },
+    Over,
+    Cast { i: usize },
+}
+
+pub struct Dialog {
+    pub lines: Vec<Line>,
+    pub i: usize,
+    pub shown: f32,
+    pub t: f32,
+}
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Menu {
+    None,
+    Pause(usize),
+    Options(usize, bool),
+    Moves(usize),
+}
+
+/// Where a wipe leads.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Go {
+    Title,
+    Select { two: bool, train: bool },
+    Node(String),
+    Stage(String, bool),
+    Tally,
+    Over,
+    Credits,
+    Demo,
+    Train(String),
+}
+
+pub struct App {
+    pub gfx: Gfx,
+    pub art: Art,
+    pub ty: Type,
+    pub files: Files,
+    pub data: Rc<GameData>,
+    pub kits: Rc<Vec<Kit>>,
+    pub opts: Opts,
+    pub scr: Scr,
+    /// Ticks on this screen, and since boot.
+    pub t: f32,
+    pub clock: f32,
+    held: [u16; 2],
+    was: [u16; 2],
+    pub world: World,
+    pub set: StageArt,
+    pub fx: Fx,
+    pub hud: Hud,
+    pub camp: Camp,
+    pub wipe: Option<(f32, Go)>,
+    pub snd: Snd,
+    pub dlg: Option<Dialog>,
+    pub menu: Menu,
+    pub bots: Vec<Bot>,
+    /// Freezes the world for a card.
+    pub hold: f32,
+    pub beam: f32,
+    acc: f64,
+    pub song: String,
+    /// Workshop: playback rate and single steps.
+    pub rate: f32,
+    phase: f32,
+    pub step_once: bool,
+    pub boxes: bool,
+    pub stage_id: String,
+    pub demo_n: u32,
+}
+
+pub fn tuned(g: &GameData, level: usize) -> GameData {
+    let mut g = g.clone();
+    let t = &mut g.tuning;
+    match level {
+        0 => {
+            t.enemy_damage *= 0.60;
+            t.enemy_hp *= 0.85;
+            t.attackers = 1;
+            t.aggression *= 0.7;
+            t.parry_window += 4;
+        }
+        2 => {
+            t.enemy_damage *= 1.3;
+            t.enemy_hp *= 1.12;
+            t.attackers += 1;
+            t.aggression *= 1.4;
+        }
+        _ => {}
+    }
+    g
+}
+pub fn build_kits(g: &GameData) -> Result<Vec<Kit>, String> {
+    g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims)).collect()
+}
+
+impl App {
+    pub fn new(pak: Pak, saved: &str) -> App {
+        let files = Files::default();
+        let data = Rc::new(GameData::load(&files).expect("shipped data"));
+        let kits = Rc::new(build_kits(&data).expect("shipped fighters"));
+        let mut gfx = Gfx::new();
+        let (ty, font) = Type::new();
+        gfx.font = font;
+        let mut art = Art::new();
+        art.pak = pak;
+        let opts: Opts = serde_json::from_str(saved).unwrap_or_default();
+        let world = World::picture(data.clone(), kits.clone(), Stage::default());
+        let mut a = App {
+            gfx,
+            art,
+            ty,
+            files,
+            data,
+            kits,
+            opts,
+            scr: Scr::Title { menu: false, sel: 0 },
+            t: 0.0,
+            clock: 0.0,
+            held: [0; 2],
+            was: [0; 2],
+            world,
+            set: StageArt::default(),
+            fx: Fx::new(),
+            hud: Hud::default(),
+            camp: Camp::default(),
+            wipe: None,
+            snd: Snd::default(),
+            dlg: None,
+            menu: Menu::None,
+            bots: vec![],
+            hold: 0.0,
+            beam: 0.0,
+            acc: 0.0,
+            song: String::new(),
+            rate: 1.0,
+            phase: 0.0,
+            step_once: false,
+            boxes: false,
+            stage_id: String::new(),
+            demo_n: 0,
+        };
+        a.snd.load(&a.data);
+        a.apply_opts();
+        a.enter(Go::Title);
+        a
+    }
+    pub fn apply_opts(&mut self) {
+        self.gfx.crt = self.opts.crt as i32 as f32;
+        env::mix(self.opts.sfx as f32 / 10.0, self.opts.music as f32 / 10.0);
+    }
+    pub fn save(&self) {
+        env::save("opts", &serde_json::to_string(&self.opts).unwrap_or_default());
+    }
+
+    // ---- moving between screens ------------------------------------------------
+
+    pub fn go(&mut self, g: Go) {
+        if self.wipe.is_none() {
+            self.sfx("wipe");
+            self.wipe = Some((0.0, g));
+        }
+    }
+    pub fn sfx(&mut self, n: &str) {
+        self.snd.play(n, 1.0, 0.0);
+    }
+    pub fn music(&mut self, n: &str) {
+        if self.song != n {
+            self.song = n.into();
+            env::song(n, 0.6);
+        }
+    }
+
+    /// Loads a picture and shows it.
+    pub fn picture(&mut self, name: &str) {
+        let def = self.data.scenes.get(name).cloned().unwrap_or_default();
+        self.scene(def);
+    }
+    fn scene(&mut self, def: Stage) {
+        self.set.free();
+        self.art.reset();
+        self.world = World::picture(self.data.clone(), self.kits.clone(), def);
+        self.set = StageArt::load(&mut self.art, &self.world.run.def);
+        for i in 0..self.world.actors.len() {
+            let id = self.world.kits[self.world.actors[i].kit].id.clone();
+            self.art.need(&format!("fighter/{id}"));
+        }
+        self.fx = Fx::new();
+        self.hud = Hud::default();
+        self.dlg = None;
+        self.beam = 0.0;
+        self.stage_id.clear();
+        self.settle();
+    }
+    fn settle(&mut self) {
+        let j = std::mem::take(&mut self.art.missing);
+        if !j.is_empty() {
+            env::log(&format!("not in the pak: {j:?}"));
+        }
+    }
+
+    pub fn start_stage(&mut self, id: &str, mode: Mode, seed: u32) {
+        self.set.free();
+        self.art.reset();
+        let level = if matches!(mode, Mode::Demo) { 1 } else { self.opts.level };
+        let data = Rc::new(tuned(&self.data, level));
+        let es: Vec<Entry> = self.camp.heroes.iter().map(|h| h.e.clone()).collect();
+        let mut def = data.stages.get(id).cloned().unwrap_or_default();
+        if mode == Mode::Train {
+            def.encounters.clear();
+            def.props.clear();
+            def.length = def.length.min(1400.0);
+        }
+        self.world = World::with(data, self.kits.clone(), def, &es, seed);
+        self.world.calm = mode == Mode::Train;
+        view::preload(&mut self.art, &self.world);
+        for h in &self.camp.heroes {
+            self.art.need(&format!("faces/{}", h.e.fighter));
+        }
+        self.set = StageArt::load(&mut self.art, &self.world.run.def);
+        self.fx = Fx::new();
+        self.hud = Hud::default();
+        self.dlg = None;
+        self.menu = Menu::None;
+        self.hold = 0.0;
+        self.beam = 0.0;
+        self.stage_id = id.into();
+        self.scr = Scr::Play(mode);
+        self.t = 0.0;
+        self.settle();
+    }
+
+    pub fn enter(&mut self, g: Go) {
+        self.t = 0.0;
+        self.menu = Menu::None;
+        self.rate = 1.0;
+        match g {
+            Go::Title => {
+                self.picture("title");
+                self.world.tick = 200;
+                self.camp = Camp::default();
+                self.scr = Scr::Title { menu: false, sel: 0 };
+                self.music("title");
+            }
+            Go::Select { two, train } => {
+                self.picture("select");
+                for h in self.hero_ids() {
+                    self.art.need(&format!("faces/{h}"));
+                }
+                self.scr = Scr::Select { cur: [0, 1], lock: [0; 2], two, train };
+                self.music("select");
+            }
+            Go::Node(n) => self.enter_node(&n),
+            Go::Stage(s, fresh) => {
+                let _ = fresh;
+                let m = self.data.stages.get(&s).map(|d| d.music.clone()).unwrap_or_default();
+                self.start_stage(&s, Mode::Story, 1 + self.clock as u32);
+                self.camp.stages += 1;
+                let d = &self.world.run.def;
+                self.hud.card(CardKind::Stage(format!("STAGE {}", self.camp.stages), d.name.clone(), d.place.clone(), d.clock.clone()));
+                self.music(&m);
+            }
+            Go::Tally => {
+                self.scr = Scr::Tally { done: 0.0 };
+            }
+            Go::Over => {
+                self.picture("ferry");
+                self.world.run.def.lamps.clear();
+                self.scr = Scr::Over;
+                self.music("over");
+            }
+            Go::Credits => {
+                self.picture("dawn");
+                self.scr = Scr::Cast { i: 0 };
+                self.music("dawn");
+            }
+            Go::Demo => {
+                self.demo_n += 1;
+                let ids = self.hero_ids();
+                let st = ["fishmarket", "tram", "undercroft"][self.demo_n as usize % 3];
+                let st = if self.data.stages.contains_key(st) { st.to_string() } else { self.data.stages.keys().next().cloned().unwrap_or_default() };
+                let h = |i: usize| Hero { e: Entry { fighter: ids[i % ids.len()].clone(), lives: 3, meter: 60.0, ..Entry::default() }, ..Hero::default() };
+                self.camp = Camp { heroes: vec![h(self.demo_n as usize), h(self.demo_n as usize + 1)], ..Camp::default() };
+                self.bots = vec![Bot::new(0.85), Bot::new(0.75)];
+                self.start_stage(&st, Mode::Demo, self.demo_n * 7 + 3);
+                let m = self.world.run.def.music.clone();
+                self.music(&m);
+            }
+            Go::Train(st) => {
+                self.start_stage(&st, Mode::Train, 4);
+                self.dummy();
+                self.music("select");
+            }
+        }
+    }
+    pub fn dummy(&mut self) {
+        let x = self.world.cam;
+        self.world.run.left = x;
+        let id = self.world.spawn(&Spawn { who: "grit".into(), from: "wait".into(), x: 400.0, z: 60.0, hp: 6.0, ..Spawn::default() });
+        if let Some(i) = self.world.find(id) {
+            self.world.actors[i].face = -1.0;
+        }
+    }
+    pub fn node(&self, id: &str) -> Option<&Node> {
+        self.data.story.nodes.iter().find(|n| n.id == id)
+    }
+    fn enter_node(&mut self, id: &str) {
+        let Some(n) = self.node(id).cloned() else {
+            self.enter(Go::Title);
+            return;
+        };
+        self.camp.node = id.into();
+        match n.kind.as_str() {
+            "panels" => {
+                self.picture(&n.panels.first().map(|p| p.art.clone()).unwrap_or_default());
+                self.scr = Scr::Panels { i: 0, shown: 0.0 };
+                self.music(if self.camp.stages == 0 { "story" } else { "dawn" });
+            }
+            "choice" => {
+                self.scr = Scr::Choice { sel: 0 };
+                self.choice_view(0);
+                self.music("select");
+            }
+            "perk" => {
+                self.picture("select");
+                self.world.actors.clear();
+                self.world.run.def.cast.clear();
+                self.offer(0);
+                self.music("select");
+            }
+            "stage" => self.enter(Go::Stage(n.stage.clone(), true)),
+            "credits" => self.enter(Go::Credits),
+            _ => self.enter(Go::Title),
+        }
+    }
+    /// The highlighted road, seen from above the fight.
+    pub fn choice_view(&mut self, sel: usize) {
+        let to = self.node(&self.camp.node).and_then(|n| n.choices.get(sel)).map(|c| c.1.clone()).unwrap_or_default();
+        let st = self.node(&to).map(|n| n.stage.clone()).unwrap_or_default();
+        let mut def = self.data.stages.get(&st).cloned().unwrap_or_default();
+        def.pan = [260.0, 900.0, 1500.0];
+        def.front.clear();
+        self.scene(def);
+    }
+    pub fn offer(&mut self, who: usize) {
+        let have = self.camp.heroes.get(who).map(|h| h.perks.clone()).unwrap_or_default();
+        let mut pool: Vec<String> = self.data.perks.keys().filter(|k| !have.contains(k)).cloned().collect();
+        let mut r = Rng::new(self.clock as u32 * 31 + 7 + who as u32);
+        let mut picks = vec![];
+        while picks.len() < 3 && !pool.is_empty() {
+            picks.push(pool.swap_remove(r.int(pool.len() as u32) as usize));
+        }
+        for p in &picks {
+            let icon = self.data.perks[p].icon.clone();
+            self.art.ensure(&haymaker_core::art::charm(&icon));
+        }
+        self.scr = Scr::Perk { who, picks, sel: 1, done: 0.0 };
+        self.t = 0.0;
+    }
+    pub fn hero_ids(&self) -> Vec<String> {
+        // Story order: the all-rounder first.
+        let mut v: Vec<String> = self.data.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+        v.sort_by_key(|k| match k.as_str() {
+            "rook" => 0,
+            "juno" => 1,
+            "bosun" => 2,
+            _ => 3,
+        });
+        v
+    }
+
+    // ---- input ------------------------------------------------------------------
+
+    pub fn input(&mut self, p: usize, held: u16) {
+        self.held[p.min(1)] = held;
+    }
+    /// Two keyboards' worth of players on this machine?
+    pub fn players(&self) -> u32 {
+        match &self.scr {
+            Scr::Select { two, .. } => 1 + *two as u32,
+            Scr::Title { .. } => 1,
+            _ => self.camp.heroes.len().max(1) as u32,
+        }
+    }
+
+    pub fn frame(&mut self, dt: f64, w: f32, h: f32) {
+        // Displays near 60 Hz get exactly one tick a frame.
+        let dt = if (dt - 16.667).abs() < 2.4 { 16.6667 } else { dt.min(100.0) };
+        self.acc += dt;
+        let mut n = 0;
+        while self.acc >= 16.6 && n < 6 {
+            self.acc -= 16.6667;
+            self.tick();
+            n += 1;
+        }
+        self.gfx.out = [w, h];
+        if n > 0 {
+            self.draw();
+        }
+        self.gfx.present();
+    }
+
+    pub fn tick(&mut self) {
+        self.t += 1.0;
+        self.clock += 1.0;
+        let press = [self.held[0] & !self.was[0], self.held[1] & !self.was[1]];
+        self.was = self.held;
+        let any = press[0] | press[1];
+        self.snd.tick();
+        if let Some((t, g)) = &mut self.wipe {
+            *t += 1.0;
+            if *t == 22.0 {
+                let g = g.clone();
+                self.enter(g);
+            } else if *t >= 46.0 {
+                self.wipe = None;
+            }
+        }
+        let busy = self.wipe.as_ref().is_some_and(|w| w.0 < 30.0);
+        let (press, any) = if busy { ([0, 0], 0) } else { (press, any) };
+        if self.menu != Menu::None {
+            self.menu_tick(any);
+            return;
+        }
+        match self.scr {
+            Scr::Play(m) => self.play_tick(m, press),
+            Scr::Continue { .. } => self.continue_tick(any),
+            Scr::Tally { .. } => {
+                self.world_tick([Input::default(); 2]);
+                self.tally_tick(any);
+            }
+            _ => {
+                self.world.live();
+                self.fx.step(self.world.run.def.mood.storm);
+                if self.fx.bolt >= 0.99 && matches!(self.scr, Scr::Title { .. } | Scr::Panels { .. }) {
+                    self.snd.play("thunder", 0.5, 0.0);
+                }
+                self.menu_screens(press, any);
+            }
+        }
+    }
+
+    fn play_tick(&mut self, mode: Mode, press: [u16; 2]) {
+        if mode == Mode::Demo {
+            if press[0] | press[1] != 0 || self.t > 60.0 * 48.0 || self.world.run.over {
+                self.go(Go::Title);
+            }
+            let i = [0, 1].map(|p| self.bots.get_mut(p).map(|b| b.play(&self.world, p)).unwrap_or_default());
+            self.dlg = None;
+            self.world.paused = false;
+            self.world_tick(i);
+            return;
+        }
+        if self.dlg.is_some() {
+            self.dialog_tick(press[0] | press[1]);
+            self.fx.step(self.world.run.def.mood.storm);
+            self.hud.tick();
+            return;
+        }
+        if press[0] & btn::START != 0 && self.wipe.is_none() {
+            self.menu = Menu::Pause(0);
+            self.sfx("pause");
+            env::music_level(0.0, 1.0);
+            return;
+        }
+        // A second player can walk in at any time.
+        if press[1] & btn::START != 0 && self.camp.heroes.len() == 1 && self.world.run.phase != Phase::Done {
+            let ids = self.hero_ids();
+            let taken = self.camp.heroes[0].e.fighter.clone();
+            let id = ids.iter().find(|i| **i != taken).cloned().unwrap_or(taken);
+            let e = Entry { fighter: id.clone(), lives: 3, meter: 50.0, ..Entry::default() };
+            self.camp.heroes.push(Hero { e: e.clone(), ..Hero::default() });
+            self.art.need(&format!("fighter/{id}"));
+            self.art.need(&format!("faces/{id}"));
+            self.world.add_hero(1, &e, true);
+            self.sfx("start");
+        } else if press[1] & btn::START != 0 && self.camp.heroes.len() == 2 {
+            self.menu = Menu::Pause(0);
+            self.sfx("pause");
+            return;
+        }
+        if !self.bots.is_empty() {
+            let i = [0, 1].map(|p| self.bots.get_mut(p).map(|b| b.play(&self.world, p)).unwrap_or_default());
+            self.world_tick(i);
+            self.after(mode);
+            return;
+        }
+        let i = [Input { held: self.held[0], pressed: press[0] }, Input { held: self.held[1], pressed: press[1] }];
+        self.world_tick(i);
+        if mode == Mode::Train {
+            for a in &mut self.world.actors {
+                if a.team == 0 {
+                    a.hp = a.max_hp;
+                    a.green = 0.0;
+                    if a.meter < 100.0 {
+                        a.meter = (a.meter + 0.5).min(100.0);
+                    }
+                }
+            }
+            if self.world.foes().filter(|f| f.hp > 0.0).count() == 0 && self.world.tick % 60 == 0 {
+                self.dummy();
+            }
+        }
+        self.after(mode);
+    }
+    fn after(&mut self, mode: Mode) {
+        if self.world.run.phase == Phase::Done && mode == Mode::Story && self.wipe.is_none() {
+            self.keep();
+            self.enter(Go::Tally);
+        } else if self.world.run.phase == Phase::Done && mode == Mode::Lab {
+            let id = self.stage_id.clone();
+            self.start_stage(&id, Mode::Lab, self.clock as u32);
+        }
+    }
+
+    /// Runs the world for one displayed tick, at whatever speed it is owed.
+    pub fn world_tick(&mut self, i: [Input; 2]) {
+        self.hud.tick();
+        if self.hold > 0.0 {
+            self.hold -= 1.0;
+            self.fx.step(false);
+            return;
+        }
+        let mut rate = self.rate;
+        if self.world.slow > 0 {
+            self.world.slow -= 1;
+            rate *= 0.34;
+        }
+        self.phase += rate;
+        if self.step_once {
+            self.phase = 1.0;
+            self.step_once = false;
+        }
+        if self.phase < 1.0 {
+            return;
+        }
+        self.phase -= 1.0;
+        self.world.step(&i);
+        view::trace(&self.world, &mut self.fx);
+        let storm = self.world.run.def.mood.storm;
+        if self.fx.step(storm) {
+            self.snd.play("thunder", 0.7, 0.0);
+        }
+        self.hud.step(&self.world);
+        self.events();
+        let hot = match self.world.run.phase {
+            Phase::Fight => 1.0,
+            _ => 0.0,
+        };
+        env::music_level(hot, 0.0);
+    }
+
+    fn events(&mut self) {
+        for e in std::mem::take(&mut self.world.events) {
+            let cam = self.world.cam;
+            let pan = |x: f32| ((x - cam) / 320.0 - 1.0).clamp(-1.0, 1.0) * 0.7;
+            match e {
+                Ev::Hit { x, y, z, dir, fx, power, dmg, team } => {
+                    let k = if self.opts.flash { 1.0 } else { 0.3 };
+                    self.fx.hit(&self.world, x, y, z, dir, &fx, power);
+                    self.fx.white *= k;
+                    let _ = (dmg, team);
+                }
+                Ev::Sfx(n, x) => self.snd.play(&n, 1.0, pan(x)),
+                Ev::Dust { x, z, big } => self.fx.dust(x, z, big, self.world.run.def.mood.wet),
+                Ev::Break { x, y, z, item } => {
+                    let blast = self.world.data.items.get(&item).is_some_and(|d| d.blast > 0.0);
+                    self.fx.smash(x, y, z, &item, blast);
+                }
+                Ev::Shake(k) => self.fx.shake = self.fx.shake.max(k * self.opts.shake as f32 / 10.0),
+                Ev::Slow(n) => self.world.slow = self.world.slow.max(n),
+                Ev::Flash(k) => self.fx.white = self.fx.white.max(if self.opts.flash { 0.75 * k } else { 0.2 }),
+                Ev::Text { x, y, z, text, kind } => self.fx.pops.push(crate::fx::Pop { x, y, z, text, kind, t: 0.0 }),
+                Ev::Tell(id) => {
+                    if let Some(i) = self.world.find(id) {
+                        let a = &self.world.actors[i];
+                        let h = self.world.kits[a.kit].tall;
+                        self.fx.glint(a.x + a.face * 6.0, a.y + h * 0.92, a.z);
+                        self.snd.play("tell", 0.8, pan(a.x));
+                    }
+                }
+                Ev::Super(id) => {
+                    self.hud.cutin = 38.0;
+                    self.hud.cut_id = id;
+                    self.sfx("super");
+                }
+                Ev::Ring { x, y, z, r } => self.fx.ring(x, y, z, r, [1.0, 0.9, 0.7], 16.0, y < 8.0),
+                Ev::Burst { x, y, z, r } => {
+                    if r < 4.0 {
+                        self.fx.splash(x, z);
+                    } else {
+                        self.fx.ring(x, y.max(1.0), z, r * 1.6, [1.0, 0.85, 0.5], 15.0, false);
+                    }
+                }
+                Ev::Bark(id, s) => {
+                    self.hud.barks.retain(|b| b.0 != id);
+                    self.hud.barks.push((id, s, 0.0));
+                    self.snd.play("bark", 0.7, 0.0);
+                }
+                Ev::Scene(s) => self.scene_start(&s),
+                Ev::Flag(f) => {
+                    if let Some(m) = f.strip_prefix("music:") {
+                        let m = if m == "boss" { self.world.run.def.boss_music.clone() } else { m.to_string() };
+                        self.music(&m);
+                    } else if f == "lamp" {
+                        self.beam = 1.0;
+                        self.fx.white = 0.9;
+                        self.sfx("lamp");
+                    }
+                }
+                Ev::BossIntro(id) => {
+                    let first = !self.hud.cards.iter().any(|c| matches!(c.kind, CardKind::Boss(_)));
+                    if first && self.world.actors.iter().any(|a| a.id == id) {
+                        let k = self.world.actors.iter().find(|a| a.id == id).map(|a| self.world.kits[a.kit].id.clone()).unwrap_or_default();
+                        self.art.need(&format!("faces/{k}"));
+                        self.hud.card(CardKind::Boss(id));
+                        self.hold = 84.0;
+                        self.sfx("boss");
+                    }
+                }
+                Ev::Ko { boss } => {
+                    if boss {
+                        self.sfx("ko");
+                    }
+                }
+                Ev::Go => {
+                    self.hud.card(CardKind::Go);
+                    self.sfx("go");
+                }
+                Ev::Clear => {
+                    self.hud.card(CardKind::Clear);
+                    self.music("");
+                    env::song("clear", 0.05);
+                }
+                Ev::Over => {
+                    if matches!(self.scr, Scr::Play(Mode::Story)) {
+                        self.scr = Scr::Continue { t: 0.0 };
+                        self.t = 0.0;
+                        env::music_level(0.0, 1.0);
+                    } else {
+                        self.world.revive(3);
+                    }
+                }
+                Ev::Pickup(_, _) => {}
+            }
+        }
+    }
+
+    pub fn scene_start(&mut self, s: &str) {
+        let lead = self.camp.heroes.first().map(|h| h.e.fighter.clone()).unwrap_or_else(|| "rook".into());
+        let story = &self.data.story;
+        let lines: Vec<Line> = story
+            .scenes
+            .get(s)
+            .into_iter()
+            .flatten()
+            .map(|l| {
+                let mut l = l.clone();
+                if l.who == "lead" {
+                    l.who = lead.clone();
+                    if let Some(k) = l.text.strip_prefix('@') {
+                        l.text = story.lead_lines.get(&lead).and_then(|m| m.get(k)).cloned().unwrap_or_default();
+                    }
+                }
+                l
+            })
+            .filter(|l| !l.text.is_empty())
+            .collect();
+        for l in &lines {
+            self.art.need(&format!("faces/{}", l.who));
+        }
+        if lines.is_empty() {
+            self.world.paused = false;
+        } else {
+            self.dlg = Some(Dialog { lines, i: 0, shown: 0.0, t: 0.0 });
+        }
+    }
+
+    fn dialog_tick(&mut self, any: u16) {
+        let Some(d) = &mut self.dlg else { return };
+        d.t += 1.0;
+        let l = &d.lines[d.i];
+        let n = l.text.chars().count() as f32;
+        let hit = any & (btn::HIT | btn::JUMP | btn::START) != 0;
+        if d.shown < n {
+            let before = d.shown as usize;
+            d.shown += 0.75;
+            if d.shown as usize != before && before % 3 == 0 {
+                let low = matches!(l.who.as_str(), "haddock" | "bosun" | "bulkhead" | "vane" | "ballast");
+                self.snd.voice(if low { 0.72 } else if l.who == "juno" { 1.35 } else { 1.0 });
+            }
+            if hit && d.t > 6.0 {
+                d.shown = n;
+            }
+        } else if hit {
+            d.i += 1;
+            d.shown = 0.0;
+            d.t = 0.0;
+            self.snd.play("tick", 0.8, 0.0);
+            if d.i >= d.lines.len() {
+                self.dlg = None;
+                self.world.paused = false;
+            }
+        }
+        if any & btn::SUPER != 0 {
+            self.dlg = None;
+            self.world.paused = false;
+        }
+    }
+
+    /// Carries what a stage changed back into the run.
+    fn keep(&mut self) {
+        for a in self.world.actors.iter().filter(|a| a.team == 0) {
+            let Some(p) = a.player else { continue };
+            if let Some(h) = self.camp.heroes.get_mut(p) {
+                h.e.score = a.score;
+                h.e.lives = a.lives.max(1);
+                h.e.meter = a.meter;
+                h.e.hp = 0.0;
+                h.kos = a.kos;
+                h.best = h.best.max(a.best);
+                self.opts.hi = self.opts.hi.max(a.score);
+            }
+        }
+        self.camp.time += self.world.run.time;
+        self.save();
+    }
+
+    fn tally_tick(&mut self, any: u16) {
+        let Scr::Tally { done } = &mut self.scr else { return };
+        let hit = any & (btn::HIT | btn::JUMP | btn::START) != 0;
+        if self.t as i32 % 5 == 0 && self.t > 20.0 && self.t < 110.0 {
+            self.snd.play("tick", 0.5, 0.0);
+        }
+        if self.t == 126.0 {
+            self.snd.play("stamp", 1.0, 0.0);
+        }
+        if hit && self.t > 30.0 {
+            if self.t < 125.0 {
+                self.t = 125.0;
+            } else if *done == 0.0 {
+                *done = 1.0;
+                let next = self.node(&self.camp.node).map(|n| n.next.clone()).unwrap_or_default();
+                self.sfx("start");
+                self.go(Go::Node(next));
+            }
+        }
+    }
+
+    fn continue_tick(&mut self, any: u16) {
+        self.fx.step(false);
+        let Scr::Continue { t } = &mut self.scr else { return };
+        let before = (*t / 66.0) as i32;
+        *t += 1.0;
+        if any & (btn::HIT | btn::JUMP) != 0 && *t > 20.0 {
+            *t = (before + 1) as f32 * 66.0;
+        }
+        let now = (*t / 66.0) as i32;
+        let (t, now2) = (*t, now);
+        if any & btn::START != 0 && t > 20.0 {
+            self.camp.credits += 1;
+            self.world.revive(3);
+            self.scr = Scr::Play(Mode::Story);
+            self.sfx("start");
+            return;
+        }
+        if now2 != before && now2 < 10 {
+            self.sfx("count");
+        }
+        if now2 >= 10 {
+            self.keep();
+            self.go(Go::Over);
+        }
+    }
+}

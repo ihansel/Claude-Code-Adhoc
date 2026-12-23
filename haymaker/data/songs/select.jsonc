@@ -1,0 +1,16 @@
+// Under the lamps, picking a side.
+{
+  "title":"THREE LAMPS","bpm":108,"swing":0.18,"echo":[3,0.4],"room":[1.2,0.78],"gain":1.0,
+  "tracks":{
+    "kick":{"drum":"kick","gain":0.9},"rim":{"drum":"rim","gain":1.0,"pan":0.2},"clap":{"drum":"clap","gain":0.6},"hat":{"drum":"hat","gain":1.0,"pan":-0.2},"shake":{"drum":"shaker","gain":0.9,"pan":0.3},
+    "bass":{"inst":"slap","oct":2,"gain":1.0},"keys":{"inst":"epiano","chord":true,"oct":4,"gain":0.80},"clav":{"inst":"clav","chord":true,"oct":4,"gain":0.42,"pan":-0.4},"mel":{"inst":"flute","gain":0.55},"brass":{"inst":"brass","chord":true,"oct":4,"gain":0.5}
+  },
+  "parts":{
+    "a":{"chords":"Dm9 G9 Dm9 G9","kick":"X..x..x...x.....","rim":"....x..x....x...","hat":"x.xxx.xxx.xxx.xx",
+      "bass":["0! . . 0 . . 12! . . 10 . 7 . 5 3 .","0! . . 0 . . 12! . . 10 . 12 . 7 . 5"],"keys":"x-----..x-..x-.. ..x---..x---....","clav":"..x..x....x..x.."},
+    "b":{"chords":"Dm9 G9 Dm9 G9 Bbmaj9 C6 Dm9 A7","kick":"X..x..x...x.....","rim":"....x..x....x...","clap":"....x.......x...","hat":"x.xxx.xxx.xxx.xx","shake":"xxxxxxxxxxxxxxxx",
+      "bass":["0! . . 0 . . 12! . . 10 . 7 . 5 3 .","0! . . 0 . . 12! . . 10 . 12 . 7 . 5"],"keys":"x-----..x-..x-.. ..x---..x---....","clav":"..x..x....x..x..","brass":"................|................|................|............X.X-|................|................|................|X-----..X.X.X-..",
+      "mel":["A4 - - C5 - - D5 - - - - - F5 - D5 -","~E5 - - D5 - - B4 - - - - - . . . .","A4 - - C5 - - D5 - - - - - A5 - G5 -","~F5 - - E5 - - D5 - B4 - - - . . . .","D5 - - F5 - - A5 - - - - - C6 - A5 -","~G5 - - E5 - - C5 - - - - - E5 - G5 -","~A5 - - - - - F5 - D5 - - - - - - -","E5 - - - G5 - - - C#5 - - - . . . ."]}
+  },
+  "order":["a","b"],"loop":0
+}

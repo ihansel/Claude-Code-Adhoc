@@ -1,0 +1,20 @@
+// The diver. Armour, grabs, and a very long memory for being hit.
+{
+  "name": "BULKHEAD", "title": "UNDERTOW DIVER",
+  "look": {
+    "build": {"height":2.08,"shoulders":1.30,"chest":1.28,"waist":1.22,"hips":1.18,"arms":1.42,"forearms":1.52,"hands":1.35,"thighs":1.32,"calves":1.35,"feet":1.25,"neck":1.4,"jaw":1.3,"muscle":1.1,"head":0.98},
+    "top":"tank","over":"vest","legs":"cargo","shoes":"boots","hands":"gloves","hair":"bald","hat":"helmet","face":["beard"],"gear":["belt","padr","padl","bracers","kneepads"],
+    "palette": {"top":"#5a3a34","over":"#8a5a34 .3","over2":"#5f3c22","legs":"#4f4a44","legs2":"#3e3a35","hat":"#c08a3a .9","accent":"#8a5a24 .8","metal":"#c79a4a .9","glove":"#5b3b2a .4","skin":"#b97c58 .4","beard":"#2c1f1c","shoe":"#6b7078 .8","leather":"#4a3024 .4"}
+  },
+  "tints": {"abyss": {"hat":"#5f7f8c .9","metal":"#7fa0ac .9","accent":"#3c5a66 .8","over":"#2f3f4a .3","legs":"#2f3338","glove":"#24282e .4","skin":"#d9a383 .4","beard":"#b8b0a4"}},
+  "stats": {"hp":130,"walk":1.05,"run":2.6,"depth":0.62,"weight":2.4,"poise":24,"power":1.15,"grab":false,"score":800},
+  "moves": {
+    "club":   {"clip":"overhead","windup":20,"trail":"hand_r","cues":[{"at":8,"sfx":"whoosh"}],"hits":[{"at":9,"to":15,"joint":"hand_r","r":20,"dmg":13,"push":4,"lift":3.6,"stop":10,"react":"launch","sfx":"hit_heavy","fx":"bang"}]},
+    "snatch": {"clip":"clap","windup":24,"tell":true,"armor":[0,20],"glide":[{"at":6,"to":14,"vx":3.4}],"hits":[{"at":10,"to":17,"joint":"hand_r","r":16,"z":16,"dmg":3,"stun":50,"push":0,"stop":6,"react":"stun","sfx":"grab","heavy":true}],"then":"slam"},
+    "slam":   {"clip":"slam","speed":1.1,"throw":{"track":[[0,28,0,0],[8,28,2,10],[14,6,84,84],[24,2,90,92],[27,30,66,110],[30,54,-18,170]],"release":30,"dmg":20,"vx":1.6,"vy":-4,"quake":30}},
+    "charge": {"clip":"dash_shoulder","windup":28,"tell":true,"armor":[0,30],"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":1,"to":24,"vx":6.2}],"hits":[{"at":4,"to":24,"joint":"chest","r":34,"z":18,"dmg":15,"push":7,"lift":4.4,"stop":11,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":6,"heavy":true}]}
+  },
+  "anims": {"poses":{"guard":{"hip":[0,0.85,0],"pel":[40,10,0],"ch":[42,26,0],"hd":[34,-6,0],"hr":[0.36,-0.80,0.62],"hl":[0.66,-0.74,-0.44],"er":[-0.6,0.1,1],"el":[0,0.1,-1],"fr":[-0.34,0,0.24],"fl":[0.30,0,-0.22],"tr":[0,56],"tl":[0,20],"gr":1,"gl":1,"face":[0,0,1],"wp":[60,0]}},
+    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":30,"n":2,"e":"io"},{"hip":[0.015,0.825,0],"ch":[44,31,0],"hr":[0.42,-0.82,0.60],"hl":[0.70,-0.76,-0.42],"d":30,"n":2,"e":"io"}]}}},
+  "brain": {"nerve":0.5,"ring":115,"tactics":[{"move":"club","max":70,"weight":3,"cool":90},{"move":"snatch","min":20,"max":80,"weight":2,"cool":150},{"move":"charge","min":90,"max":230,"weight":2.4,"cool":150}]}
+}

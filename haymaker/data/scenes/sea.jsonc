@@ -1,0 +1,11 @@
+// A clear night, long ago. The light works.
+{
+  "length": 900, "depth": 118, "pan": [0, 70, 620], "beam": [302, 27, 0.35, 1.0],
+  "mood": {"key":"#aebcf0","ambient":"#5a64a0","rim":"#8fb4e8","key_dir":[-0.35,0.75,0.56],"rim_dir":[0.86,0.34,-0.38],"haze":"#3a4f8a","haze_amount":0.5,
+    "sky":["#0a1030","#1d2c66","#4a5aa0","#a06a92"],"wet":1.0,"saturation":1.1,"contrast":1.05},
+  "sky": {"kit":"night","stars":0.8,"moon":520},
+  "far": [{"kit":"skyline","seed":21,"color":"#2a3768","light":"#ffcf7a","height":46}],
+  "floor": {"kit":"water","color":"#2c4378","seed":2},
+  "wall": [{"kit":"beacon","x":150,"w":300,"color":"#e4e2dc"},{"kit":"reef","x":640,"w":130,"color":"#5a6478"}],
+  "lamps": [{"x":300,"y":178,"z":-2,"color":"#ffe6a0","r":260,"power":1.5,"mode":"steady"},{"x":352,"y":40,"z":4,"color":"#ffb060","r":90,"power":0.8,"mode":"ember"}]
+}

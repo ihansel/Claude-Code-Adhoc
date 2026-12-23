@@ -1,0 +1,11 @@
+// Told quietly.
+{
+  "title":"NINE WEEKS","bpm":76,"echo":[3,0.55],"room":[2.4,0.88],"gain":1.0,
+  "tracks":{"pad":{"inst":"choir","chord":true,"oct":4,"gain":0.80},"bass":{"inst":"sub","oct":2,"gain":0.80},"bell":{"inst":"bell","oct":5,"gain":0.55},"fl":{"inst":"flute","gain":0.62},"tom":{"drum":"tomlo","gain":0.55}},
+  "parts":{
+    "a":{"chords":"Dm Bb F C","pad":"x---------------","bass":"0 - - - - - - - - - - - - - . .","bell":"c0 . c2 . c3 . c4 . c3 . c2 . c1 . . .","tom":"x..............."},
+    "b":{"chords":"Dm Bb F C Dm Bb Gm A7","pad":"x---------------","bass":"0 - - - - - - - 0 - - - - - . .","bell":"c0 . c2 . c3 . c4 . c3 . c2 . c1 . . .","tom":"x.......x.......",
+      "fl":["A4 - - - - - D5 - E5 - F5 - - - - -","G5 - - F5 - - E5 - D5 - - - - - - -","C5 - - - - - F5 - G5 - A5 - - - - -","G5 - - - E5 - - - C5 - - - E5 - - -","A4 - - - - - D5 - E5 - F5 - - - - -","~Bb5 - - A5 - - G5 - F5 - - - D5 - - -","G5 - - - - - F5 - E5 - D5 - - - - -","~C#5 - - - - - - - - - - - . . . ."]}
+  },
+  "order":["a","b"],"loop":0
+}

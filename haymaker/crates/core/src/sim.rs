@@ -1,0 +1,1954 @@
+//! The world and everything that hits anything in it.
+
+use crate::data::*;
+use crate::kit::*;
+use haymaker_forge::math::{clamp, Rng};
+use std::collections::{BTreeMap, BTreeSet};
+use std::rc::Rc;
+
+pub const VIEW_W: f32 = 640.0;
+pub const VIEW_H: f32 = 360.0;
+
+pub mod btn {
+    pub const LEFT: u16 = 1;
+    pub const RIGHT: u16 = 2;
+    pub const UP: u16 = 4;
+    pub const DOWN: u16 = 8;
+    pub const HIT: u16 = 16;
+    pub const JUMP: u16 = 32;
+    pub const SPECIAL: u16 = 64;
+    pub const DODGE: u16 = 128;
+    pub const SUPER: u16 = 256;
+    pub const START: u16 = 512;
+}
+const B_HIT: usize = 0;
+const B_JUMP: usize = 1;
+const B_SPECIAL: usize = 2;
+const B_DODGE: usize = 3;
+const B_SUPER: usize = 4;
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Input {
+    pub held: u16,
+    pub pressed: u16,
+}
+impl Input {
+    pub fn axis(&self) -> (f32, f32) {
+        let h = |b: u16| (self.held & b != 0) as i32 as f32;
+        (h(btn::RIGHT) - h(btn::LEFT), h(btn::DOWN) - h(btn::UP))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum St {
+    #[default]
+    Idle,
+    Walk,
+    Run,
+    Squat,
+    Air,
+    Land,
+    Attack,
+    /// Clinching someone.
+    Hold,
+    /// Being clinched.
+    Held,
+    /// Following a throw's track.
+    Thrown,
+    Hit,
+    Fly,
+    Down,
+    GetUp,
+    Dodge,
+    Parry,
+    Stun,
+    Pickup,
+    /// Walking on stage.
+    Enter,
+    Dead,
+    Pose,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Held {
+    pub item: String,
+    pub uses: u32,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Mind {
+    pub target: u32,
+    pub think: u32,
+    pub cool: u32,
+    pub slot: bool,
+    pub slot_t: u32,
+    pub side: f32,
+    pub gx: f32,
+    pub gz: f32,
+    pub drift: f32,
+    pub barked: usize,
+    pub called: usize,
+    pub age: u32,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Mods {
+    pub stat: BTreeMap<String, f32>,
+    pub flags: BTreeSet<String>,
+}
+impl Mods {
+    pub fn get(&self, k: &str) -> f32 {
+        self.stat.get(k).copied().unwrap_or(1.0)
+    }
+    pub fn has(&self, k: &str) -> bool {
+        self.flags.contains(k)
+    }
+    pub fn add(&mut self, p: &Perk) {
+        for (k, v) in &p.stat {
+            *self.stat.entry(k.clone()).or_insert(1.0) *= v;
+        }
+        self.flags.extend(p.flags.iter().cloned());
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Actor {
+    pub id: u32,
+    pub kit: usize,
+    pub tint: String,
+    pub team: u8,
+    pub player: Option<usize>,
+    pub boss: bool,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub vz: f32,
+    pub face: f32,
+    pub st: St,
+    pub t: u32,
+    pub clip: usize,
+    pub ct: f32,
+    pub mv: usize,
+    pub done: Vec<(u8, u32)>,
+    pub linked: bool,
+    pub victim: u32,
+    pub stop: u32,
+    pub jolt: f32,
+    pub flash: u32,
+    pub tell: u32,
+    pub inv: u32,
+    pub hp: f32,
+    pub max_hp: f32,
+    pub green: f32,
+    pub meter: f32,
+    pub poise: f32,
+    pub jug: u32,
+    pub spin: f32,
+    pub spin_v: f32,
+    pub bounced: bool,
+    pub bowl: bool,
+    pub by: u32,
+    pub land_dmg: f32,
+    pub quake: f32,
+    pub buf: [u32; 5],
+    pub chain: usize,
+    pub chain_t: u32,
+    pub tap: (f32, u32),
+    pub charge: u32,
+    pub pummels: u32,
+    pub air_hits: u32,
+    pub touch: u32,
+    pub perfect: bool,
+    pub item: Option<Held>,
+    pub mind: Mind,
+    pub mods: Mods,
+    pub lives: i32,
+    pub score: u32,
+    pub combo: u32,
+    pub combo_t: u32,
+    pub best: u32,
+    pub taken: f32,
+    pub kos: u32,
+    pub fade: f32,
+    pub gone: bool,
+}
+
+impl Actor {
+    pub fn alive(&self) -> bool {
+        self.hp > 0.0 && !self.gone && self.st != St::Dead
+    }
+    pub fn free(&self) -> bool {
+        matches!(self.st, St::Idle | St::Walk | St::Run)
+    }
+    pub fn grounded(&self) -> bool {
+        self.y <= 0.0
+    }
+    /// Can be struck at all.
+    pub fn hittable(&self) -> bool {
+        self.alive() && self.inv == 0 && !matches!(self.st, St::Thrown | St::GetUp | St::Pose)
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Thing {
+    pub id: u32,
+    pub item: String,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub vx: f32,
+    pub vy: f32,
+    pub vz: f32,
+    pub spin: f32,
+    pub uses: u32,
+    pub hp: f32,
+    pub holds: String,
+    /// 0/1 while in flight as somebody's missile, 9 when harmless.
+    pub team: u8,
+    pub owner: u32,
+    pub jolt: u32,
+    pub age: u32,
+    pub gone: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct Fire {
+    pub x: f32,
+    pub z: f32,
+    pub r: f32,
+    pub ttl: u32,
+    pub team: u8,
+}
+
+#[derive(Clone, Debug)]
+pub enum Ev {
+    Hit { x: f32, y: f32, z: f32, dir: f32, fx: String, power: f32, dmg: f32, team: u8 },
+    Sfx(String, f32),
+    Dust { x: f32, z: f32, big: bool },
+    Break { x: f32, y: f32, z: f32, item: String },
+    Shake(f32),
+    Slow(u32),
+    Flash(f32),
+    Text { x: f32, y: f32, z: f32, text: String, kind: u8 },
+    Tell(u32),
+    Super(u32),
+    Ring { x: f32, y: f32, z: f32, r: f32 },
+    Burst { x: f32, y: f32, z: f32, r: f32 },
+    Bark(u32, String),
+    Scene(String),
+    Flag(String),
+    BossIntro(u32),
+    Ko { boss: bool },
+    Go,
+    Clear,
+    Over,
+    Pickup(usize, String),
+}
+
+pub struct World {
+    pub data: Rc<GameData>,
+    pub kits: Rc<Vec<Kit>>,
+    pub tick: u64,
+    pub rng: Rng,
+    pub actors: Vec<Actor>,
+    pub things: Vec<Thing>,
+    pub props: Vec<Thing>,
+    pub fires: Vec<Fire>,
+    pub events: Vec<Ev>,
+    pub run: crate::stage::Run,
+    pub next_id: u32,
+    pub cam: f32,
+    /// World ticks to hold everyone but `super_by` still.
+    pub hush: u32,
+    pub super_by: u32,
+    pub slow: u32,
+    pub paused: bool,
+    /// Nobody swings first: for practice.
+    pub calm: bool,
+}
+
+impl World {
+    pub fn kit_of(&self, name: &str) -> usize {
+        self.kits.iter().position(|k| k.id == name).unwrap_or(0)
+    }
+    pub fn id(&mut self) -> u32 {
+        self.next_id += 1;
+        self.next_id
+    }
+    pub fn sfx(&mut self, n: &str, x: f32) {
+        if !n.is_empty() {
+            self.events.push(Ev::Sfx(n.into(), x));
+        }
+    }
+    pub fn depth(&self) -> f32 {
+        self.run.def.depth
+    }
+    pub fn heroes(&self) -> impl Iterator<Item = &Actor> {
+        self.actors.iter().filter(|a| a.team == 0)
+    }
+    pub fn foes(&self) -> impl Iterator<Item = &Actor> {
+        self.actors.iter().filter(|a| a.team == 1 && !a.gone)
+    }
+    pub fn find(&self, id: u32) -> Option<usize> {
+        self.actors.iter().position(|a| a.id == id)
+    }
+
+    /// Advances one sixtieth of a second.
+    pub fn step(&mut self, inputs: &[Input]) {
+        if self.paused {
+            return;
+        }
+        self.tick += 1;
+        for i in 0..self.actors.len() {
+            if let Some(p) = self.actors[i].player {
+                let inp = inputs.get(p).copied().unwrap_or_default();
+                let b = self.data.tuning.buffer;
+                let a = &mut self.actors[i];
+                for (k, bit) in [btn::HIT, btn::JUMP, btn::SPECIAL, btn::DODGE, btn::SUPER].iter().enumerate() {
+                    a.buf[k] = if inp.pressed & bit != 0 { b } else { a.buf[k].saturating_sub(1) };
+                }
+                // Attack and special together is the super, on pads without a fifth button.
+                if a.buf[B_HIT] > b.saturating_sub(4) && a.buf[B_SPECIAL] > b.saturating_sub(4) && a.meter >= 100.0 {
+                    a.buf[B_SUPER] = b;
+                }
+                if inp.held & btn::HIT != 0 {
+                    a.charge += 1;
+                } else if a.charge > 0 && a.charge < 900 {
+                    a.charge = if a.charge > 34 { 1000 } else { 0 };
+                } else if a.charge >= 1000 {
+                    a.charge = if a.charge > 1010 { 0 } else { a.charge + 1 };
+                }
+            }
+        }
+        if self.hush > 0 {
+            self.hush -= 1;
+            if let Some(i) = self.find(self.super_by) {
+                self.actors[i].ct += 0.0;
+            }
+            return;
+        }
+        for i in 0..self.actors.len() {
+            let inp = self.actors[i].player.and_then(|p| inputs.get(p).copied()).unwrap_or_default();
+            let mut a = std::mem::take(&mut self.actors[i]);
+            self.step_actor(&mut a, inp);
+            self.actors[i] = a;
+        }
+        self.strikes();
+        self.step_things();
+        self.step_fires();
+        self.separate();
+        self.step_stage();
+        self.actors.retain(|a| !a.gone || a.team == 0);
+        self.things.retain(|t| !t.gone);
+        self.props.retain(|t| !t.gone);
+    }
+
+    pub fn set_clip(&self, a: &mut Actor, name: &str) {
+        let c = self.kits[a.kit].clip(name);
+        if a.clip != c {
+            a.clip = c;
+            a.ct = 0.0;
+        }
+    }
+    fn go(&self, a: &mut Actor, st: St, clip: &str) {
+        a.st = st;
+        a.t = 0;
+        a.clip = self.kits[a.kit].clip(clip);
+        a.ct = 0.0;
+    }
+    fn idle(&self, a: &mut Actor) {
+        self.go(a, St::Idle, if a.team == 0 || a.mind.age < 1_000_000 { "idle" } else { "relax" });
+        a.jug = 0;
+        a.bowl = false;
+    }
+
+    pub fn start(&mut self, a: &mut Actor, name: &str) -> bool {
+        let Some(&m) = self.kits[a.kit].move_ix.get(name) else { return false };
+        let mv = self.kits[a.kit].moves[m].clone();
+        if mv.cost_meter > 0.0 && a.meter < mv.cost_meter {
+            return false;
+        }
+        a.meter -= mv.cost_meter;
+        if mv.cost_hp > 0.0 {
+            // Specials are paid for in green health, never the last point.
+            let c = mv.cost_hp.min(a.hp - 1.0).max(0.0);
+            a.hp -= c;
+            a.green += c;
+        }
+        a.st = St::Attack;
+        a.t = 0;
+        a.ct = 0.0;
+        a.mv = m;
+        a.clip = self.kits[a.kit].clip(&mv.clip);
+        a.done.clear();
+        a.linked = false;
+        a.charge = if a.charge >= 1000 { 0 } else { a.charge };
+        if !mv.air && a.grounded() {
+            a.vx *= 0.3;
+            a.vz = 0.0;
+        }
+        if mv.tell {
+            a.tell = mv.windup.max(16);
+            self.events.push(Ev::Tell(a.id));
+        }
+        if mv.cost_meter >= 100.0 {
+            self.hush = 38;
+            self.super_by = a.id;
+            self.events.push(Ev::Super(a.id));
+        }
+        true
+    }
+
+    fn step_actor(&mut self, a: &mut Actor, inp: Input) {
+        if a.gone || a.id == 0 {
+            return;
+        }
+        a.flash = a.flash.saturating_sub(1);
+        a.tell = a.tell.saturating_sub(1);
+        if a.stop > 0 {
+            a.stop -= 1;
+            return;
+        }
+        a.jolt *= 0.7;
+        a.inv = a.inv.saturating_sub(1);
+        a.chain_t = a.chain_t.saturating_sub(1);
+        if a.combo_t > 0 {
+            a.combo_t -= 1;
+            if a.combo_t == 0 {
+                self.bank_combo(a);
+            }
+        }
+        a.t += 1;
+        let kits = self.kits.clone();
+        let kit = &kits[a.kit];
+        let clip = &kit.clips[a.clip];
+        let g = self.data.tuning.gravity;
+        match a.st {
+            St::Idle | St::Walk | St::Run => {
+                a.ct += 1.0;
+                if a.team == 0 {
+                    self.hero_ground(a, inp, kit);
+                } else {
+                    self.think(a, kit);
+                }
+            }
+            St::Squat => {
+                if a.t >= 3 {
+                    a.vy = kit.def.stats.jump;
+                    self.go(a, St::Air, "jump_up");
+                    a.air_hits = 0;
+                    self.sfx("jump", a.x);
+                    self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+                }
+            }
+            St::Air => {
+                a.ct += 1.0;
+                if a.vy < 0.5 {
+                    self.set_clip(a, "jump_down");
+                }
+                if a.team == 0 {
+                    let (dx, dz) = inp.axis();
+                    a.vx = clamp(a.vx + dx * 0.12, -kit.def.stats.run * 1.05, kit.def.stats.run * 1.05);
+                    a.vz = dz * kit.def.stats.depth * 0.7;
+                    self.hero_air(a, inp, kit);
+                }
+                self.fall(a, g);
+            }
+            St::Land => {
+                a.vx *= 0.6;
+                if a.t >= 6 {
+                    self.idle(a);
+                }
+            }
+            St::Attack => self.attacking(a, inp, kit),
+            St::Hold => self.holding(a, inp, kit),
+            St::Held => {
+                a.ct += 1.0;
+                if self.find(a.by).map(|i| self.actors[i].st).is_none_or(|s| !matches!(s, St::Hold | St::Attack)) {
+                    self.idle(a);
+                }
+            }
+            St::Thrown => {
+                if a.t > 150 {
+                    a.st = St::Fly;
+                }
+            }
+            St::Hit => {
+                a.ct += 1.0;
+                a.vx *= 0.84;
+                a.vz *= 0.8;
+                if a.t >= a.touch {
+                    self.idle(a);
+                    a.mind.cool = a.mind.cool.max(12);
+                }
+            }
+            St::Stun => {
+                a.ct += 1.0;
+                a.vx *= 0.84;
+                if a.t >= a.touch {
+                    self.idle(a);
+                }
+            }
+            St::Fly => {
+                a.spin += a.spin_v;
+                let heavy = 1.0 + a.jug as f32 * self.data.tuning.juggle_weight;
+                a.vy -= g * heavy * (0.85 + 0.15 * kit.def.stats.weight);
+                a.y += a.vy;
+                self.walls(a);
+                // A tumbling body turns about its middle, so it lands lower.
+                let floor = if a.bounced { 0.0 } else { -kit.tall * 0.36 };
+                if a.y <= floor && a.vy < 0.0 {
+                    self.crash(a, inp);
+                }
+            }
+            St::Down => {
+                a.vx *= 0.8;
+                a.ct += 1.0;
+                let dead = a.hp <= 0.0;
+                if dead {
+                    if a.t > 46 {
+                        a.fade = (a.t - 46) as f32 / 30.0;
+                        if a.t > 76 {
+                            a.st = St::Dead;
+                            a.t = 0;
+                            a.gone = a.team == 1;
+                        }
+                    }
+                } else if a.t > if a.team == 0 { 26 } else { 40 } {
+                    self.go(a, St::GetUp, "getup");
+                }
+            }
+            St::GetUp => {
+                a.ct += 1.0;
+                if a.ct as u32 >= clip.total {
+                    a.inv = if a.team == 0 { 50 } else { 8 };
+                    self.idle(a);
+                }
+            }
+            St::Dodge => {
+                a.ct += 1.0;
+                let k = if a.t < 14 { 1.0 } else { 0.86 };
+                a.vx *= k;
+                a.vz *= k;
+                if a.t == 18 {
+                    self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+                }
+                if a.t > 15 && a.buf[B_HIT] > 0 && !kit.def.binds.dash.is_empty() {
+                    a.buf[B_HIT] = 0;
+                    self.start(a, &kit.def.binds.dash);
+                } else if a.ct as u32 >= clip.total {
+                    self.idle(a);
+                }
+            }
+            St::Parry => {
+                a.ct += 1.0;
+                a.vx *= 0.7;
+                if a.perfect && (a.buf[B_HIT] > 0 || a.buf[B_SPECIAL] > 0) {
+                    a.perfect = false;
+                    self.idle(a);
+                } else if a.ct as u32 >= clip.total {
+                    self.idle(a);
+                }
+            }
+            St::Pickup => {
+                a.ct += 1.0;
+                a.vx = 0.0;
+                if a.ct as u32 >= clip.total {
+                    self.idle(a);
+                }
+            }
+            St::Enter => self.entering(a, kit),
+            St::Dead => {
+                if a.team == 0 && !a.gone && a.t > 50 && a.lives > 0 {
+                    self.respawn(a);
+                }
+            }
+            St::Pose => a.ct += 1.0,
+        }
+        if !matches!(a.st, St::Fly | St::Air | St::Thrown | St::Attack | St::Enter) && a.y > 0.0 && a.st != St::Held {
+            a.y = (a.y - 5.0).max(0.0);
+        }
+        if a.st != St::Thrown && a.st != St::Held {
+            a.x += a.vx;
+            a.z += a.vz;
+            self.keep_in(a);
+        }
+        if a.st == St::Idle {
+            a.vx *= 0.5;
+            a.vz *= 0.5;
+        }
+    }
+
+    fn keep_in(&self, a: &mut Actor) {
+        if a.st == St::Enter {
+            return;
+        }
+        a.z = clamp(a.z, 0.0, self.depth());
+        let (lo, hi) = (self.cam + 14.0, self.cam + VIEW_W - 14.0);
+        if a.team == 0 || a.st == St::Fly {
+            a.x = clamp(a.x, lo, hi);
+        } else {
+            a.x = clamp(a.x, self.run.left - 60.0, self.run.right + 60.0);
+        }
+    }
+
+    // ---- players -------------------------------------------------------------
+
+    fn hero_ground(&mut self, a: &mut Actor, inp: Input, kit: &Kit) {
+        let b = &kit.def.binds;
+        let (dx, dz) = inp.axis();
+        if self.common_cancels(a, inp, kit) {
+            return;
+        }
+        if a.buf[B_JUMP] > 0 {
+            a.buf[B_JUMP] = 0;
+            a.vx = dx * if a.st == St::Run { kit.def.stats.run } else { kit.def.stats.walk * 1.15 };
+            a.vz = 0.0;
+            self.go(a, St::Squat, "crouch");
+            self.set_clip(a, "land");
+            return;
+        }
+        if a.buf[B_HIT] > 0 {
+            a.buf[B_HIT] = 0;
+            if self.try_pickup(a) {
+                return;
+            }
+            if a.st == St::Run {
+                if self.start(a, &b.dash) {
+                    return;
+                }
+            }
+            if dx != 0.0 {
+                a.face = dx;
+            }
+            self.next_strike(a, inp, kit);
+            return;
+        }
+        if a.charge >= 1000 && !b.charge.is_empty() && a.item.is_none() {
+            a.charge = 0;
+            self.start(a, &b.charge);
+            return;
+        }
+        // Walk, and run on a double tap.
+        if inp.pressed & (btn::LEFT | btn::RIGHT) != 0 && dx != 0.0 {
+            if a.tap.0 == dx && a.tap.1 > 0 {
+                a.st = St::Run;
+                a.t = 0;
+                self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+            }
+            a.tap = (dx, 15);
+        }
+        a.tap.1 = a.tap.1.saturating_sub(1);
+        let sp = a.mods.get("speed");
+        if a.st == St::Run && (dx == 0.0 || dx != a.face) {
+            a.st = St::Walk;
+        }
+        if a.st == St::Run {
+            a.vx = dx * kit.def.stats.run * sp;
+            a.vz = dz * kit.def.stats.depth * 1.25;
+            self.set_clip(a, "run");
+            if a.t % 14 == 0 {
+                self.sfx("step", a.x);
+                self.events.push(Ev::Dust { x: a.x - a.face * 14.0, z: a.z, big: false });
+            }
+        } else if dx != 0.0 || dz != 0.0 {
+            a.st = St::Walk;
+            if dx != 0.0 {
+                a.face = dx;
+            }
+            a.vx = dx * kit.def.stats.walk * sp;
+            a.vz = dz * kit.def.stats.depth * sp;
+            self.set_clip(a, "walk");
+            self.try_clinch(a, dx, kit);
+        } else {
+            a.st = St::Idle;
+            a.vx = 0.0;
+            a.vz = 0.0;
+            a.touch = 0;
+            self.set_clip(a, "idle");
+        }
+        self.scoop(a);
+    }
+
+    /// Dodge, parry, special and super: the buttons that work almost anywhere.
+    fn common_cancels(&mut self, a: &mut Actor, inp: Input, kit: &Kit) -> bool {
+        let b = &kit.def.binds;
+        let (dx, dz) = inp.axis();
+        if a.buf[B_SUPER] > 0 && a.meter >= 100.0 && !b.superm.is_empty() {
+            a.buf = [0; 5];
+            if dx != 0.0 {
+                a.face = dx;
+            }
+            return self.start(a, &b.superm);
+        }
+        if a.buf[B_SPECIAL] > 0 {
+            a.buf[B_SPECIAL] = 0;
+            let n = if dx != 0.0 && !b.special_dir.is_empty() {
+                a.face = dx;
+                &b.special_dir
+            } else {
+                &b.special
+            };
+            return self.start(a, n);
+        }
+        if a.buf[B_DODGE] > 0 {
+            a.buf[B_DODGE] = 0;
+            a.perfect = false;
+            if dx == 0.0 && dz == 0.0 {
+                self.go(a, St::Parry, "parry");
+                self.sfx("whoosh_s", a.x);
+                a.vx = 0.0;
+                a.vz = 0.0;
+            } else {
+                if dx != 0.0 {
+                    a.face = dx;
+                }
+                let long = dx != 0.0;
+                self.go(a, St::Dodge, if long { "dodge" } else { "sidestep" });
+                a.vx = dx * 4.3;
+                a.vz = dz * if long { 1.6 } else { 3.0 };
+                a.inv = self.data.tuning.dodge_invuln;
+                self.sfx("dodge", a.x);
+                self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+            }
+            return true;
+        }
+        false
+    }
+
+    fn hero_air(&mut self, a: &mut Actor, inp: Input, kit: &Kit) {
+        let b = &kit.def.binds;
+        if a.buf[B_HIT] > 0 && a.air_hits < 2 {
+            a.buf[B_HIT] = 0;
+            a.air_hits += 1;
+            let (dx, dz) = inp.axis();
+            if dx != 0.0 {
+                a.face = dx;
+            }
+            let n = if dz > 0.0 && !b.air_down.is_empty() {
+                &b.air_down
+            } else if a.vx.abs() < 0.9 && !b.air_neutral.is_empty() {
+                &b.air_neutral
+            } else {
+                &b.air
+            };
+            self.start(a, n);
+        } else if a.buf[B_SPECIAL] > 0 && !b.special_air.is_empty() {
+            a.buf[B_SPECIAL] = 0;
+            self.start(a, &b.special_air);
+        }
+    }
+
+    /// Picks the next link of the ground chain.
+    fn next_strike(&mut self, a: &mut Actor, inp: Input, kit: &Kit) {
+        let b = &kit.def.binds;
+        let (dx, dz) = inp.axis();
+        if let Some(h) = &a.item {
+            let style = self.data.items.get(&h.item).map(|i| i.style.clone()).unwrap_or_default();
+            let n = if dz < 0.0 && !b.toss.is_empty() {
+                &b.toss
+            } else if style == "stab" && !b.stab.is_empty() {
+                &b.stab
+            } else {
+                &b.swing
+            };
+            self.start(a, &n.clone());
+            return;
+        }
+        // Someone right behind gets the back attack.
+        if dx == 0.0 && a.chain == 0 && !b.back.is_empty() {
+            let near = |s: f32| self.foes().any(|f| f.hittable() && (f.x - a.x) * s * a.face > 0.0 && (f.x - a.x).abs() < 46.0 && (f.z - a.z).abs() < 13.0 && f.grounded());
+            if near(-1.0) && !near(1.0) {
+                self.start(a, &b.back);
+                return;
+            }
+        }
+        let i = if a.chain_t > 0 { a.chain.min(b.chain.len().saturating_sub(1)) } else { 0 };
+        let last = i + 1 >= b.chain.len();
+        let n = if last && dz != 0.0 && !b.finish_lift.is_empty() {
+            &b.finish_lift
+        } else if last && dx != 0.0 && !b.finish_push.is_empty() {
+            &b.finish_push
+        } else {
+            match b.chain.get(i) {
+                Some(n) => n,
+                None => return,
+            }
+        };
+        if self.start(a, n) {
+            a.chain = i;
+        }
+    }
+
+    fn attacking(&mut self, a: &mut Actor, inp: Input, kit: &Kit) {
+        let mv = &kit.moves[a.mv];
+        let sp = if mv.speed > 0.0 { mv.speed } else { 1.0 };
+        // The wind-up holds the first pose: that is the player's warning.
+        let (t0, t1) = if a.t <= mv.windup { (0.0, 0.5) } else { (if a.t == mv.windup + 1 { 0.0 } else { a.ct }, a.ct + sp) };
+        a.ct = t1;
+        let clip = &kit.clips[a.clip];
+        let over = |at: u32| t0 < at as f32 && t1 >= at as f32 || at == 0 && a.t == 1;
+        if a.t <= mv.windup {
+            a.vx *= 0.7;
+            a.vz *= 0.7;
+            if mv.windup > 14 && a.t % 3 == 0 {
+                a.jolt = 1.6;
+            }
+            return;
+        }
+        for c in &mv.cues {
+            if over(c.at) {
+                self.sfx(&c.sfx, a.x);
+                match c.fx.as_str() {
+                    "" => {}
+                    "dust" => self.events.push(Ev::Dust { x: a.x, z: a.z, big: true }),
+                    "quake" => {
+                        self.events.push(Ev::Ring { x: a.x + a.face * 34.0, y: 0.0, z: a.z, r: 90.0 });
+                        self.events.push(Ev::Shake(7.0));
+                    }
+                    "burst" => self.events.push(Ev::Burst { x: a.x, y: 60.0, z: a.z, r: 60.0 }),
+                    _ => {}
+                }
+            }
+        }
+        let ct = a.ct as u32;
+        let mut gliding = false;
+        for g in &mv.glide {
+            if ct >= g.at && ct < g.to {
+                gliding = true;
+                a.vx = g.vx * a.face;
+                if g.vy != 0.0 && over(g.at.max(1)) {
+                    a.vy = g.vy;
+                    a.y = a.y.max(0.1);
+                }
+                if g.home > 0.0 {
+                    let tz = if a.team == 0 { self.near_foe(a, 180.0).map(|i| self.actors[i].z) } else { self.find(a.mind.target).map(|i| self.actors[i].z) };
+                    if let Some(z) = tz {
+                        a.vz = clamp((z - a.z) * 0.12, -g.home, g.home);
+                    }
+                }
+            }
+        }
+        let airborne = a.y > 0.0;
+        if !gliding && !airborne {
+            a.vx *= 0.72;
+            a.vz *= 0.7;
+        }
+        if airborne {
+            // A hit in the air holds you up for a moment.
+            let g = self.data.tuning.gravity * if a.linked && a.vy < 1.0 { 0.55 } else { 1.0 };
+            a.vy -= g;
+            a.y += a.vy;
+            if a.y <= 0.0 && a.vy < 0.0 {
+                a.y = 0.0;
+                a.vy = 0.0;
+                self.sfx("land", a.x);
+                self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+                if mv.air {
+                    self.go(a, St::Land, "land");
+                    return;
+                }
+            }
+        }
+        if let Some(s) = &mv.shot {
+            if over(s.at) {
+                self.shoot(a, s, kit);
+            }
+        }
+        if let Some(th) = &mv.throw {
+            self.carry_throw(a, th, t0, t1);
+        }
+        let end = ct >= clip.total;
+        let last_hit = mv.hits.iter().map(|h| h.to).max().unwrap_or(0);
+        if a.team == 0 && mv.throw.is_none() {
+            let can = if mv.cancel > 0 { mv.cancel } else { last_hit + 2 };
+            if a.linked && ct >= can {
+                let chain = &kit.def.binds.chain;
+                let is_chain = a.item.is_none() && chain.get(a.chain).is_some_and(|n| kit.move_ix.get(n) == Some(&a.mv));
+                if a.buf[B_HIT] > 0 && is_chain && a.chain + 1 < chain.len() && !airborne {
+                    a.buf[B_HIT] = 0;
+                    a.chain += 1;
+                    a.chain_t = 2;
+                    let (dx, _) = inp.axis();
+                    if dx != 0.0 {
+                        a.face = dx;
+                    }
+                    self.next_strike(a, inp, kit);
+                    return;
+                }
+                if a.buf[B_HIT] > 0 && a.item.is_some() && !airborne {
+                    a.buf[B_HIT] = 0;
+                    self.next_strike(a, inp, kit);
+                    return;
+                }
+                if a.buf[B_HIT] > 0 && airborne && a.air_hits < 3 {
+                    a.air_hits = a.air_hits.min(1);
+                    self.hero_air(a, inp, kit);
+                    if a.t == 0 {
+                        return;
+                    }
+                }
+                if a.buf[B_JUMP] > 0 && !airborne {
+                    // Jump-cancel out of anything that landed: launchers want following.
+                    a.buf[B_JUMP] = 0;
+                    let (dx, _) = inp.axis();
+                    a.vx = dx * kit.def.stats.walk * 1.3;
+                    self.go(a, St::Squat, "land");
+                    return;
+                }
+            }
+            let special = mv.cost_hp > 0.0 || mv.cost_meter > 0.0;
+            if !airborne && !special && ((a.linked && ct > mv.hits.first().map(|h| h.at).unwrap_or(0) + 1) || (last_hit > 0 && ct > last_hit + 3)) && self.common_cancels(a, inp, kit) {
+                return;
+            }
+        }
+        if end {
+            if a.linked && a.team == 0 && kit.def.binds.chain.get(a.chain).is_some_and(|n| kit.move_ix.get(n) == Some(&a.mv)) && a.chain + 1 < kit.def.binds.chain.len() {
+                a.chain += 1;
+                a.chain_t = self.data.tuning.chain_window;
+            } else {
+                a.chain = 0;
+            }
+            if a.y > 0.0 {
+                self.go(a, St::Air, "jump_down");
+            } else if self.find(a.victim).is_some_and(|i| self.actors[i].st == St::Held && self.actors[i].by == a.id && self.actors[i].alive()) {
+                self.go(a, St::Hold, "clinch");
+            } else {
+                self.idle(a);
+            }
+        }
+    }
+
+    fn fall(&mut self, a: &mut Actor, g: f32) {
+        a.vy -= g;
+        a.y += a.vy;
+        if a.y <= 0.0 && a.vy < 0.0 {
+            a.y = 0.0;
+            a.vy = 0.0;
+            self.go(a, St::Land, "land");
+            self.sfx("land", a.x);
+            self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+        }
+    }
+
+    fn near_foe(&self, a: &Actor, r: f32) -> Option<usize> {
+        let mut best = (r, None);
+        for (i, f) in self.actors.iter().enumerate() {
+            if f.id != 0 && f.team != a.team && f.alive() {
+                let d = (f.x - a.x).abs() + (f.z - a.z).abs() * 1.5;
+                if d < best.0 {
+                    best = (d, Some(i));
+                }
+            }
+        }
+        best.1
+    }
+
+    // ---- holds ------------------------------------------------------------------
+
+    fn try_clinch(&mut self, a: &mut Actor, dx: f32, kit: &Kit) {
+        if a.item.is_some() || kit.def.binds.throw_fwd.is_empty() {
+            return;
+        }
+        let hit = self.actors.iter().position(|f| {
+            f.id != 0
+                && f.team != a.team
+                && f.alive()
+                && f.inv == 0
+                && f.grounded()
+                && self.kits[f.kit].def.stats.grab
+                && matches!(f.st, St::Idle | St::Walk | St::Run | St::Hit | St::Stun)
+                && (f.x - a.x) * dx > 0.0
+                && (f.x - a.x).abs() < 25.0 + self.kits[f.kit].half * 0.5
+                && (f.z - a.z).abs() < 9.0
+        });
+        let Some(i) = hit else {
+            a.touch = 0;
+            return;
+        };
+        a.touch += 1;
+        if a.touch < 5 {
+            return;
+        }
+        a.touch = 0;
+        a.victim = self.actors[i].id;
+        a.pummels = 0;
+        a.vx = 0.0;
+        a.vz = 0.0;
+        self.go(a, St::Hold, "clinch");
+        self.sfx("grab", a.x);
+        let mut v = std::mem::take(&mut self.actors[i]);
+        v.by = a.id;
+        v.vx = 0.0;
+        v.vz = 0.0;
+        v.mind.slot = false;
+        self.go(&mut v, St::Held, "held");
+        self.pin(a, &mut v);
+        self.actors[i] = v;
+        self.events.push(Ev::Hit { x: a.x + a.face * 18.0, y: 78.0, z: a.z + 1.0, dir: a.face, fx: "grab".into(), power: 0.2, dmg: 0.0, team: 0 });
+    }
+
+    fn pin(&self, a: &Actor, v: &mut Actor) {
+        let gap = 23.0 + self.kits[v.kit].half * 0.35;
+        v.x = a.x + a.face * gap;
+        v.z = a.z - 0.5;
+        v.y = 0.0;
+        v.face = -a.face;
+    }
+
+    fn holding(&mut self, a: &mut Actor, inp: Input, kit: &Kit) {
+        a.ct += 1.0;
+        let Some(i) = self.find(a.victim) else {
+            self.idle(a);
+            return;
+        };
+        if self.actors[i].st != St::Held || !self.actors[i].alive() {
+            self.idle(a);
+            return;
+        }
+        let b = &kit.def.binds;
+        let (dx, _) = inp.axis();
+        let mut v = std::mem::take(&mut self.actors[i]);
+        self.pin(a, &mut v);
+        self.actors[i] = v;
+        if a.buf[B_HIT] > 0 {
+            a.buf[B_HIT] = 0;
+            let n = if dx == a.face {
+                &b.throw_fwd
+            } else if dx == -a.face && !b.throw_back.is_empty() {
+                &b.throw_back
+            } else if a.pummels >= 2 {
+                &b.throw_fwd
+            } else {
+                a.pummels += 1;
+                &b.pummel
+            };
+            let throwing = self.kits[a.kit].move_ix.get(n).is_some_and(|m| self.kits[a.kit].moves[*m].throw.is_some());
+            if self.start(a, n) && throwing {
+                self.actors[i].st = St::Thrown;
+                self.actors[i].t = 0;
+                self.actors[i].clip = self.kits[self.actors[i].kit].clip("held");
+            }
+            return;
+        }
+        if a.buf[B_JUMP] > 0 || a.buf[B_SPECIAL] > 0 || a.buf[B_DODGE] > 0 || a.t > 130 {
+            // Let go, with a shove.
+            let id = self.actors[i].id;
+            self.actors[i].vx = a.face * 2.4;
+            self.actors[i].touch = 14;
+            self.actors[i].st = St::Hit;
+            self.actors[i].t = 0;
+            let _ = id;
+            self.idle(a);
+        }
+    }
+
+    fn carry_throw(&mut self, a: &mut Actor, th: &Throw, t0: f32, t1: f32) {
+        let Some(i) = self.find(a.victim) else { return };
+        if self.actors[i].st != St::Thrown || self.actors[i].by != a.id {
+            return;
+        }
+        let t = t1;
+        let tr = &th.track;
+        let (mut x, mut y, mut s) = tr.first().map(|k| (k[1], k[2], k[3])).unwrap_or((24.0, 0.0, 0.0));
+        for w in tr.windows(2) {
+            if t >= w[0][0] {
+                let k = clamp((t - w[0][0]) / (w[1][0] - w[0][0]).max(1.0), 0.0, 1.0);
+                x = w[0][1] + (w[1][1] - w[0][1]) * k;
+                y = w[0][2] + (w[1][2] - w[0][2]) * k;
+                s = w[0][3] + (w[1][3] - w[0][3]) * k;
+            }
+        }
+        let kits = self.kits.clone();
+        let mods = (a.mods.get("throw"), a.mods.has("blast_throw"), self.data.tuning.hero_damage);
+        let v = &mut self.actors[i];
+        v.t = 0;
+        v.x = a.x + a.face * x;
+        v.y = y;
+        v.z = a.z - 0.5;
+        v.face = -a.face;
+        v.spin = s;
+        v.clip = kits[v.kit].clip(if s.abs() > 8.0 || y > 6.0 { "tumble" } else { "held" });
+        if t0 < th.release as f32 && t >= th.release as f32 {
+            v.st = St::Fly;
+            v.vx = a.face * th.vx;
+            v.vy = th.vy;
+            v.spin_v = if th.vx.abs() > 2.0 { 17.0 } else { 6.0 };
+            v.bowl = true;
+            v.bounced = false;
+            v.by = a.id;
+            v.jug = 1;
+            v.land_dmg = th.dmg * if a.team == 0 { mods.0 * mods.2 } else { self.data.tuning.enemy_damage };
+            v.quake = th.quake.max(if mods.1 { 70.0 } else { 0.0 });
+            v.clip = kits[v.kit].clip("tumble");
+            if th.vy < 0.0 {
+                v.bounced = false;
+            }
+            a.linked = true;
+            self.sfx("whoosh", a.x);
+        }
+    }
+
+    // ---- flight and landing ---------------------------------------------------------
+
+    fn walls(&mut self, a: &mut Actor) {
+        let (lo, hi) = (self.cam + 15.0, self.cam + VIEW_W - 15.0);
+        if (a.x + a.vx <= lo && a.vx < -2.4) || (a.x + a.vx >= hi && a.vx > 2.4) {
+            a.vx = -a.vx * self.data.tuning.wall_bounce;
+            a.vy = a.vy.max(3.3);
+            a.spin_v = -a.spin_v;
+            a.jug += 1;
+            a.stop = 7;
+            a.hp = if a.hp > 0.0 { (a.hp - 3.0).max(if a.team == 0 { 1.0 } else { 0.0 }) } else { a.hp };
+            self.sfx("wall", a.x);
+            self.events.push(Ev::Shake(5.0));
+            self.events.push(Ev::Hit { x: a.x, y: a.y + 40.0, z: a.z, dir: -a.vx.signum(), fx: "wall".into(), power: 0.8, dmg: 0.0, team: 9 });
+        }
+    }
+
+    fn crash(&mut self, a: &mut Actor, inp: Input) {
+        let speed = -a.vy;
+        a.y = 0.0;
+        if a.land_dmg > 0.0 {
+            let d = a.land_dmg;
+            a.land_dmg = 0.0;
+            a.hp -= d;
+            a.flash = 5;
+            self.credit(a.by, d, true);
+            self.events.push(Ev::Hit { x: a.x, y: 8.0, z: a.z, dir: 0.0, fx: "slam".into(), power: 1.0, dmg: d, team: a.team ^ 1 });
+            self.sfx("slam", a.x);
+            self.events.push(Ev::Shake(6.0));
+            if a.quake > 0.0 {
+                let q = a.quake;
+                a.quake = 0.0;
+                self.quake(a.x, a.z, q, 9.0, a.by, a.team ^ 1, a.id);
+            }
+        }
+        // Tap jump as you land to roll out of it.
+        if a.team == 0 && a.buf[B_JUMP] > 0 && a.hp > 0.0 {
+            a.buf[B_JUMP] = 0;
+            let (dx, _) = inp.axis();
+            self.go(a, St::Dodge, "dodge");
+            a.vx = if dx != 0.0 { dx } else { -a.face } * 3.2;
+            a.vy = 0.0;
+            a.inv = 22;
+            a.spin = 0.0;
+            self.sfx("dodge", a.x);
+            return;
+        }
+        self.events.push(Ev::Dust { x: a.x, z: a.z, big: speed > 4.0 });
+        if !a.bounced && speed > 2.6 {
+            a.bounced = true;
+            a.vy = (speed * 0.40).min(3.6);
+            a.vx *= 0.55;
+            a.clip = self.kits[a.kit].clip("bounce");
+            a.ct = 0.0;
+            a.spin = 0.0;
+            a.spin_v = 0.0;
+            self.sfx("thud", a.x);
+            return;
+        }
+        self.sfx("thud_s", a.x);
+        a.vy = 0.0;
+        a.spin = 0.0;
+        a.bowl = false;
+        a.jug = 0;
+        self.go(a, St::Down, "down");
+        if a.hp <= 0.0 {
+            self.fell(a);
+        }
+    }
+
+    /// Called once when a body with no health left hits the floor.
+    fn fell(&mut self, a: &mut Actor) {
+        a.hp = 0.0;
+        a.mind.slot = false;
+        if let Some(h) = a.item.take() {
+            self.drop_item(&h.item, h.uses, a.x, a.z);
+        }
+        if a.team == 1 {
+            let s = self.kits[a.kit].def.stats.score;
+            if let Some(i) = self.find(a.by).filter(|i| self.actors[*i].team == 0) {
+                self.actors[i].score += s;
+                self.actors[i].kos += 1;
+            }
+            self.events.push(Ev::Ko { boss: a.boss });
+        } else {
+            self.sfx("hero_down", a.x);
+        }
+    }
+
+    /// A ring of force along the ground.
+    pub fn quake(&mut self, x: f32, z: f32, r: f32, dmg: f32, by: u32, team: u8, skip: u32) {
+        self.events.push(Ev::Ring { x, y: 0.0, z, r });
+        self.events.push(Ev::Shake(7.0));
+        self.sfx("quake", x);
+        for i in 0..self.actors.len() {
+            let v = &self.actors[i];
+            if v.id == 0 || v.team == team || v.id == skip || !v.hittable() || v.y > 26.0 {
+                continue;
+            }
+            let d = ((v.x - x).powi(2) + ((v.z - z) * 2.2).powi(2)).sqrt();
+            if d < r {
+                let h = Hit { dmg, react: React::Launch, lift: 5.0, push: 2.2, stop: 5, fx: "spark".into(), sfx: "hit_heavy".into(), ..Hit::default() };
+                let dir = if v.x >= x { 1.0 } else { -1.0 };
+                let mut v = std::mem::take(&mut self.actors[i]);
+                let (hx, hz) = (v.x, v.z);
+                self.wound(&mut v, &h, dmg, dir, by, team, (hx, 20.0, hz));
+                self.actors[i] = v;
+            }
+        }
+    }
+
+    // ---- strikes -----------------------------------------------------------------------
+
+    /// Where a hit reaches: x range in facing direction, and height range.
+    fn reach(&self, a: &Actor, h: &Hit) -> ([f32; 2], [f32; 2]) {
+        let kit = &self.kits[a.kit];
+        let c = &kit.clips[a.clip];
+        let j = &c.frames[c.at(a.ct)].j;
+        let long = a.mods.get("reach");
+        let p = match h.joint {
+            Joint::HandR => j.hand_r,
+            Joint::HandL => j.hand_l,
+            Joint::FootR => j.foot_r,
+            Joint::FootL => j.foot_l,
+            Joint::KneeR => j.knee_r,
+            Joint::ElbowR => j.elbow_r,
+            Joint::Head => j.head,
+            Joint::Chest => j.chest,
+            Joint::Around => return ([-h.r * long, h.r * long], [a.y, a.y + kit.tall]),
+            Joint::Item => {
+                let an = (j.item as f32).to_radians();
+                let name = a.item.as_ref().map(|i| i.item.clone()).unwrap_or(kit.def.wields.clone());
+                let l = self.data.items.get(&name).map(|i| i.reach).unwrap_or(24.0);
+                return self.span(a, j.hand_r[0] as f32 + an.cos() * l, j.hand_r[1] as f32 + an.sin() * l * 0.6, h.r * long);
+            }
+        };
+        self.span(a, p[0] as f32, p[1] as f32, h.r * long)
+    }
+    fn span(&self, a: &Actor, x: f32, y: f32, r: f32) -> ([f32; 2], [f32; 2]) {
+        // From the body out to the limb, so nobody hides inside a punch.
+        let (lo, hi) = if x >= 0.0 { (2.0, x + r) } else { (x - r, -2.0) };
+        ([lo, hi], [a.y + y - r * 1.3, a.y + y + r * 1.3])
+    }
+
+    fn strikes(&mut self) {
+        let kits = self.kits.clone();
+        for i in 0..self.actors.len() {
+            if self.actors[i].st != St::Attack || self.actors[i].stop > 0 || self.actors[i].id == 0 {
+                continue;
+            }
+            let mv = &kits[self.actors[i].kit].moves[self.actors[i].mv];
+            let ct = self.actors[i].ct as u32;
+            for (hi, h) in mv.hits.iter().enumerate() {
+                if ct < h.at || ct > h.to {
+                    continue;
+                }
+                let (rx, ry) = self.reach(&self.actors[i], h);
+                let (ax, az, face, team, id) = {
+                    let a = &self.actors[i];
+                    (a.x, a.z, a.face, a.team, a.id)
+                };
+                let zr = if h.z > 0.0 { h.z } else { self.data.tuning.depth_range };
+                let mut any = false;
+                for k in 0..self.actors.len() {
+                    let v = &self.actors[k];
+                    if k == i || v.id == 0 || v.team == team || self.actors[i].done.contains(&(hi as u8, v.id)) {
+                        continue;
+                    }
+                    let held = matches!(v.st, St::Held) && v.by != id;
+                    if held || (v.z - az).abs() > zr || v.st == St::Thrown || !v.alive() && v.st != St::Fly {
+                        continue;
+                    }
+                    let vk = &kits[v.kit];
+                    let low = v.st == St::Down;
+                    if low && !h.otg || matches!(v.st, St::GetUp | St::Pose | St::Dead) {
+                        continue;
+                    }
+                    let (vy0, vy1) = if low { (0.0, 26.0) } else if v.st == St::Fly { (v.y + 4.0, v.y + vk.tall * 0.72) } else { (v.y, v.y + vk.tall) };
+                    let d = (v.x - ax) * face;
+                    if d + vk.half < rx[0] || d - vk.half > rx[1] || ry[1] < vy0 || ry[0] > vy1 {
+                        continue;
+                    }
+                    if v.inv > 0 {
+                        // Dodged through it with nothing to spare?
+                        if v.st == St::Dodge && v.t < 10 && !v.perfect {
+                            self.perfect_dodge(k);
+                        }
+                        continue;
+                    }
+                    let px = ax + face * clamp(rx[1].min(d + vk.half * 0.4).max(rx[0]), -90.0, 140.0);
+                    let py = clamp((ry[0] + ry[1]) * 0.5, vy0 + 6.0, vy1);
+                    any |= self.land(i, k, hi, h, (px, py, az.max(v.z)));
+                }
+                if team == 0 {
+                    any |= self.smash(i, hi, h, rx, ry, zr);
+                }
+                if any {
+                    self.actors[i].linked = true;
+                    if let Some(n) = &mv.then {
+                        let vi = self.actors[i].victim;
+                        let mut a = std::mem::take(&mut self.actors[i]);
+                        if self.start(&mut a, n) && kits[a.kit].moves[a.mv].throw.is_some() {
+                            if let Some(v) = self.find(vi) {
+                                if self.actors[v].alive() {
+                                    self.actors[v].st = St::Thrown;
+                                    self.actors[v].by = a.id;
+                                    self.actors[v].t = 0;
+                                    self.actors[v].spin = 0.0;
+                                }
+                            }
+                        }
+                        self.actors[i] = a;
+                        break;
+                    }
+                }
+            }
+        }
+        // Flying bodies knock over whoever they meet.
+        for i in 0..self.actors.len() {
+            let f = &self.actors[i];
+            if f.st != St::Fly || !f.bowl || f.stop > 0 || f.vx.abs() < 1.6 {
+                continue;
+            }
+            let (fx, fy, fz, vx, by, id, team) = (f.x, f.y, f.z, f.vx, f.by, f.id, f.team);
+            for k in 0..self.actors.len() {
+                let v = &self.actors[k];
+                if k == i || v.team != team || !v.hittable() || v.st == St::Down || v.st == St::Fly || v.st == St::Held {
+                    continue;
+                }
+                if (v.x - fx).abs() < 26.0 && (v.z - fz).abs() < 18.0 && (v.y - fy).abs() < 70.0 {
+                    let h = Hit { dmg: 9.0, react: React::Launch, lift: 4.4, push: 3.0, stop: 5, fx: "spark".into(), sfx: "hit_heavy".into(), ..Hit::default() };
+                    let mut v = std::mem::take(&mut self.actors[k]);
+                    let at = ((v.x + fx) * 0.5, fy + 40.0, v.z);
+                    self.wound(&mut v, &h, 9.0, vx.signum(), by, team ^ 1, at);
+                    self.actors[k] = v;
+                    self.actors[i].vx *= 0.75;
+                    self.actors[i].stop = 4;
+                    let _ = id;
+                }
+            }
+        }
+    }
+
+    fn perfect_dodge(&mut self, k: usize) {
+        self.actors[k].perfect = true;
+        let (x, y, z) = (self.actors[k].x, self.actors[k].y, self.actors[k].z);
+        if self.actors[k].team == 0 {
+            self.actors[k].meter = (self.actors[k].meter + 8.0).min(100.0);
+            self.slow = self.slow.max(if self.actors[k].mods.has("slow_dodge") { 90 } else { 26 });
+            self.events.push(Ev::Text { x, y: y + 130.0, z, text: "SLIP!".into(), kind: 1 });
+            self.sfx("perfect", x);
+        }
+    }
+
+    /// Resolves one attacker, one victim, one hit. Returns whether it connected.
+    fn land(&mut self, i: usize, k: usize, hi: usize, h: &Hit, at: (f32, f32, f32)) -> bool {
+        let t = self.data.tuning.clone();
+        // Parry: the last instant before a blow is the best defence.
+        let v = &self.actors[k];
+        if v.st == St::Parry && v.t <= t.parry_window && !h.heavy {
+            let (vx, vf) = (v.x, v.face);
+            let vid = self.actors[k].id;
+            self.actors[i].done.push((hi as u8, vid));
+            let face = if self.actors[i].x >= vx { 1.0 } else { -1.0 };
+            let mut v = std::mem::take(&mut self.actors[k]);
+            v.face = if face != 0.0 { face } else { vf };
+            v.stop = 12;
+            v.perfect = true;
+            v.meter = (v.meter + 14.0).min(100.0);
+            v.inv = 16;
+            let echo = v.mods.has("echo_parry");
+            let id = v.id;
+            self.actors[k] = v;
+            let a = &mut self.actors[i];
+            a.stop = 14;
+            a.st = St::Stun;
+            a.t = 0;
+            a.touch = if a.boss { 34 } else { 62 };
+            a.clip = self.kits[a.kit].clip("stun");
+            a.ct = 0.0;
+            a.vx = face * 2.8;
+            a.jolt = 4.0;
+            self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2, dir: face, fx: "parry".into(), power: 1.0, dmg: 0.0, team: 0 });
+            self.events.push(Ev::Text { x: vx, y: 132.0, z: at.2, text: "DEFLECT!".into(), kind: 1 });
+            self.events.push(Ev::Shake(4.0));
+            self.sfx("parry", at.0);
+            if echo {
+                self.quake(vx, at.2, 110.0, 12.0, id, 0, id);
+            }
+            return false;
+        }
+        let vid = self.actors[k].id;
+        self.actors[i].done.push((hi as u8, vid));
+        let a = &self.actors[i];
+        let kit = &self.kits[a.kit];
+        let mut dmg = h.dmg * kit.def.stats.power * if a.team == 0 { t.hero_damage * a.mods.get("power") } else { t.enemy_damage };
+        let mut h = h.clone();
+        if h.joint == Joint::Item {
+            let name = a.item.as_ref().map(|x| x.item.clone()).unwrap_or(kit.def.wields.clone());
+            if let Some(it) = self.data.items.get(&name) {
+                dmg = (h.dmg + it.dmg) * kit.def.stats.power * if a.team == 0 { a.mods.get("weapon") * t.hero_damage } else { t.enemy_damage };
+                if a.item.is_some() {
+                    h.sfx = it.sfx.clone();
+                    if h.react == React::High {
+                        h.react = it.react;
+                        if it.react == React::Launch && h.lift == 0.0 {
+                            h.lift = 4.6;
+                            h.push = 3.4;
+                        }
+                    }
+                }
+            }
+        }
+        // Later links of a long juggle do less; the crowd still counts them.
+        let jug = self.actors[k].jug as f32;
+        dmg *= 1.0 / (1.0 + jug * 0.10);
+        let (face, id, team, burn, shock) = (
+            if h.joint == Joint::Around { if self.actors[k].x >= a.x { 1.0 } else { -1.0 } } else { a.face },
+            a.id,
+            a.team,
+            a.mods.has("burn_air") && a.y > 0.0,
+            a.mods.has("shock_finish") && h.react == React::Launch && a.y <= 0.0,
+        );
+        self.actors[i].victim = self.actors[k].id;
+        let stop = ((h.stop as f32 + dmg * 0.12) * t.hitstop) as u32;
+        self.actors[i].stop = stop.min(18);
+        let mut v = std::mem::take(&mut self.actors[k]);
+        self.wound(&mut v, &h, dmg, face, id, team, at);
+        self.actors[k] = v;
+        // Weapons wear out.
+        if h.joint == Joint::Item {
+            let mut broke = None;
+            if let Some(it) = self.actors[i].item.as_mut() {
+                it.uses = it.uses.saturating_sub(1);
+                if it.uses == 0 {
+                    broke = Some(it.item.clone());
+                }
+            }
+            if let Some(n) = broke {
+                self.actors[i].item = None;
+                self.events.push(Ev::Break { x: at.0, y: at.1, z: at.2, item: n });
+                self.sfx("snap", at.0);
+            }
+        }
+        if burn {
+            self.fires.push(Fire { x: at.0, z: at.2, r: 26.0, ttl: 90, team: 0 });
+        }
+        if shock {
+            self.quake(at.0, at.2, 80.0, 7.0, id, team, self.actors[k].id);
+        }
+        let a = &mut self.actors[i];
+        if a.y > 0.0 {
+            a.vy = a.vy.max(1.4);
+        }
+        true
+    }
+
+    /// Damage, reaction, credit. Everything that hurts goes through here.
+    #[allow(clippy::too_many_arguments)]
+    pub fn wound(&mut self, v: &mut Actor, h: &Hit, dmg: f32, dir: f32, by: u32, team: u8, at: (f32, f32, f32)) {
+        let t = self.data.tuning.clone();
+        let kits = self.kits.clone();
+        let kit = &kits[v.kit];
+        let first = v.hp > 0.0;
+        v.hp -= dmg;
+        v.flash = 4;
+        v.by = by;
+        v.taken += dmg;
+        v.jolt = 5.0 + dmg * 0.2;
+        let stop = (((h.stop as f32 + dmg * 0.12) * t.hitstop) as u32).min(18);
+        v.stop = stop;
+        if v.team == 0 {
+            // Green health is only a loan until you are hit.
+            v.green = 0.0;
+            v.meter = (v.meter + dmg * 0.35).min(100.0);
+            self.bank_combo(v);
+            if v.mods.has("thorns") && team == 1 {
+                if let Some(i) = self.find(by) {
+                    self.actors[i].hp -= dmg * 0.4;
+                    self.actors[i].flash = 5;
+                }
+            }
+        }
+        self.credit(by, dmg, false);
+        let power = clamp(dmg / 22.0, 0.15, 1.0);
+        self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2, dir, fx: h.fx.clone(), power, dmg, team });
+        self.sfx(&h.sfx, at.0);
+        if h.shake > 0.0 || dmg > 14.0 {
+            self.events.push(Ev::Shake(h.shake.max(dmg * 0.18)));
+        }
+        let dead = v.hp <= 0.0;
+        if dead && first && v.boss {
+            self.slow = t.slowmo_ko * 2;
+            self.hush = 14;
+            self.super_by = 0;
+            self.events.push(Ev::Flash(1.0));
+        } else if dead && first && v.team == 1 && self.actors.iter().filter(|a| a.id != 0 && a.id != v.id && a.team == 1 && a.alive()).count() == 0 && self.run.last_wave() {
+            self.slow = self.slow.max(t.slowmo_ko / 2);
+        }
+        // Armour and poise decide whether it staggers at all.
+        let armored = v.st == St::Attack && kit.moves[v.mv].armor.is_some_and(|w| (v.ct as u32) >= w[0] && (v.ct as u32) <= w[1]);
+        let airborne = v.st == St::Fly || v.y > 4.0;
+        if !dead && !airborne && v.st != St::Held {
+            let blow = dmg * if matches!(h.react, React::Launch | React::Slam) { 1.6 } else { 1.0 };
+            if armored {
+                v.stop = stop / 2;
+                self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2, dir, fx: "armor".into(), power: 0.3, dmg: 0.0, team });
+                return;
+            }
+            if kit.def.stats.poise > 0.0 && v.st != St::Stun {
+                v.poise -= blow;
+                if v.poise > 0.0 {
+                    v.stop = stop / 2;
+                    return;
+                }
+                v.poise = kit.def.stats.poise;
+                if v.boss {
+                    // A broken guard is a real opening.
+                    v.st = St::Stun;
+                    v.t = 0;
+                    v.touch = 95;
+                    v.clip = kit.clip("stun");
+                    v.ct = 0.0;
+                    v.vx = dir * 1.6;
+                    self.events.push(Ev::Text { x: v.x, y: kit.tall + 12.0, z: v.z, text: "GUARD BREAK".into(), kind: 2 });
+                    self.sfx("guard_break", v.x);
+                    return;
+                }
+            }
+        }
+        if let Some(i) = self.actors.iter().position(|a| a.id != 0 && a.id == v.victim && a.by == v.id && matches!(a.st, St::Held | St::Thrown)) {
+            // Whoever was being held gets away.
+            let mut f = std::mem::take(&mut self.actors[i]);
+            self.idle(&mut f);
+            f.spin = 0.0;
+            self.actors[i] = f;
+        }
+        v.mind.slot = false;
+        let w = 1.0 / (0.6 + 0.4 * kit.def.stats.weight);
+        let push = h.push * t.knockback * w;
+        let launch = dead || airborne || matches!(h.react, React::Launch | React::Slam);
+        if v.st == St::Held && !launch {
+            v.ct = 0.0;
+            v.clip = kit.clip("hit_low");
+            return;
+        }
+        if dir != 0.0 {
+            v.face = -dir;
+        }
+        if launch {
+            if v.item.is_some() && dmg > 8.0 {
+                let it = v.item.take().unwrap();
+                self.drop_item(&it.item, it.uses, v.x, v.z);
+            }
+            let slam = h.react == React::Slam;
+            let was = v.st == St::Fly;
+            v.st = St::Fly;
+            v.t = 0;
+            v.clip = kit.clip("tumble");
+            if v.bounced {
+                v.y = v.y.max(2.0) - kit.tall * 0.30;
+            }
+            v.bounced = false;
+            v.jug += 1;
+            v.y = if was { v.y } else { v.y.max(1.0) };
+            if slam {
+                v.vy = -6.0;
+                v.vx = dir * push * 0.6;
+                v.land_dmg = 0.0;
+            } else {
+                let lift = if h.lift > 0.0 { h.lift } else if airborne { 3.4 } else { 4.6 };
+                v.vy = lift * w.min(1.15) / (1.0 + (v.jug as f32 - 1.0) * 0.06) + if dead && !airborne { 0.8 } else { 0.0 };
+                v.vx = dir * push.max(if airborne { 1.0 } else { 1.6 });
+            }
+            if !was {
+                v.spin = 0.0;
+            }
+            // Being hit from the front rolls the body backwards.
+            v.spin_v = -(5.0 + push * 1.8 + self.rng.range(0.0, 3.0));
+            v.bowl = h.bowl || v.vx.abs() > 5.0;
+            if v.team == 1 && h.lift >= 7.0 {
+                self.sfx("launch", at.0);
+            }
+        } else if h.react == React::Stun {
+            v.st = St::Stun;
+            v.t = 0;
+            v.touch = h.stun.max(50);
+            v.clip = kit.clip("stun");
+            v.ct = 0.0;
+            v.vx = dir * push;
+        } else {
+            v.st = St::Hit;
+            v.t = 0;
+            v.touch = h.stun;
+            v.clip = kit.clip(if h.react == React::Low { "hit_low" } else { "hit_high" });
+            v.ct = 0.0;
+            v.vx = dir * push;
+            v.vz = 0.0;
+        }
+    }
+
+    /// Rewards for whoever did the hurting.
+    fn credit(&mut self, by: u32, dmg: f32, quiet: bool) {
+        let t = self.data.tuning.clone();
+        let Some(i) = self.find(by) else { return };
+        let a = &mut self.actors[i];
+        if a.team != 0 {
+            return;
+        }
+        if !quiet {
+            a.combo += 1;
+            a.best = a.best.max(a.combo);
+        }
+        a.combo_t = t.combo_timeout;
+        a.score += (dmg * (10.0 + a.combo.min(40) as f32 * 0.5)) as u32;
+        a.meter = (a.meter + (0.8 + dmg * 0.14) * a.mods.get("meter")).min(100.0);
+        let back = (dmg * t.regain * a.mods.get("regain")).min(a.green);
+        a.green -= back;
+        a.hp += back;
+    }
+
+    fn bank_combo(&mut self, a: &mut Actor) {
+        if a.combo >= 5 {
+            a.score += a.combo * a.combo * 5;
+        }
+        a.combo = 0;
+        a.combo_t = 0;
+    }
+
+    /// Hits on crates and barrels.
+    fn smash(&mut self, i: usize, hi: usize, h: &Hit, rx: [f32; 2], ry: [f32; 2], zr: f32) -> bool {
+        let (ax, az, face) = (self.actors[i].x, self.actors[i].z, self.actors[i].face);
+        let mut any = false;
+        for k in 0..self.props.len() {
+            let p = &self.props[k];
+            let key = (hi as u8, p.id);
+            let d = (p.x - ax) * face;
+            if self.actors[i].done.contains(&key) || (p.z - az).abs() > zr + 4.0 || d + 16.0 < rx[0] || d - 16.0 > rx[1] || ry[0] > 60.0 {
+                continue;
+            }
+            self.actors[i].done.push(key);
+            self.actors[i].stop = 4;
+            any = true;
+            self.hurt_prop(k, h.dmg, ry[0].clamp(10.0, 44.0));
+        }
+        any
+    }
+    pub fn hurt_prop(&mut self, k: usize, dmg: f32, y: f32) {
+        let p = &mut self.props[k];
+        p.hp -= if dmg > 10.0 { 2.0 } else { 1.0 };
+        p.jolt = 8;
+        let (x, z, item) = (p.x, p.z, p.item.clone());
+        let broke = p.hp <= 0.0;
+        let holds = p.holds.clone();
+        self.events.push(Ev::Hit { x, y, z: z + 1.0, dir: 0.0, fx: "wood".into(), power: 0.4, dmg: 0.0, team: 9 });
+        let def = self.data.items.get(&item).cloned().unwrap_or_default();
+        self.sfx(if broke { "crate" } else { "knock" }, x);
+        if broke {
+            self.props[k].gone = true;
+            self.events.push(Ev::Break { x, y: 20.0, z, item: item.clone() });
+            self.events.push(Ev::Shake(3.0));
+            if !holds.is_empty() {
+                let uses = self.data.items.get(&holds).map(|d| d.uses).unwrap_or(1);
+                let id = self.drop_item(&holds, uses, x, z);
+                if let Some(t) = self.things.iter_mut().find(|t| t.id == id) {
+                    t.vy = 3.6;
+                    t.y = 16.0;
+                }
+            }
+            if def.blast > 0.0 {
+                self.blast(x, z, def.blast, def.dmg, 0);
+            }
+        }
+    }
+    /// An explosion: hurts everybody, sets nothing apart.
+    pub fn blast(&mut self, x: f32, z: f32, r: f32, dmg: f32, by: u32) {
+        self.events.push(Ev::Burst { x, y: 26.0, z, r });
+        self.events.push(Ev::Shake(12.0));
+        self.sfx("boom", x);
+        for i in 0..self.actors.len() {
+            let v = &self.actors[i];
+            if v.id == 0 || !v.hittable() {
+                continue;
+            }
+            let d = ((v.x - x).powi(2) + ((v.z - z) * 1.8).powi(2)).sqrt();
+            if d < r {
+                let k = if v.team == 0 { 0.5 } else { 1.0 };
+                let dir = if v.x >= x { 1.0 } else { -1.0 };
+                let h = Hit { react: React::Launch, lift: 6.8, push: 3.6, stop: 8, fx: "fire".into(), sfx: String::new(), ..Hit::default() };
+                let mut v = std::mem::take(&mut self.actors[i]);
+                let at = (v.x, 50.0, v.z);
+                let who = if by != 0 { by } else { self.actors.iter().find(|a| a.team == 0 && a.id != 0).map(|a| a.id).unwrap_or(0) };
+                let who = if v.team == 1 { who } else { 0 };
+                self.wound(&mut v, &h, dmg * k, dir, who, 9, at);
+                self.actors[i] = v;
+            }
+        }
+        for k in 0..self.props.len() {
+            if self.props[k].hp > 0.0 && (self.props[k].x - x).abs() < r && !self.props[k].gone {
+                self.props[k].hp = 0.5;
+                self.hurt_prop(k, 20.0, 20.0);
+            }
+        }
+    }
+
+    // ---- items ----------------------------------------------------------------------------
+
+    pub fn drop_item(&mut self, item: &str, uses: u32, x: f32, z: f32) -> u32 {
+        let id = self.id();
+        let uses = if uses == 0 { self.data.items.get(item).map(|d| d.uses).unwrap_or(1) } else { uses };
+        self.things.push(Thing { id, item: item.into(), x: clamp(x, self.cam + 20.0, self.cam + VIEW_W - 20.0), z: z + 0.5, y: 10.0, vy: 2.6, uses, team: 9, ..Thing::default() });
+        id
+    }
+
+    fn try_pickup(&mut self, a: &mut Actor) -> bool {
+        if a.item.is_some() {
+            return false;
+        }
+        let near = self.things.iter().position(|t| {
+            t.team == 9 && t.y < 4.0 && self.data.items.get(&t.item).is_some_and(|d| d.kind == "weapon") && (t.x - a.x).abs() < 28.0 && (t.z - a.z).abs() < 14.0
+        });
+        let Some(i) = near else { return false };
+        let t = self.things.remove(i);
+        a.item = Some(Held { item: t.item, uses: t.uses });
+        a.vx = 0.0;
+        a.vz = 0.0;
+        self.go(a, St::Pickup, "pickup");
+        self.sfx("pickup", a.x);
+        true
+    }
+
+    /// Food and money come up just by walking over them.
+    fn scoop(&mut self, a: &mut Actor) {
+        for i in 0..self.things.len() {
+            let t = &self.things[i];
+            if t.team != 9 || t.gone || t.age < 16 || t.y > 20.0 || (t.x - a.x).abs() > 22.0 || (t.z - a.z).abs() > 13.0 {
+                continue;
+            }
+            let Some(d) = self.data.items.get(&t.item).cloned() else { continue };
+            if d.kind != "food" && d.kind != "cash" {
+                continue;
+            }
+            if d.heal > 0.0 && a.hp >= a.max_hp && d.score == 0 {
+                continue;
+            }
+            let (x, z) = (t.x, t.z);
+            self.things[i].gone = true;
+            a.hp = (a.hp + d.heal).min(a.max_hp);
+            a.green = a.green.min(a.max_hp - a.hp);
+            a.meter = (a.meter + d.meter).min(100.0);
+            a.score += d.score;
+            self.sfx(if d.heal > 0.0 { "eat" } else { "coin" }, x);
+            let text = if d.heal > 0.0 { format!("+{}", d.heal as i32) } else if d.meter > 0.0 { "STAR".into() } else { format!("{}", d.score) };
+            self.events.push(Ev::Text { x, y: 40.0, z, text, kind: if d.heal > 0.0 { 3 } else { 0 } });
+            if let Some(p) = a.player {
+                self.events.push(Ev::Pickup(p, t_name(&d)));
+            }
+        }
+    }
+
+    fn shoot(&mut self, a: &mut Actor, s: &Shot, kit: &Kit) {
+        let c = &kit.clips[a.clip];
+        let j = c.frames[c.at(a.ct)].j;
+        // A held weapon is what leaves the hand; otherwise the move's own item.
+        let (item, uses) = match a.item.take() {
+            Some(h) if s.item == "held" || a.team == 0 => (h.item, h.uses),
+            Some(h) => {
+                a.item = Some(h);
+                (s.item.clone(), 1)
+            }
+            None => (s.item.clone(), 1),
+        };
+        let tgt = self.find(a.mind.target).map(|i| (self.actors[i].x, self.actors[i].z));
+        for n in 0..s.count.max(1) {
+            let id = self.id();
+            let fan = n as f32 - (s.count.max(1) - 1) as f32 * 0.5;
+            let (mut vx, vy, mut vz) = (a.face * s.vx, s.vy, fan * 0.8);
+            let y = if s.y > 0.0 { s.y } else { j.hand_r[1] as f32 };
+            let x = a.x + a.face * j.hand_r[0] as f32;
+            if let (true, Some((tx, tz))) = (s.lob, tgt) {
+                // Solve for a landing at the target's feet.
+                let g = self.data.tuning.gravity;
+                let time = (vy + (vy * vy + 2.0 * g * y).sqrt()) / g;
+                vx = clamp((tx + fan * 46.0 - x) / time, -7.0, 7.0);
+                vz = (tz - a.z) / time;
+            }
+            self.things.push(Thing { id, item: item.clone(), x, y, z: a.z + 0.5, vx, vy, vz, uses, team: a.team, owner: a.id, ..Thing::default() });
+        }
+        self.sfx("whoosh", a.x);
+    }
+
+    fn step_things(&mut self) {
+        let g = self.data.tuning.gravity;
+        for i in 0..self.things.len() {
+            let mut t = std::mem::take(&mut self.things[i]);
+            t.age += 1;
+            let d = self.data.items.get(&t.item).cloned().unwrap_or_default();
+            let live = t.team != 9;
+            if t.y > 0.0 || t.vy > 0.0 || live {
+                t.x += t.vx;
+                t.z = clamp(t.z + t.vz, 0.0, self.depth());
+                t.vy -= g * if live { d.gravity } else { 1.0 };
+                t.y += t.vy;
+                t.spin += t.vx * 5.0 + d.spin * t.vx.signum();
+            }
+            if live {
+                for k in 0..self.actors.len() {
+                    let v = &self.actors[k];
+                    if v.team == t.team || !v.alive() || matches!(v.st, St::Down | St::GetUp | St::Thrown | St::Pose | St::Enter) {
+                        continue;
+                    }
+                    let kk = &self.kits[v.kit];
+                    if (v.x - t.x).abs() > kk.half + 9.0 || (v.z - t.z).abs() > 14.0 || t.y > v.y + kk.tall || t.y < v.y - 4.0 {
+                        continue;
+                    }
+                    if v.inv > 0 {
+                        if v.st == St::Dodge && v.t < 10 && !v.perfect {
+                            self.perfect_dodge(k);
+                        }
+                        continue;
+                    }
+                    if v.st == St::Parry && v.t <= self.data.tuning.parry_window {
+                        // Send it back where it came from.
+                        let v = &mut self.actors[k];
+                        t.team = v.team;
+                        t.owner = v.id;
+                        t.vx = -t.vx * 1.4;
+                        t.vz = 0.0;
+                        t.vy = t.vy.max(1.0);
+                        v.stop = 8;
+                        v.perfect = true;
+                        v.meter = (v.meter + 10.0).min(100.0);
+                        self.events.push(Ev::Hit { x: t.x, y: t.y, z: t.z, dir: t.vx.signum(), fx: "parry".into(), power: 0.7, dmg: 0.0, team: 0 });
+                        self.sfx("parry", t.x);
+                        break;
+                    }
+                    let owner = self.find(t.owner);
+                    let mul = owner.map(|o| if self.actors[o].team == 0 { self.actors[o].mods.get("weapon") * self.data.tuning.hero_damage } else { self.data.tuning.enemy_damage }).unwrap_or(1.0);
+                    let h = Hit {
+                        react: if d.react == React::High { React::Low } else { d.react },
+                        lift: 4.6,
+                        push: 2.8,
+                        stop: 7,
+                        stun: 24,
+                        fx: d.fx.clone(),
+                        sfx: d.sfx.clone(),
+                        ..Hit::default()
+                    };
+                    let dmg = d.dmg * 1.2 * mul;
+                    let dir = if t.vx == 0.0 { 1.0 } else { t.vx.signum() };
+                    let mut v = std::mem::take(&mut self.actors[k]);
+                    let at = (t.x, t.y, t.z.max(v.z));
+                    self.wound(&mut v, &h, dmg, dir, t.owner, t.team, at);
+                    self.actors[k] = v;
+                    if d.burns > 0 || d.blast > 0.0 {
+                        t.y = 0.0;
+                        t.vy = -1.0;
+                    } else {
+                        t.vx *= -0.25;
+                        t.vy = 3.0;
+                        t.team = 9;
+                        t.uses = t.uses.saturating_sub(3);
+                        if t.uses == 0 {
+                            t.gone = true;
+                            self.events.push(Ev::Break { x: t.x, y: t.y, z: t.z, item: t.item.clone() });
+                        }
+                    }
+                    break;
+                }
+            }
+            if t.y <= 0.0 && t.vy <= 0.0 {
+                t.y = 0.0;
+                if t.team != 9 && (d.burns > 0 || d.blast > 0.0) {
+                    if d.burns > 0 {
+                        self.fires.push(Fire { x: t.x, z: t.z, r: 34.0, ttl: d.burns, team: t.team });
+                        self.events.push(Ev::Burst { x: t.x, y: 8.0, z: t.z, r: 34.0 });
+                        self.sfx("glass", t.x);
+                        self.sfx("fire", t.x);
+                    }
+                    if d.blast > 0.0 {
+                        self.blast(t.x, t.z, d.blast, d.dmg, t.owner);
+                    }
+                    t.gone = true;
+                } else {
+                    if t.vy < -2.0 {
+                        t.vy = -t.vy * 0.35;
+                        t.vx *= 0.5;
+                        self.sfx("clink", t.x);
+                    } else {
+                        t.vy = 0.0;
+                        t.vx = 0.0;
+                        t.spin = 0.0;
+                    }
+                    t.team = 9;
+                    if d.kind == "shot" {
+                        t.gone = true;
+                    }
+                }
+            }
+            if t.x < self.cam - 120.0 || t.x > self.cam + VIEW_W + 120.0 {
+                t.gone = t.gone || t.team != 9 || t.x < self.cam - 120.0;
+            }
+            self.things[i] = t;
+        }
+        for p in &mut self.props {
+            p.jolt = p.jolt.saturating_sub(1);
+        }
+    }
+
+    fn step_fires(&mut self) {
+        for f in &mut self.fires {
+            f.ttl = f.ttl.saturating_sub(1);
+        }
+        self.fires.retain(|f| f.ttl > 0);
+        if self.tick % 20 != 0 {
+            return;
+        }
+        for fi in 0..self.fires.len() {
+            let f = self.fires[fi].clone();
+            for i in 0..self.actors.len() {
+                let v = &self.actors[i];
+                if v.id == 0 || v.team == f.team || !v.hittable() || v.y > 14.0 || matches!(v.st, St::Fly | St::Down | St::Held) {
+                    continue;
+                }
+                if (v.x - f.x).abs() < f.r && (v.z - f.z).abs() < f.r * 0.45 {
+                    let mut v = std::mem::take(&mut self.actors[i]);
+                    let h = Hit { react: React::Low, stun: 14, push: 0.6, stop: 2, fx: "fire".into(), sfx: "burn".into(), ..Hit::default() };
+                    let at = (v.x, 30.0, v.z + 1.0);
+                    let who = self.actors.iter().find(|a| a.id != 0 && a.team == f.team).map(|a| a.id).unwrap_or(0);
+                    self.wound(&mut v, &h, 5.0, 0.0, who, f.team, at);
+                    self.actors[i] = v;
+                }
+            }
+        }
+    }
+
+    /// Bodies on the same side keep a little room between them.
+    fn separate(&mut self) {
+        for i in 0..self.actors.len() {
+            for k in i + 1..self.actors.len() {
+                let (a, b) = (&self.actors[i], &self.actors[k]);
+                if a.team != 1 || b.team != 1 || !a.free() || !b.free() {
+                    continue;
+                }
+                let (dx, dz) = (b.x - a.x, b.z - a.z);
+                if dx.abs() < 26.0 && dz.abs() < 10.0 {
+                    let s = if dx >= 0.0 { 0.45 } else { -0.45 };
+                    let q = if dz >= 0.0 { 0.35 } else { -0.35 };
+                    self.actors[i].x -= s;
+                    self.actors[k].x += s;
+                    self.actors[i].z = clamp(self.actors[i].z - q, 0.0, self.run.def.depth);
+                    self.actors[k].z = clamp(self.actors[k].z + q, 0.0, self.run.def.depth);
+                }
+            }
+        }
+    }
+}
+
+fn t_name(d: &ItemDef) -> String {
+    d.name.clone()
+}

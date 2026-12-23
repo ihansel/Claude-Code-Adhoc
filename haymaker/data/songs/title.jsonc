@@ -1,0 +1,29 @@
+// The harbour, the beam going round, and the tune for the first time.
+{
+  "title":"TIDEBREAKERS","bpm":104,"echo":[3,0.5],"room":[2.0,0.86],"gain":1.0,
+  "tracks":{
+    "bell":{"inst":"bell","oct":5,"gain":0.60},
+    "pad":{"inst":"pad","chord":true,"oct":4,"gain":0.80},
+    "choir":{"inst":"choir","chord":true,"oct":4,"gain":0.55},
+    "bass":{"inst":"sub","oct":2,"gain":0.95},
+    "arp":{"inst":"pluck","oct":4,"gain":0.52},
+    "lead":{"inst":"lead","gain":0.86},
+    "high":{"inst":"brass","chord":true,"oct":4,"gain":0.55},
+    "kick":{"drum":"kick2","gain":0.9},
+    "snare":{"drum":"snare","gain":0.9},
+    "hat":{"drum":"hat","gain":0.9,"pan":0.2},
+    "tom":{"drum":"tomlo","gain":0.8},
+    "crash":{"drum":"crash","gain":0.9},
+    "swell":{"drum":"swell","gain":0.8}
+  },
+  "parts":{
+    "dark":{"chords":"Dm Bb F C","pad":"x---------------","bell":"c0 . . c2 . . c4 . . c3 . . c1 . . .","bass":"0 - - - - - - - - - - - - - - -","swell":"................|................|................|......x........."},
+    "theme":{"chords":"Dm Bb F C Dm Bb Gm A7","pad":"x---------------","arp":"c0 c2 c3 c4 c3 c2 c1 c2 c0 c2 c3 c5 c4 c3 c2 c1",
+      "bass":"0! - - . 0 . . 0 0 - . 0 . . 12 .","kick":"X.....x.X.....x. X.....x.X..x..x.","snare":"....X.......X... ....X.......X..x","hat":"x,x,x,x,x,x,x,x,","crash":"X...............|................|................|................|X...............|................|................|................",
+      "lead":["A4! - - - - - D5 - E5 - F5! - - - - -","G5 - - F5 - - E5 - D5 - - - - - - -","C5! - - - - - F5 - G5 - A5! - - - - -","G5 - - - E5 - - - C5 - - - E5 - - -","A4! - - - - - D5 - E5 - F5! - - - - -","~Bb5! - - A5 - - G5 - F5 - - - D5 - - -","G5 - - - - - F5 - E5 - D5 - - - - -","~C#5 - - - E5 - - - ~A5! - - - - - - -"]},
+    "sea":{"chords":"Bb C Dm F Gm Dm Em7b5 A7","pad":"x---------------","choir":"x---------------","arp":"c0 c1 c2 c3 c4 c3 c2 c1","high":"X-----......X-..",
+      "bass":"0! - - . 0 . . 0 0 - . 0 . . 12 .","kick":"X.....x.X.....x. X.....x.X..x..x.","snare":"....X.......X...|....X.......X..x|....X.......X...|....X.......X.xx|....X.......X...|....X.......X..x|....X.......X...|X..X..X.X.XXXXXX","hat":"xxxxxxxxxxxxxxxx","tom":"................|............x.xx","crash":"X...............|................|................|................|X...............|................|................|................",
+      "lead":["F5! - - - - - D5 - F5 - - - Bb5! - - -","A5 - - G5 - - E5 - C5 - - - - - - -","F5 - - - - - E5 - D5 - - - A5! - - -","~C6! - - - - - A5 - F5 - - - - - - -","Bb5! - - - - - A5 - G5 - - - F5 - - -","A5 - - - - - F5 - D5 - - - - - - -","G5 - - - Bb5 - - - E5 - - - G5 - - -","~A5! - - - - - - - C#5 - - - E5 - - -"]}
+  },
+  "order":["dark","theme","sea"],"loop":0
+}

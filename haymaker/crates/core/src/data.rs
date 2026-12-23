@@ -1,0 +1,776 @@
+//! The game as data. Everything a designer touches is declared here and lives
+//! in `data/*.jsonc`; the simulation never hard-codes a character or a stage.
+
+use haymaker_forge::clip::{parse_jsonc, Library};
+use haymaker_forge::Look;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::BTreeMap;
+
+include!(concat!(env!("OUT_DIR"), "/files.rs"));
+
+fn one() -> f32 {
+    1.0
+}
+
+/// Global feel. The first place to look when the game should hit harder.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Tuning {
+    pub gravity: f32,
+    /// Multiplies every hit's freeze.
+    pub hitstop: f32,
+    pub shake: f32,
+    pub knockback: f32,
+    pub hero_damage: f32,
+    pub enemy_damage: f32,
+    pub enemy_hp: f32,
+    /// Ticks an early button press is remembered.
+    pub buffer: u32,
+    /// Ticks after a combo hit in which the next press continues the chain.
+    pub chain_window: u32,
+    pub combo_timeout: u32,
+    /// How much heavier a body gets with every juggle hit.
+    pub juggle_weight: f32,
+    pub wall_bounce: f32,
+    pub parry_window: u32,
+    pub dodge_invuln: u32,
+    /// Enemies allowed to attack one hero at once.
+    pub attackers: u32,
+    /// 0 patient .. 1 relentless.
+    pub aggression: f32,
+    /// Share of dealt damage that wins back spent (green) health.
+    pub regain: f32,
+    pub depth_range: f32,
+    pub slowmo_ko: u32,
+}
+impl Default for Tuning {
+    fn default() -> Self {
+        Tuning {
+            gravity: 0.34,
+            hitstop: 1.0,
+            shake: 1.0,
+            knockback: 1.0,
+            hero_damage: 1.0,
+            enemy_damage: 1.0,
+            enemy_hp: 1.0,
+            buffer: 12,
+            chain_window: 26,
+            combo_timeout: 130,
+            juggle_weight: 0.11,
+            wall_bounce: 0.62,
+            parry_window: 11,
+            dodge_invuln: 18,
+            attackers: 2,
+            aggression: 0.5,
+            regain: 0.45,
+            depth_range: 15.0,
+            slowmo_ko: 40,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Stats {
+    pub hp: f32,
+    pub walk: f32,
+    pub depth: f32,
+    pub run: f32,
+    pub jump: f32,
+    pub power: f32,
+    pub weight: f32,
+    /// Hits this fighter shrugs off before flinching. Refills when it breaks.
+    pub poise: f32,
+    /// Can be clinched.
+    pub grab: bool,
+    /// Can clinch by walking in.
+    pub grabs: bool,
+    pub score: u32,
+}
+impl Default for Stats {
+    fn default() -> Self {
+        Stats { hp: 100.0, walk: 1.7, depth: 1.15, run: 3.7, jump: 6.6, power: 1.0, weight: 1.0, poise: 0.0, grab: true, grabs: false, score: 100 }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum React {
+    #[default]
+    High,
+    Low,
+    /// Off the feet and spinning.
+    Launch,
+    /// Driven into the ground.
+    Slam,
+    /// Dizzy on the spot, wide open.
+    Stun,
+}
+
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Joint {
+    #[default]
+    HandR,
+    HandL,
+    FootR,
+    FootL,
+    KneeR,
+    ElbowR,
+    Head,
+    Chest,
+    /// All round the body.
+    Around,
+    Item,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Hit {
+    pub at: u32,
+    pub to: u32,
+    pub joint: Joint,
+    pub r: f32,
+    pub dmg: f32,
+    pub stun: u32,
+    pub push: f32,
+    pub lift: f32,
+    pub stop: u32,
+    pub react: React,
+    /// Depth reach; 0 uses the global default.
+    pub z: f32,
+    pub fx: String,
+    pub sfx: String,
+    pub shake: f32,
+    /// Reaches bodies on the ground.
+    pub otg: bool,
+    /// Cannot be parried.
+    pub heavy: bool,
+    /// Sends the body flying fast enough to bowl others over.
+    pub bowl: bool,
+}
+impl Default for Hit {
+    fn default() -> Self {
+        Hit {
+            at: 0,
+            to: 0,
+            joint: Joint::HandR,
+            r: 14.0,
+            dmg: 6.0,
+            stun: 18,
+            push: 1.8,
+            lift: 0.0,
+            stop: 6,
+            react: React::High,
+            z: 0.0,
+            fx: "spark".into(),
+            sfx: "hit_light".into(),
+            shake: 0.0,
+            otg: false,
+            heavy: false,
+            bowl: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Glide {
+    pub at: u32,
+    pub to: u32,
+    pub vx: f32,
+    pub vy: f32,
+    /// Homes in depth towards the target.
+    pub home: f32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Cue {
+    pub at: u32,
+    pub sfx: String,
+    pub fx: String,
+}
+
+/// Where a thrown body is, relative to the thrower: tick, x, y, spin angle.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Throw {
+    pub track: Vec<[f32; 4]>,
+    pub release: u32,
+    pub dmg: f32,
+    pub vx: f32,
+    pub vy: f32,
+    /// Radius of the shock where the body lands, 0 for none.
+    pub quake: f32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Shot {
+    pub at: u32,
+    /// Key into items.
+    pub item: String,
+    pub vx: f32,
+    pub vy: f32,
+    pub y: f32,
+    pub count: u32,
+    /// Aim at where the target stands instead of flying flat.
+    pub lob: bool,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Move {
+    /// What the move list and the super card call it.
+    pub name: String,
+    pub clip: String,
+    /// Playback rate of the clip.
+    #[serde(default = "one")]
+    pub speed: f32,
+    pub hits: Vec<Hit>,
+    pub glide: Vec<Glide>,
+    pub cues: Vec<Cue>,
+    /// Joint that leaves a swoosh.
+    pub trail: Option<Joint>,
+    pub armor: Option<[u32; 2]>,
+    pub invuln: Option<[u32; 2]>,
+    /// Earliest tick at which another action may interrupt, after connecting.
+    pub cancel: u32,
+    pub cost_hp: f32,
+    pub cost_meter: f32,
+    pub throw: Option<Throw>,
+    pub shot: Option<Shot>,
+    /// Shows a warning glint: this one hurts.
+    pub tell: bool,
+    /// Ticks spent holding the first pose before the clip plays.
+    pub windup: u32,
+    /// Follow-up that plays on its own when this one connects.
+    pub then: Option<String>,
+    /// Uses gravity while playing, ends on landing.
+    pub air: bool,
+}
+
+/// Which move answers which input.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Binds {
+    pub chain: Vec<String>,
+    /// Chain finisher with up/down held.
+    pub finish_lift: String,
+    /// Chain finisher with forward held.
+    pub finish_push: String,
+    pub charge: String,
+    pub back: String,
+    pub dash: String,
+    pub air: String,
+    pub air_down: String,
+    pub air_neutral: String,
+    pub special: String,
+    pub special_dir: String,
+    pub special_air: String,
+    pub superm: String,
+    pub pummel: String,
+    pub throw_fwd: String,
+    pub throw_back: String,
+    pub swing: String,
+    pub stab: String,
+    pub toss: String,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Tactic {
+    #[serde(rename = "move")]
+    pub mv: String,
+    pub min: f32,
+    pub max: f32,
+    pub weight: f32,
+    /// Ticks to wait after using it.
+    pub cool: u32,
+    /// Only below this share of health.
+    pub below: f32,
+    pub above: f32,
+}
+impl Default for Tactic {
+    fn default() -> Self {
+        Tactic { mv: String::new(), min: 0.0, max: 44.0, weight: 1.0, cool: 70, below: 1.01, above: -0.01 }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Brain {
+    /// 0 hangs back .. 1 always in your face.
+    pub nerve: f32,
+    /// Distance kept while waiting for a turn.
+    pub ring: f32,
+    /// Distance liked when attacking from afar (0 = close in).
+    pub far: f32,
+    /// Chance to sidestep a swing that is about to land.
+    pub evade: f32,
+    /// Runs when far away.
+    pub runs: bool,
+    /// Ignores the attack queue.
+    pub boss: bool,
+    pub tactics: Vec<Tactic>,
+    /// Lines shouted at health thresholds: [share, text].
+    pub barks: Vec<(f32, String)>,
+    /// Reinforcements at health thresholds: [share, fighter, count].
+    pub calls: Vec<(f32, String, u32)>,
+}
+impl Default for Brain {
+    fn default() -> Self {
+        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], calls: vec![] }
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Fighter {
+    pub name: String,
+    pub title: String,
+    pub bio: String,
+    /// Copies another fighter first, then lays this one over it.
+    pub base: Option<String>,
+    pub hero: bool,
+    pub look: Look,
+    /// Alternative palettes by name.
+    pub tints: BTreeMap<String, BTreeMap<String, String>>,
+    pub stats: Stats,
+    pub binds: Binds,
+    pub moves: BTreeMap<String, Move>,
+    pub brain: Brain,
+    /// Pose and clip overrides, same format as anims.jsonc.
+    pub anims: Value,
+    /// Item always in hand (bosses).
+    pub wields: String,
+    /// Ratings shown on the select screen, 0..5.
+    pub power: u32,
+    pub speed: u32,
+    pub reach: u32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct ItemDef {
+    pub name: String,
+    /// weapon, food, cash, shot, prop
+    pub kind: String,
+    /// Which built-in sculpt to use.
+    pub model: String,
+    pub palette: BTreeMap<String, String>,
+    pub dmg: f32,
+    pub reach: f32,
+    pub uses: u32,
+    /// swing or stab
+    pub style: String,
+    pub heal: f32,
+    pub score: u32,
+    pub meter: f32,
+    pub react: React,
+    pub sfx: String,
+    pub fx: String,
+    /// Props: hits to break. Shots: 0 breaks on touch.
+    pub hp: f32,
+    pub gravity: f32,
+    /// Leaves burning ground behind for this many ticks.
+    pub burns: u32,
+    pub blast: f32,
+    pub spin: f32,
+    pub solid: bool,
+    /// Light carried: colour and radius.
+    pub light: Option<(String, f32)>,
+}
+impl Default for ItemDef {
+    fn default() -> Self {
+        ItemDef {
+            name: String::new(),
+            kind: "weapon".into(),
+            model: "pipe".into(),
+            palette: BTreeMap::new(),
+            dmg: 10.0,
+            reach: 26.0,
+            uses: 10,
+            style: "swing".into(),
+            heal: 0.0,
+            score: 0,
+            meter: 0.0,
+            react: React::High,
+            sfx: "hit_metal".into(),
+            fx: "spark".into(),
+            hp: 1.0,
+            gravity: 1.0,
+            burns: 0,
+            blast: 0.0,
+            spin: 0.0,
+            solid: false,
+            light: None,
+        }
+    }
+}
+
+/// One arrival.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Spawn {
+    pub who: String,
+    pub tint: String,
+    /// left, right, drop, door, sea, wait
+    pub from: String,
+    /// Offset from the arena's left edge, for drop, door, sea and wait.
+    pub x: f32,
+    pub z: f32,
+    pub delay: u32,
+    pub item: String,
+    pub hp: f32,
+}
+impl Default for Spawn {
+    fn default() -> Self {
+        Spawn { who: "grit".into(), tint: String::new(), from: "right".into(), x: 320.0, z: -1.0, delay: 0, item: String::new(), hp: 1.0 }
+    }
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Encounter {
+    /// Camera position at which the fight starts.
+    pub x: f32,
+    /// Arena width; 0 is one screen.
+    pub width: f32,
+    pub waves: Vec<Vec<Spawn>>,
+    /// The next wave comes when this many are left.
+    pub overlap: u32,
+    /// Dialogue scene played first / after.
+    pub before: String,
+    pub after: String,
+    pub boss: bool,
+    /// Script flags raised on start and end: thunder, lamp, music:<song>, wave
+    pub start: Vec<String>,
+    pub end: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct PropAt {
+    pub item: String,
+    pub x: f32,
+    pub z: f32,
+    pub holds: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Hazard {
+    /// shock, steam, wave
+    pub kind: String,
+    pub x: f32,
+    pub z: f32,
+    pub w: f32,
+    pub d: f32,
+    pub every: u32,
+    pub on: u32,
+    pub dmg: f32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Lamp {
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub color: String,
+    pub r: f32,
+    pub power: f32,
+    /// steady, buzz, flame, pulse
+    pub mode: String,
+    pub cone: bool,
+}
+
+pub use haymaker_forge::sets::Piece;
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Mood {
+    pub key: String,
+    pub ambient: String,
+    pub rim: String,
+    /// Direction the key light comes from: x, y, z.
+    pub key_dir: [f32; 3],
+    pub rim_dir: [f32; 3],
+    pub haze: String,
+    pub haze_amount: f32,
+    pub sky: Vec<String>,
+    pub rain: f32,
+    pub wind: f32,
+    pub wet: f32,
+    pub storm: bool,
+    pub saturation: f32,
+    pub contrast: f32,
+    /// Background scroll in pixels per tick, for stages that move.
+    pub drift: f32,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Stage {
+    pub name: String,
+    pub place: String,
+    pub clock: String,
+    pub length: f32,
+    /// Walkable depth.
+    pub depth: f32,
+    pub music: String,
+    pub boss_music: String,
+    pub mood: Mood,
+    pub floor: Piece,
+    pub sky: Piece,
+    pub far: Vec<Piece>,
+    pub mid: Vec<Piece>,
+    pub wall: Vec<Piece>,
+    pub front: Vec<Piece>,
+    pub lamps: Vec<Lamp>,
+    pub props: Vec<PropAt>,
+    pub hazards: Vec<Hazard>,
+    pub encounters: Vec<Encounter>,
+    /// For story pictures: who stands where.
+    pub cast: Vec<Cast>,
+    /// Lighthouse beam: x, y, sweep speed, strength.
+    pub beam: [f32; 4],
+    /// Camera drift for pictures: from, to, ticks.
+    pub pan: [f32; 3],
+}
+
+/// A figure posed in a picture.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Cast {
+    pub who: String,
+    pub tint: String,
+    pub clip: String,
+    /// Holds the clip at this tick when positive.
+    pub hold: f32,
+    pub x: f32,
+    pub y: f32,
+    pub z: f32,
+    pub left: bool,
+    pub item: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Line {
+    pub who: String,
+    pub side: String,
+    pub text: String,
+    /// calm, angry, hurt, laugh
+    pub mood: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Node {
+    /// panels, stage, choice, perk, credits
+    pub kind: String,
+    pub id: String,
+    pub stage: String,
+    pub scene: String,
+    pub title: String,
+    pub panels: Vec<Panel>,
+    /// Text and destination node.
+    pub choices: Vec<(String, String)>,
+    pub next: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Panel {
+    pub art: String,
+    pub text: String,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Story {
+    pub title: String,
+    pub subtitle: String,
+    pub start: String,
+    pub nodes: Vec<Node>,
+    pub scenes: BTreeMap<String, Vec<Line>>,
+    /// The lead hero's own words where a scene line says `who: "lead"`.
+    pub lead_lines: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Perk {
+    pub name: String,
+    pub text: String,
+    pub icon: String,
+    pub color: String,
+    /// power, hp, speed, meter, regain, throw, weapon, reach
+    pub stat: BTreeMap<String, f32>,
+    /// shock_finish, burn_air, blast_throw, slow_dodge, echo_parry, thorns
+    pub flags: Vec<String>,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct GameData {
+    pub tuning: Tuning,
+    pub anims: Library,
+    pub fighters: BTreeMap<String, Fighter>,
+    pub items: BTreeMap<String, ItemDef>,
+    pub stages: BTreeMap<String, Stage>,
+    /// Pictures: stages nobody fights in.
+    pub scenes: BTreeMap<String, Stage>,
+    pub perks: BTreeMap<String, Perk>,
+    pub story: Story,
+    pub sfx: Value,
+    pub band: Value,
+    pub songs: BTreeMap<String, Value>,
+}
+
+fn overlay(a: &mut Value, b: &Value) {
+    match (a, b) {
+        (Value::Object(x), Value::Object(y)) => {
+            for (k, v) in y {
+                match x.get_mut(k) {
+                    Some(w) => overlay(w, v),
+                    None => {
+                        x.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        (a, b) => *a = b.clone(),
+    }
+}
+
+fn typed<T: for<'a> Deserialize<'a>>(file: &str, v: Value) -> Result<T, String> {
+    serde_json::from_value(v).map_err(|e| format!("{file}: {e}"))
+}
+
+/// The raw files, as shipped or as edited live.
+#[derive(Clone, Debug)]
+pub struct Files(pub BTreeMap<String, String>);
+impl Default for Files {
+    fn default() -> Self {
+        Files(FILES.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect())
+    }
+}
+
+impl GameData {
+    pub fn load(files: &Files) -> Result<GameData, String> {
+        let mut g = GameData::default();
+        let mut raw: BTreeMap<String, Value> = BTreeMap::new();
+        for (name, text) in &files.0 {
+            let v = parse_jsonc(text).map_err(|e| format!("{name}: {e}"))?;
+            let stem = |p: &str| name.strip_prefix(p).and_then(|s| s.split('.').next()).map(|s| s.to_string());
+            if name.starts_with("anims") {
+                g.anims = Library::parse(&v);
+            } else if name.starts_with("tuning") {
+                g.tuning = typed(name, v)?;
+            } else if name.starts_with("items") {
+                g.items = typed(name, v)?;
+            } else if name.starts_with("perks") {
+                g.perks = typed(name, v)?;
+            } else if name.starts_with("story") {
+                g.story = typed(name, v)?;
+            } else if name.starts_with("sounds") {
+                g.sfx = v;
+            } else if name.starts_with("band") {
+                g.band = v;
+            } else if let Some(s) = stem("fighters/") {
+                raw.insert(s, v);
+            } else if let Some(s) = stem("stages/") {
+                g.stages.insert(s, typed(name, v)?);
+            } else if let Some(s) = stem("scenes/") {
+                g.scenes.insert(s, typed(name, v)?);
+            } else if let Some(s) = stem("songs/") {
+                g.songs.insert(s, v);
+            }
+        }
+        for (k, v) in &raw {
+            let mut chain = vec![v.clone()];
+            let mut b = v.get("base").and_then(|x| x.as_str()).map(|s| s.to_string());
+            while let Some(n) = b {
+                if chain.len() > 6 {
+                    return Err(format!("fighters/{k}: base loops"));
+                }
+                let p = raw.get(&n).ok_or_else(|| format!("fighters/{k}: no base called \"{n}\""))?;
+                chain.push(p.clone());
+                b = p.get("base").and_then(|x| x.as_str()).map(|s| s.to_string());
+            }
+            let mut m = chain.pop().unwrap();
+            while let Some(n) = chain.pop() {
+                overlay(&mut m, &n);
+            }
+            g.fighters.insert(k.clone(), typed(&format!("fighters/{k}"), m)?);
+        }
+        g.check()?;
+        Ok(g)
+    }
+
+    /// Catches dangling names early, with a message that says where.
+    pub fn check(&self) -> Result<(), String> {
+        for (k, f) in &self.fighters {
+            let lib = self.anims.with(&Library::parse(&f.anims));
+            for (m, mv) in &f.moves {
+                if !lib.clips.contains_key(&mv.clip) {
+                    return Err(format!("fighters/{k}: move {m} wants clip \"{}\", which does not exist", mv.clip));
+                }
+                if let Some(s) = &mv.shot {
+                    if s.item != "held" && !self.items.contains_key(&s.item) {
+                        return Err(format!("fighters/{k}: move {m} throws unknown item \"{}\"", s.item));
+                    }
+                }
+            }
+            for t in &f.brain.tactics {
+                if !f.moves.contains_key(&t.mv) {
+                    return Err(format!("fighters/{k}: tactic uses unknown move \"{}\"", t.mv));
+                }
+            }
+            let b = &f.binds;
+            for n in b.chain.iter().chain([&b.finish_lift, &b.finish_push, &b.charge, &b.back, &b.dash, &b.air, &b.air_down, &b.air_neutral, &b.special, &b.special_dir, &b.special_air, &b.superm, &b.pummel, &b.throw_fwd, &b.throw_back, &b.swing, &b.stab, &b.toss]) {
+                if !n.is_empty() && !f.moves.contains_key(n) {
+                    return Err(format!("fighters/{k}: bind names unknown move \"{n}\""));
+                }
+            }
+        }
+        for (k, s) in &self.scenes {
+            for c in &s.cast {
+                if !self.fighters.contains_key(&c.who) {
+                    return Err(format!("scenes/{k}: nobody called \"{}\"", c.who));
+                }
+            }
+        }
+        for n in self.story.nodes.iter().flat_map(|n| &n.panels) {
+            if !self.scenes.contains_key(&n.art) {
+                return Err(format!("story: panel wants scenes/{}, which does not exist", n.art));
+            }
+        }
+        for (k, s) in &self.stages {
+            for e in &s.encounters {
+                for sp in e.waves.iter().flatten() {
+                    if !self.fighters.contains_key(&sp.who) {
+                        return Err(format!("stages/{k}: spawn names unknown fighter \"{}\"", sp.who));
+                    }
+                }
+                for sc in [&e.before, &e.after] {
+                    if !sc.is_empty() && !self.story.scenes.contains_key(sc) {
+                        return Err(format!("stages/{k}: unknown scene \"{sc}\""));
+                    }
+                }
+            }
+            for p in &s.props {
+                for n in [&p.item, &p.holds] {
+                    if !n.is_empty() && !self.items.contains_key(n) {
+                        return Err(format!("stages/{k}: unknown item \"{n}\""));
+                    }
+                }
+            }
+        }
+        Ok(())
+    }
+}

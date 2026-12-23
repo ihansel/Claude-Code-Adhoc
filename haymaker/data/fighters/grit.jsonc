@@ -1,0 +1,22 @@
+// The deckhand. Basic brawler; three tints from soft to salty.
+{
+  "name": "GRIT", "title": "UNDERTOW DECKHAND",
+  "look": {
+    "build": {"height":1.80,"shoulders":1.02,"chest":1.02,"arms":1.05,"waist":1.0,"muscle":0.7},
+    "top":"longsleeve","legs":"cargo","shoes":"boots","hands":"bare","hair":"short","hat":"beanie","face":["stubble"],"gear":["stripes","belt"],
+    "palette": {"top":"#d9d6c8","top2":"#2f4a7a","legs":"#5a5648","legs2":"#4a463b","hat":"#c2452f","skin":"#c98c64 .3","beard":"#8a6650","hair":"#4a2e22","shoe":"#33292a .3"}
+  },
+  "tints": {
+    "silt": {"top":"#c9b48a","top2":"#7c3b2a","legs":"#3f4a4c","legs2":"#333c3e","hat":"#3a5a4e","skin":"#8f5a3c .3","beard":"#5f3c2a"},
+    "brack": {"top":"#3a3f4c","top2":"#b8402e","legs":"#6a4a3a","legs2":"#563b2e","hat":"#d8a02e","skin":"#e0ab84 .3","beard":"#a9764a"}
+  },
+  "stats": {"hp":46,"walk":1.25,"run":2.9,"depth":0.85,"score":200},
+  "moves": {
+    "jab":  {"clip":"jab","windup":9,"cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":7,"joint":"hand_l","dmg":5,"stun":18,"push":1.6,"stop":5}]},
+    "hook": {"clip":"cross","windup":17,"trail":"hand_r","glide":[{"at":2,"to":7,"vx":2}],"cues":[{"at":2,"sfx":"whoosh"}],"hits":[{"at":3,"to":8,"joint":"hand_r","dmg":8,"stun":22,"push":2.6,"stop":7,"sfx":"hit_mid"}]},
+    "boot": {"clip":"kick_mid","windup":15,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"hits":[{"at":4,"to":10,"joint":"foot_r","dmg":8,"push":4,"lift":3.4,"stop":8,"react":"low","stun":24,"sfx":"hit_mid"}]},
+    "swing": {"clip":"swing","windup":15,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":12,"joint":"item","r":12,"dmg":3,"stun":24,"push":3,"stop":8}]}
+  },
+  "binds": {"swing":"swing"},
+  "brain": {"nerve":0.45,"ring":92,"tactics":[{"move":"jab","max":48,"weight":3,"cool":60},{"move":"hook","max":54,"weight":2,"cool":90},{"move":"boot","min":24,"max":60,"weight":1.4,"cool":90}]}
+}

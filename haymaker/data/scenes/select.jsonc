@@ -1,0 +1,12 @@
+// Where you pick who goes.
+{
+  "length": 1400, "depth": 118,
+  "mood": {"key":"#b0bcf0","ambient":"#4c5490","rim":"#5fd0e8","key_dir":[-0.35,0.75,0.56],"rim_dir":[0.86,0.34,-0.38],"haze":"#25406e","haze_amount":0.5,
+    "sky":["#0b1024","#1b2450","#3f3f7a","#8a4a78"],"rain":0.8,"wind":0.35,"wet":1.0,"saturation":1.12,"contrast":1.08},
+  "sky": {"kit":"night","stars":0.4},
+  "far": [{"kit":"skyline","seed":3,"color":"#26305c","light":"#ffcf7a","height":120}],
+  "floor": {"kit":"asphalt","color":"#4a4d62","seed":4},
+  "wall": [{"kit":"warehouse","x":-20,"w":340,"color":"#4e5c6a","number":"5"},{"kit":"warehouse","x":320,"w":340,"color":"#4e5c6a","number":"10"}],
+  "lamps": [{"x":130,"y":136,"z":20,"color":"#ff8a4a","r":190,"power":0.4,"mode":"steady","cone":true},{"x":320,"y":136,"z":20,"color":"#3fe0d0","r":190,"power":0.4,"mode":"steady","cone":true},{"x":510,"y":136,"z":20,"color":"#ffd05a","r":190,"power":0.4,"mode":"steady","cone":true}],
+  "cast": [{"who":"rook","clip":"idle","x":130,"z":38},{"who":"juno","clip":"idle","x":320,"z":38},{"who":"bosun","clip":"idle","x":510,"z":38}]
+}

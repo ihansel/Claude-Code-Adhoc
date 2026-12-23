@@ -1,0 +1,38 @@
+//! The few things asked of the page around us.
+
+#[link(wasm_import_module = "env")]
+extern "C" {
+    fn env_log(p: *const u8, n: usize);
+    fn env_reply(p: *const u8, n: usize);
+    fn env_save(k: *const u8, kn: usize, v: *const u8, vn: usize);
+    fn snd_put(id: u32, l: *const f32, r: *const f32, n: usize, rate: u32);
+    fn snd_play(id: u32, gain: f32, pan: f32, rate: f32);
+    fn mus_want(p: *const u8, n: usize, fade: f32);
+    fn mus_level(battle: f32, muffle: f32);
+    fn snd_mix(sfx: f32, music: f32);
+}
+pub fn log(s: &str) {
+    unsafe { env_log(s.as_ptr(), s.len()) }
+}
+pub fn reply(s: &[u8]) {
+    unsafe { env_reply(s.as_ptr(), s.len()) }
+}
+pub fn save(k: &str, v: &str) {
+    unsafe { env_save(k.as_ptr(), k.len(), v.as_ptr(), v.len()) }
+}
+pub fn sound_put(id: u32, l: &[f32], r: &[f32], rate: u32) {
+    unsafe { snd_put(id, l.as_ptr(), r.as_ptr(), l.len(), rate) }
+}
+pub fn sound(id: u32, gain: f32, pan: f32, rate: f32) {
+    unsafe { snd_play(id, gain, pan, rate) }
+}
+/// Fades over to a song by name; empty for silence.
+pub fn song(name: &str, fade: f32) {
+    unsafe { mus_want(name.as_ptr(), name.len(), fade) }
+}
+pub fn music_level(battle: f32, muffle: f32) {
+    unsafe { mus_level(battle, muffle) }
+}
+pub fn mix(sfx: f32, music: f32) {
+    unsafe { snd_mix(sfx, music) }
+}

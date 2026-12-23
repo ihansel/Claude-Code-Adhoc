@@ -1,0 +1,38 @@
+// Stage 3. The mole, the storm, the man who put the light out.
+{
+  "name": "GALLOWS POINT", "place": "THE CALDER LIGHT", "clock": "4:40 AM",
+  "length": 2300, "depth": 118, "music": "storm", "boss_music": "vane",
+  "mood": {
+    "key":"#a9b8e0","ambient":"#4a527c","rim":"#9fd4ff","key_dir":[-0.4,0.7,0.6],"rim_dir":[0.80,0.40,-0.44],
+    "haze":"#33507a","haze_amount":0.55,"sky":["#070b18","#121c38","#26406a","#4a6a8c"],
+    "rain":1.0,"wind":1.4,"wet":1.0,"storm":true,"saturation":1.05,"contrast":1.1
+  },
+  "sky": {"kit":"stormsky"},
+  "far": [{"kit":"sea","seed":5,"color":"#1f3a5a","height":70}],
+  "mid": [],
+  "floor": {"kit":"flags","color":"#5a6478","seed":31},
+  "wall": [
+    {"kit":"parapet","x":0,"w":620,"color":"#5f6a80","seed":1},
+    {"kit":"hut","x":620,"w":260,"color":"#7a4a3e","sign":"BOAT CREW"},
+    {"kit":"parapet","x":880,"w":560,"color":"#5f6a80","seed":2},
+    {"kit":"lighthouse","x":1440,"w":860,"color":"#d9dce2"}
+  ],
+  "front": [{"kit":"bollards","x":380}],
+  "lamps": [
+    {"x":60,"y":132,"z":0,"color":"#ffd08a","r":170,"power":0.9,"mode":"buzz"},
+    {"x":750,"y":122,"z":0,"color":"#ffb45a","r":200,"power":1.0,"mode":"ember"},
+    {"x":1200,"y":132,"z":0,"color":"#ffd08a","r":170,"power":0.9,"mode":"buzz"},
+    {"x":1620,"y":124,"z":0,"color":"#ffb45a","r":190,"power":1.0,"mode":"ember"},
+    {"x":2120,"y":124,"z":0,"color":"#ffb45a","r":190,"power":1.0,"mode":"ember"}
+  ],
+  "props": [
+    {"item":"pot","x":300,"z":10,"holds":"apple"},{"item":"pot","x":350,"z":16,"holds":"purse"},{"item":"barrel","x":660,"z":10,"holds":"chips"},
+    {"item":"crate","x":860,"z":10,"holds":"pipe"},{"item":"drum","x":1000,"z":80},{"item":"crate","x":1330,"z":8,"holds":"star"},{"item":"barrel","x":1380,"z":12,"holds":"chips"},
+    {"item":"barrel","x":1660,"z":8,"holds":"chips"},{"item":"barrel","x":2230,"z":8,"holds":"chips"},{"item":"crate","x":2190,"z":12,"holds":"star"}
+  ],
+  "encounters": [
+    {"x":120,"waves":[[{"who":"grit","tint":"brack","from":"sea","x":300},{"who":"grit","tint":"brack","from":"sea","x":420,"delay":16},{"who":"slick","tint":"viper","from":"right"}],[{"who":"bulkhead","tint":"abyss","from":"right"},{"who":"wick","tint":"ash","from":"right","delay":40},{"who":"grit","tint":"brack","from":"left"}]],"overlap":1},
+    {"x":760,"waves":[[{"who":"siren","tint":"scylla","from":"sea","x":180},{"who":"siren","tint":"scylla","from":"sea","x":460,"delay":14},{"who":"wick","tint":"ash","from":"right"}],[{"who":"ballast","tint":"tar","from":"left"},{"who":"bulkhead","tint":"abyss","from":"right"},{"who":"slick","tint":"viper","from":"sea","x":320,"delay":60}]],"overlap":1},
+    {"x":1600,"boss":true,"before":"vane","after":"vane_down","start":["music:vane"],"end":["lamp"],"waves":[[{"who":"vane","from":"right","z":60}]]}
+  ]
+}

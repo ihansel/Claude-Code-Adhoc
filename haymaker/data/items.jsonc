@@ -1,0 +1,31 @@
+// Weapons, props, food, loot and missiles.
+{
+  "pipe":   {"name":"LEAD PIPE","model":"pipe","dmg":8,"reach":46,"uses":12,"react":"high","sfx":"hit_metal","palette":{"metal":"#9aa3b2 .9"}},
+  "oar":    {"name":"BOAT OAR","model":"oar","dmg":10,"reach":66,"uses":9,"react":"launch","sfx":"hit_wood","palette":{"wood":"#b98a52","accent":"#c43c36"}},
+  "knife":  {"name":"FILLET KNIFE","model":"knife","dmg":9,"reach":24,"uses":14,"style":"stab","react":"low","sfx":"hit_blade","fx":"slash","gravity":0.12},
+  "bottle": {"name":"BOTTLE","model":"bottle","dmg":14,"reach":18,"uses":2,"react":"stun","sfx":"glass","palette":{"glow":"#3f9e6a .9","top":"#e6d9b0"}},
+  "swordfish": {"name":"FROZEN SWORDFISH","model":"swordfish","dmg":12,"reach":96,"uses":10,"react":"launch","sfx":"hit_fish","fx":"ice",
+             "palette":{"legs":"#5f86a8 .8","legs2":"#33506f .5","top":"#dfe9ee .6","metal":"#c6ced6 .8","glow":"#c9f4ff 1 .5"}},
+  "baton":  {"name":"LIVE BATON","model":"baton","dmg":7,"reach":50,"uses":12,"react":"stun","sfx":"zap","fx":"zap","palette":{"glow":"#7fe9ff .6 1"},"light":["#6fdcff",70]},
+  "anchor": {"name":"THE ANCHOR","model":"anchor","dmg":16,"reach":76,"uses":99,"react":"launch","sfx":"hit_metal","palette":{"metal":"#6d7686 .7","accent":"#b03a2e","wood":"#6b4a30"}},
+
+  // Breakables
+  "crate":  {"name":"CRATE","kind":"prop","model":"crate","hp":2,"solid":true,"palette":{"wood":"#a8763f","leather":"#7c5229 .2"}},
+  "barrel": {"name":"BARREL","kind":"prop","model":"barrel","hp":2,"solid":true,"palette":{"wood":"#8d5c34 .2","metal":"#6e7684 .8"}},
+  "drum":   {"name":"FUEL DRUM","kind":"prop","model":"drum","hp":3,"solid":true,"blast":118,"dmg":34,"palette":{"accent":"#c8372d .5","top":"#efe4c8","ink":"#2b2530"}},
+  "pot":    {"name":"LOBSTER POT","kind":"prop","model":"pot","hp":1,"palette":{"ink":"#33413c","wood":"#a0784a","accent":"#e2643a .6"}},
+  "icebox": {"name":"ICE BOX","kind":"prop","model":"icebox","hp":2,"palette":{"top":"#dfe6e8 .4","glow":"#c6efff .9 .25","legs":"#4f86ad .7"}},
+  "bin":    {"name":"BIN","kind":"prop","model":"bin","hp":2,"palette":{"metal":"#7f8a92 .8"}},
+
+  // Food and loot
+  "chips":     {"name":"FISH AND CHIPS","kind":"food","model":"chips","heal":45,"palette":{"top":"#f0ead6","accent":"#3e78b8","wood":"#c9853a .4","glow":"#f3c65a .3 .1"}},
+  "dumplings": {"name":"DUMPLINGS","kind":"food","model":"dumplings","heal":25,"palette":{"wood":"#c79a5a","top":"#f7efdf .4"}},
+  "apple":     {"name":"APPLE","kind":"food","model":"apple","heal":12,"palette":{"accent":"#cf3a32 .7","legs":"#5c9a3e"}},
+  "purse":     {"name":"PURSE","kind":"cash","model":"purse","score":500,"palette":{"leather":"#7a3b52 .4","glow":"#ffcf4d .9 .2"}},
+  "star":      {"name":"FLASH","kind":"cash","model":"star","meter":50,"score":200,"palette":{"glow":"#ffd84a .9 1"},"light":["#ffd060",50]},
+
+  // Missiles
+  "flare":  {"name":"FLARE","kind":"shot","model":"flare","dmg":8,"burns":170,"gravity":1.0,"spin":14,"fx":"fire","sfx":"burn","palette":{"accent":"#c93a2c","glow":"#ff9a4a 0 1"},"light":["#ff6a2a",110]},
+  "tknife": {"name":"THROWN KNIFE","kind":"shot","model":"knife","dmg":7,"gravity":0.05,"react":"low","fx":"slash","sfx":"hit_blade"},
+  "bolt":   {"name":"SPARK","kind":"shot","model":"star","dmg":9,"gravity":0.0,"spin":9,"react":"stun","fx":"zap","sfx":"zap","palette":{"glow":"#8ff0ff 0 1"},"light":["#6fdcff",90]}
+}

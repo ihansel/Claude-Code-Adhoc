@@ -1,0 +1,548 @@
+//! The director: camera, encounters, arrivals, hazards, lives.
+
+use crate::data::*;
+use crate::kit::Kit;
+use crate::sim::*;
+use haymaker_forge::math::{clamp, Rng};
+use std::rc::Rc;
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Phase {
+    #[default]
+    Roam,
+    Fight,
+    Clear,
+    Done,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Run {
+    pub def: Stage,
+    pub enc: usize,
+    pub phase: Phase,
+    pub wave: usize,
+    pub queue: Vec<(u32, Spawn)>,
+    pub left: f32,
+    pub right: f32,
+    pub t: u32,
+    pub time: u32,
+    pub over: bool,
+    pub waves_run: u32,
+    pub begun: bool,
+}
+impl Run {
+    pub fn last_wave(&self) -> bool {
+        self.phase == Phase::Fight && self.queue.is_empty() && self.def.encounters.get(self.enc).is_some_and(|e| self.wave >= e.waves.len())
+    }
+}
+
+/// How a player comes into a stage.
+#[derive(Clone, Debug, Default)]
+pub struct Entry {
+    pub fighter: String,
+    pub tint: String,
+    pub mods: Mods,
+    pub lives: i32,
+    pub score: u32,
+    pub hp: f32,
+    pub meter: f32,
+}
+
+const ENTER_WALK: f32 = 0.0;
+const ENTER_DROP: f32 = 1.0;
+const ENTER_DOOR: f32 = 2.0;
+const ENTER_SEA: f32 = 3.0;
+
+impl World {
+    pub fn new(data: Rc<GameData>, kits: Rc<Vec<Kit>>, stage: &str, heroes: &[Entry], seed: u32) -> World {
+        let def = data.stages.get(stage).cloned().unwrap_or_default();
+        World::with(data, kits, def, heroes, seed)
+    }
+
+    /// A picture: the cast holds its poses and nobody fights.
+    pub fn picture(data: Rc<GameData>, kits: Rc<Vec<Kit>>, def: Stage) -> World {
+        let cast = def.cast.clone();
+        let mut w = World::with(data, kits, def, &[], 1);
+        for c in &cast {
+            let kit = w.kit_of(&c.who);
+            let id = w.id();
+            let clip = w.kits[kit].clip(if c.clip.is_empty() { "relax" } else { &c.clip });
+            let item = (!c.item.is_empty()).then(|| Held { item: c.item.clone(), uses: 1 });
+            w.actors.push(Actor { id, kit, tint: c.tint.clone(), team: 2, x: c.x, y: c.y, z: c.z, face: if c.left { -1.0 } else { 1.0 }, st: St::Pose, clip, ct: c.hold.max(id as f32 * 7.0 * (c.hold <= 0.0) as i32 as f32), hp: 1.0, max_hp: 1.0, item, ..Actor::default() });
+        }
+        w
+    }
+    /// Moves a picture on by a tick.
+    pub fn live(&mut self) {
+        self.tick += 1;
+        let cast = self.run.def.cast.clone();
+        for (a, c) in self.actors.iter_mut().zip(&cast) {
+            if c.hold <= 0.0 {
+                a.ct += 1.0;
+            }
+        }
+        let [a, b, t] = self.run.def.pan;
+        if t > 0.0 {
+            let k = (self.tick as f32 / t).min(1.0);
+            self.cam = a + (b - a) * k * k * (3.0 - 2.0 * k);
+        } else {
+            self.cam = a;
+        }
+    }
+
+    pub fn with(data: Rc<GameData>, kits: Rc<Vec<Kit>>, def: Stage, heroes: &[Entry], seed: u32) -> World {
+        let mut w = World {
+            data,
+            kits,
+            tick: 0,
+            rng: Rng::new(seed),
+            actors: vec![],
+            things: vec![],
+            props: vec![],
+            fires: vec![],
+            events: vec![],
+            run: Run { left: 0.0, right: VIEW_W, def, ..Run::default() },
+            next_id: 0,
+            cam: 0.0,
+            hush: 0,
+            super_by: 0,
+            slow: 0,
+            paused: false,
+            calm: false,
+        };
+        for (i, h) in heroes.iter().enumerate() {
+            w.add_hero(i, h, false);
+        }
+        for p in w.run.def.props.clone() {
+            let d = w.data.items.get(&p.item).cloned().unwrap_or_default();
+            let id = w.id();
+            if d.kind == "prop" {
+                w.props.push(Thing { id, item: p.item, x: p.x, z: p.z, hp: d.hp, holds: p.holds, team: 9, ..Thing::default() });
+            } else {
+                w.things.push(Thing { id, item: p.item, x: p.x, z: p.z, uses: d.uses, team: 9, age: 99, ..Thing::default() });
+            }
+        }
+        w
+    }
+
+    pub fn add_hero(&mut self, i: usize, h: &Entry, drop: bool) {
+        let kit = self.kit_of(&h.fighter);
+        let max = self.kits[kit].def.stats.hp * h.mods.get("hp");
+        let id = self.id();
+        let mut a = Actor {
+            id,
+            kit,
+            tint: h.tint.clone(),
+            team: 0,
+            player: Some(i),
+            x: self.cam - 30.0 - 34.0 * i as f32,
+            z: self.depth() * (0.45 + 0.25 * i as f32),
+            face: 1.0,
+            max_hp: max,
+            hp: if h.hp > 0.0 { h.hp.min(max) } else { max },
+            meter: h.meter,
+            mods: h.mods.clone(),
+            lives: h.lives,
+            score: h.score,
+            st: St::Enter,
+            mind: Mind { side: ENTER_WALK, gx: self.cam + 120.0 + 46.0 * i as f32, ..Mind::default() },
+            ..Actor::default()
+        };
+        a.clip = self.kits[kit].clip("walk");
+        if drop {
+            a.x = self.cam + 120.0;
+            a.y = 260.0;
+            a.mind.side = ENTER_DROP;
+            a.inv = 150;
+        }
+        self.actors.push(a);
+    }
+
+    pub fn respawn(&mut self, a: &mut Actor) {
+        a.lives -= 1;
+        a.hp = a.max_hp;
+        a.green = 0.0;
+        a.meter = a.meter.max(50.0);
+        a.y = 280.0;
+        a.vx = 0.0;
+        a.vy = 0.0;
+        a.vz = 0.0;
+        a.spin = 0.0;
+        a.fade = 0.0;
+        a.st = St::Enter;
+        a.t = 0;
+        a.mind.side = ENTER_DROP;
+        a.inv = 170;
+        a.x = clamp(a.x, self.cam + 80.0, self.cam + VIEW_W - 80.0);
+        a.clip = self.kits[a.kit].clip("jump_down");
+    }
+
+    pub fn entering(&mut self, a: &mut Actor, kit: &Kit) {
+        a.ct += 1.0;
+        let k = a.mind.side;
+        if k == ENTER_DROP {
+            a.vy -= 0.42;
+            a.y += a.vy;
+            a.clip = kit.clip("jump_down");
+            if a.y <= 0.0 {
+                a.y = 0.0;
+                a.vy = 0.0;
+                a.st = St::Land;
+                a.t = 0;
+                a.clip = kit.clip("land");
+                a.ct = 0.0;
+                self.sfx("land_big", a.x);
+                self.events.push(Ev::Dust { x: a.x, z: a.z, big: true });
+                if a.team == 0 {
+                    self.quake(a.x, a.z, 170.0, 10.0, a.id, 0, a.id);
+                } else {
+                    self.events.push(Ev::Shake(3.0 + kit.def.stats.weight * 2.0));
+                }
+            }
+            return;
+        }
+        if k == ENTER_SEA {
+            a.vy -= 0.34;
+            a.y += a.vy;
+            a.vz = if a.z > self.depth() - 12.0 { -1.5 } else { 0.0 };
+            a.z += a.vz;
+            a.clip = kit.clip(if a.vy > 0.0 { "jump_up" } else { "jump_down" });
+            if a.y <= 0.0 && a.vy < 0.0 {
+                a.y = 0.0;
+                a.vz = 0.0;
+                a.st = St::Land;
+                a.t = 0;
+                a.clip = kit.clip("land");
+                self.sfx("land", a.x);
+                self.events.push(Ev::Dust { x: a.x, z: a.z, big: true });
+            }
+            return;
+        }
+        if k == ENTER_DOOR {
+            a.fade = clamp(1.0 - a.t as f32 / 22.0, 0.0, 1.0);
+            a.z = clamp(a.t as f32 * 0.45, 0.0, 14.0);
+            self.set_clip(a, "walk");
+            if a.t > 34 {
+                a.fade = 0.0;
+                a.st = St::Idle;
+                a.t = 0;
+            }
+            return;
+        }
+        let d = a.mind.gx - a.x;
+        a.face = if d >= 0.0 { 1.0 } else { -1.0 };
+        let run = a.team == 1 && kit.def.brain.runs;
+        self.set_clip(a, if run { "run" } else { "walk" });
+        a.x += a.face * if run { kit.def.stats.run * 0.85 } else { kit.def.stats.walk * 1.1 };
+        a.vx = 0.0;
+        if d.abs() < 6.0 {
+            a.st = St::Idle;
+            a.t = 0;
+            if a.boss {
+                self.events.push(Ev::BossIntro(a.id));
+            }
+        }
+    }
+
+    pub fn spawn(&mut self, s: &Spawn) -> u32 {
+        let kit = self.kit_of(&s.who);
+        let players = self.heroes().filter(|h| h.lives > 0 || h.alive()).count().max(1) as f32;
+        let t = &self.data.tuning;
+        let def = &self.kits[kit].def;
+        let boss = def.brain.boss;
+        let hp = def.stats.hp * s.hp.max(0.05) * t.enemy_hp * (1.0 + (players - 1.0) * if boss { 0.7 } else { 0.25 });
+        let poise = def.stats.poise;
+        let id = self.id();
+        let z = if s.z >= 0.0 { s.z.min(self.depth()) } else { self.rng.range(8.0, self.depth() - 6.0) };
+        let mut a = Actor {
+            id,
+            kit,
+            tint: s.tint.clone(),
+            team: 1,
+            boss,
+            z,
+            face: -1.0,
+            hp,
+            max_hp: hp,
+            poise,
+            st: St::Enter,
+            ..Actor::default()
+        };
+        a.clip = self.kits[kit].clip("walk");
+        a.mind.think = self.rng.int(20);
+        a.mind.cool = 20 + self.rng.int(40);
+        let inset = 40.0 + self.rng.range(0.0, 70.0);
+        match s.from.as_str() {
+            "left" => {
+                a.x = self.cam - 46.0;
+                a.face = 1.0;
+                a.mind.gx = self.cam + inset;
+            }
+            "drop" => {
+                a.x = self.run.left + s.x;
+                a.y = 300.0;
+                a.mind.side = ENTER_DROP;
+            }
+            "door" => {
+                a.x = self.run.left + s.x;
+                a.z = 0.0;
+                a.fade = 1.0;
+                a.mind.side = ENTER_DOOR;
+            }
+            "sea" => {
+                a.x = self.run.left + s.x;
+                a.z = self.depth() + 26.0;
+                a.y = 1.0;
+                a.vy = 7.2;
+                a.mind.side = ENTER_SEA;
+                self.events.push(Ev::Burst { x: a.x, y: -20.0, z: a.z, r: 1.0 });
+                self.sfx("splash", a.x);
+            }
+            "wait" => {
+                a.x = self.run.left + s.x;
+                a.st = St::Idle;
+            }
+            _ => {
+                a.x = self.cam + VIEW_W + 46.0;
+                a.mind.gx = self.cam + VIEW_W - inset;
+            }
+        }
+        if boss && s.from != "right" && s.from != "left" {
+            self.events.push(Ev::BossIntro(id));
+        }
+        if !s.item.is_empty() {
+            let uses = self.data.items.get(&s.item).map(|d| d.uses).unwrap_or(5);
+            a.item = Some(Held { item: s.item.clone(), uses });
+        }
+        if a.x > 0.0 {
+            a.mind.side = if a.mind.side == ENTER_WALK { ENTER_WALK } else { a.mind.side };
+        }
+        self.actors.push(a);
+        id
+    }
+
+    fn live_foes(&self) -> usize {
+        self.actors.iter().filter(|a| a.team == 1 && !a.gone && a.hp > 0.0).count()
+    }
+
+    pub fn step_stage(&mut self) {
+        self.run.t += 1;
+        if self.run.phase != Phase::Done {
+            self.run.time += 1;
+        }
+        // Camera.
+        let up: Vec<(f32, f32)> = self.heroes().filter(|h| h.alive() && h.st != St::Enter).map(|h| (h.x, h.face)).collect();
+        let next = self.run.def.encounters.get(self.run.enc).map(|e| e.x).unwrap_or(self.run.def.length - VIEW_W);
+        if !up.is_empty() {
+            let n = up.len() as f32;
+            let mean = up.iter().map(|u| u.0).sum::<f32>() / n;
+            let lead = up.iter().map(|u| u.1).sum::<f32>() / n * 34.0;
+            let (lo, hi) = match self.run.phase {
+                Phase::Roam => (self.cam, next.max(self.cam)),
+                _ => (self.run.left, (self.run.right - VIEW_W).max(self.run.left)),
+            };
+            let want = clamp(mean + lead - VIEW_W * if self.run.phase == Phase::Roam { 0.42 } else { 0.5 }, lo, hi);
+            self.cam += clamp((want - self.cam) * 0.09, -5.0, 5.0);
+            if (want - self.cam).abs() < 0.3 {
+                self.cam = want;
+            }
+        }
+        if self.run.phase == Phase::Roam {
+            self.run.left = self.cam;
+            self.run.right = self.cam + VIEW_W;
+        }
+        match self.run.phase {
+            Phase::Roam => {
+                if let Some(e) = self.run.def.encounters.get(self.run.enc).cloned() {
+                    if self.cam >= e.x - 1.0 {
+                        self.run.phase = Phase::Fight;
+                        self.run.wave = 0;
+                        self.run.t = 0;
+                        self.run.left = e.x;
+                        self.run.right = e.x + e.width.max(VIEW_W);
+                        for f in &e.start {
+                            self.events.push(Ev::Flag(f.clone()));
+                        }
+                        if !e.before.is_empty() {
+                            self.paused = true;
+                            self.events.push(Ev::Scene(e.before.clone()));
+                        }
+                    }
+                }
+            }
+            Phase::Fight => {
+                let e = self.run.def.encounters[self.run.enc].clone();
+                let mut due = vec![];
+                self.run.queue.retain_mut(|q| {
+                    if q.0 == 0 {
+                        due.push(q.1.clone());
+                        false
+                    } else {
+                        q.0 -= 1;
+                        true
+                    }
+                });
+                for s in due {
+                    self.spawn(&s);
+                }
+                if self.run.queue.is_empty() {
+                    let left = self.live_foes();
+                    if self.run.wave < e.waves.len() {
+                        if left <= if self.run.wave == 0 { 99 } else { e.overlap as usize } {
+                            for (i, s) in e.waves[self.run.wave].iter().enumerate() {
+                                self.run.queue.push((s.delay + i as u32 * 14, s.clone()));
+                            }
+                            self.run.wave += 1;
+                            self.run.waves_run += 1;
+                        }
+                    } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || a.fade > 0.5) {
+                        self.run.enc += 1;
+                        self.run.t = 0;
+                        for f in &e.end {
+                            self.events.push(Ev::Flag(f.clone()));
+                        }
+                        let last = self.run.enc >= self.run.def.encounters.len();
+                        self.run.phase = if last { Phase::Clear } else { Phase::Roam };
+                        for a in &mut self.actors {
+                            a.mind.slot = false;
+                        }
+                        if !e.after.is_empty() {
+                            self.paused = true;
+                            self.events.push(Ev::Scene(e.after.clone()));
+                        }
+                        if !last {
+                            self.events.push(Ev::Go);
+                        }
+                    }
+                }
+            }
+            Phase::Clear => {
+                if self.run.t == 40 {
+                    let kits = self.kits.clone();
+                    for a in &mut self.actors {
+                        if a.team == 0 && a.alive() && a.grounded() {
+                            a.st = St::Pose;
+                            a.t = 0;
+                            a.ct = 0.0;
+                            a.vx = 0.0;
+                            a.vz = 0.0;
+                            a.face = 1.0;
+                            a.clip = kits[a.kit].clip("victory");
+                            a.item = None;
+                        }
+                    }
+                    self.events.push(Ev::Clear);
+                }
+                if self.run.t > 200 {
+                    self.run.phase = Phase::Done;
+                }
+            }
+            Phase::Done => {}
+        }
+        self.hazards();
+        if !self.run.over && self.tick > 10 && self.actors.iter().any(|a| a.team == 0) && self.actors.iter().filter(|a| a.team == 0).all(|a| a.st == St::Dead && a.lives <= 0 && a.t > 50) {
+            self.run.over = true;
+            self.events.push(Ev::Over);
+        }
+    }
+
+    /// Another coin: everybody back in.
+    pub fn revive(&mut self, lives: i32) {
+        self.run.over = false;
+        for i in 0..self.actors.len() {
+            if self.actors[i].team == 0 {
+                let mut a = std::mem::take(&mut self.actors[i]);
+                a.lives = lives;
+                a.score /= 2;
+                a.gone = false;
+                self.respawn(&mut a);
+                self.actors[i] = a;
+            }
+        }
+    }
+
+    /// Drops everyone further along, as if the fights before had been won.
+    pub fn jump(&mut self, x: f32) {
+        let x = x.clamp(0.0, (self.run.def.length - VIEW_W).max(0.0));
+        self.run.enc = self.run.def.encounters.iter().filter(|e| e.x < x - 1.0).count();
+        self.run.phase = if self.run.enc >= self.run.def.encounters.len() && !self.run.def.encounters.is_empty() { Phase::Clear } else { Phase::Roam };
+        self.run.queue.clear();
+        self.run.wave = 0;
+        self.run.t = 60;
+        self.run.over = false;
+        self.cam = x;
+        self.run.left = x;
+        self.run.right = x + VIEW_W;
+        self.actors.retain(|a| a.team == 0);
+        for (i, a) in self.actors.iter_mut().enumerate() {
+            a.x = x + 150.0 + 50.0 * i as f32;
+            a.y = 0.0;
+            a.st = St::Idle;
+            a.t = 0;
+        }
+    }
+
+    /// Has somebody perform a named move, wherever they are.
+    pub fn perform(&mut self, i: usize, name: &str) -> bool {
+        let mut a = std::mem::take(&mut self.actors[i]);
+        let ok = self.start(&mut a, name);
+        self.actors[i] = a;
+        ok
+    }
+
+    /// A fingerprint of the whole fight: equal inputs must give equal hashes.
+    pub fn hash(&self) -> u64 {
+        let mut h = 0xcbf2_9ce4_8422_2325u64 ^ self.tick;
+        let mut put = |v: u32| h = (h ^ v as u64).wrapping_mul(0x100_0000_01b3);
+        for a in &self.actors {
+            for v in [a.x, a.y, a.z, a.vx, a.vy, a.hp, a.ct, a.meter] {
+                put(v.to_bits());
+            }
+            put(a.clip as u32);
+            put(a.id);
+        }
+        for t in self.things.iter().chain(&self.props) {
+            put(t.x.to_bits());
+            put(t.y.to_bits());
+        }
+        put(self.cam.to_bits());
+        h
+    }
+
+    pub fn hazard_on(&self, h: &Hazard) -> (bool, bool) {
+        let every = h.every.max(1) as u64;
+        let p = (self.tick + (h.x as u64) * 7) % every;
+        (p < h.on as u64, p + 40 > every)
+    }
+
+    fn hazards(&mut self) {
+        let hz = self.run.def.hazards.clone();
+        for h in &hz {
+            let (on, _) = self.hazard_on(h);
+            if !on || (h.x - self.cam - 320.0).abs() > 420.0 {
+                continue;
+            }
+            if (self.tick + h.x as u64 * 7) % h.every.max(1) as u64 == 0 {
+                self.sfx(if h.kind == "shock" { "zap" } else { "steam" }, h.x);
+            }
+            if self.tick % 12 != 0 {
+                continue;
+            }
+            for i in 0..self.actors.len() {
+                let v = &self.actors[i];
+                if v.id == 0 || !v.hittable() || v.y > 12.0 || matches!(v.st, St::Fly | St::Down | St::Enter | St::Held) {
+                    continue;
+                }
+                if (v.x - h.x).abs() < h.w * 0.5 && (v.z - h.z).abs() < h.d * 0.5 {
+                    let mut v = std::mem::take(&mut self.actors[i]);
+                    let dir = if v.x >= h.x { 1.0 } else { -1.0 };
+                    let hit = Hit { react: React::Launch, lift: 4.4, push: 2.4, stop: 8, fx: "zap".into(), sfx: "zap".into(), ..Hit::default() };
+                    let by = if v.team == 1 { v.by } else { 0 };
+                    let at = (v.x, 30.0, v.z + 1.0);
+                    self.wound(&mut v, &hit, h.dmg, dir, by, 9, at);
+                    self.actors[i] = v;
+                }
+            }
+        }
+    }
+}

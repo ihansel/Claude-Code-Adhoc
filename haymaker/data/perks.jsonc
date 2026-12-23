@@ -1,0 +1,16 @@
+// Tricks: pick one of three between stages. Stats multiply; flags switch on
+// behaviour in the simulation.
+{
+  "heavy_hands": {"name":"HEAVY HANDS","text":"Everything you throw hits 18% harder.","icon":"fist","color":"#e0452e","stat":{"power":1.18}},
+  "iron_gut":    {"name":"IRON GUT","text":"30% more health.","icon":"heart","color":"#3fae6a","stat":{"hp":1.3}},
+  "quick_step":  {"name":"QUICK STEP","text":"Move 15% faster.","icon":"boot","color":"#38b6c9","stat":{"speed":1.15}},
+  "showboat":    {"name":"SHOWBOAT","text":"The super meter fills half as fast again.","icon":"star","color":"#f2b632","stat":{"meter":1.5}},
+  "aftershock":  {"name":"AFTERSHOCK","text":"Launching finishers crack the ground around you.","icon":"ring","color":"#e07a2e","flags":["shock_finish"]},
+  "comet":       {"name":"COMET","text":"Air attacks leave fire where they land.","icon":"flame","color":"#ff7a2a","flags":["burn_air"]},
+  "wrecking":    {"name":"WRECKING BALL","text":"Thrown bodies burst on landing. Throws hurt 25% more.","icon":"bomb","color":"#b8478f","stat":{"throw":1.25},"flags":["blast_throw"]},
+  "slow_tide":   {"name":"SLOW TIDE","text":"A perfect dodge slows the world down.","icon":"clock","color":"#5a7be0","flags":["slow_dodge"]},
+  "breakwater":  {"name":"BREAKWATER","text":"Deflecting a blow sends a shock through the crowd.","icon":"shield","color":"#52c7c0","flags":["echo_parry"]},
+  "barnacle":    {"name":"BARNACLE","text":"Whoever hits you is hurt back.","icon":"spike","color":"#8a9a5a","flags":["thorns"]},
+  "salvager":    {"name":"SALVAGER","text":"Weapons do 50% more damage.","icon":"pipe","color":"#c9763a","stat":{"weapon":1.5}},
+  "second_wind": {"name":"SECOND WIND","text":"Win back spent health twice as fast.","icon":"wind","color":"#7fd08a","stat":{"regain":2.0}}
+}

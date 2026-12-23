@@ -1,0 +1,10 @@
+[package]
+name = "haymaker-synth"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sound from nothing: layered effects and a four-operator FM band."
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

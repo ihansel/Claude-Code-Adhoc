@@ -1,0 +1,33 @@
+:root { --night: #080914; --deep: #10132a; --edge: #242a52; --tide: #3fe0d0; --lamp: #ffc23a; --ink: #e9ecff; --dim: #8e96c4; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--night); color: var(--ink); font: 14px/1.45 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+[hidden] { display: none !important; }
+#app { display: flex; height: 100vh; height: 100dvh; }
+#stage { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; background: #03030a; overflow: hidden; touch-action: none; }
+#game { display: block; outline: none; image-rendering: auto; }
+#load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at 50% 120%, #1a2350 0, #080914 62%); }
+#load p { margin: 0; color: var(--dim); max-width: 60ch; padding: 0 20px; text-align: center; white-space: pre-wrap; }
+#load .mark { color: var(--lamp); font-weight: 800; font-size: clamp(26px, 6vw, 58px); letter-spacing: .06em; font-style: italic; }
+.track { width: min(320px, 60vw); height: 4px; background: var(--edge); overflow: hidden; }
+#bar { height: 100%; background: var(--tide); transform: scaleX(0); transform-origin: 0 0; transition: transform .2s; }
+#tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; opacity: 0; transition: opacity .25s; }
+#stage.awake #tools, #tools:focus-within, .lab-open #tools { opacity: 1; }
+#tools button { min-height: 32px; padding: 0 12px; border: 1px solid var(--edge); background: rgba(8, 9, 20, .82); color: var(--ink); font: 600 12px/1 inherit; font-family: inherit; cursor: pointer; }
+#tools button:hover { border-color: var(--tide); color: var(--tide); }
+:focus-visible { outline: 2px solid var(--tide); outline-offset: 1px; }
+#game:focus-visible { outline: none; }
+#touch { position: absolute; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#touch .zone { position: absolute; left: 0; bottom: 0; width: 46%; height: 76%; pointer-events: auto; touch-action: none; }
+#touch .ring { position: absolute; left: 92px; top: calc(100% - 92px); width: 112px; height: 112px; margin: -56px 0 0 -56px; border: 2px solid rgba(233, 236, 255, .22); border-radius: 50%; background: rgba(8, 9, 20, .25); }
+#touch .ring.on { border-color: var(--tide); }
+#touch .nub { position: absolute; left: 32px; top: 32px; width: 44px; height: 44px; border-radius: 50%; background: rgba(233, 236, 255, .4); }
+.tb { position: absolute; pointer-events: auto; touch-action: none; width: 62px; height: 62px; border-radius: 50%; border: 2px solid rgba(233, 236, 255, .3); background: rgba(8, 9, 20, .42); color: var(--ink); font: 700 11px/1 inherit; font-family: inherit; }
+.tb.on { background: var(--tide); color: #04121a; border-color: var(--ink); }
+.tb.hit { right: 92px; bottom: 22px; width: 78px; height: 78px; border-color: var(--lamp); }
+.tb.jump { right: 16px; bottom: 58px; }
+.tb.special { right: 58px; bottom: 124px; }
+.tb.dodge { right: 184px; bottom: 26px; }
+.tb.super { right: 134px; bottom: 112px; width: 54px; height: 54px; }
+.tb.start { right: 14px; top: 56px; width: 44px; height: 44px; }
+@media (pointer: coarse) { #tools { opacity: .75; } #tools button { min-height: 44px; } }
+@media (max-width: 760px) and (orientation: portrait) { #touch .zone { height: 46%; } }

@@ -346,6 +346,12 @@ pub struct Fighter {
     pub anims: Value,
     /// Item always in hand (bosses).
     pub wields: String,
+    /// Signature colour: trails, health bar, name plate.
+    pub color: String,
+    /// Pitch of the chatter under their dialogue; 0 is 1.
+    pub voice: f32,
+    /// Place on the select screen and in the cast roll.
+    pub order: u32,
     /// Ratings shown on the select screen, 0..5.
     pub power: u32,
     pub speed: u32,

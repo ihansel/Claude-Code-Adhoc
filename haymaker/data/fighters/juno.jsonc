@@ -1,6 +1,6 @@
 // Fast hands, faster feet. Low damage, huge mobility, air game.
 {
-  "name": "JUNO", "title": "THE NIGHT COURIER", "hero": true,
+  "name": "JUNO", "title": "THE NIGHT COURIER", "order": 2, "color": "#3fe0d0", "voice": 1.35, "hero": true,
   "bio": "Knows every roof in Port Calder. Her brother is asleep in cabin nine of the Marigold.",
   "power": 2, "speed": 5, "reach": 4,
   "look": {

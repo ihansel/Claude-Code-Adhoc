@@ -139,6 +139,9 @@ pub struct App {
     phase: f32,
     pub step_once: bool,
     pub boxes: bool,
+    /// The Workshop forces the battle stem on or off.
+    pub heat: Option<f32>,
+    pub parts: std::collections::HashMap<String, (u32, Vec<Option<Vec<haymaker_forge::bake::Sprite>>>)>,
     pub stage_id: String,
     pub demo_n: u32,
 }
@@ -211,6 +214,8 @@ impl App {
             phase: 0.0,
             step_once: false,
             boxes: false,
+            heat: None,
+            parts: Default::default(),
             stage_id: String::new(),
             demo_n: 0,
         };
@@ -247,7 +252,16 @@ impl App {
 
     /// Loads a picture and shows it.
     pub fn picture(&mut self, name: &str) {
-        let def = self.data.scenes.get(name).cloned().unwrap_or_default();
+        let mut def = self.data.scenes.get(name).cloned().unwrap_or_default();
+        if name == "select" {
+            // However many heroes there are, each gets a spot and a lamp.
+            let ids = self.hero_ids();
+            let lamp = def.lamps.first().cloned().unwrap_or_default();
+            let at = def.cast.first().cloned().unwrap_or_default();
+            let x = |i| crate::screens::spot(i, ids.len());
+            def.cast = ids.iter().enumerate().map(|(i, k)| Cast { who: k.clone(), x: x(i), ..at.clone() }).collect();
+            def.lamps = ids.iter().enumerate().map(|(i, k)| Lamp { x: x(i), color: self.data.fighters[k].color.clone(), ..lamp.clone() }).collect();
+        }
         self.scene(def);
     }
     fn scene(&mut self, def: Stage) {
@@ -432,14 +446,12 @@ impl App {
         self.t = 0.0;
     }
     pub fn hero_ids(&self) -> Vec<String> {
-        // Story order: the all-rounder first.
-        let mut v: Vec<String> = self.data.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
-        v.sort_by_key(|k| match k.as_str() {
-            "rook" => 0,
-            "juno" => 1,
-            "bosun" => 2,
-            _ => 3,
-        });
+        self.roll().into_iter().filter(|k| self.data.fighters[k].hero).collect()
+    }
+    /// Everybody, in order of appearance.
+    pub fn roll(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.data.fighters.keys().cloned().collect();
+        v.sort_by_key(|k| self.data.fighters[k].order);
         v
     }
 
@@ -621,7 +633,7 @@ impl App {
             Phase::Fight => 1.0,
             _ => 0.0,
         };
-        env::music_level(hot, 0.0);
+        env::music_level(self.heat.unwrap_or(hot), 0.0);
     }
 
     fn events(&mut self) {
@@ -733,7 +745,9 @@ impl App {
                 if l.who == "lead" {
                     l.who = lead.clone();
                     if let Some(k) = l.text.strip_prefix('@') {
-                        l.text = story.lead_lines.get(&lead).and_then(|m| m.get(k)).cloned().unwrap_or_default();
+                        // A newcomer borrows the words of whoever they are based on.
+                        let kin = self.data.fighters.get(&lead).and_then(|f| f.base.clone()).unwrap_or_default();
+                        l.text = [&lead, &kin].iter().find_map(|w| story.lead_lines.get(*w)).or(story.lead_lines.values().next()).and_then(|m| m.get(k)).cloned().unwrap_or_default();
                     }
                 }
                 l
@@ -760,8 +774,8 @@ impl App {
             let before = d.shown as usize;
             d.shown += 0.75;
             if d.shown as usize != before && before % 3 == 0 {
-                let low = matches!(l.who.as_str(), "haddock" | "bosun" | "bulkhead" | "vane" | "ballast");
-                self.snd.voice(if low { 0.72 } else if l.who == "juno" { 1.35 } else { 1.0 });
+                let v = self.data.fighters.get(&l.who).map(|f| f.voice).unwrap_or(0.0);
+                self.snd.voice(if v > 0.0 { v } else { 1.0 });
             }
             if hit && d.t > 6.0 {
                 d.shown = n;

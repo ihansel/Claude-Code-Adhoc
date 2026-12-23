@@ -1,0 +1,85 @@
+//! The practice room: one move, one dummy, over and over, with everything that
+//! matters drawn on top.
+
+use crate::data::*;
+use crate::kit::Kit;
+use crate::sim::*;
+
+/// A rectangle worth seeing: 0 body, 1 hit area, 2 throw, 3 cannot be hit.
+#[derive(Clone, Copy, Debug)]
+pub struct Zone {
+    pub kind: u8,
+    pub x: [f32; 2],
+    pub y: [f32; 2],
+    pub z: f32,
+    /// Depth it reaches either way.
+    pub dz: f32,
+}
+
+impl World {
+    /// Bodies and live hit areas, for the overlay.
+    pub fn zones(&self) -> Vec<Zone> {
+        let mut o = vec![];
+        for a in self.actors.iter().filter(|a| a.id != 0 && a.alive()) {
+            let k = &self.kits[a.kit];
+            let safe = a.inv > 0 || matches!(a.st, St::GetUp | St::Pose | St::Thrown);
+            let y = match a.st {
+                St::Down => [0.0, 26.0],
+                St::Fly => [a.y + 4.0, a.y + k.tall * 0.72],
+                _ => [a.y, a.y + k.tall],
+            };
+            o.push(Zone { kind: if safe { 3 } else { 0 }, x: [a.x - k.half, a.x + k.half], y, z: a.z, dz: 3.0 });
+            if a.st != St::Attack {
+                continue;
+            }
+            let mv = &k.moves[a.mv];
+            for h in mv.hits.iter().filter(|h| (a.ct as u32) >= h.at && (a.ct as u32) <= h.to) {
+                let (x, y) = self.reach(a, h);
+                let (l, r) = (a.x + a.face * x[0], a.x + a.face * x[1]);
+                o.push(Zone { kind: 1, x: [l.min(r), l.max(r)], y, z: a.z, dz: if h.z > 0.0 { h.z } else { self.data.tuning.depth_range } });
+            }
+        }
+        o
+    }
+
+    /// Sets a move up in front of a dummy and plays it.
+    pub fn rehearse(&mut self, name: &str, who: &str) -> bool {
+        (self.calm, self.still) = (true, true);
+        self.things.retain(|t| t.team > 1);
+        let ready = self.actors.iter().filter(|a| a.team == 1).count() == 1 && self.actors.iter().any(|a| a.team == 1 && a.alive() && self.kits[a.kit].id == who);
+        if !ready {
+            self.actors.retain(|a| a.team == 0);
+            self.spawn(&Spawn { who: who.into(), from: "wait".into(), x: 0.0, z: 59.0, ..Spawn::default() });
+        }
+        let (Some(i), Some(j)) = (self.actors.iter().position(|a| a.player == Some(0)), self.actors.iter().position(|a| a.team == 1)) else { return false };
+        let kits = self.kits.clone();
+        let kit: &Kit = &kits[self.actors[i].kit];
+        let Some(mv) = kit.def.moves.get(name) else { return false };
+        let b = &kit.def.binds;
+        let toss = mv.throw.is_some();
+        let clinch = toss || name == b.pummel;
+        let style = if name == b.swing { "swing" } else if name == b.stab { "stab" } else { "" };
+        let armed = !style.is_empty() || name == b.toss;
+        let held = self.data.items.iter().find(|(_, d)| armed && d.kind == "weapon" && (style.is_empty() || d.style == style)).map(|(k, d)| Held { item: k.clone(), uses: d.uses });
+        let mut a = std::mem::take(&mut self.actors[i]);
+        let mut f = std::mem::take(&mut self.actors[j]);
+        for x in [&mut a, &mut f] {
+            (x.vx, x.vy, x.vz, x.y) = (0.0, 0.0, 0.0, 0.0);
+            (x.hp, x.green, x.stop, x.t, x.ct, x.inv, x.jug) = (x.max_hp, 0.0, 0, 0, 0.0, 0, 0);
+            (x.st, x.clip) = (St::Idle, kits[x.kit].clip("idle"));
+        }
+        (a.x, a.z, a.face, a.meter, a.item) = (self.cam + 280.0, 60.0, 1.0, 100.0, held);
+        if mv.air {
+            (a.y, a.vy, a.st) = (46.0, 3.0, St::Air);
+        }
+        (f.x, f.z, f.face, f.by, f.tint) = (a.x + if mv.shot.is_some() { 170.0 } else { 46.0 }, 59.0, -1.0, 0, String::new());
+        if clinch {
+            (f.st, f.by, f.x) = (if toss { St::Thrown } else { St::Held }, a.id, a.x + 26.0);
+            f.clip = kits[f.kit].clip("held");
+            a.victim = f.id;
+        }
+        self.actors[i] = a;
+        self.actors[j] = f;
+        self.perform(i, name)
+    }
+}

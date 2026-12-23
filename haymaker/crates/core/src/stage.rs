@@ -109,6 +109,8 @@ impl World {
             slow: 0,
             paused: false,
             calm: false,
+            still: false,
+            tough: false,
         };
         for (i, h) in heroes.iter().enumerate() {
             w.add_hero(i, h, false);
@@ -326,6 +328,16 @@ impl World {
     }
 
     pub fn step_stage(&mut self) {
+        if self.still {
+            let w = (self.run.def.length - VIEW_W).max(0.0);
+            let x = self.heroes().find(|h| h.alive()).map(|h| h.x);
+            if let Some(x) = x {
+                self.cam += clamp((clamp(x - VIEW_W * 0.46, 0.0, w) - self.cam) * 0.09, -7.0, 7.0);
+            }
+            (self.run.left, self.run.right) = (self.cam, self.cam + VIEW_W);
+            self.run.phase = Phase::Roam;
+            return;
+        }
         self.run.t += 1;
         if self.run.phase != Phase::Done {
             self.run.time += 1;

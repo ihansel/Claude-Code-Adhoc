@@ -9,7 +9,7 @@ use haymaker_forge::color::{Palette, SHADES};
 use haymaker_forge::look::mat;
 use haymaker_forge::pak::{Pak, Set};
 use haymaker_forge::scene;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub const PAGE: usize = 2048;
 const LAYERS: usize = 5;
@@ -31,6 +31,10 @@ pub struct Art {
     pub atlas: Tex,
     pub pals: Tex,
     pal_ix: HashMap<String, usize>,
+    /// Rows given back by scenery that is gone, and rows whose colours were edited.
+    pal_free: Vec<usize>,
+    pal_old: HashSet<String>,
+    pal_next: usize,
     sets: Vec<Vec<Slot>>,
     ix: HashMap<String, usize>,
     shelf: (usize, usize, usize, usize),
@@ -46,6 +50,9 @@ impl Art {
             atlas: Tex::new(PAGE, PAGE, LAYERS, false, false),
             pals: Tex::new(mat::COUNT * SHADES, ROWS, 0, false, false),
             pal_ix: HashMap::new(),
+            pal_free: vec![],
+            pal_old: HashSet::new(),
+            pal_next: 0,
             sets: vec![],
             ix: HashMap::new(),
             shelf: (0, 0, 0, 0),
@@ -59,6 +66,14 @@ impl Art {
         self.ix.clear();
         self.shelf = (0, 0, 0, 0);
         self.full = false;
+        let free = &mut self.pal_free;
+        self.pal_ix.retain(|k, i| {
+            let keep = !k.starts_with("s/");
+            if !keep {
+                free.push(*i);
+            }
+            keep
+        });
     }
     fn place(&mut self, s: &Sprite) -> Slot {
         let (w, h) = (s.w + 1, s.h + 1);
@@ -147,17 +162,22 @@ impl Art {
         self.sets.get(set).map(|s| s.len()).unwrap_or(0)
     }
     pub fn pal(&mut self, key: &str, make: impl FnOnce() -> Palette) -> f32 {
-        if let Some(i) = self.pal_ix.get(key) {
-            return *i as f32;
-        }
-        let i = self.pal_ix.len().min(ROWS - 1);
+        let i = match self.pal_ix.get(key) {
+            Some(i) if !self.pal_old.remove(key) => return *i as f32,
+            Some(i) => *i,
+            None => self.pal_free.pop().unwrap_or_else(|| {
+                self.pal_next += 1;
+                (self.pal_next - 1).min(ROWS - 1)
+            }),
+        };
         self.pal_ix.insert(key.into(), i);
         self.pals.put(0, i, 0, mat::COUNT * SHADES, 1, &make().0);
         i as f32
     }
-    /// Forgets palettes so edited colours are picked up.
+    /// Mixes the colours of people and things again when they are next drawn.
+    /// Rows keep their place: scenery on screen remembers its row number.
     pub fn repaint(&mut self) {
-        self.pal_ix.clear();
+        self.pal_old = self.pal_ix.keys().filter(|k| !k.starts_with("s/")).cloned().collect();
     }
     pub fn fighter_pal(&mut self, g: &GameData, id: &str, tint: &str) -> f32 {
         let key = format!("f/{id}:{tint}");

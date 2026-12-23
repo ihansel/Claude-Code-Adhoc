@@ -1,1 +1,584 @@
-"use strict";
+// The Workshop. It edits the game's own files as text, so comments and layout
+// survive, and hands every change to the running engine at once. Nothing here
+// knows a rule of the game: change a file and the engine says what it thinks.
+'use strict';
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const lab = $('#lab'), shop = $('#shop'), app = $('#app'), canvas = $('#game');
+  const h = (tag, props, ...kids) => {
+    const e = document.createElement(tag);
+    for (const k in props || {}) {
+      const v = props[k];
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+      else if (k === 'style' || k === 'dataset') Object.assign(e[k], v);
+      else if (k in e && k !== 'list') e[k] = v; else e.setAttribute(k, v === true ? '' : v);
+    }
+    e.append(...kids.flat(3).filter((x) => x != null && x !== false));
+    return e;
+  };
+  const clone = (v) => JSON.parse(JSON.stringify(v));
+  const dig = (o, path) => path.reduce((a, k) => (a == null ? a : a[k]), o);
+  const trim = (n) => +(+n).toFixed(3);
+  const nice = (s) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+  // ---------------------------------------------------------------------------
+  // Text surgery: change one value in a commented JSON file, touch nothing else.
+  // ---------------------------------------------------------------------------
+  const Doc = (() => {
+    const parse = (t) => {
+      let i = 0;
+      const bad = (m) => { const l = t.slice(0, i).split('\n'); throw new Error(`line ${l.length}, column ${l[l.length - 1].length + 1}: ${m}`); };
+      const ws = () => { for (;;) { const c = t[i]; if (c === ' ' || c === '\n' || c === '\t' || c === '\r') i++; else if (c === '/' && t[i + 1] === '/') { while (i < t.length && t[i] !== '\n') i++; } else return; } };
+      const str = () => { const s = i++; while (t[i] !== '"') { if (i >= t.length || t[i] === '\n') bad('this quote never closes'); if (t[i] === '\\') i++; i++; } i++; try { return JSON.parse(t.slice(s, i)); } catch (e) { i = s; return bad('this text has a bad escape in it'); } };
+      const val = () => {
+        ws();
+        const s = i, c = t[i], items = [];
+        if (c === '{' || c === '[') {
+          const obj = c === '{', end = obj ? '}' : ']';
+          i++; ws();
+          if (t[i] === end) { i++; return { k: c, s, e: i, items }; }
+          for (;;) {
+            ws();
+            const at = i; let key = items.length;
+            if (obj) { if (t[i] !== '"') bad('a name in quotes belongs here'); key = str(); ws(); if (t[i] !== ':') bad(`a colon belongs after "${key}"`); i++; }
+            const v = val(); items.push({ key, s: at, v }); ws();
+            if (t[i] === ',') { i++; ws(); if (t[i] === end) bad('one comma too many'); continue; }
+            if (t[i] === end) { i++; return { k: c, s, e: i, items }; }
+            bad(`expected a comma or ${end}`);
+          }
+        }
+        if (c === '"') { const v = str(); return { k: 'v', s, e: i, v }; }
+        const m = /^(-?(0|[1-9]\d*)(\.\d+)?([eE][-+]?\d+)?|true|false|null)(?![\w.])/.exec(t.slice(i, i + 40));
+        if (!m) bad(i >= t.length ? 'the file stops too early' : 'a value belongs here');
+        i += m[0].length;
+        return { k: 'v', s, e: i, v: JSON.parse(m[0]) };
+      };
+      const r = val(); ws();
+      if (i < t.length) bad('something is left over after the end');
+      return r;
+    };
+    const plain = (n) => n.k === 'v' ? n.v : n.k === '[' ? n.items.map((x) => plain(x.v)) : Object.fromEntries(n.items.map((x) => [x.key, plain(x.v)]));
+    const fmt = (v) => Array.isArray(v) ? '[' + v.map(fmt).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.entries(v).map(([k, x]) => JSON.stringify(k) + ':' + fmt(x)).join(',') + '}' : typeof v === 'number' ? String(+v.toFixed(4)) : JSON.stringify(v);
+    const child = (n, k) => n.k !== 'v' && n.items.find((x) => x.key === k);
+    // Leaves out what a record holds only by default.
+    const lean = (v) => Array.isArray(v) ? v.map(lean) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).filter(([, x]) => x !== '' && x !== null && x !== false && !(Array.isArray(x) && !x.length)).map(([k, x]) => [k, lean(x)])) : v;
+    const set = (t, path, v, full) => {
+      let n = parse(t), i = 0;
+      while (i < path.length) { const c = child(n, path[i]); if (!c) break; n = c.v; i++; }
+      if (i === path.length) return t.slice(0, n.s) + fmt(v) + t.slice(n.e);
+      // A list the file only inherits is copied in whole before it is changed.
+      const li = path.findIndex((p, k) => k >= i && typeof p === 'number');
+      if (li >= 0 && !(li === i && n.k === '[' && path[i] === n.items.length)) {
+        const at = path.slice(0, li), list = lean(clone(dig(full || {}, at) || []));
+        let o = list;
+        for (let k = li; k < path.length - 1; k++) o = o[path[k]] = o[path[k]] || {};
+        o[path[path.length - 1]] = v;
+        return set(t, at, list);
+      }
+      for (let k = path.length - 1; k > i; k--) v = typeof path[k] === 'number' ? [v] : { [path[k]]: v };
+      const bit = (n.k === '{' ? JSON.stringify(path[i]) + ':' : '') + fmt(v), last = n.items[n.items.length - 1];
+      if (!last) return t.slice(0, n.s + 1) + bit + t.slice(n.e - 1);
+      const prev = n.items.length > 1 ? n.items[n.items.length - 2].v.e : n.s + 1, gap = /\n[ \t]*$/.exec(t.slice(prev, last.s));
+      return t.slice(0, last.v.e) + ',' + (gap ? gap[0] : '') + bit + t.slice(last.v.e);
+    };
+    const del = (t, path) => {
+      let n = parse(t), up = null, at = 0;
+      for (const k of path) { at = n.items ? n.items.findIndex((x) => x.key === k) : -1; if (at < 0) return t; up = n; n = n.items[at].v; }
+      const L = up.items;
+      if (L.length === 1) return t.slice(0, up.s + 1) + t.slice(up.e - 1);
+      return at > 0 ? t.slice(0, L[at - 1].v.e) + t.slice(L[at].v.e) : t.slice(0, L[0].s) + t.slice(L[1].s);
+    };
+    return { parse, plain, fmt, set, del, lean, read: (t) => plain(parse(t)) };
+  })();
+
+  // ---------------------------------------------------------------------------
+  // The files, what has changed in them, and the way back.
+  // ---------------------------------------------------------------------------
+  let shipped = {}, files = {}, past = [], ahead = [], names = null, drawn = 0;
+  const S = { tab: 'play', who: 'rook', move: '', hit: 0, stage: 'fishmarket', sel: null, wave: 0, talk: '', sound: 'hit_heavy', song: 'row', file: 'tuning.jsonc', item: 'pipe', dummy: 'grit', loop: false, ring: ['rook'], from: 0 };
+  const cmd = (o) => HM.cmd(o);
+  const N = () => names || (names = cmd({ do: 'names' }));
+  const F = (id) => N().fighters.find((f) => f.id === id);
+  const file = { fighter: (id) => `fighters/${id}.jsonc`, stage: (id) => `stages/${id}.jsonc` };
+  const memo = new Map();
+  const get = (what, id) => { const k = what + '/' + (id || ''); if (!memo.has(k)) memo.set(k, cmd({ do: 'get', what, id: id || '' })); return memo.get(k); };
+  const whole = (name) => {
+    const [dir, base] = name.replace('.jsonc', '').split('/');
+    const what = { fighters: 'fighter', stages: 'stage', scenes: 'picture', tuning: 'tuning', items: 'items', perks: 'perks', story: 'story' }[dir];
+    return what ? get(what, base) : Doc.read(files[name]);
+  };
+
+  const say = (t, bad) => { const e = $('#w-say'); if (!e) return; e.textContent = t; e.className = bad ? 'bad' : ''; e.hidden = !t; clearTimeout(say.t); if (t && !bad) say.t = setTimeout(() => { e.hidden = true; }, 2600); };
+
+  const settle = (changed) => {
+    memo.clear(); names = null;
+    const e = {};
+    for (const k of new Set([...Object.keys(shipped), ...Object.keys(files)])) if (files[k] !== shipped[k]) e[k] = files[k] === undefined ? null : files[k];
+    HM.setEdits(e);
+    if (changed.some((k) => k === 'band.jsonc')) HM.audio.forget();
+    for (const k of changed) if (k.startsWith('songs/')) HM.audio.forget(k.slice(6, -6));
+    chrome();
+  };
+  const write = (change) => {
+    const r = cmd({ do: 'write', files: change });
+    if (r.err) { say(r.err.replace(/ at line \d+ column \d+$/, ''), true); return false; }
+    for (const k in change) { if (change[k] == null) delete files[k]; else files[k] = change[k]; }
+    say('');
+    settle(Object.keys(change));
+    redraw(r.stale);
+    return true;
+  };
+  const commit = (change, tag) => {
+    const was = {};
+    for (const k in change) was[k] = files[k] === undefined ? null : files[k];
+    if (Object.keys(change).every((k) => change[k] === was[k])) return true;
+    if (!write(change)) return false;
+    const top = past[past.length - 1], now = performance.now();
+    if (tag && top && top.tag === tag && now - top.at < 900) { top.at = now; Object.assign(top.now, change); } else past.push({ was, now: { ...change }, tag, at: now });
+    if (past.length > 200) past.shift();
+    ahead = [];
+    chrome();
+    return true;
+  };
+  const back = () => { const p = past.pop(); if (p && write(p.was)) { ahead.push(p); show(); } chrome(); };
+  const forth = () => { const p = ahead.pop(); if (p && write(p.now)) { past.push(p); show(); } chrome(); };
+  // ed([file, ...path], value): the one way anything below changes the game.
+  const ed = (path, v) => { const [f, ...p] = path; let t; try { t = Doc.set(files[f], p, v, whole(f)); } catch (e) { say(`${f}: ${e.message}`, true); return false; } return commit({ [f]: t }, path.join('/')); };
+  const cut = (path) => {
+    const [f, ...p] = path, own = p.reduce((n, k) => n && n.items && (n.items.find((x) => x.key === k) || {}).v, Doc.parse(files[f]));
+    if (own) return commit({ [f]: Doc.del(files[f], p) });
+    const list = Doc.lean(clone(dig(whole(f), p.slice(0, -1)))); list.splice(p[p.length - 1], 1);
+    return commit({ [f]: Doc.set(files[f], p.slice(0, -1), list) });
+  };
+
+  // ---- characters and scenery redraw themselves in the background ----
+  let queue = [], gen = 0, busy = false, wait = 0;
+  const redraw = (stale) => { queue = stale || []; gen++; clearTimeout(wait); if (queue.length && !busy) wait = setTimeout(work, 260); if (!queue.length) progress(null); };
+  const work = async () => {
+    if (busy) return;
+    busy = true;
+    try {
+      while (queue.length) {
+        const mine = gen, rank = (k) => (k === 'fighter/' + S.who ? 0 : k.startsWith('fighter/') ? 1 : k.startsWith('mini/') ? 2 : k.startsWith('faces/') ? 3 : 4);
+        const t0 = performance.now();
+        const ok = await HM.bake([...queue].sort((a, b) => rank(a) - rank(b)), (k, i, n) => { progress(k, i, n); if (!k || k.startsWith('faces')) freshFaces(); }, () => gen !== mine);
+        const r = cmd({ do: 'write', files: {} });
+        if (gen === mine || !r.stale.length) queue = r.stale || [];
+        if (ok && gen === mine) { drawn = performance.now() - t0; say(`Redrawn in ${(drawn / 1000).toFixed(1)} seconds.`); if (r.stale.length) break; }
+      }
+    } catch (e) { say('Could not redraw: ' + e.message, true); }
+    busy = false; progress(null); freshFaces();
+  };
+  const progress = (k, i, n) => { const b = $('#w-prog'); if (!b) return; b.hidden = !k; if (!k) return; const [kind, id] = k.split('/'); b.firstChild.textContent = { fighter: `Drawing ${(F(id) || { name: id }).name}, every frame`, faces: `Drawing ${id}'s faces`, mini: `Drawing ${id}'s badge`, big: `Drawing ${id}'s poster`, set: 'Painting scenery', item: `Drawing the ${id}` }[kind] || 'Drawing'; b.lastChild.style.width = `${Math.round(((i + 0.5) / n) * 100)}%`; };
+
+  // ---------------------------------------------------------------------------
+  // Controls
+  // ---------------------------------------------------------------------------
+  let late = 0, next = null;
+  const live = (fn) => { next = fn; const go = () => { late = 0; const f = next; next = null; if (f) { f(); late = setTimeout(go, 60); } }; if (!late) go(); };
+  const row = (label, ...kids) => h('div', { className: 'w-row' }, h('span', { className: 'w-l' }, label), ...kids);
+  const slider = (label, v, [lo, hi, st], on, tip) => {
+    const r = h('input', { type: 'range', min: lo, max: hi, step: st, value: v ?? 0, 'aria-label': label }), n = h('input', { type: 'number', step: st, value: trim(v ?? 0), 'aria-label': label });
+    r.addEventListener('input', () => { n.value = trim(r.value); live(() => on(+r.value)); });
+    n.addEventListener('change', () => { if (n.value === '' || isNaN(+n.value)) return; r.value = n.value; on(+n.value); });
+    return h('label', { className: 'w-row', title: tip }, h('span', { className: 'w-l' }, label), r, n);
+  };
+  const pick = (label, v, list, on) => {
+    const L = list.map((x) => (typeof x === 'object' ? x : { id: x, name: x === '' ? 'none' : nice(x) }));
+    if (v != null && !L.some((x) => x.id === v)) L.unshift({ id: v, name: v || 'none' });
+    return h('label', { className: 'w-row' }, h('span', { className: 'w-l' }, label), h('select', { onchange: (e) => on(e.target.value) }, L.map((x) => h('option', { value: x.id, selected: x.id === v }, x.name))));
+  };
+  const word = (label, v, on, big) => { const e = h(big ? 'textarea' : 'input', { value: v ?? '', rows: big ? 2 : null, 'aria-label': label, onchange: (x) => on(x.target.value) }); return h('label', { className: 'w-row' + (big ? ' tall' : '') }, label && h('span', { className: 'w-l' }, label), e); };
+  const flip = (label, v, on, tip) => h('label', { className: 'w-flip', title: tip }, h('input', { type: 'checkbox', checked: !!v, onchange: (e) => on(e.target.checked) }), h('span', {}, label));
+  const colour = (label, v, on) => {
+    const [c = '#808080', shine = '', ...rest] = (v || '').split(' ').filter(Boolean);
+    const e = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(c) ? c : '#808080', 'aria-label': label });
+    e.addEventListener('input', () => live(() => on([e.value, shine, ...rest].filter(Boolean).join(' '))));
+    return h('label', { className: 'w-swatch', title: label }, e, h('span', {}, label));
+  };
+  const chips = (label, list, all, on) => row(label, h('div', { className: 'w-chips' }, all.map((g) => h('button', { type: 'button', className: list.includes(g) ? 'on' : '', 'aria-pressed': list.includes(g), onclick: (e) => { const has = list.includes(g); list = has ? list.filter((x) => x !== g) : [...list, g]; e.target.classList.toggle('on', !has); on(list); } }, nice(g)))));
+  const tap = (label, on, cls) => h('button', { type: 'button', className: 'w-b ' + (cls || ''), onclick: (e) => { on(e); if (e.detail && document.activeElement === e.currentTarget) canvas.focus({ preventScroll: true }); } }, label);
+  const sure = (label, on) => { const b = tap(label, () => { if (b.dataset.sure) { on(); return; } b.dataset.sure = 1; b.textContent = 'Really?'; setTimeout(() => { delete b.dataset.sure; b.textContent = label; }, 2500); }, 'risky'); return b; };
+  const box = (title, ...kids) => h('section', { className: 'w-box' }, title && h('h3', {}, title), ...kids);
+  const fold = (title, open, ...kids) => { const d = h('details', { className: 'w-box', open: folds[title] ?? open }, h('summary', {}, title), ...kids); d.addEventListener('toggle', () => { folds[title] = d.open; }); return d; };
+  const folds = {};
+  const namer = (label, hint, on) => { const i = h('input', { placeholder: hint, 'aria-label': label }); const go = () => { const id = i.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); if (id) on(id, i.value.trim().toUpperCase()); }; i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); return h('div', { className: 'w-row' }, i, tap(label, go, 'go')); };
+
+  // Faces, straight out of the sprite sheet.
+  const faces = new Map(); let faceAge = 0;
+  const paint = (c, r) => { c.width = r.w; c.height = r.h; const x = c.getContext('2d'), d = x.createImageData(r.w, r.h); for (let i = 0; i < d.data.length; i++) d.data[i] = parseInt(r.px.substr(i * 2, 2), 16); x.putImageData(d, 0, 0); };
+  const portrait = (who, tint) => { const k = `${who}:${tint || ''}`; if (!faces.has(k)) faces.set(k, cmd({ do: 'portrait', who, tint: tint || '' })); return faces.get(k); };
+  const face = (who, tint) => { const c = h('canvas', { className: 'w-face', width: 34, height: 33, 'aria-hidden': 'true' }), r = portrait(who, tint); c.dataset.who = who; c.dataset.tint = tint || ''; if (!r.err) paint(c, r); return c; };
+  const freshFaces = () => { faces.clear(); faceAge++; for (const c of lab.querySelectorAll('.w-face')) { const r = portrait(c.dataset.who, c.dataset.tint); if (!r.err) paint(c, r); } };
+  const people = (cur, on, filter) => h('div', { className: 'w-people' }, N().fighters.filter(filter || (() => true)).map((f) => h('button', { type: 'button', className: f.id === cur ? 'on' : '', title: f.name, onclick: () => on(f.id) }, face(f.id), h('span', {}, f.name))));
+
+  // ---------------------------------------------------------------------------
+  // The room behind the panel
+  // ---------------------------------------------------------------------------
+  let st = {};
+  const start = (o = {}) => { S.ring[0] = S.ring[0] || 'rook'; const r = cmd({ do: 'stage', stage: S.stage, heroes: S.ring.filter(Boolean), ...(S.from ? { at: S.from } : {}), ...o }); if (r.err) say(r.err, true); st = cmd({ do: 'state' }); };
+  const inRoom = () => { st = cmd({ do: 'state' }); if (st.screen !== 'lab') start(); };
+  const rehearse = () => { inRoom(); if (S.ring[0] !== S.who) { S.ring = [S.who]; start(); } const r = cmd({ do: 'rehearse', name: S.move, who: S.dummy }); rested = performance.now(); return r.ok; };
+  let rested = 0, again = 0;
+  const replay = () => { clearTimeout(again); again = setTimeout(() => { if (S.tab === 'moves' && S.move) rehearse(); }, 140); };
+
+  // ---------------------------------------------------------------------------
+  // Tabs
+  // ---------------------------------------------------------------------------
+  const TABS = {};
+
+  TABS.play = ['Play', () => {
+    const n = N(), flag = (k, label, tip) => flip(label, st[k], (on) => { cmd(k === 'boxes' ? { do: 'boxes', on } : k === 'bot' ? { do: 'bot', ...(on ? { skill: 0.85 } : {}) } : { do: 'room', [k]: on }); }, tip);
+    const rate = h('div', { className: 'w-seg' }, [[0, 'Stop'], [0.1, '10%'], [0.25, '25%'], [0.5, '50%'], [1, 'Full']].map(([r, l]) => h('button', { type: 'button', className: Math.abs((st.rate ?? 1) - r) < 0.01 ? 'on' : '', onclick: (e) => { cmd({ do: 'rate', rate: r }); for (const b of e.target.parentNode.children) b.classList.toggle('on', b === e.target); } }, l)));
+    const L = (n.stages.find((s) => s.id === S.stage), get('stage', S.stage).length || 1000);
+    return [
+      box('Set the scene',
+        pick('Stage', S.stage, n.stages, (v) => { S.stage = v; S.from = 0; start(); show(); }),
+        people(S.ring[0], (id) => { S.ring[0] = id; if (F(id)) S.who = id; start(); show(); }),
+        pick('Partner', S.ring[1] || '', [{ id: '', name: 'nobody' }, ...n.fighters], (v) => { S.ring[1] = v; start(); }),
+        slider('Start at', S.from, [0, Math.max(0, L - 640), 10], (v) => { S.from = v; }),
+        h('div', { className: 'w-bar' }, tap('Start here', () => start(), 'go'), tap('Heal and fill super', () => cmd({ do: 'heal' })), tap('Clear the room', () => cmd({ do: 'clear' })))),
+      box('Time', rate, h('div', { className: 'w-bar' }, tap('One frame', () => { cmd({ do: 'step' }); for (const b of rate.children) b.classList.toggle('on', b === rate.firstChild); }), h('output', { id: 'w-tick' }))),
+      box('Rules of the room', h('div', { className: 'w-flips' },
+        flag('boxes', 'Show hit areas', 'Teal can be hit, red does the hitting, grey is safe'), flag('calm', 'Enemies wait', 'Nobody swings first'), flag('still', 'No arrivals', 'The stage sends nobody'), flag('tough', 'Cannot lose', 'Heroes stay above one health'), flag('bot', 'The game plays itself', 'A bot takes the controls'))),
+      box('Bring somebody in', people('', (id) => { inRoom(); cmd({ do: 'spawn', who: id, n: 1, from: Math.random() < 0.5 ? 'left' : 'right' }); })),
+      box('Jump to any part of the story', h('div', { className: 'w-bar wrap' }, tap('Title', () => cmd({ do: 'goto', node: 'title' })), tap('Pick a hero', () => cmd({ do: 'goto', node: 'select' })), n.nodes.map((x) => tap(`${nice(x.kind)}: ${x.id}`, () => cmd({ do: 'goto', node: x.id }))))),
+    ];
+  }];
+
+  // ---- moves ----------------------------------------------------------------
+  const JOINTS = ['hand_r', 'hand_l', 'foot_r', 'foot_l', 'knee_r', 'elbow_r', 'head', 'chest', 'around', 'item'], REACT = ['high', 'low', 'launch', 'slam', 'stun'];
+  const FX = ['spark', 'bang', 'super', 'slash', 'ice', 'zap', 'fire', 'grab', 'slam', 'wood'];
+  const HIT = { dmg: ['Damage', 0, 60, 1], r: ['Reach', 4, 120, 1], push: ['Push', -10, 14, 0.2], lift: ['Lift', -6, 14, 0.2], stop: ['Freeze', 0, 30, 1], stun: ['Stagger', 0, 60, 1], shake: ['Shake', 0, 20, 1], z: ['Depth reach', 0, 80, 1] };
+  const BINDS = { back: 'Back + hit', dash: 'Run, hit', charge: 'Hold hit', finish_lift: 'Finish, up held', finish_push: 'Finish, forward held', air: 'Jump, hit', air_neutral: 'Jump straight up, hit', air_down: 'Jump, down + hit', special: 'Special', special_dir: 'Forward + special', special_air: 'Jump, special', superm: 'Super', pummel: 'Clinch, hit', throw_fwd: 'Clinch, forward + hit', throw_back: 'Clinch, back + hit', swing: 'Swing a weapon', stab: 'Stab with a weapon', toss: 'Throw a weapon' };
+  let head = null, frames = [];
+  const timeline = (path, mv, T) => {
+    const pc = (t) => `${(t / T) * 100}%`, w = h('div', { className: 'w-time' });
+    const span = (cls, label, a, b, set, pickIt) => {
+      const bar = h('div', { className: `w-span ${cls}`, title: `${label}: ${a} to ${b}` }, h('i', { className: 'l' }), h('b', {}, label), h('i', { className: 'r' }));
+      const put = () => { bar.style.left = pc(a); bar.style.width = pc(Math.max(1, b - a + 1)); };
+      put();
+      bar.addEventListener('pointerdown', (e) => {
+        e.preventDefault(); bar.setPointerCapture(e.pointerId);
+        if (pickIt) pickIt();
+        const side = e.target.className, x0 = e.clientX, a0 = a, b0 = b, px = lane.getBoundingClientRect().width / T;
+        const move = (m) => { const d = Math.round((m.clientX - x0) / px); if (side === 'l') a = Math.max(0, Math.min(b0, a0 + d)); else if (side === 'r') b = Math.max(a0, Math.min(T + 20, b0 + d)); else { a = Math.max(0, a0 + d); b = b0 + (a - a0); } put(); live(() => set(a, b)); };
+        const done = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', done); bar.removeEventListener('pointercancel', done); if (a !== a0 || b !== b0) { replay(); setTimeout(show, 80); } else if (pickIt) show(); };
+        bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', done); bar.addEventListener('pointercancel', done);
+      });
+      const lane = h('div', { className: 'w-lane' }, bar);
+      return lane;
+    };
+    w.append(h('div', { className: 'w-ruler' }, Array.from({ length: Math.floor(T / 5) + 1 }, (_, i) => h('span', { style: { left: pc(i * 5) } }, i % 2 ? '' : String(i * 5)))));
+    mv.hits.forEach((x, i) => w.append(span('hit' + (i === S.hit ? ' on' : ''), `Hit ${i + 1}`, x.at, Math.max(x.at, x.to), (a, b) => { ed([...path, 'hits', i, 'at'], a); ed([...path, 'hits', i, 'to'], b); }, () => { S.hit = i; })));
+    mv.glide.forEach((x, i) => w.append(span('glide', x.vy ? 'Leap' : 'Step', x.at, x.to, (a, b) => { ed([...path, 'glide', i, 'at'], a); ed([...path, 'glide', i, 'to'], b); })));
+    if (mv.invuln) w.append(span('safe', 'Cannot be hit', mv.invuln[0], mv.invuln[1], (a, b) => ed([...path, 'invuln'], [a, b])));
+    if (mv.armor) w.append(span('armor', 'Armour', mv.armor[0], mv.armor[1], (a, b) => ed([...path, 'armor'], [a, b])));
+    if (mv.cancel) w.append(h('div', { className: 'w-mark', style: { left: pc(mv.cancel) }, title: `Can flow into the next move from frame ${mv.cancel}` }));
+    head = h('div', { className: 'w-head' }); head.T = T;
+    w.append(head);
+    return w;
+  };
+  TABS.moves = ['Moves', () => {
+    const d = get('fighter', S.who), f = file.fighter(S.who);
+    if (!d.moves[S.move]) S.move = (d.binds.chain && d.binds.chain[0]) || Object.keys(d.moves)[0];
+    frames = cmd({ do: 'frames', who: S.who });
+    const mv = d.moves[S.move], path = [f, 'moves', S.move], put = (k, v) => { if (ed([...path, ...k], v)) replay(); };
+    const info = (Array.isArray(frames) ? frames : []).find((x) => x.move === S.move) || { total: 40 };
+    S.hit = Math.min(S.hit, Math.max(0, mv.hits.length - 1));
+    const hit = mv.hits[S.hit], hp = ['hits', S.hit], T = Math.max(info.total, ...mv.hits.map((x) => x.to), 10);
+    const keys = {}; for (const k in d.binds) for (const m of [].concat(d.binds[k])) if (m) (keys[m] = keys[m] || []).push(BINDS[k] || (k === 'chain' ? 'Combo' : k));
+    const max = Math.max(...frames.map((x) => x.total), 1);
+    const clips = [...new Set([...N().clips, ...Object.keys((d.anims && d.anims.clips) || {})])].sort();
+    return [
+      people(S.who, (id) => { S.who = id; S.move = ''; S.ring = [id]; S.hit = 0; start(); show(); }),
+      box(mv.name || nice(S.move),
+        timeline(path, mv, T),
+        h('p', { className: 'w-note' }, `Lands on frame ${info.startup ?? '-'}, stays out for ${info.active ?? 0}, over at ${info.total}. Drag the bars.`),
+        h('div', { className: 'w-bar' }, tap('Play it', () => rehearse(), 'go'), flip('Repeat', S.loop, (v) => { S.loop = v; if (v) rehearse(); }), flip('Hit areas', st.boxes, (on) => cmd({ do: 'boxes', on })), flip('Slow', (st.rate ?? 1) < 0.9, (on) => cmd({ do: 'rate', rate: on ? 0.25 : 1 })), pick('Against', S.dummy, N().fighters, (v) => { S.dummy = v; rehearse(); }))),
+      hit && box(mv.hits.length > 1 ? `Hit ${S.hit + 1} of ${mv.hits.length}` : 'The hit',
+        Object.entries(HIT).map(([k, [l, ...r]]) => slider(l, hit[k], r, (v) => put([...hp, k], v))),
+        pick('Strikes with', hit.joint, JOINTS, (v) => put([...hp, 'joint'], v)), pick('They', hit.react, [{ id: 'high', name: 'snap back' }, { id: 'low', name: 'fold over' }, { id: 'launch', name: 'fly' }, { id: 'slam', name: 'get spiked into the floor' }, { id: 'stun', name: 'go dizzy' }], (v) => put([...hp, 'react'], v)),
+        pick('Sound', hit.sfx, N().sounds, (v) => { put([...hp, 'sfx'], v); cmd({ do: 'sound', name: v }); }), pick('Flash', hit.fx, FX, (v) => put([...hp, 'fx'], v)),
+        h('div', { className: 'w-flips' }, flip('Bowls others over', hit.bowl, (v) => put([...hp, 'bowl'], v)), flip('Hits bodies on the floor', hit.otg, (v) => put([...hp, 'otg'], v)), flip('Cannot be deflected', hit.heavy, (v) => put([...hp, 'heavy'], v)))),
+      h('div', { className: 'w-bar' }, tap('Add a hit', () => { const l = mv.hits[mv.hits.length - 1]; const at = l ? l.to + 3 : 5; ed([...path, 'hits', mv.hits.length], { ...Doc.lean(l || get('hit')), at, to: at + 4 }); S.hit = mv.hits.length; show(); replay(); }), hit && tap('Remove this hit', () => { cut([...path, 'hits', S.hit]); show(); replay(); })),
+      fold('The move', false,
+        word('Name', mv.name, (v) => put(['name'], v)), pick('Animation', mv.clip, clips, (v) => { put(['clip'], v); setTimeout(show, 300); }),
+        slider('Speed', mv.speed, [0.3, 2.5, 0.05], (v) => put(['speed'], v)), slider('Wind-up', mv.windup, [0, 60, 1], (v) => put(['windup'], v), 'Frames spent holding the first pose: an enemy\'s warning'),
+        slider('Flows on from', mv.cancel, [0, 60, 1], (v) => put(['cancel'], v), 'First frame at which the next move may cut in after a hit'),
+        slider('Costs health', mv.cost_hp, [0, 40, 1], (v) => put(['cost_hp'], v)), slider('Costs super', mv.cost_meter, [0, 100, 5], (v) => put(['cost_meter'], v)),
+        h('div', { className: 'w-bar' }, tap('Add a step', () => { ed([...path, 'glide', mv.glide.length], { at: 2, to: 8, vx: 3 }); show(); }), !mv.invuln && tap('Add safety', () => { ed([...path, 'invuln'], [0, 10]); show(); }), !mv.armor && tap('Add armour', () => { ed([...path, 'armor'], [0, 14]); show(); })),
+        mv.glide.map((g, i) => box(`Step ${i + 1}`, slider('Forward', g.vx, [-10, 14, 0.2], (v) => put(['glide', i, 'vx'], v)), slider('Up', g.vy, [-10, 12, 0.2], (v) => put(['glide', i, 'vy'], v)), tap('Remove', () => { cut([...path, 'glide', i]); show(); })))),
+      fold('All moves', true, h('div', { className: 'w-moves' }, frames.map((x) => h('button', { type: 'button', className: x.move === S.move ? 'on' : '', onclick: () => { S.move = x.move; S.hit = 0; show(); rehearse(); } },
+        h('b', {}, x.name || nice(x.move)), h('small', {}, (keys[x.move] || []).join(', ')), h('span', { className: 'w-mini', style: { width: `${(x.total / max) * 100}%` } }, x.startup != null && h('i', { style: { left: `${(x.startup / x.total) * 100}%`, width: `${(x.active / x.total) * 100}%` } })), h('em', {}, x.damage ? `${trim(x.damage)}` : ''))))),
+      (d.hero || (d.binds.chain || []).length > 0) && fold('Buttons', false,
+        d.binds.chain.map((m, i) => pick(`Combo ${i + 1}`, m, Object.keys(d.moves), (v) => ed([f, 'binds', 'chain', i], v))),
+        h('div', { className: 'w-bar' }, tap('Longer combo', () => { ed([f, 'binds', 'chain', d.binds.chain.length], d.binds.chain[d.binds.chain.length - 1]); show(); }), d.binds.chain.length > 1 && tap('Shorter combo', () => { cut([f, 'binds', 'chain', d.binds.chain.length - 1]); show(); })),
+        Object.entries(BINDS).map(([k, l]) => pick(l, d.binds[k], ['', ...Object.keys(d.moves)], (v) => ed([f, 'binds', k], v)))),
+    ];
+  }];
+
+  // ---- fighters ---------------------------------------------------------------
+  const WEAR = {
+    hair: ['bald', 'short', 'flattop', 'slick', 'mohawk', 'ponytail', 'bob', 'braid', 'curly', 'long', 'undercut'], hat: ['none', 'beanie', 'cap', 'bandana', 'captain', 'hood', 'souwester', 'helmet'],
+    top: ['bare', 'tank', 'tee', 'longsleeve', 'crop'], over: ['none', 'vest', 'jacket', 'coat', 'lifevest'], legs: ['jeans', 'cargo', 'shorts', 'tights', 'overalls'], shoes: ['boots', 'sneakers', 'waders', 'bare'], hands: ['bare', 'wraps', 'gloves', 'fingerless'],
+  };
+  const FACE = ['beard', 'bigbeard', 'moustache', 'stubble', 'mask', 'gasmask', 'shades', 'goggles', 'eyepatch', 'scar', 'lipstick', 'warpaint'], GEAR = ['belt', 'kneepads', 'padr', 'padl', 'suspenders', 'satchel', 'scarf', 'chain', 'tattoo', 'bracers', 'apron', 'tank', 'stripe', 'stripes'];
+  const PAINT = { skin: 'Skin', hair: 'Hair', beard: 'Beard', lip: 'Lips', hat: 'Hat', top: 'Top', top2: 'Top trim', over: 'Coat', over2: 'Coat trim', legs: 'Legs', legs2: 'Leg trim', shoe: 'Shoes', sole: 'Soles', glove: 'Gloves', belt: 'Belt', leather: 'Leather', metal: 'Metal', accent: 'Accent', glow: 'Glow' };
+  const BODY = { height: [1.4, 2.4], shoulders: [0.6, 1.6], chest: [0.6, 1.6], waist: [0.6, 1.6], belly: [0, 1.2], hips: [0.6, 1.6], bust: [0, 1.4], arms: [0.6, 1.8], forearms: [0.6, 1.8], hands: [0.6, 1.8], thighs: [0.6, 1.8], calves: [0.6, 1.8], feet: [0.6, 1.6], arm_len: [0.8, 1.3], leg_len: [0.8, 1.3], torso_len: [0.8, 1.3], muscle: [0, 1.4], head: [0.7, 1.4], neck: [0.6, 1.6], jaw: [0.6, 1.6], nose: [0.4, 1.8] };
+  const STATS = { hp: ['Health', 10, 900, 5], walk: ['Walk', 0.4, 4, 0.05], run: ['Run', 1, 8, 0.1], depth: ['Walk in depth', 0.3, 3, 0.05], jump: ['Jump', 3, 11, 0.1], power: ['Strength', 0.2, 3, 0.02], weight: ['Weight', 0.4, 3, 0.05], poise: ['Poise', 0, 80, 1], score: ['Worth', 0, 20000, 50] };
+  const MIND = { nerve: ['Nerve', 0, 1, 0.05], ring: ['Keeps away by', 30, 260, 2], far: ['Fights from', 0, 300, 5], evade: ['Sidesteps', 0, 1, 0.05] };
+  TABS.looks = ['Fighters', () => {
+    const d = get('fighter', S.who), f = file.fighter(S.who), L = d.look, B = L.build;
+    const put = (p, v) => ed([f, ...p], v);
+    return [
+      people(S.who, (id) => { S.who = id; S.ring = [id]; start(); show(); }),
+      box(null, word('Name', d.name, (v) => { put(['name'], v.toUpperCase()); show(); }), word('Known as', d.title, (v) => put(['title'], v.toUpperCase())), d.hero && word('Story', d.bio, (v) => put(['bio'], v), true), h('div', { className: 'w-flips' }, flip('Can be picked by players', d.hero, (v) => { put(['hero'], v); show(); }))),
+      box('Colours', h('div', { className: 'w-swatches' }, Object.entries(PAINT).map(([k, l]) => colour(l, L.palette[k], (v) => { put(['look', 'palette', k], v); clearTimeout(freshFaces.t); freshFaces.t = setTimeout(freshFaces, 250); })), d.hero && colour('Signature', d.color, (v) => put(['color'], v)))),
+      box('Wardrobe', h('p', { className: 'w-note' }, 'A change here redraws every frame of the character, in the ring, in a few seconds.'), Object.entries(WEAR).map(([k, l]) => pick(nice(k), L[k], l, (v) => put(['look', k], v))), chips('Face', L.face, FACE, (v) => put(['look', 'face'], v)), chips('Gear', L.gear, GEAR, (v) => put(['look', 'gear'], v))),
+      fold('Body', true, Object.entries(BODY).map(([k, r]) => slider(nice(k), B[k], [...r, 0.02], (v) => put(['look', 'build', k], v)))),
+      fold('Numbers', true, Object.entries(STATS).map(([k, [l, ...r]]) => slider(l, d.stats[k], r, (v) => put(['stats', k], v))), h('div', { className: 'w-flips' }, flip('Can be grabbed', d.stats.grab, (v) => put(['stats', 'grab'], v)))),
+      !d.hero && fold('Temper', true, Object.entries(MIND).map(([k, [l, ...r]]) => slider(l, d.brain[k], r, (v) => put(['brain', k], v))), h('div', { className: 'w-flips' }, flip('Runs at you', d.brain.runs, (v) => put(['brain', 'runs'], v)), flip('Is a boss', d.brain.boss, (v) => put(['brain', 'boss'], v))),
+        d.brain.tactics.map((t, i) => box(`${nice(t.move)}`, slider('How often', t.weight, [0, 6, 0.1], (v) => put(['brain', 'tactics', i, 'weight'], v)), slider('From', t.min, [0, 300, 2], (v) => put(['brain', 'tactics', i, 'min'], v)), slider('Up to', t.max, [10, 400, 2], (v) => put(['brain', 'tactics', i, 'max'], v)), slider('Rest after', t.cool, [0, 300, 5], (v) => put(['brain', 'tactics', i, 'cool'], v))))),
+      box('Somebody new', h('p', { className: 'w-note' }, `Starts as a copy of ${d.name}: same moves, own looks and numbers. They get their own sprites.`), namer(`New from ${d.name}`, 'Name them', (id, name) => {
+        if (files[file.fighter(id)]) { say(`There is already a ${id}.`, true); return; }
+        const t = `// Based on ${d.name}. Only what differs is written here.\n{\n  "base": "${S.who}",\n  "name": ${JSON.stringify(name)}, "title": "NEW IN TOWN", "order": ${20 + N().fighters.length},\n  "look": {"palette": {}}\n}\n`;
+        if (commit({ [file.fighter(id)]: t })) { S.who = id; S.ring = [id]; show(); say(`${name} is being drawn. They step in when they are ready.`); const w = setInterval(() => { if (!busy && !queue.length) { clearInterval(w); start(); show(); } }, 300); }
+      }), !shipped[f] && sure(`Remove ${d.name}`, () => { const gone = S.who; S.who = 'rook'; S.ring = ['rook']; start(); commit({ [file.fighter(gone)]: null }); show(); })),
+    ];
+  }];
+
+  // ---- stages -------------------------------------------------------------------
+  const ARGS = { shop: { sign: 't', vert: 't', goods: ['', 'noodle', 'fish', 'arcade', 'flash'], shutter: 'b', neon: 'c' }, alley: { steam: 'b' }, warehouse: { sign: 't', number: 't' }, icehouse: { sign: 't', neon: 'c' }, tramcab: { sign: 't' }, boxcar: { sign: 't' }, hut: { sign: 't' }, tunnel: { grate: 'b', stash: 'b' }, ferry: { sign: 't' } };
+  const SKY = { sky: ['night', 'stormsky'], floor: ['asphalt', 'deck', 'flags', 'water', 'void'] };
+  const Z = 1 / 3;
+  let view = null;
+  const strip = (s, f) => {
+    const wide = Math.round(s.length * Z), top = 86, floor = Math.round(s.depth * Z) + 6;
+    const m = h('div', { className: 'w-map', style: { width: wide + 'px', height: top + floor + 26 + 'px' } });
+    const on = (k, i) => S.sel && S.sel[0] === k && S.sel[1] === i;
+    const drag = (e, k, i, at, ax, ay) => {
+      e.classList.toggle('on', !!on(k, i));
+      e.addEventListener('pointerdown', (p) => {
+        p.preventDefault(); p.stopPropagation(); e.setPointerCapture(p.pointerId);
+        const x0 = p.clientX, y0 = p.clientY, o = clone(at); let moved = false;
+        const move = (q) => { const dx = Math.round((q.clientX - x0) / Z), dy = Math.round((q.clientY - y0) / Z); if (!moved && Math.abs(dx) + Math.abs(dy) < 6) return; moved = true; at[ax] = Math.round(o[ax] + dx); if (ay) at[ay] = Math.round(Math.max(0, o[ay] + dy * (ay === 'y' ? -1 : 1))); e.style.transform = `translate(${(at[ax] - o[ax]) * Z}px,${ay ? (at[ay] - o[ay]) * Z * (ay === 'y' ? -1 : 1) : 0}px)`; };
+        const done = () => { e.removeEventListener('pointermove', move); e.removeEventListener('pointerup', done); S.sel = [k, i]; if (moved) { let t = Doc.set(files[f], [k, i, ax], at[ax], s); if (ay) t = Doc.set(t, [k, i, ay], at[ay], s); commit({ [f]: t }); } show(); };
+        e.addEventListener('pointermove', move); e.addEventListener('pointerup', done);
+      });
+      m.append(e);
+    };
+    for (const k of ['wall', 'front']) s[k].forEach((p, i) => {
+      const c = h('canvas', { className: 'w-piece ' + k, title: p.kit }), r = cmd({ do: 'scenery', piece: p, step: 3 });
+      if (!r.err) paint(c, r);
+      Object.assign(c.style, { left: p.x * Z - (r.ox || 0) + 'px', top: (k === 'front' ? top + floor : top) - (r.oy || 60) + 'px' });
+      drag(c, k, i, p, 'x');
+    });
+    s.hazards.forEach((p, i) => drag(h('div', { className: 'w-haz', title: p.kind, style: { left: (p.x - p.w / 2) * Z + 'px', width: p.w * Z + 'px', top: top + (p.z - p.d / 2) * Z + 'px', height: p.d * Z + 'px' } }), 'hazards', i, p, 'x', 'z'));
+    s.lamps.forEach((p, i) => drag(h('div', { className: 'w-lamp', title: 'lamp', style: { left: p.x * Z - 6 + 'px', top: top - p.y * Z - 6 + 'px', background: p.color } }), 'lamps', i, p, 'x', 'y'));
+    s.props.forEach((p, i) => drag(h('div', { className: 'w-prop', title: p.item + (p.holds ? `, holding ${p.holds}` : ''), style: { left: p.x * Z - 6 + 'px', top: top + p.z * Z - 11 + 'px' } }, p.item[0].toUpperCase()), 'props', i, p, 'x', 'z'));
+    s.encounters.forEach((p, i) => drag(h('div', { className: 'w-fight' + (p.boss ? ' boss' : ''), style: { left: p.x * Z + 'px', width: 640 * Z - 3 + 'px', top: top + floor + 4 + 'px' } }, p.boss ? 'Boss' : `Fight ${i + 1}`), 'encounters', i, p, 'x'));
+    view = h('div', { className: 'w-view', style: { width: 640 * Z + 'px', height: top + floor + 'px' } });
+    m.append(view);
+    const sc = h('div', { className: 'w-scroll' }, m);
+    sc.addEventListener('scroll', () => { S.scroll = sc.scrollLeft; });
+    requestAnimationFrame(() => { sc.scrollLeft = S.scroll ?? Math.max(0, (st.cam || 0) * Z - 60); });
+    return sc;
+  };
+  const inspect = (s, f) => {
+    if (!S.sel) return h('p', { className: 'w-note' }, 'Drag anything on the strip to move it. Click it to change it.');
+    const [k, i] = S.sel, it = s[k] && s[k][i];
+    if (!it) { S.sel = null; return null; }
+    const put = (p, v, re) => { if (ed([f, k, i, ...[].concat(p)], v) && re) show(); };
+    const foot = h('div', { className: 'w-bar' }, tap('Go there', () => { S.from = Math.max(0, Math.min(s.length - 640, it.x - (k === 'encounters' ? 90 : 320))); cmd({ do: 'warp', x: S.from }); }), tap('Copy', () => { ed([f, k, s[k].length], { ...Doc.lean(it), x: it.x + (it.w || 40) }); S.sel = [k, s[k].length]; show(); }), tap('Remove', () => { cut([f, k, i]); S.sel = null; show(); }));
+    if (k === 'wall' || k === 'front') return box(nice(it.kit), pick('Piece', it.kit, N().kits, (v) => put('kit', v, 1)), slider('Width', it.w, [40, 900, 5], (v) => { clearTimeout(put.t); put.t = setTimeout(() => put('w', v, 1), 200); }),
+      Object.entries(ARGS[it.kit] || {}).map(([a, t]) => (t === 't' ? word(nice(a), it[a], (v) => put(a, v.toUpperCase(), 1)) : t === 'b' ? flip(nice(a), it[a], (v) => put(a, v, 1)) : t === 'c' ? null : pick(nice(a), it[a] || '', t, (v) => put(a, v, 1)))),
+      h('div', { className: 'w-swatches' }, colour('Paint', it.color, (v) => put('color', v)), (ARGS[it.kit] || {}).neon && colour('Neon', it.neon, (v) => put('neon', v)), Array.isArray(it.awning) && it.awning.map((c, j) => colour(`Awning ${j + 1}`, c, (v) => { clearTimeout(put.t); put.t = setTimeout(() => put(['awning', j], v), 250); }))), foot);
+    if (k === 'lamps') return box('Lamp', h('div', { className: 'w-swatches' }, colour('Light', it.color, (v) => put('color', v))), slider('Reach', it.r, [30, 500, 5], (v) => put('r', v)), slider('Power', it.power, [0, 3, 0.05], (v) => put('power', v)), slider('Out from wall', it.z, [-20, 120, 1], (v) => put('z', v)), pick('Manner', it.mode, ['steady', 'buzz', 'flame', 'ember', 'pulse'], (v) => put('mode', v)), flip('Lampshade', it.cone, (v) => put('cone', v)), foot);
+    const things = N().items, kinds = (...a) => ['', ...things.filter((x) => a.includes(x.kind)).map((x) => x.id)];
+    if (k === 'props') return box(nice(it.item), pick('Thing', it.item, things.filter((x) => x.kind !== 'shot'), (v) => put('item', v, 1)), pick('Holds', it.holds || '', kinds('weapon', 'food', 'cash'), (v) => put('holds', v, 1)), foot);
+    if (k === 'hazards') return box('Hazard', pick('Kind', it.kind, ['shock', 'steam'], (v) => put('kind', v)), [['w', 'Width', 10, 300, 5], ['d', 'Depth', 5, 120, 5], ['every', 'Every (frames)', 30, 600, 10], ['on', 'Stays on', 5, 300, 5], ['dmg', 'Damage', 0, 40, 1]].map(([a, l, ...r]) => slider(l, it[a], r, (v) => put(a, v))), foot);
+    const talks = [{ id: '', name: 'nothing' }, ...N().talks];
+    return box(it.boss ? 'Boss fight' : `Fight ${i + 1}`,
+      it.waves.map((w, wi) => h('div', { className: 'w-wave' }, h('span', { className: 'w-l' }, `Wave ${wi + 1}`), w.map((e, ei) => h('button', { type: 'button', className: S.sel[2] === wi && S.sel[3] === ei ? 'on' : '', title: F(e.who) ? F(e.who).name : e.who, onclick: () => { S.sel = [k, i, wi, ei]; show(); } }, face(e.who, e.tint))),
+        h('select', { 'aria-label': 'Add to this wave', onchange: (e) => { put(['waves', wi, w.length], { who: e.target.value, from: w.length % 2 ? 'left' : 'right', delay: w.length * 12 }, 0); S.sel = [k, i, wi, w.length]; show(); } }, h('option', { value: '' }, '+'), N().fighters.map((x) => h('option', { value: x.id }, x.name))))),
+      (() => { const [, , wi, ei] = S.sel, e = it.waves[wi] && it.waves[wi][ei]; if (!e) return h('p', { className: 'w-note' }, 'Click a face to change them, or + to add one.'); const p = (a) => ['waves', wi, ei, a]; const tints = (F(e.who) || { tints: [] }).tints;
+        return box(F(e.who).name, pick('Who', e.who, N().fighters, (v) => put(p('who'), v, 1)), tints.length > 0 && pick('Colours', e.tint, [{ id: '', name: 'usual' }, ...tints], (v) => put(p('tint'), v, 1)), pick('Arrives', e.from, [{ id: 'left', name: 'from the left' }, { id: 'right', name: 'from the right' }, { id: 'drop', name: 'from above' }, { id: 'door', name: 'out of a door' }, { id: 'sea', name: 'out of the sea' }, { id: 'wait', name: 'already there' }], (v) => put(p('from'), v, 1)), ['drop', 'door', 'sea', 'wait'].includes(e.from) && slider('Where', e.x, [0, 640, 5], (v) => put(p('x'), v)), slider('After', e.delay, [0, 300, 5], (v) => put(p('delay'), v)), slider('Health', e.hp, [0.2, 4, 0.05], (v) => put(p('hp'), v)), pick('Carries', e.item || '', kinds('weapon'), (v) => put(p('item'), v)), tap('Take them out', () => { cut([f, k, i, 'waves', wi, ei]); S.sel = [k, i]; show(); })); })(),
+      h('div', { className: 'w-bar' }, tap('Add a wave', () => { put(['waves', it.waves.length], [{ who: 'grit', from: 'right' }], 1); }), it.waves.length > 1 && tap('Drop last wave', () => { cut([f, k, i, 'waves', it.waves.length - 1]); show(); })),
+      slider('Next wave when', it.overlap, [0, 6, 1], (v) => put('overlap', v), 'The next wave comes when this many are left standing'), pick('Talk before', it.before, talks, (v) => put('before', v)), pick('Talk after', it.after, talks, (v) => put('after', v)), flip('This is the boss', it.boss, (v) => put('boss', v, 1)),
+      h('div', { className: 'w-bar' }, tap('Fight it now', () => { S.from = Math.max(0, it.x - 60); start(); }, 'go')), foot);
+  };
+  TABS.stage = ['Stages', () => {
+    if (!N().stages.some((x) => x.id === S.stage)) S.stage = N().stages[0].id;
+    const s = get('stage', S.stage), f = file.stage(S.stage), M = s.mood, mood = (k, v) => ed([f, 'mood', ...[].concat(k)], v), mid = () => Math.round((st.cam || 0) + 320);
+    const add = (k, v) => { ed([f, k, s[k].length], v); S.sel = [k, s[k].length]; show(); };
+    return [
+      pick('Stage', S.stage, N().stages, (v) => { S.stage = v; S.sel = null; S.from = 0; S.scroll = 0; start(); show(); }),
+      strip(s, f),
+      h('div', { className: 'w-bar wrap' }, tap('+ Scenery', () => add('wall', { kit: 'shop', x: mid() - 120, w: 240, color: '#6a5a4e', sign: 'NEW', neon: '#3fe0c8' })), tap('+ Lamp', () => add('lamps', { x: mid(), y: 126, z: 0, color: '#ffc27a', r: 200, power: 1, mode: 'steady' })), tap('+ Thing', () => add('props', { item: 'crate', x: mid(), z: 12, holds: 'apple' })), tap('+ Hazard', () => add('hazards', { kind: 'steam', x: mid(), z: 60, w: 60, d: 50, every: 200, on: 60, dmg: 8 })), tap('+ Fight', () => { add('encounters', { x: mid() - 320, waves: [[{ who: 'grit', from: 'right' }, { who: 'grit', from: 'left', delay: 20 }]], overlap: 1 }); })),
+      inspect(s, f),
+      box('Weather and light', h('div', { className: 'w-swatches' }, colour('Key light', M.key, (v) => mood('key', v)), colour('Shade', M.ambient, (v) => mood('ambient', v)), colour('Edge light', M.rim, (v) => mood('rim', v)), colour('Haze', M.haze, (v) => mood('haze', v)), M.sky.map((c, i) => colour(['Sky top', 'Sky', 'Sky low', 'Horizon'][i] || 'Sky', c, (v) => mood(['sky', i], v)))),
+        [['rain', 'Rain', 0, 2], ['wind', 'Wind', -1, 1.5], ['wet', 'Wet floor', 0, 1], ['haze_amount', 'Haze', 0, 1.5], ['saturation', 'Colour', 0, 1.8], ['contrast', 'Contrast', 0.6, 1.6], ['drift', 'Rolling by', 0, 8]].map(([k, l, a, b]) => slider(l, M[k], [a, b, 0.05], (v) => mood(k, v))), flip('Thunderstorm', M.storm, (v) => mood('storm', v))),
+      fold('The stage', false, word('Name', s.name, (v) => ed([f, 'name'], v.toUpperCase())), word('Place', s.place, (v) => ed([f, 'place'], v.toUpperCase())), word('Clock', s.clock, (v) => ed([f, 'clock'], v.toUpperCase())), slider('Length', s.length, [640, 6000, 20], (v) => { clearTimeout(S.lt); S.lt = setTimeout(() => { ed([f, 'length'], v); show(); }, 250); }), pick('Floor', s.floor.kit, SKY.floor, (v) => ed([f, 'floor', 'kit'], v)), pick('Sky', s.sky.kit, SKY.sky, (v) => ed([f, 'sky', 'kit'], v)), pick('Music', s.music, N().songs, (v) => ed([f, 'music'], v)), pick('Boss music', s.boss_music, N().songs, (v) => ed([f, 'boss_music'], v))),
+      box('Somewhere new', h('p', { className: 'w-note' }, `Starts as a copy of ${s.name}. Add it to the story in the Story tab.`), namer('New stage', 'Name the place', (id, name) => { if (files[file.stage(id)]) { say(`There is already a ${id}.`, true); return; } if (commit({ [file.stage(id)]: Doc.set(files[f], ['name'], name) })) { S.stage = id; S.sel = null; start(); show(); } }), !shipped[f] && sure('Remove this stage', () => { const g = f; S.stage = 'fishmarket'; start(); commit({ [g]: null }); show(); })),
+    ];
+  }];
+
+  // ---- story ----------------------------------------------------------------------
+  TABS.story = ['Story', () => {
+    const f = 'story.jsonc', s = get('story'), n = N(), to = [{ id: '', name: 'the end' }, ...s.nodes.map((x) => ({ id: x.id, name: `${nice(x.kind)}: ${x.id}` }))];
+    const moods = ['calm', 'angry', 'hurt', 'laugh'];
+    if (!s.scenes[S.talk]) S.talk = Object.keys(s.scenes)[0] || '';
+    const fresh = (kind) => { let i = 1; while (s.nodes.some((x) => x.id === `${kind}${i}`)) i++; return `${kind}${i}`; };
+    const heroes = n.fighters.filter((x) => x.hero);
+    return [
+      box(null, word('Title', s.title, (v) => ed([f, 'title'], v.toUpperCase())), word('Tagline', s.subtitle, (v) => ed([f, 'subtitle'], v.toUpperCase())), pick('Opens with', s.start, to, (v) => ed([f, 'start'], v))),
+      s.nodes.map((x, i) => { const p = (...a) => [f, 'nodes', i, ...a]; return h('section', { className: 'w-box w-node ' + x.kind },
+        h('h3', {}, `${nice(x.kind)}: ${x.id}`, tap('Show', () => cmd({ do: 'goto', node: x.id }))),
+        x.kind === 'stage' && pick('Where', x.stage, n.stages, (v) => ed(p('stage'), v)),
+        x.kind === 'choice' && word('Question', x.title, (v) => ed(p('title'), v.toUpperCase())),
+        x.panels.map((q, j) => h('div', { className: 'w-panel' }, pick(`Picture ${j + 1}`, q.art, n.pictures, (v) => ed(p('panels', j, 'art'), v)), word('', q.text, (v) => ed(p('panels', j, 'text'), v), true), x.panels.length > 1 && tap('Remove', () => { cut(p('panels', j)); show(); }))),
+        x.kind === 'panels' && tap('Add a picture', () => { ed(p('panels', x.panels.length), { art: n.pictures[0], text: 'And then...' }); show(); }),
+        x.choices.map((c, j) => h('div', {}, word(`Option ${j + 1}`, c[0], (v) => ed(p('choices', j, 0), v)), pick('goes to', c[1], to, (v) => ed(p('choices', j, 1), v)))),
+        x.kind !== 'choice' && x.kind !== 'credits' && pick('Then', x.next, to, (v) => ed(p('next'), v)),
+        sure('Remove', () => { cut(p()); show(); })); }),
+      h('div', { className: 'w-bar wrap' }, h('span', { className: 'w-l' }, 'Add a'), [['panels', 'story page', () => ({ panels: [{ art: n.pictures[0], text: 'Meanwhile...' }] })], ['stage', 'stage', () => ({ stage: S.stage })], ['choice', 'fork in the road', () => ({ title: 'WHICH WAY?', choices: [['LEFT: the short way', s.nodes[0].id], ['RIGHT: the long way', s.nodes[0].id]] })], ['perk', 'new trick', () => ({})]].map(([k, l, make]) => tap(l, () => { ed([f, 'nodes', s.nodes.length], { kind: k, id: fresh(k), ...make(), ...(k === 'choice' ? {} : { next: '' }) }); show(); }))),
+      box('Conversations', pick('Scene', S.talk, Object.keys(s.scenes), (v) => { S.talk = v; show(); }),
+        (s.scenes[S.talk] || []).map((l, i) => { const p = (...a) => [f, 'scenes', S.talk, i, ...a], key = l.who === 'lead' && l.text.startsWith('@') ? l.text.slice(1) : ''; return h('div', { className: 'w-line' }, l.who === 'lead' ? h('span', { className: 'w-face lead' }, '1P') : face(l.who),
+          h('div', {}, h('div', { className: 'w-pair' }, pick('', l.who, [{ id: 'lead', name: 'Player one' }, ...n.fighters], (v) => { ed(p('who'), v); show(); }), pick('', l.mood || 'calm', moods, (v) => ed(p('mood'), v)), tap('Remove', () => { cut(p()); show(); })),
+            key ? heroes.map((hh) => word(hh.name, (s.lead_lines[hh.id] || {})[key], (v) => ed([f, 'lead_lines', hh.id, key], v), true)) : word('', l.text, (v) => ed(p('text'), v), true))); }),
+        h('div', { className: 'w-bar' }, tap('Play it', () => { inRoom(); cmd({ do: 'scene', name: S.talk }); }, 'go'), tap('Add a line', () => { ed([f, 'scenes', S.talk, s.scenes[S.talk].length], { who: s.scenes[S.talk].length % 2 ? 'lead' : 'haddock', side: s.scenes[S.talk].length % 2 ? 'left' : 'right', text: 'Say something.', mood: 'calm' }); show(); })),
+        namer('New conversation', 'Name the scene', (id) => { ed([f, 'scenes', id], [{ who: 'haddock', side: 'right', text: 'You again.', mood: 'angry' }]); S.talk = id; show(); })),
+    ];
+  }];
+
+  // ---- sound --------------------------------------------------------------------------
+  const KNOB = { gain: [0, 2, 0.02], amp: [0, 2.5, 0.05], d: [0.004, 1.2, 0.002], a: [0, 0.3, 0.002], at: [0, 0.8, 0.002], fk: [0.004, 0.6, 0.002], drive: [0, 2, 0.05], q: [0.3, 12, 0.1], wide: [0, 1, 0.05], hp: [20, 9000, 20], lp: [60, 14000, 20], gate: [0.02, 1.5, 0.01] };
+  const KNOBS = { gain: 'Loudness', amp: 'Loudness', d: 'Fades over', a: 'Swells for', at: 'Starts after', fk: 'Sweep time', drive: 'Grit', q: 'Focus', wide: 'Width', hp: 'Cut below', lp: 'Cut above', bp: 'Band', f: 'Pitch', fm: 'Ring (ratio, depth, fade)', trem: 'Flutter (rate, depth)', rep: 'Repeat (times, gap, fade)', room: 'Echo (amount, length)', gate: 'Chop at', rand: 'Scatter' };
+  let hush = 0;
+  TABS.sound = ['Sound', () => {
+    const f = 'sounds.jsonc', p = get('sound', S.sound), hear = () => { clearTimeout(hush); hush = setTimeout(() => cmd({ do: 'sound', name: S.sound }), 90); };
+    const put = (path, v) => { if (ed([f, S.sound, ...path], v)) hear(); };
+    const knob = (path, k, v) => (typeof v === 'number' ? slider(KNOBS[k] || nice(k), v, KNOB[k] || [0, Math.max(1, v * 3), 0.01], (x) => put([...path, k], x)) : Array.isArray(v) ? h('div', { className: 'w-row' }, h('span', { className: 'w-l' }, KNOBS[k] || nice(k)), v.map((n, i) => h('input', { type: 'number', step: 'any', value: n, 'aria-label': `${KNOBS[k] || k} ${i + 1}`, onchange: (e) => put([...path, k, i], +e.target.value) }))) : typeof v === 'boolean' ? flip(nice(k), v, (x) => put([...path, k], x)) : null);
+    const wobble = (v, k) => (typeof v === 'number' ? (['room', 'rand'].includes(k) ? v : trim(Math.max(k === 'q' ? 0.3 : 0, v * (0.72 + Math.random() * 0.62)))) : Array.isArray(v) ? v.map((x) => wobble(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([q, x]) => [q, q === 'rep' ? x : wobble(x, q)])) : v);
+    const song = get('song', S.song);
+    return [
+      box('Music', h('div', { className: 'w-chips' }, N().songs.map((x) => h('button', { type: 'button', className: x.id === S.song ? 'on' : '', onclick: () => { S.song = x.id; cmd({ do: 'song', name: x.id }); show(); } }, nice(x.name.toLowerCase())))),
+        h('p', { className: 'w-note' }, 'Every song has two halves: one while you walk, and one that joins when a fight starts. A changed song is played again from the top once it has been rendered.'),
+        h('div', { className: 'w-seg' }, [[undefined, 'As the game likes'], [false, 'Walking'], [true, 'Fighting']].map(([v, l]) => h('button', { type: 'button', className: S.heat === v ? 'on' : '', onclick: () => { S.heat = v; cmd(v === undefined ? { do: 'heat' } : { do: 'heat', on: v }); inRoom(); show(); } }, l))),
+        slider('Tempo', song.bpm, [50, 220, 1], (v) => { clearTimeout(S.bt); S.bt = setTimeout(() => { ed([`songs/${S.song}.jsonc`, 'bpm'], v); cmd({ do: 'song', name: S.song }); }, 400); }), slider('Swing', song.swing || 0, [0, 0.4, 0.01], (v) => { clearTimeout(S.bt); S.bt = setTimeout(() => { ed([`songs/${S.song}.jsonc`, 'swing'], v); cmd({ do: 'song', name: S.song }); }, 400); }),
+        fold('Mixing desk', false, Object.entries(song.tracks || {}).map(([k, t]) => slider(nice(k), t.gain ?? 1, [0, 2, 0.05], (v) => { clearTimeout(S.bt); S.bt = setTimeout(() => { ed([`songs/${S.song}.jsonc`, 'tracks', k, 'gain'], v); cmd({ do: 'song', name: S.song }); }, 500); }))),
+        h('div', { className: 'w-bar' }, tap('Edit the notes', () => { S.file = `songs/${S.song}.jsonc`; go('files'); }), tap('Edit the instruments', () => { S.file = 'band.jsonc'; go('files'); }))),
+      box('Effects', h('div', { className: 'w-chips' }, N().sounds.map((x) => h('button', { type: 'button', className: x === S.sound ? 'on' : '', onclick: () => { S.sound = x; cmd({ do: 'sound', name: x }); show(); } }, nice(x))))),
+      box(nice(S.sound), h('div', { className: 'w-bar' }, tap('Hear it', hear, 'go'), tap('Surprise me', () => { ed([f, S.sound], wobble(clone(p))); hear(); show(); })), Object.entries(p).filter(([k]) => k !== 'layers').map(([k, v]) => knob([], k, v)),
+        p.layers.map((l, i) => h('section', { className: 'w-box' }, pick(`Layer ${i + 1}`, l.wave, ['sine', 'tri', 'saw', 'square', 'noise', 'metal'], (v) => put(['layers', i, 'wave'], v)), Object.entries(l).filter(([k]) => k !== 'wave').map(([k, v]) => knob(['layers', i], k, v)), p.layers.length > 1 && tap('Remove layer', () => { cut([f, S.sound, 'layers', i]); hear(); show(); }))),
+        h('div', { className: 'w-bar' }, tap('Add a thump', () => { ed([f, S.sound, 'layers', p.layers.length], { wave: 'sine', f: [180, 45], fk: 0.04, d: 0.16, amp: 1.2, drive: 0.6 }); hear(); show(); }), tap('Add a crack', () => { ed([f, S.sound, 'layers', p.layers.length], { wave: 'noise', lp: [9000, 900], hp: 300, d: 0.04, fk: 0.03, amp: 1 }); hear(); show(); }), tap('Add a ring', () => { ed([f, S.sound, 'layers', p.layers.length], { wave: 'sine', f: [1800, 1780], d: 0.3, amp: 0.4, fm: [2.76, 2, 0.5] }); hear(); show(); }))),
+    ];
+  }];
+
+  // ---- feel ---------------------------------------------------------------------------
+  const FEEL = {
+    'How hits land': { hitstop: ['Freeze on impact', 0, 3, 0.05], shake: ['Screen shake', 0, 3, 0.05], knockback: ['Knockback', 0.2, 3, 0.05], slowmo_ko: ['Slow motion on a last blow', 0, 120, 5] },
+    'In the air': { gravity: ['Gravity', 0.1, 0.8, 0.01], juggle_weight: ['Bodies get heavier', 0, 0.5, 0.01], wall_bounce: ['Wall bounce', 0, 1.2, 0.02] },
+    'Under your thumbs': { buffer: ['Early presses kept for', 0, 30, 1], chain_window: ['Time to continue a combo', 6, 80, 1], combo_timeout: ['Combo counter lasts', 30, 400, 5], parry_window: ['Deflect window', 2, 30, 1], dodge_invuln: ['Dodge is safe for', 0, 50, 1], depth_range: ['Depth forgiveness', 4, 50, 1] },
+    'The odds': { hero_damage: ['Heroes hit for', 0.2, 4, 0.05], enemy_damage: ['Enemies hit for', 0, 4, 0.05], enemy_hp: ['Enemy health', 0.2, 4, 0.05], attackers: ['Attack at once', 1, 8, 1], aggression: ['Aggression', 0, 1, 0.05], regain: ['Health won back', 0, 2, 0.05] },
+  };
+  const PRESETS = {
+    'As shipped': null,
+    "Arcade '89": { hitstop: 0.8, knockback: 1.25, juggle_weight: 0.5, wall_bounce: 0, chain_window: 16, buffer: 4, regain: 0, attackers: 3, slowmo_ko: 0, enemy_damage: 1.4 },
+    'Combo heaven': { hitstop: 1.1, knockback: 0.7, gravity: 0.26, juggle_weight: 0.02, wall_bounce: 0.95, chain_window: 44, combo_timeout: 260, buffer: 18, regain: 0.9 },
+    'Wrecking ball': { hitstop: 1.8, shake: 1.9, knockback: 2.1, wall_bounce: 1.05, hero_damage: 1.7, slowmo_ko: 80, enemy_hp: 1.3 },
+    'On the Moon': { gravity: 0.13, juggle_weight: 0.01, wall_bounce: 1.1, knockback: 1.3 },
+  };
+  TABS.feel = ['Feel', () => {
+    const f = 'tuning.jsonc', t = get('tuning'), it = get('items')[S.item];
+    const put = (k, v) => ed(['items.jsonc', S.item, k], v);
+    return [
+      box('Whole other games', h('div', { className: 'w-bar wrap' }, Object.entries(PRESETS).map(([k, v]) => tap(k, () => { let s = shipped[f]; for (const q in v || {}) s = Doc.set(s, [q], v[q]); commit({ [f]: s }); show(); say(`${k}. Go and hit somebody.`); })))),
+      Object.entries(FEEL).map(([title, rows]) => box(title, Object.entries(rows).map(([k, [l, ...r]]) => slider(l, t[k], r, (v) => ed([f, k], v))))),
+      box('Weapons and things', pick('Thing', S.item, N().items, (v) => { S.item = v; show(); }), it && [word('Name', it.name, (v) => put('name', v.toUpperCase())),
+        ['weapon', 'shot'].includes(it.kind) && [slider('Damage', it.dmg, [0, 60, 1], (v) => put('dmg', v)), pick('They', it.react, REACT, (v) => put('react', v)), pick('Sound', it.sfx, N().sounds, (v) => { put('sfx', v); cmd({ do: 'sound', name: v }); })], it.kind === 'weapon' && [slider('Reach', it.reach, [8, 160, 2], (v) => put('reach', v)), slider('Lasts for', it.uses, [1, 99, 1], (v) => put('uses', v))],
+        it.kind === 'food' && slider('Heals', it.heal, [0, 200, 1], (v) => put('heal', v)), it.kind === 'cash' && slider('Worth', it.score, [0, 5000, 50], (v) => put('score', v)), it.kind === 'prop' && [slider('Hits to break', it.hp, [1, 20, 1], (v) => put('hp', v)), slider('Blast', it.blast, [0, 300, 5], (v) => put('blast', v)), slider('Damage', it.dmg, [0, 100, 1], (v) => put('dmg', v))],
+        h('div', { className: 'w-swatches' }, Object.entries(it.palette).map(([k, v]) => colour(PAINT[k] || nice(k), v, (c) => ed(['items.jsonc', S.item, 'palette', k], c))))]),
+    ];
+  }];
+
+  // ---- files --------------------------------------------------------------------------
+  TABS.files = ['Files', () => {
+    const all = [...new Set([...Object.keys(files), ...Object.keys(shipped)])].sort();
+    if (files[S.file] === undefined) S.file = 'tuning.jsonc';
+    const area = h('textarea', { className: 'w-code', spellcheck: false, value: files[S.file], 'aria-label': S.file });
+    let t = 0;
+    const take = () => { try { Doc.parse(area.value); } catch (e) { say(`${S.file}: ${e.message}`, true); return; } commit({ [S.file]: area.value }, 'type/' + S.file); };
+    area.addEventListener('input', () => { clearTimeout(t); t = setTimeout(take, 500); });
+    area.addEventListener('keydown', (e) => { if (e.key === 'Tab') { e.preventDefault(); area.setRangeText('  ', area.selectionStart, area.selectionEnd, 'end'); } });
+    const n = Object.keys(HM.edits()).length, bundle = h('textarea', { className: 'w-code small', spellcheck: false, 'aria-label': 'Your changes as text', placeholder: 'Paste somebody\'s changes here, then press Load.' });
+    return [
+      pick('File', S.file, all.map((k) => ({ id: k, name: (files[k] !== shipped[k] ? '* ' : '') + k })), (v) => { S.file = v; show(); }),
+      area,
+      h('p', { className: 'w-note' }, 'Changes go live half a second after you stop typing. If a file does not make sense the game keeps the last version that did.'),
+      h('div', { className: 'w-bar' }, files[S.file] !== shipped[S.file] && shipped[S.file] !== undefined && sure('Put this file back', () => { commit({ [S.file]: shipped[S.file] }); show(); })),
+      box('Your changes', h('p', { className: 'w-note' }, n ? `${n} changed ${n === 1 ? 'file' : 'files'}, kept in this browser. Copy them out to share them, or to put them in the project with "haymaker apply".` : 'Nothing changed yet. This is the game as shipped.'),
+        bundle, h('div', { className: 'w-bar wrap' }, tap('Copy my changes', () => { bundle.value = JSON.stringify(HM.edits(), null, 1); bundle.select(); const ok = () => say('Copied.'); try { navigator.clipboard.writeText(bundle.value).then(ok, () => say('Selected. Press Ctrl or Cmd + C.')); } catch (e) { say('Selected. Press Ctrl or Cmd + C.'); } }, 'go'),
+          tap('Load', () => { let o; try { o = JSON.parse(bundle.value); } catch (e) { say('That is not a set of changes: ' + e.message, true); return; } if (commit(o)) { show(); say('Loaded.'); } }), n > 0 && sure('Throw all changes away', () => { const c = {}; for (const k in HM.edits()) c[k] = shipped[k] === undefined ? null : shipped[k]; S.who = 'rook'; S.stage = 'fishmarket'; S.ring = ['rook']; if (Object.values(c).includes(null)) start(); commit(c); show(); }))),
+    ];
+  }];
+
+  // ---------------------------------------------------------------------------
+  // The panel
+  // ---------------------------------------------------------------------------
+  let body = null, built = false;
+  const show = () => {
+    if (!body) return;
+    st = cmd({ do: 'state' });
+    const y = body.scrollTop, same = body.dataset.tab === S.tab;
+    head = view = null;
+    try { body.replaceChildren(...[TABS[S.tab][1]()].flat(4).filter(Boolean)); } catch (e) { console.error(e); body.replaceChildren(h('p', { className: 'w-note' }, 'This page could not be drawn: ' + e.message)); }
+    body.dataset.tab = S.tab;
+    body.scrollTop = same ? y : 0;
+    chrome();
+  };
+  const go = (t) => { S.tab = t; if (['moves', 'looks', 'stage'].includes(t)) inRoom(); if (t === 'stage' && st.stage !== S.stage) { S.stage = st.stage || S.stage; } show(); };
+  const chrome = () => {
+    if (!built) return;
+    for (const b of lab.querySelectorAll('.w-tabs button')) { const on = b.dataset.t === S.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); }
+    $('#w-undo').disabled = !past.length; $('#w-redo').disabled = !ahead.length;
+    const n = Object.keys(HM.edits()).length; $('#w-count').textContent = n ? `${n} ${n === 1 ? 'file' : 'files'} changed` : '';
+  };
+  const build = () => {
+    built = true;
+    body = h('div', { className: 'w-body' });
+    lab.replaceChildren(
+      h('header', { className: 'w-top' }, h('strong', {}, 'Workshop'), h('span', { id: 'w-count' }), h('button', { type: 'button', id: 'w-undo', title: 'Undo', onclick: back }, 'Undo'), h('button', { type: 'button', id: 'w-redo', title: 'Redo', onclick: forth }, 'Redo'), h('button', { type: 'button', title: 'Close the Workshop', onclick: toggle }, 'Close')),
+      h('nav', { className: 'w-tabs', role: 'tablist' }, Object.entries(TABS).map(([k, [l]]) => h('button', { type: 'button', role: 'tab', dataset: { t: k }, onclick: () => go(k) }, l))),
+      h('div', { id: 'w-prog', hidden: true }, h('span', {}), h('i', {})), h('div', { id: 'w-say', hidden: true, role: 'status' }), body);
+  };
+  const toggle = () => {
+    const open = lab.hidden;
+    lab.hidden = !open; app.classList.toggle('lab-open', open); shop.setAttribute('aria-expanded', open);
+    if (open) { if (!built) build(); show(); if (busy) progress('fighter/' + S.who, 0, 1); } else { for (const c of [{ do: 'rate', rate: 1 }, { do: 'boxes', on: false }, { do: 'room', calm: false, still: false, tough: false }, { do: 'heat' }, { do: 'bot' }]) cmd(c); S.loop = false; }
+    HM.fit(); canvas.focus({ preventScroll: true });
+  };
+  shop.addEventListener('click', toggle);
+  addEventListener('keydown', (e) => {
+    if (lab.hidden || !(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || /^(TEXTAREA|INPUT)$/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox') return;
+    e.preventDefault(); if (e.shiftKey) forth(); else back();
+  });
+  let seen = 0;
+  HM.each = (now) => {
+    if (lab.hidden || now - seen < 33) return;
+    seen = now; st = cmd({ do: 'state' });
+    if (head) { const p = st.move === S.move && st.hero ? st.hero.ct : -1; head.hidden = p < 0; if (p >= 0) { head.style.left = `${Math.min(100, (p / head.T) * 100)}%`; rested = now; } if (S.loop && p < 0 && now - rested > 420 && st.screen === 'lab' && !st.menu) rehearse(); }
+    if (view) view.style.left = (st.cam || 0) * Z + 'px';
+    const o = $('#w-tick'); if (o && st.hero) o.textContent = `${st.hero.clip} ${Math.floor(st.hero.ct)} / ${st.hero.frames}`;
+  };
+  HM.ready = () => {
+    shipped = cmd({ do: 'files' }); files = { ...shipped };
+    if (HM.saved) {
+      const r = cmd({ do: 'write', files: HM.saved });
+      if (r.err) { console.warn('saved edits no longer fit: ' + r.err); HM.setEdits({}); } else { for (const k in HM.saved) { if (HM.saved[k] == null) delete files[k]; else files[k] = HM.saved[k]; } HM.setEdits(HM.saved); cmd({ do: 'goto', node: 'title' }); redraw(r.stale); }
+    }
+  };
+  HM.shop = { S, Doc, ed, cut, go, show, toggle, commit, back, forth, get files() { return files; }, get busy() { return busy || queue.length > 0; }, start, rehearse };
+})();

@@ -267,6 +267,10 @@ pub struct World {
     pub paused: bool,
     /// Nobody swings first: for practice.
     pub calm: bool,
+    /// The director sleeps: no arrivals, no fights, no doors closing.
+    pub still: bool,
+    /// Heroes cannot lose.
+    pub tough: bool,
 }
 
 impl World {
@@ -1205,7 +1209,7 @@ impl World {
     // ---- strikes -----------------------------------------------------------------------
 
     /// Where a hit reaches: x range in facing direction, and height range.
-    fn reach(&self, a: &Actor, h: &Hit) -> ([f32; 2], [f32; 2]) {
+    pub fn reach(&self, a: &Actor, h: &Hit) -> ([f32; 2], [f32; 2]) {
         let kit = &self.kits[a.kit];
         let c = &kit.clips[a.clip];
         let j = &c.frames[c.at(a.ct)].j;
@@ -1456,6 +1460,9 @@ impl World {
         let kit = &kits[v.kit];
         let first = v.hp > 0.0;
         v.hp -= dmg;
+        if self.tough && v.team == 0 {
+            v.hp = v.hp.max(1.0);
+        }
         v.flash = 4;
         v.by = by;
         v.taken += dmg;

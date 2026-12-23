@@ -1,6 +1,6 @@
 // The last boss. He put the lamp out.
 {
-  "name": "COMMODORE VANE", "title": "THE UNDERTOW",
+  "name": "COMMODORE VANE", "title": "THE UNDERTOW", "order": 12, "voice": 0.72,
   "look": {
     "build": {"height":2.18,"shoulders":1.30,"chest":1.26,"waist":1.05,"hips":1.08,"arms":1.36,"forearms":1.42,"hands":1.30,"thighs":1.20,"calves":1.20,"feet":1.12,"neck":1.2,"jaw":1.35,"nose":1.1,"muscle":1.1,"head":1.0},
     "top":"bare","over":"coat","sleeve":1.0,"legs":"jeans","shoes":"boots","hands":"gloves","hair":"long","hat":"captain","face":["beard","eyepatch","scar"],"gear":["belt","padr","padl","tattoo","chain"],

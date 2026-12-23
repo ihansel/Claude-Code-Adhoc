@@ -1,6 +1,6 @@
 // Boss 2. Punches tickets. Also punches.
 {
-  "name": "THE CONDUCTOR", "title": "HIS LINE, HIS RULES",
+  "name": "THE CONDUCTOR", "title": "HIS LINE, HIS RULES", "order": 11,
   "look": {
     "build": {"height":1.98,"shoulders":1.02,"chest":0.98,"waist":0.84,"arms":0.98,"forearms":1.05,"hands":1.05,"thighs":0.95,"calves":0.98,"neck":0.95,"jaw":1.05,"nose":1.35,"leg_len":1.06,"muscle":0.8},
     "top":"longsleeve","over":"coat","sleeve":1.0,"legs":"tights","shoes":"boots","hands":"gloves","hair":"slick","hat":"captain","face":["moustache","goggles"],"gear":["belt","padr","padl"],

@@ -1,6 +1,6 @@
 // The firebug. Stays back and makes the floor unfriendly.
 {
-  "name": "WICK", "title": "UNDERTOW FIREBUG",
+  "name": "WICK", "title": "UNDERTOW FIREBUG", "order": 8,
   "look": {
     "build": {"height":1.78,"shoulders":1.0,"chest":1.0,"arms":1.0,"waist":0.98,"muscle":0.5},
     "top":"tee","over":"coat","sleeve":1.0,"legs":"cargo","shoes":"boots","hands":"gloves","hair":"bald","hat":"hood","face":["gasmask"],"gear":["belt","tank"],

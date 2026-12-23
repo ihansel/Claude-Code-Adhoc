@@ -154,7 +154,8 @@ pub fn debris() -> Vec<Batch> {
 pub fn piece_key(p: &sets::Piece) -> String {
     let mut q = p.clone();
     // Colours live in the palette, so they do not change the drawing.
-    for k in ["color", "neon", "paint"] {
+    q.x = 0.0;
+    for k in sets::COLOURS {
         q.args.remove(k);
     }
     format!("set/{:08x}", stamp(&serde_json::to_string(&q).unwrap_or_default()))

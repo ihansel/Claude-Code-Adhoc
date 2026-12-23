@@ -17,6 +17,7 @@ function makeInput(stage) {
   const typing = (e) => e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
   addEventListener('keydown', (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && (e.code === 'Enter' || e.code === 'Space')) return;
     if (KEYS.one[e.code] || KEYS.right[e.code]) { e.preventDefault(); if (!e.repeat) down.add(e.code); }
   });
   addEventListener('keyup', (e) => down.delete(e.code));

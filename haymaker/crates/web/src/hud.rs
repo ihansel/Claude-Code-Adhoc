@@ -180,7 +180,7 @@ impl Hud {
         for a in &w.actors {
             let Some(p) = a.player else { continue };
             let kit = &w.kits[a.kit];
-            let c = trail_color(&kit.id);
+            let c = trail_color(&kit.def);
             let r = p == 1;
             // Mirror helper: x grows inward from whichever edge owns the bar.
             let mx = |x: f32, wd: f32| if r { W - x - wd } else { x };
@@ -312,7 +312,7 @@ impl Hud {
         if self.cutin > 0.0 {
             if let Some(a) = w.actors.iter().find(|a| a.id == self.cut_id) {
                 let kit = &w.kits[a.kit];
-                let c = trail_color(&kit.id);
+                let c = trail_color(&kit.def);
                 let k = 1.0 - self.cutin / 38.0;
                 let open = (k * 6.0).min(1.0) * ((1.0 - k) * 6.0).min(1.0);
                 let h = (96.0 * open).round();
@@ -331,6 +331,7 @@ impl Hud {
                     let pal = art.fighter_pal(&w.data, &kit.id, &a.tint);
                     let s = art.slot(set, 1);
                     let s = Slot { ox: 0.0, oy: 0.0, ..s };
+                    let y = y + 96.0 - s.h;
                     let slide = (1.0 - (k * 5.0 - 0.8).clamp(0.0, 1.0)).powi(2) * 200.0;
                     let x = if a.face > 0.0 { 200.0 - slide + k * 26.0 } else { 440.0 + slide - k * 26.0 };
                     let lights = vec![Light { at: [x + 200.0 * (k * 3.0 - 1.0), 96.0, 90.0], r: 260.0, c: mul([1.0, 0.9, 0.7], 1.6) }];
@@ -338,7 +339,17 @@ impl Hud {
                     let name = kit.def.moves.get(&kit.def.binds.superm).map(|m| m.name.clone()).unwrap_or_default();
                     let mut u = Ui::new(ty);
                     let nx = if a.face > 0.0 { 330.0 + slide } else { 300.0 - slide };
-                    u.text(Face::Big, nx, 194.0, &name, if a.face > 0.0 { Al::L } else { Al::R }, GOLD);
+                    let al = if a.face > 0.0 { Al::L } else { Al::R };
+                    let room = if a.face > 0.0 { W - 330.0 } else { 300.0 } - 40.0;
+                    match name.rsplit_once(' ').filter(|_| ty.width(Face::Big, &name) > room) {
+                        Some((top, end)) => {
+                            u.text(Face::Big, nx, 180.0, top, al, GOLD);
+                            u.text(Face::Big, nx + 22.0 * a.face, 210.0, end, al, GOLD);
+                        }
+                        None => {
+                            u.text(Face::Big, nx, 194.0, &name, al, GOLD);
+                        }
+                    }
                     out.push(Page::Flat(u.q));
                 }
             }

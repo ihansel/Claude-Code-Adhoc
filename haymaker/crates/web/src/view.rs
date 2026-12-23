@@ -26,13 +26,8 @@ pub fn flicker(mode: &str, t: f32, seed: f32) -> f32 {
     }
 }
 
-pub fn trail_color(id: &str) -> Rgb {
-    match id {
-        "juno" => hex("#3fe0d0"),
-        "bosun" => hex("#ffd05a"),
-        "rook" => hex("#ff8a4a"),
-        _ => hex("#ff5a6a"),
-    }
+pub fn trail_color(f: &haymaker_core::data::Fighter) -> Rgb {
+    hex(if f.color.is_empty() { if f.hero { "#ff8a4a" } else { "#ff5a6a" } } else { &f.color })
 }
 
 /// Which baked frame an actor is showing.
@@ -74,7 +69,7 @@ pub fn trace(w: &World, fx: &mut Fx) {
             }
             _ => continue,
         };
-        fx.trail(a.id, joint(a, piv), joint(a, tip), trail_color(&kit.id));
+        fx.trail(a.id, joint(a, piv), joint(a, tip), trail_color(&kit.def));
     }
 }
 
@@ -328,14 +323,14 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, fx: &mut Fx, t: f32) -> Vi
         if a.player.is_some() {
             if a.charge > 34 && a.charge < 900 {
                 let k = 0.5 + 0.5 * (t * 0.6).sin();
-                q.add = plus(q.add, mul(trail_color(&kit.id), 0.22 * k));
+                q.add = plus(q.add, mul(trail_color(&kit.def), 0.22 * k));
             }
             if a.meter >= 100.0 {
                 let k = 0.5 + 0.5 * (t * 0.10).sin();
-                q.add = plus(q.add, mul(trail_color(&kit.id), 0.07 * k));
+                q.add = plus(q.add, mul(trail_color(&kit.def), 0.07 * k));
             }
             if w.hush > 0 && w.super_by == a.id {
-                q.add = plus(q.add, mul(trail_color(&kit.id), 0.30));
+                q.add = plus(q.add, mul(trail_color(&kit.def), 0.30));
             }
             low |= a.hp > 0.0 && a.hp < a.max_hp * 0.25;
         }

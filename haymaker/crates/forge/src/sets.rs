@@ -307,7 +307,14 @@ impl B {
 /// Builds the sculpt for a piece. Origin: where the wall meets the floor, at
 /// the piece's left edge.
 pub fn sculpt(p: &Piece) -> Sculpt {
-    let seed = p.num("seed", 1.0) as u32 + p.x as u32 * 7 + 13;
+    // The same piece looks the same wherever it stands, so it can be moved
+    // without being drawn again.
+    let mut q = p.clone();
+    q.x = 0.0;
+    for k in COLOURS {
+        q.args.remove(k);
+    }
+    let seed = crate::pak::stamp(&serde_json::to_string(&q).unwrap_or_default()) & 0xffff;
     let mut b = B { parts: vec![], g: 0, r: Rng::new(seed), w: p.w / SET_PPM };
     match p.kit.as_str() {
         "shop" => shop(&mut b, p),
@@ -344,6 +351,8 @@ pub fn bake_piece(p: &Piece, ss: usize) -> crate::bake::Sprite {
 }
 
 /// Kits the Workshop can offer.
+/// Arguments that only touch the palette.
+pub const COLOURS: [&str; 3] = ["color", "neon", "paint"];
 pub const KITS: [&str; 18] = ["beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "hut", "lighthouse", "post", "nets", "bollards", "arch"];
 
 fn shop(b: &mut B, p: &Piece) {

@@ -1,6 +1,6 @@
 // The deckhand. Basic brawler; three tints from soft to salty.
 {
-  "name": "GRIT", "title": "UNDERTOW DECKHAND",
+  "name": "GRIT", "title": "UNDERTOW DECKHAND", "order": 4,
   "look": {
     "build": {"height":1.80,"shoulders":1.02,"chest":1.02,"arms":1.05,"waist":1.0,"muscle":0.7},
     "top":"longsleeve","legs":"cargo","shoes":"boots","hands":"bare","hair":"short","hat":"beanie","face":["stubble"],"gear":["stripes","belt"],

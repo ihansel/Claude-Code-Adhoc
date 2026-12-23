@@ -1,6 +1,6 @@
 // The knife. Fast in, fast out, throws what he cannot reach.
 {
-  "name": "SLICK", "title": "UNDERTOW CUTTER",
+  "name": "SLICK", "title": "UNDERTOW CUTTER", "order": 5,
   "look": {
     "build": {"height":1.76,"shoulders":0.92,"chest":0.90,"arms":0.86,"forearms":0.88,"waist":0.84,"thighs":0.88,"calves":0.90,"muscle":0.6,"neck":0.9},
     "top":"tank","over":"vest","legs":"tights","shoes":"sneakers","hands":"fingerless","hair":"mohawk","face":["mask"],"gear":["belt","kneepads"],

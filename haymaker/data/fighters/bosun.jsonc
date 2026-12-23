@@ -1,6 +1,6 @@
 // The grappler. Slow, armoured, and every throw is an event.
 {
-  "name": "BOSUN", "title": "THE LAMP KEEPER", "hero": true,
+  "name": "BOSUN", "title": "THE LAMP KEEPER", "order": 3, "color": "#ffd05a", "voice": 0.72, "hero": true,
   "bio": "Kept the Calder light for thirty-one years. They cut his lamp. He is going to walk up there and light it.",
   "power": 5, "speed": 1, "reach": 3,
   "look": {

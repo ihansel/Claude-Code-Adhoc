@@ -70,7 +70,7 @@ function makeAudio(renderSong) {
       if (!s.a) { s.a = buffer(...s.base, 32000); s.b = s.battle ? buffer(...s.battle, 32000) : null; s.base = s.battle = null; }
       stop(now, 0.1);
       const g = ctx.createGain(), b = ctx.createGain(), at = ctx.currentTime + 0.04, src = [];
-      g.connect(muffle); b.connect(g); b.gain.value = s.b ? 0.18 + level[0] * 0.82 : 0;
+      g.connect(muffle); b.connect(g); b.gain.value = level[0];
       for (const [buf, to] of [[s.a, g], [s.b, b]]) {
         if (!buf) continue;
         const n = ctx.createBufferSource(); n.buffer = buf;
@@ -89,5 +89,5 @@ function makeAudio(renderSong) {
     muffle.frequency.setTargetAtTime(muf > 0.5 ? 520 : 18000, ctx.currentTime, 0.08);
   };
   const hush = (on) => { if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => {}); };
-  return { start, put, fx, play, setLevel, setMix, load, hush, forget: (n) => songs.delete(n), get ready() { return !!ctx; }, get song() { return want; } };
+  return { start, put, fx, play, setLevel, setMix, load, hush, forget: (n) => { if (n) songs.delete(n); else songs.clear(); if (now && (!n || now.name === n)) play(want, 0.2); }, get ready() { return !!ctx; }, get song() { return want; } };
 }

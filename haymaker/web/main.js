@@ -20,11 +20,13 @@ const HM = self.HM = { ready: null };
   };
 
   // ---- background work ----
-  let worker = null, jobs = new Map(), serial = 0;
-  const post = (job, onSprites) => new Promise((done, bad) => { const id = ++serial; jobs.set(id, { done, bad, onSprites }); worker.postMessage({ id, job }); });
-  const bootWorker = (mod) => {
-    worker = new Worker(HM.workerURL || 'worker.js');
-    worker.onmessage = (e) => {
+  // One helper copy of the engine renders songs; more join in when there are
+  // characters to redraw.
+  const team = [], jobs = new Map();
+  let serial = 0, code = null;
+  const hire = () => {
+    const w = new Worker(HM.workerURL || 'worker.js');
+    w.onmessage = (e) => {
       const m = e.data;
       if (m.log) { console.log(m.log); return; }
       const j = jobs.get(m.id);
@@ -33,14 +35,33 @@ const HM = self.HM = { ready: null };
       jobs.delete(m.id);
       if (m.r.err) j.bad(new Error(m.r.err)); else j.done(m);
     };
-    worker.onerror = (e) => console.error('worker', e.message);
-    worker.postMessage({ wasm: mod });
+    w.onerror = (e) => console.error('worker', e.message);
+    w.postMessage({ wasm: code });
+    team.push(w);
   };
-  HM.edits = () => ({});
-  const renderSong = (name) => post({ do: 'song', name, files: HM.edits() }).then((m) => ({ base: m.tracks[0], battle: m.tracks[1], back: m.r.back, once: m.r.once, title: m.r.title, levels: m.r.levels }));
+  const post = (job, onSprites, w = 0) => new Promise((done, bad) => { const id = ++serial; jobs.set(id, { done, bad, onSprites }); team[w % team.length].postMessage({ id, job }); });
+
+  // Edited files, kept in this browser until they are thrown away.
+  let edits = {};
+  HM.edits = () => edits;
+  HM.setEdits = (e) => { edits = e; store.set('edits', JSON.stringify(e)); };
+  const renderSong = (name) => post({ do: 'song', name, files: edits }).then((m) => ({ base: m.tracks[0], battle: m.tracks[1], back: m.r.back, once: m.r.once, title: m.r.title, levels: m.r.levels }));
   const NEXT = { title: ['select'], select: ['story'], story: ['row'], row: ['boss', 'clear'], rails: ['storm'], under: ['storm'], storm: ['vane'], vane: ['dawn'] };
   const audio = HM.audio = makeAudio(renderSong);
-  HM.bake = (keys, each) => post({ do: 'bake', keys, files: HM.edits() }, (b) => { const p = put(b); ex.sprites(p, b.length); each && each(); });
+  const HANDS = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
+  const sprites = (b) => { const p = put(b); ex.sprites(p, b.length); };
+  // Redraws sprite sets, one after another, every helper sharing each one.
+  HM.bake = async (keys, each, stop) => {
+    while (team.length < HANDS) hire();
+    for (let k = 0; k < keys.length; k++) {
+      if (stop && stop()) return false;
+      if (each) each(keys[k], k, keys.length);
+      const of = /^(fighter|big)/.test(keys[k]) ? HANDS : 1;
+      await Promise.all(Array.from({ length: of }, (_, i) => post({ do: 'bake', keys: [keys[k]], part: i, of, files: edits }, sprites, i)));
+    }
+    if (each) each(null, keys.length, keys.length);
+    return true;
+  };
 
   const env = {
     env_log: (p, n) => { const s = S(p, n); if (s.startsWith('panic')) fail(new Error(s)); else console.log(s); },
@@ -117,13 +138,14 @@ const HM = self.HM = { ready: null };
     const mod = await WebAssembly.compile(wasm);
     const gl = makeGL(canvas, mem);
     ex = (await WebAssembly.instantiate(mod, { env, gl })).exports;
-    bootWorker(mod);
+    code = mod; hire();
     fit();
     const pak = await unpack(png);
     const p = put(pak), o = te.encode(store.get('opts') || '{}'), q = put(o);
     ex.boot(p, pak.length, q, o.length);
     if (failed) return;
     bar.style.transform = 'scaleX(1)';
+    try { const e = JSON.parse(store.get('edits') || '{}'); if (Object.keys(e).length) HM.saved = e; } catch (e) { /* nothing worth keeping */ }
     $('#load').hidden = true;
     new ResizeObserver(fit).observe(stage);
     const wake = () => audio.start();

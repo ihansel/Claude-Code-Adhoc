@@ -1,6 +1,6 @@
 // The acrobat. Never where you just punched.
 {
-  "name": "SIREN", "title": "UNDERTOW LOOKOUT",
+  "name": "SIREN", "title": "UNDERTOW LOOKOUT", "order": 6, "voice": 1.3,
   "look": {
     "build": {"height":1.72,"bust":0.8,"shoulders":0.80,"chest":0.82,"waist":0.72,"hips":1.04,"arms":0.76,"forearms":0.80,"hands":0.85,"muscle":0.45,"neck":0.72,"jaw":0.76,"nose":0.7,"thighs":1.06,"calves":1.02,"feet":0.95,"leg_len":1.05},
     "top":"longsleeve","legs":"tights","shoes":"boots","hands":"gloves","hair":"braid","face":["lipstick"],"gear":["belt","stripe","padr"],

@@ -5,7 +5,9 @@ use crate::env;
 use haymaker_core::art as list;
 use haymaker_core::data::*;
 use haymaker_core::kit::Kit;
-use haymaker_forge::pak::{self, Pak};
+use haymaker_forge::bake::Sprite;
+use haymaker_forge::color::Palette;
+use haymaker_forge::pak::{self, Pak, Set};
 use haymaker_synth::song::{perform, Band, Song};
 use serde_json::{json, Value};
 use std::rc::Rc;
@@ -22,6 +24,33 @@ fn files(v: &Value) -> Files {
         };
     }
     f
+}
+
+/// A still of a sprite in plain colour, for the Workshop's buttons.
+fn thumb(s: &Sprite, p: &Palette, step: usize) -> Value {
+    use std::fmt::Write;
+    let mut o = String::new();
+    let (w, h) = (s.w.div_ceil(step), s.h.div_ceil(step));
+    for y in 0..h {
+        for x in 0..w {
+            let px = s.px[y * step * s.w + x * step];
+            if px[3] == 0 {
+                o.push_str("00000000");
+                continue;
+            }
+            let (m, line) = ((px[0] & 31) as usize, px[0] >> 5);
+            let n = [(px[1] as f32 - 128.0) / 127.0, (px[2] as f32 - 128.0) / 127.0];
+            let nz = (1.0 - n[0] * n[0] - n[1] * n[1]).max(0.0).sqrt();
+            let v = (n[0] * -0.35 + n[1] * 0.72 + nz * 0.6) * 0.5 + 0.5;
+            let i = match line {
+                1 | 2 if step < 3 => 0,
+                _ => 1 + (v > 0.30) as usize + (v > 0.545) as usize + (v > 0.835) as usize,
+            };
+            let c = p.0[m * 8 + i];
+            let _ = write!(o, "{:02x}{:02x}{:02x}ff", c[0], c[1], c[2]);
+        }
+    }
+    json!({"w":w,"h":h,"ox":s.ox / step as i32,"oy":s.oy / step as i32,"px":o})
 }
 
 /// Work for a background copy of this program: songs and sprites.
@@ -46,10 +75,13 @@ pub fn job(v: &Value) -> Value {
                 let want: Vec<&str> = v.get("keys").and_then(|k| k.as_array()).into_iter().flatten().filter_map(|k| k.as_str()).collect();
                 let all = list::everything(&g)?;
                 let mut n = 0;
+                // Several copies of this program can share one character: each
+                // draws every n-th frame.
+                let num = |k: &str, d: u64| v.get(k).and_then(|x| x.as_u64()).unwrap_or(d) as usize;
+                let (part, of) = (num("part", 0), num("of", 1).max(1));
                 for b in all.iter().filter(|b| want.contains(&b.key.as_str())) {
-                    // Sent back a set at a time, so the first is on screen early.
-                    let bytes = pak::write(&[b.bake(1)]);
-                    env::reply(&bytes);
+                    let frames = b.jobs.iter().skip(part).step_by(of).map(|j| j.run(1)).collect();
+                    env::reply(&pak::write(&[Set { key: format!("{}#{part}/{of}", b.key), stamp: b.stamp, frames }]));
                     n += 1;
                 }
                 Ok(json!({"ok":true,"baked":n}))
@@ -96,7 +128,21 @@ impl App {
     /// Reloads the stage underneath the fight.
     fn relay(&mut self) {
         let Some(def) = self.world.data.stages.get(&self.stage_id).cloned() else { return };
+        let was = &self.world.run.def;
+        let looks = |s: &Stage| json!([s.wall, s.front, s.floor, s.far, s.mid, s.sky, s.length, s.depth]).to_string();
+        let same = looks(was) == looks(&def);
+        if was.props != def.props {
+            let fresh = haymaker_core::World::new(self.world.data.clone(), self.kits.clone(), &self.stage_id, &[], 1);
+            self.world.props = fresh.props;
+            self.world.things = fresh.things;
+        }
+        if same {
+            self.world.run.def = def;
+            return;
+        }
         self.set.free();
+        // Old drawings pile up while you try things; start from a clean sheet.
+        self.art.reset();
         let keep = std::mem::take(&mut self.world.run.def.encounters);
         self.world.run.def = Stage { encounters: if def.encounters.len() == keep.len() { def.encounters.clone() } else { keep }, ..def };
         self.set = crate::art::StageArt::load(&mut self.art, &self.world.run.def);
@@ -132,6 +178,81 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 }
             }
         }
+        "names" => {
+            let g = &a.data;
+            json!({
+                "fighters": a.roll().iter().map(|k| { let f = &g.fighters[k]; json!({"id":k,"name":f.name,"hero":f.hero,"boss":f.brain.boss,"tints":f.tints.keys().collect::<Vec<_>>(),"base":f.base}) }).collect::<Vec<_>>(),
+                "stages": g.stages.iter().map(|(k, s)| json!({"id":k,"name":s.name})).collect::<Vec<_>>(),
+                "pictures": g.scenes.keys().collect::<Vec<_>>(),
+                "talks": g.story.scenes.keys().collect::<Vec<_>>(),
+                "nodes": g.story.nodes.iter().map(|n| json!({"id":n.id,"kind":n.kind})).collect::<Vec<_>>(),
+                "songs": g.songs.iter().map(|(k, s)| json!({"id":k,"name":s.get("title").and_then(|t| t.as_str()).unwrap_or(k)})).collect::<Vec<_>>(),
+                "sounds": g.sfx.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()),
+                "items": g.items.iter().map(|(k, i)| json!({"id":k,"name":i.name,"kind":i.kind})).collect::<Vec<_>>(),
+                "clips": g.anims.clips.keys().collect::<Vec<_>>(),
+                "kits": haymaker_forge::sets::KITS, "perks": g.perks.keys().collect::<Vec<_>>(),
+            })
+        }
+        // The finished record, with every default filled in.
+        "get" => {
+            let (g, id) = (&a.data, text(v, "id"));
+            let r = match text(v, "what") {
+                "fighter" => g.fighters.get(id).map(|f| json!(f)),
+                "stage" => g.stages.get(id).map(|f| json!(f)),
+                "picture" => g.scenes.get(id).map(|f| json!(f)),
+                "tuning" => Some(json!(g.tuning)),
+                "items" => Some(json!(g.items)),
+                "perks" => Some(json!(g.perks)),
+                "story" => Some(json!(g.story)),
+                "sound" => g.sfx.get(id).cloned(),
+                "song" => g.songs.get(id).cloned(),
+                "hit" => Some(json!(Hit::default())),
+                "move" => Some(json!(Move { speed: 1.0, ..Move::default() })),
+                _ => None,
+            };
+            r.unwrap_or_else(|| json!({"err":format!("nothing called \"{id}\"")}))
+        }
+        "portrait" => {
+            let who = text(v, "who");
+            match (a.data.fighters.get(who), a.art.pak.sprite(&format!("mini/{who}"), 0)) {
+                (Some(d), Some(s)) => {
+                    let mut p = d.look.palette.clone();
+                    p.extend(d.tints.get(text(v, "tint")).cloned().unwrap_or_default());
+                    thumb(&s, &Palette::build(|n| p.get(n).cloned()), 1)
+                }
+                _ => json!({"err":"not drawn yet"}),
+            }
+        }
+        "scenery" => {
+            let Ok(p) = serde_json::from_value::<Piece>(v.get("piece").cloned().unwrap_or_default()) else { return json!({"err":"not a piece"}) };
+            let b = list::piece(&p);
+            if a.art.pak.sprite(&b.key, 0).is_none() {
+                a.art.pak.fresh.insert(b.key.clone(), b.bake(1));
+            }
+            let step = v.get("step").and_then(|x| x.as_u64()).unwrap_or(4) as usize;
+            match a.art.pak.sprite(&b.key, 0) {
+                Some(s) => thumb(&s, &Palette::set(&p), step.max(1)),
+                None => json!({"err":"no such kit"}),
+            }
+        }
+        "rehearse" => {
+            let who = text(v, "who");
+            let ok = matches!(a.scr, Scr::Play(_)) && a.world.rehearse(text(v, "name"), if who.is_empty() { "grit" } else { who });
+            a.art.need(&format!("fighter/{}", if who.is_empty() { "grit" } else { who }));
+            a.hud.cutin = 0.0;
+            json!({ "ok": ok })
+        }
+        "room" => {
+            let on = |k: &str, was: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(was);
+            a.world.calm = on("calm", a.world.calm);
+            a.world.still = on("still", a.world.still);
+            a.world.tough = on("tough", a.world.tough);
+            done
+        }
+        "heat" => {
+            a.heat = v.get("on").and_then(|x| x.as_bool()).map(|x| x as u8 as f32);
+            done
+        }
         "missing" => json!(std::mem::take(&mut a.art.missing)),
         "state" => {
             let w = &a.world;
@@ -141,6 +262,8 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "menu": a.menu != Menu::None, "dialog": a.dlg.is_some(), "wipe": a.wipe.is_some(),
                 "stage": a.stage_id, "tick": w.tick, "cam": w.cam, "foes": w.foes().count(), "song": a.song, "phase": format!("{:?}", w.run.phase),
                 "hero": p.map(|p| json!({"x":p.x,"z":p.z,"y":p.y,"hp":p.hp,"green":p.green,"meter":p.meter,"combo":p.combo,"clip":a.kits[p.kit].clips[p.clip].name,"ct":p.ct,"frames":a.kits[p.kit].clips[p.clip].total,"lives":p.lives,"score":p.score})),
+                "calm": w.calm, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
+                "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
                 "hash": w.hash().to_string(), "full": a.art.full,
             })
         }
@@ -292,13 +415,33 @@ pub fn run(a: &mut App, v: &Value) -> Value {
     }
 }
 
-/// Freshly baked sprites coming back from the worker.
+/// Freshly baked sprites coming back from the workers, a share at a time.
 pub fn receive(a: &mut App, bytes: Vec<u8>) -> usize {
     let Ok(p) = Pak::open(bytes) else { return 0 };
     let mut n = 0;
     for s in p.sets() {
-        a.art.replace(s);
-        n += 1;
+        let Some((key, share)) = s.key.split_once('#') else { continue };
+        let Some((i, of)) = share.split_once('/').and_then(|(i, n)| Some((i.parse::<usize>().ok()?, n.parse::<usize>().ok()?))) else { continue };
+        let e = a.parts.entry(key.to_string()).or_insert((s.stamp, vec![None; of]));
+        if e.0 != s.stamp || e.1.len() != of {
+            *e = (s.stamp, vec![None; of]);
+        }
+        e.1[i.min(of - 1)] = Some(s.frames);
+        if e.1.iter().all(|x| x.is_some()) {
+            let (stamp, parts) = a.parts.remove(key).unwrap();
+            let mut its: Vec<_> = parts.into_iter().map(|p| p.unwrap().into_iter()).collect();
+            let mut frames = vec![];
+            'all: loop {
+                for it in &mut its {
+                    match it.next() {
+                        Some(f) => frames.push(f),
+                        None => break 'all,
+                    }
+                }
+            }
+            a.art.replace(Set { key: key.to_string(), stamp, frames });
+            n += 1;
+        }
     }
     n
 }

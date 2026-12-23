@@ -32,6 +32,12 @@ fn step(sel: &mut usize, n: usize, less: bool, more: bool) -> bool {
     *sel != old
 }
 
+/// Where the i-th of n stands on the select screen.
+pub fn spot(i: usize, n: usize) -> f32 {
+    let m = if n > 4 { 80.0 } else { 130.0 };
+    if n < 2 { 320.0 } else { m + (640.0 - 2.0 * m) * i as f32 / (n - 1) as f32 }
+}
+
 impl App {
     pub fn menu_screens(&mut self, press: [u16; 2], any: u16) {
         let mut blip = false;
@@ -68,7 +74,7 @@ impl App {
                 }
             }
             Scr::Select { cur, lock, two, train } => {
-                let n = 3;
+                let n = self.data.fighters.values().filter(|f| f.hero).count().max(1);
                 let players = 1 + *two as usize;
                 let mut back = false;
                 for p in 0..players {
@@ -235,10 +241,7 @@ impl App {
 
     fn cast_roll(&mut self) {
         let ids: Vec<String> = {
-            let order = ["rook", "juno", "bosun", "grit", "slick", "siren", "ballast", "wick", "bulkhead", "haddock", "volt", "vane"];
-            let mut v: Vec<String> = order.iter().filter(|o| self.data.fighters.contains_key(**o)).map(|s| s.to_string()).collect();
-            v.extend(self.data.fighters.keys().filter(|k| !order.contains(&k.as_str())).cloned());
-            v
+            self.roll()
         };
         let k = (self.t / 170.0) as usize;
         let u = self.t % 170.0;
@@ -412,6 +415,9 @@ impl App {
                 }
                 self.d_dialog(&mut pages);
                 let mut u = Ui::new(&self.ty);
+                if self.boxes {
+                    self.d_zones(&mut u);
+                }
                 if m == Mode::Demo && (self.clock / 30.0) as i32 % 3 != 2 {
                     u.text(Face::Big, W / 2.0, 120.0, "PRESS START", Al::C, GOLD);
                     u.text(Face::Small, W / 2.0, 134.0, "DEMONSTRATION", Al::C, WHITE);
@@ -512,8 +518,8 @@ impl App {
         for p in 0..1 + two as usize {
             let id = &ids[cur[p]];
             let d = &self.data.fighters[id];
-            let c = trail_color(id);
-            let x = [130.0, 320.0, 510.0][cur[p]];
+            let c = trail_color(d);
+            let x = spot(cur[p], ids.len());
             // Marker over the head.
             let my = 100.0 + (self.clock * 0.12).sin() * 3.0 - if p == 1 && cur[0] == cur[1] { 16.0 } else { 0.0 };
             u.text(Face::Head, x, my, if two { ["1P", "2P"][p] } else { "" }, Al::C, ink(c));
@@ -565,7 +571,7 @@ impl App {
         for p in 0..1 + two as usize {
             if lock[p] > 0 {
                 let k = ((self.t - lock[p] as f32) / 9.0).clamp(0.0, 1.0);
-                u.scaled(Face::Big, [130.0, 320.0, 510.0][cur[p]], 246.0, "READY!", Al::C, GOLD.alpha(k), 2.4 - 1.4 * ease(k));
+                u.scaled(Face::Big, spot(cur[p], ids.len()), 246.0, "READY!", Al::C, GOLD.alpha(k), 2.4 - 1.4 * ease(k));
             }
         }
         out.push(Page::Flat(u.q));
@@ -699,13 +705,31 @@ impl App {
         }
     }
 
+    /// What can hurt and what can be hurt.
+    fn d_zones(&self, u: &mut Ui) {
+        let w = &self.world;
+        for z in w.zones() {
+            let c = [[0.25, 0.9, 0.8], [1.0, 0.25, 0.25], [1.0, 0.8, 0.2], [0.6, 0.6, 0.75]][z.kind as usize & 3];
+            let (x0, x1) = ((z.x[0] - w.cam).round(), (z.x[1] - w.cam).round());
+            let f = crate::render::FLOOR_Y + z.z;
+            let (y0, y1) = ((f - z.y[1]).round(), (f - z.y[0]).round());
+            let hot = z.kind == 1;
+            // Depth it covers, on the ground.
+            u.rect(x0, f - z.dz, x1 - x0, z.dz * 2.0, c, if hot { 0.30 } else { 0.22 });
+            u.rect(x0, y0, x1 - x0, y1 - y0, c, if hot { 0.28 } else { 0.10 });
+            for (x, y, ww, h) in [(x0, y0, x1 - x0, 1.0), (x0, y1 - 1.0, x1 - x0, 1.0), (x0, y0, 1.0, y1 - y0), (x1 - 1.0, y0, 1.0, y1 - y0)] {
+                u.rect(x, y, ww, h, c, 0.95);
+            }
+        }
+    }
+
     fn d_dialog(&mut self, out: &mut Vec<Page>) {
         let Some(d) = &self.dlg else { return };
         let l = d.lines[d.i].clone();
         let (shown, t, last) = (d.shown, d.t, d.i);
         let left = l.side != "right";
         let hero = self.data.fighters.get(&l.who).is_some_and(|f| f.hero);
-        let c = if hero { trail_color(&l.who) } else { hex("#e8453a") };
+        let c = if hero { trail_color(&self.data.fighters[&l.who]) } else { hex("#e8453a") };
         let k = if last == 0 { ease((t / 12.0).min(1.0)) } else { 1.0 };
         let mut u = Ui::new(&self.ty);
         u.rect(0.0, 0.0, W, 26.0 * k, [0.0; 3], 1.0);
@@ -764,7 +788,7 @@ impl App {
         let heroes: Vec<_> = self.world.actors.iter().filter(|a| a.team == 0).cloned().collect();
         for (p, a) in heroes.iter().enumerate().take(2) {
             let kit = self.kits[a.kit].clone();
-            let c = trail_color(&kit.id);
+            let c = trail_color(&kit.def);
             let pw = if two { 300.0 } else { 420.0 };
             let x = if two { 14.0 + 312.0 * p as f32 } else { (W - pw) / 2.0 };
             let y = 66.0 + (1.0 - k) * 60.0;
@@ -840,18 +864,17 @@ impl App {
         let mut u = Ui::new(&self.ty);
         u.rect(0.0, 0.0, W, 26.0, [0.0; 3], 1.0);
         u.rect(0.0, H - 34.0, W, 34.0, [0.0; 3], 1.0);
-        let order = ["rook", "juno", "bosun", "grit", "slick", "siren", "ballast", "wick", "bulkhead", "haddock", "volt", "vane"];
-        if let Some(id) = order.get(i) {
-            let f = self.data.fighters.get(*id).cloned().unwrap_or_default();
+        if let Some(id) = self.roll().get(i) {
+            let f = self.data.fighters.get(id).cloned().unwrap_or_default();
             let k = ease(((self.t % 170.0 - 14.0) / 18.0).clamp(0.0, 1.0));
             let x = 300.0 + (1.0 - k) * 300.0;
-            let c = if f.hero { trail_color(id) } else { hex("#e8453a") };
+            let c = if f.hero { trail_color(&f) } else { hex("#e8453a") };
             u.grad(x - 30.0, 118.0, 420.0, 74.0, lerp3(c, NIGHT, 0.4), NIGHT, 0.88, 0.4);
             u.text(Face::Small, x + 12.0, 132.0, if f.hero { "STARRING" } else if f.brain.boss { "AND THE BOSS OF THE NIGHT" } else { "WITH" }, Al::L, DIM);
             u.text(Face::Big, x + 8.0, 164.0, &f.name, Al::L, duo([1.0; 3], c));
             u.text(Face::Head, x + 6.0, 183.0, &f.title, Al::L, GOLD);
         } else {
-            let k = ((self.t - 170.0 * order.len() as f32) / 40.0).clamp(0.0, 1.0);
+            let k = ((self.t - 170.0 * self.roll().len() as f32) / 40.0).clamp(0.0, 1.0);
             let s = self.art.slot(done.0, 0);
             let sway = (self.clock * 0.02).sin();
             u.grad(0.0, 26.0, W, 120.0, NIGHT, NIGHT, 0.55 * k, 0.0);

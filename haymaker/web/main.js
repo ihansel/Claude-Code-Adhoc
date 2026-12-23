@@ -23,11 +23,18 @@ const HM = self.HM = { ready: null };
   // One helper copy of the engine renders songs; more join in when there are
   // characters to redraw.
   const team = [], jobs = new Map();
-  let serial = 0, code = null;
-  const hire = () => {
-    const w = new Worker(HM.workerURL || 'worker.js');
+  let serial = 0, code = null, source = HM.workerURL || 'worker.js', spare = '';
+  const give = (w, id) => w.postMessage({ id, job: jobs.get(id).job });
+  const hire = (at = team.length) => {
+    let w = null;
+    try { w = new Worker(source); } catch (e) {
+      // Some frames may not load a worker by address, but take one made here.
+      if (!spare || source === spare) { console.warn('no helpers: ' + e.message); return; }
+      source = spare; hire(at); return;
+    }
     w.onmessage = (e) => {
       const m = e.data;
+      w.up = true;
       if (m.log) { console.log(m.log); return; }
       const j = jobs.get(m.id);
       if (!j) return;
@@ -35,11 +42,20 @@ const HM = self.HM = { ready: null };
       jobs.delete(m.id);
       if (m.r.err) j.bad(new Error(m.r.err)); else j.done(m);
     };
-    w.onerror = (e) => console.error('worker', e.message);
+    w.onerror = (e) => {
+      if (w.up || !spare || source === spare && w.from === spare) { console.error('helper', e.message); return; }
+      source = spare; hire(at);
+      for (const [id, j] of jobs) if (j.at === at) give(team[at], id);
+    };
+    w.from = source;
     w.postMessage({ wasm: code });
-    team.push(w);
+    team[at] = w;
   };
-  const post = (job, onSprites, w = 0) => new Promise((done, bad) => { const id = ++serial; jobs.set(id, { done, bad, onSprites }); team[w % team.length].postMessage({ id, job }); });
+  const post = (job, onSprites, at = 0) => new Promise((done, bad) => {
+    if (!team.length) { bad(new Error('nobody to do it')); return; }
+    const id = ++serial; at %= team.length;
+    jobs.set(id, { done, bad, onSprites, job, at }); give(team[at], id);
+  });
 
   // Edited files, kept in this browser until they are thrown away.
   let edits = {};
@@ -51,11 +67,11 @@ const HM = self.HM = { ready: null };
   const sprites = (b) => { const p = put(b); ex.sprites(p, b.length); };
   // Redraws sprite sets, one after another, every helper sharing each one.
   HM.bake = async (keys, each, stop) => {
-    while (team.length < HANDS) hire();
+    while (team.length < HANDS) { const n = team.length; hire(); if (team.length === n) break; }
     for (let k = 0; k < keys.length; k++) {
       if (stop && stop()) return false;
       if (each) each(keys[k], k, keys.length);
-      const of = /^(fighter|big)/.test(keys[k]) ? HANDS : 1;
+      const of = /^(fighter|big)/.test(keys[k]) ? team.length : 1;
       await Promise.all(Array.from({ length: of }, (_, i) => post({ do: 'bake', keys: [keys[k]], part: i, of, files: edits }, sprites, i)));
     }
     if (each) each(null, keys.length, keys.length);
@@ -138,7 +154,9 @@ const HM = self.HM = { ready: null };
     const mod = await WebAssembly.compile(wasm);
     const gl = makeGL(canvas, mem);
     ex = (await WebAssembly.instantiate(mod, { env, gl })).exports;
-    code = mod; hire();
+    code = mod;
+    try { spare = URL.createObjectURL(new Blob([await (await fetch('worker.js')).text()], { type: 'text/javascript' })); } catch (e) { /* the address alone, then */ }
+    hire();
     fit();
     const pak = await unpack(png);
     const p = put(pak), o = te.encode(store.get('opts') || '{}'), q = put(o);

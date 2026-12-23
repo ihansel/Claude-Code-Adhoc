@@ -8,6 +8,7 @@ extern "C" {
     fn snd_put(id: u32, l: *const f32, r: *const f32, n: usize, rate: u32);
     fn snd_play(id: u32, gain: f32, pan: f32, rate: f32);
     fn mus_want(p: *const u8, n: usize, fade: f32);
+    fn mus_soon(p: *const u8, n: usize);
     fn mus_level(battle: f32, muffle: f32);
     fn snd_mix(sfx: f32, music: f32);
 }
@@ -29,6 +30,10 @@ pub fn sound(id: u32, gain: f32, pan: f32, rate: f32) {
 /// Fades over to a song by name; empty for silence.
 pub fn song(name: &str, fade: f32) {
     unsafe { mus_want(name.as_ptr(), name.len(), fade) }
+}
+/// Songs that may be asked for before long, likeliest first, so they are ready.
+pub fn songs_ahead(names: &str) {
+    unsafe { mus_soon(names.as_ptr(), names.len()) }
 }
 pub fn music_level(battle: f32, muffle: f32) {
     unsafe { mus_level(battle, muffle) }

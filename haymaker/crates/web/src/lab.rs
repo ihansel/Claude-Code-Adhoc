@@ -182,6 +182,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             let g = &a.data;
             json!({
                 "fighters": a.roll().iter().map(|k| { let f = &g.fighters[k]; json!({"id":k,"name":f.name,"hero":f.hero,"boss":f.brain.boss,"tints":f.tints.keys().collect::<Vec<_>>(),"base":f.base}) }).collect::<Vec<_>>(),
+                "first": g.story.nodes.iter().find(|n| n.kind == "stage").map(|n| n.stage.clone()),
                 "stages": g.stages.iter().map(|(k, s)| json!({"id":k,"name":s.name})).collect::<Vec<_>>(),
                 "pictures": g.scenes.keys().collect::<Vec<_>>(),
                 "talks": g.story.scenes.keys().collect::<Vec<_>>(),
@@ -236,9 +237,9 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             }
         }
         "rehearse" => {
-            let who = text(v, "who");
-            let ok = matches!(a.scr, Scr::Play(_)) && a.world.rehearse(text(v, "name"), if who.is_empty() { "grit" } else { who });
-            a.art.need(&format!("fighter/{}", if who.is_empty() { "grit" } else { who }));
+            let who = Some(text(v, "who").to_string()).filter(|w| !w.is_empty()).unwrap_or_else(|| a.extra());
+            let ok = matches!(a.scr, Scr::Play(_)) && a.world.rehearse(text(v, "name"), &who);
+            a.art.need(&format!("fighter/{who}"));
             a.hud.cutin = 0.0;
             json!({ "ok": ok })
         }
@@ -270,7 +271,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         // {"stage":id,"heroes":[..],"at":x}
         "stage" => {
             let hs: Vec<String> = v.get("heroes").and_then(|h| h.as_array()).into_iter().flatten().filter_map(|h| h.as_str().map(|s| s.to_string())).collect();
-            let hs = if hs.is_empty() { vec!["rook".to_string()] } else { hs };
+            let hs = if hs.is_empty() { vec![a.lead()] } else { hs };
             a.camp = Camp { heroes: hs.iter().map(|h| Hero { e: haymaker_core::stage::Entry { fighter: h.clone(), lives: 9, meter: 100.0, ..Default::default() }, ..Hero::default() }).collect(), stages: 1, ..Camp::default() };
             let id = text(v, "stage").to_string();
             if !a.data.stages.contains_key(&id) {
@@ -288,7 +289,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         "goto" => {
             let id = text(v, "node").to_string();
             if a.camp.heroes.is_empty() {
-                a.camp.heroes = vec![Hero { e: haymaker_core::stage::Entry { fighter: "rook".into(), lives: 3, ..Default::default() }, ..Hero::default() }];
+                a.camp.heroes = vec![Hero { e: haymaker_core::stage::Entry { fighter: a.lead(), lives: 3, ..Default::default() }, ..Hero::default() }];
             }
             a.wipe = None;
             a.enter(match id.as_str() {

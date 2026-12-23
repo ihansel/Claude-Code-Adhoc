@@ -114,7 +114,7 @@ impl App {
                         self.camp.heroes.push(h(cur[1], if cur[1] == cur[0] { "p2" } else { "" }));
                     }
                     let start = self.data.story.start.clone();
-                    self.go(if train { Go::Train("fishmarket".into()) } else { Go::Node(start) });
+                    self.go(if train { Go::Train(self.data.story.nodes.iter().find(|n| n.kind == "stage").map(|n| n.stage.clone()).unwrap_or_default()) } else { Go::Node(start) });
                 }
                 self.select_cast(cur, lock, two);
             }

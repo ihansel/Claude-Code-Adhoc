@@ -198,6 +198,37 @@ impl Song {
     fn bars(p: &Part) -> usize {
         if p.bars > 0 { p.bars } else { p.chords.split_whitespace().count().max(1) }
     }
+    /// Notes that sit wrong on their chord: "part line bar.step note over chord".
+    /// Ghost notes and quick passing ones are let through.
+    pub fn sour(&self) -> Vec<String> {
+        let mut out = vec![];
+        for (name, p) in &self.parts {
+            let chords: Vec<&str> = p.chords.split_whitespace().collect();
+            for (l, line) in &p.lines {
+                let Some(t) = self.tracks.get(l).filter(|t| t.drum.is_empty() && !t.chord) else { continue };
+                let text = line.text();
+                let toks: Vec<&str> = text.split_whitespace().filter(|t| *t != "|").collect();
+                for s in 0..if chords.is_empty() || toks.is_empty() { 0 } else { Song::bars(p) * 16 } {
+                    let bar: Vec<&str> = chords[(s / 16) % chords.len()].split(',').collect();
+                    let over = bar[(s % 16) * bar.len() / 16];
+                    let (Ok(c), tok) = (chord(over), toks[s % toks.len()]) else { continue };
+                    let Ok(Some((m, _, vel))) = tone(tok, &c, t.oct) else { continue };
+                    let held = 1 + (s + 1..Song::bars(p) * 16).take_while(|q| toks[q % toks.len()] == "-").count();
+                    if vel < 0.5 || held < 2 && s % 4 != 0 {
+                        continue;
+                    }
+                    let d = (m as i32 - c.0).rem_euclid(12);
+                    let has = |x: i32| c.1.iter().any(|i| i.rem_euclid(12) == x.rem_euclid(12));
+                    let bass = (c.2 - c.0).rem_euclid(12);
+                    let rub = has(d - 1) || (d == 3 && has(4)) || (d == 10 && has(11)) || (d == 4 && has(3)) || (d == 11 && has(10));
+                    if !has(d) && d != bass && rub {
+                        out.push(format!("{name} {l} {}.{} {tok} over {over}", s / 16 + 1, s % 16 + 1));
+                    }
+                }
+            }
+        }
+        out
+    }
     pub fn check(&self, band: &Band) -> Result<(), String> {
         for o in &self.order {
             let p = self.parts.get(o).ok_or(format!("order names part \"{o}\""))?;
@@ -240,7 +271,21 @@ fn tone(tok: &str, c: &(i32, Vec<i32>, i32), oct: i32) -> Result<Option<(f32, bo
         let i: usize = r.parse().map_err(|_| format!("bad token \"{tok}\""))?;
         c.0 + c.1[i % c.1.len()] + 12 * (i / c.1.len()) as i32 + 12 * (oct + 1)
     } else if let Ok(n) = s.parse::<i32>() {
-        c.2 + n + 12 * (oct + 1)
+        // A plain number follows the chord: its third, fifth and seventh are
+        // whichever kind the chord has. Ghost notes are left as written.
+        let d = (c.2 + n - c.0).rem_euclid(12);
+        let has = |x: i32| c.1.iter().any(|i| i.rem_euclid(12) == x);
+        let fit = match d {
+            _ if vel < 0.5 || has(d) => 0,
+            3 if has(4) => 1,
+            4 if has(3) => -1,
+            7 if has(6) => -1,
+            7 if has(8) => 1,
+            10 if has(11) => 1,
+            11 if has(10) => -1,
+            _ => 0,
+        };
+        c.2 + n + fit + 12 * (oct + 1)
     } else {
         note(s).ok_or(format!("bad token \"{tok}\""))?
     };

@@ -1,0 +1,91 @@
+# Haymaker
+
+A side-scrolling beat-'em-up engine written from scratch in Rust and compiled to
+WebAssembly, with **Tidebreakers**, a complete short game, to play on it.
+
+There are no image files and no audio files in this folder. Every character is
+sculpted, posed and photographed into pixel art by the engine; every sound and
+song is synthesised by it. That is what makes the characters editable while the
+game runs: change a haircut and all of a fighter's frames are redrawn in a few
+seconds.
+
+## Play it
+
+    ./build.sh
+    python3 -m http.server -d web/dist
+
+You need Rust with the `wasm32-unknown-unknown` target. The first build draws
+about 1,900 sprites and takes a minute or so. Later ones only redraw what changed.
+`QUICK=1 ./build.sh` compiles faster and runs slightly slower.
+
+| | Player 1 | Both on one keyboard |
+|---|---|---|
+| Move | arrows or WASD | WASD, and arrows |
+| Attack | J or Z | J, and , or numpad 1 |
+| Jump | K or X or Space | K, and . or numpad 2 |
+| Special | L or C | L, and / or numpad 3 |
+| Dodge | I or V or Shift | I, and ; or numpad 4 |
+| Super | U or B, or attack + special | U, and ' or numpad 5 |
+| Pause | Enter or Esc | |
+
+Gamepads and touch work too. Double-tap to run. Walk into somebody to grab
+them. Tap dodge just before a blow lands to deflect it. A special costs health
+that you win back by hitting people straight after. The move list is in the pause
+menu.
+
+## Change it
+
+Press **Workshop**, top right, at any moment. The game keeps running next to it.
+
+- **Play**: any stage, hero, spot or story scene. Slow motion, one frame at a time,
+  hit areas, bots. Play as any enemy or boss.
+- **Moves**: every move as a timeline. Drag when it hits, how far it steps, when it
+  is safe, and watch it land on a dummy.
+- **Fighters**: colours, clothes, build, numbers, temper. Make somebody new from anyone.
+- **Stages**: drag scenery, lamps, crates and fights along the street. Build waves.
+  Set the rain, the light and the sky.
+- **Story**: pages, forks in the road, conversations.
+- **Sound**: every effect layer by layer, every song's two halves.
+- **Feel**: hit freeze, gravity, juggling, difficulty, and four presets that turn it
+  into a different game.
+- **Files**: the text behind all of it.
+
+Edits stay in your browser. To put them in the project, press **Copy my changes**
+in the Files tab, save the text, and run:
+
+    ./target/quick/haymaker apply changes.json && ./build.sh
+
+## Where things are
+
+| | |
+|---|---|
+| `data/` | The game: everything Tidebreakers is made of, as commented JSON |
+| `crates/core` | The fight itself. No graphics, no clock, no browser. Same inputs, same result, to the bit |
+| `crates/forge` | The art department: sculpts, rigs, poses, lights and bakes sprites and scenery |
+| `crates/synth` | The band and the sound effects |
+| `crates/web` | The WebGL renderer, screens, HUD, effects, and the Workshop's engine side |
+| `crates/cli` | The bench: checks, bot playtests, contact sheets, packing |
+| `web/` | The page: input, mixing, the Workshop panel |
+
+[docs/DATA.md](docs/DATA.md) covers every file you can edit.
+[docs/ANIMATION.md](docs/ANIMATION.md) covers posing.
+[docs/DESIGN.md](docs/DESIGN.md) covers what was borrowed from which classic, and why.
+
+## The bench
+
+    H=./target/quick/haymaker
+    $H check                     # is the data sound?
+    $H play 12 0.7               # bots play every stage with every hero, 12 times each
+    $H play 12 0.7 light         # only stages whose name contains "light"
+    $H sheet out.png rook jab    # a contact sheet of a move
+    $H lineup out.png            # everybody, in every colour
+    $H songs read                # look for notes that clash with their chord
+    $H songs folder              # render the music to WAV
+    cargo test --profile quick   # every move, every stage, every road through the story
+
+## A different game on the same engine
+
+Copy `data/`, keep `anims.jsonc`, `band.jsonc`, `sounds.jsonc` and `tuning.jsonc`, and
+replace the rest a file at a time. `story.jsonc` sets the title, the running order,
+the choices and the words. Nothing in the Rust code knows the name of a character, a
+stage or a song, apart from six music cues listed in `docs/DATA.md`.

@@ -9,7 +9,7 @@
     "palette": {"over":"#ef8f2c .15","over2":"#2b2a33","top":"#f3eddc","top2":"#19b5a5","legs":"#34344a .2","legs2":"#19b5a5","shoe":"#ece5d6","sole":"#e84f3d","skin":"#a4683f .35","lip":"#8c3a3a","hair":"#2a1a20 .5","accent":"#19c0ae","leather":"#5a3b2c .4","glove":"#e6e0d0"}
   },
   "tints": {"p2": {"over":"#7a49b8 .15","legs":"#2b3a3a .2","legs2":"#e8c43a","accent":"#e8c43a","top2":"#e8c43a","hair":"#c23a5a .5","sole":"#7a49b8"}},
-  "stats": {"hp":88,"walk":2.1,"run":4.5,"jump":7.2,"power":0.86,"depth":1.4,"weight":0.85},
+  "stats": {"hp":100,"walk":2.1,"run":4.5,"jump":7.2,"power":0.93,"depth":1.4,"weight":0.85},
   "binds": {
     "chain": ["kick1","kick2","back","round"],
     "finish_lift":"rise","finish_push":"round","charge":"rise","back":"backkick",

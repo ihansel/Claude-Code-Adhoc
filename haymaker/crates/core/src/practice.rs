@@ -73,6 +73,9 @@ impl World {
             (a.y, a.vy, a.st) = (46.0, 3.0, St::Air);
         }
         (f.x, f.z, f.face, f.by, f.tint) = (a.x + if mv.shot.is_some() { 170.0 } else { 46.0 }, 59.0, -1.0, 0, String::new());
+        if name == b.back {
+            (f.x, f.face) = (a.x - 34.0, 1.0);
+        }
         if clinch {
             (f.st, f.by, f.x) = (if toss { St::Thrown } else { St::Held }, a.id, a.x + 26.0);
             f.clip = kits[f.kit].clip("held");

@@ -6,7 +6,7 @@
     "top":"bare","over":"coat","sleeve":1.0,"legs":"jeans","shoes":"boots","hands":"gloves","hair":"long","hat":"captain","face":["beard","eyepatch","scar"],"gear":["belt","padr","padl","tattoo","chain"],
     "palette": {"over":"#1f2430 .4","over2":"#8a1f2a .3","legs":"#34303c","shoe":"#1c1a20 .7","glove":"#8a1f2a .4","hat":"#1f2430 .4","ink":"#15151d .5","metal":"#d8dde6 1","leather":"#8a1f2a .4","hair":"#dfe3ea .4","beard":"#cfd4dc","skin":"#c08a70 .4","lip":"#7a3a34","belt":"#8a1f2a .4"}
   },
-  "stats": {"hp":640,"walk":1.4,"run":3.8,"depth":0.9,"weight":3.4,"poise":64,"power":1.05,"grab":false,"score":15000},
+  "stats": {"hp":540,"walk":1.4,"run":3.8,"depth":0.9,"weight":3.4,"poise":60,"power":0.96,"grab":false,"score":15000},
   "wields": "anchor",
   "moves": {
     "sweep":  {"clip":"swing","windup":22,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":5,"to":10,"vx":2.4}],"hits":[{"at":6,"to":14,"joint":"item","r":20,"z":24,"dmg":2,"push":6.4,"lift":4.4,"stop":13,"react":"launch","sfx":"hit_metal","fx":"bang","shake":7}]},

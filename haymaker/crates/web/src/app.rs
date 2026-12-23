@@ -318,7 +318,50 @@ impl App {
         self.settle();
     }
 
+    /// Reads ahead in the story and says which songs it could reach next.
+    fn read_ahead(&self) {
+        let mut out: Vec<String> = vec![];
+        let mut add = |s: &str| {
+            if !s.is_empty() && !out.iter().any(|o| o == s) {
+                out.push(s.into());
+            }
+        };
+        if matches!(self.scr, Scr::Title { .. }) {
+            add("select");
+        }
+        let start = if self.camp.node.is_empty() { self.data.story.start.clone() } else { self.camp.node.clone() };
+        let mut road = std::collections::VecDeque::from([start]);
+        let mut seen = 0;
+        while let Some(n) = road.pop_front().and_then(|id| self.node(&id)) {
+            match n.kind.as_str() {
+                "panels" => add(if self.camp.stages == 0 && seen < 2 { "story" } else { "dawn" }),
+                "stage" => {
+                    if let Some(d) = self.data.stages.get(&n.stage) {
+                        add(&d.music);
+                        for m in d.encounters.iter().flat_map(|e| e.start.iter().chain(&e.end)).filter_map(|c| c.strip_prefix("music:")) {
+                            add(if m == "boss" { &d.boss_music } else { m });
+                        }
+                        add("clear");
+                    }
+                }
+                "choice" | "perk" => add("select"),
+                _ => add("dawn"),
+            }
+            road.extend(n.choices.iter().map(|c| c.1.clone()).chain((!n.next.is_empty()).then(|| n.next.clone())));
+            seen += 1;
+            if seen > 6 {
+                break;
+            }
+        }
+        out.truncate(6);
+        env::songs_ahead(&out.join(" "));
+    }
+
     pub fn enter(&mut self, g: Go) {
+        self.arrive(g);
+        self.read_ahead();
+    }
+    fn arrive(&mut self, g: Go) {
         self.t = 0.0;
         self.menu = Menu::None;
         self.rate = 1.0;
@@ -365,8 +408,9 @@ impl App {
             Go::Demo => {
                 self.demo_n += 1;
                 let ids = self.hero_ids();
-                let st = ["fishmarket", "tram", "undercroft"][self.demo_n as usize % 3];
-                let st = if self.data.stages.contains_key(st) { st.to_string() } else { self.data.stages.keys().next().cloned().unwrap_or_default() };
+                let mut on: Vec<String> = self.data.story.nodes.iter().filter(|n| n.kind == "stage").map(|n| n.stage.clone()).collect();
+                on.truncate(3);
+                let st = on.get((self.demo_n as usize + 2) % on.len().max(1)).cloned().unwrap_or_default();
                 let h = |i: usize| Hero { e: Entry { fighter: ids[i % ids.len()].clone(), lives: 3, meter: 60.0, ..Entry::default() }, ..Hero::default() };
                 self.camp = Camp { heroes: vec![h(self.demo_n as usize), h(self.demo_n as usize + 1)], ..Camp::default() };
                 self.bots = vec![Bot::new(0.85), Bot::new(0.75)];
@@ -381,10 +425,18 @@ impl App {
             }
         }
     }
+    /// The first hero, and the first person who is not one: stand-ins for
+    /// when nobody was named.
+    pub fn lead(&self) -> String {
+        self.hero_ids().first().cloned().unwrap_or_default()
+    }
+    pub fn extra(&self) -> String {
+        self.roll().into_iter().find(|k| !self.data.fighters[k].hero).unwrap_or_else(|| self.lead())
+    }
     pub fn dummy(&mut self) {
         let x = self.world.cam;
         self.world.run.left = x;
-        let id = self.world.spawn(&Spawn { who: "grit".into(), from: "wait".into(), x: 400.0, z: 60.0, hp: 6.0, ..Spawn::default() });
+        let id = self.world.spawn(&Spawn { who: self.extra(), from: "wait".into(), x: 400.0, z: 60.0, hp: 6.0, ..Spawn::default() });
         if let Some(i) = self.world.find(id) {
             self.world.actors[i].face = -1.0;
         }
@@ -733,7 +785,7 @@ impl App {
     }
 
     pub fn scene_start(&mut self, s: &str) {
-        let lead = self.camp.heroes.first().map(|h| h.e.fighter.clone()).unwrap_or_else(|| "rook".into());
+        let lead = self.camp.heroes.first().map(|h| h.e.fighter.clone()).unwrap_or_else(|| self.lead());
         let story = &self.data.story;
         let lines: Vec<Line> = story
             .scenes

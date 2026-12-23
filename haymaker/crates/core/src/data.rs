@@ -434,7 +434,7 @@ pub struct Spawn {
 }
 impl Default for Spawn {
     fn default() -> Self {
-        Spawn { who: "grit".into(), tint: String::new(), from: "right".into(), x: 320.0, z: -1.0, delay: 0, item: String::new(), hp: 1.0 }
+        Spawn { who: String::new(), tint: String::new(), from: "right".into(), x: 320.0, z: -1.0, delay: 0, item: String::new(), hp: 1.0 }
     }
 }
 
@@ -749,6 +749,18 @@ impl GameData {
                 if !self.fighters.contains_key(&c.who) {
                     return Err(format!("scenes/{k}: nobody called \"{}\"", c.who));
                 }
+            }
+        }
+        let known = |id: &str| id.is_empty() || self.story.nodes.iter().any(|n| n.id == id);
+        if !known(&self.story.start) {
+            return Err(format!("story: it starts at \"{}\", which does not exist", self.story.start));
+        }
+        for n in &self.story.nodes {
+            if let Some(to) = n.choices.iter().map(|c| &c.1).chain([&n.next]).find(|to| !known(to)) {
+                return Err(format!("story: \"{}\" leads to \"{to}\", which does not exist", n.id));
+            }
+            if n.kind == "stage" && !self.stages.contains_key(&n.stage) {
+                return Err(format!("story: \"{}\" wants stages/{}, which does not exist", n.id, n.stage));
             }
         }
         for n in self.story.nodes.iter().flat_map(|n| &n.panels) {

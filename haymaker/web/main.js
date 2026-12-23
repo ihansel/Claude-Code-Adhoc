@@ -46,7 +46,6 @@ const HM = self.HM = { ready: null };
   HM.edits = () => edits;
   HM.setEdits = (e) => { edits = e; store.set('edits', JSON.stringify(e)); };
   const renderSong = (name) => post({ do: 'song', name, files: edits }).then((m) => ({ base: m.tracks[0], battle: m.tracks[1], back: m.r.back, once: m.r.once, title: m.r.title, levels: m.r.levels }));
-  const NEXT = { title: ['select'], select: ['story'], story: ['row'], row: ['boss', 'clear'], rails: ['storm'], under: ['storm'], storm: ['vane'], vane: ['dawn'] };
   const audio = HM.audio = makeAudio(renderSong);
   const HANDS = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
   const sprites = (b) => { const p = put(b); ex.sprites(p, b.length); };
@@ -69,7 +68,8 @@ const HM = self.HM = { ready: null };
     env_save: (k, kn, v, vn) => store.set(S(k, kn), S(v, vn)),
     snd_put: (id, l, r, n, rate) => { const f = (p) => new Float32Array(ex.memory.buffer, p, n).slice(); audio.put(id, f(l), f(r), rate); },
     snd_play: (id, g, p, r) => audio.fx(id, g, p, r),
-    mus_want: (p, n, fade) => { const name = S(p, n); audio.play(name, fade); if (NEXT[name]) setTimeout(() => audio.ready && NEXT[name].forEach((s) => audio.load(s)), 6000); },
+    mus_want: (p, n, fade) => { audio.play(S(p, n), fade); },
+    mus_soon: (p, n) => audio.soon(S(p, n).split(' ').filter(Boolean)),
     mus_level: (b, m) => audio.setLevel(b, m),
     snd_mix: (s, m) => audio.setMix(s, m),
   };

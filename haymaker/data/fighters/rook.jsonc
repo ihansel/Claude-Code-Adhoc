@@ -9,7 +9,7 @@
     "palette": {"skin":"#cf8f60 .35","over":"#9c2f2a .15","over2":"#3a1d22","top":"#efe7d4","legs":"#456a9f","hair":"#2e211f .3","beard":"#7f5c46","glove":"#efe6cf","shoe":"#5a3a28 .4","belt":"#2c2228 .4"}
   },
   "tints": {"p2": {"over":"#2f6d5e .15","legs":"#54505e","hair":"#b98343 .3","glove":"#d8503c","beard":"#a9764a"}},
-  "stats": {"hp":110,"walk":1.75,"run":3.8,"jump":6.6,"power":1.0},
+  "stats": {"hp":116,"walk":1.75,"run":3.8,"jump":6.6,"power":1.0},
   "binds": {
     "chain": ["jab","cross","hook","haymaker"],
     "finish_lift":"upper","finish_push":"haymaker","charge":"haymaker","back":"backfist",

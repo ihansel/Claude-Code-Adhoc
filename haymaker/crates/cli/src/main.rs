@@ -37,7 +37,7 @@ pub fn parallel<T: Sync, R: Send>(jobs: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
     v.into_iter().map(|x| x.1).collect()
 }
 
-fn load() -> GameData {
+fn read() -> Files {
     let dir = std::path::Path::new("data");
     let mut files = Files(Default::default());
     fn walk(d: &std::path::Path, root: &std::path::Path, out: &mut Files) {
@@ -51,7 +51,11 @@ fn load() -> GameData {
         }
     }
     walk(dir, dir, &mut files);
-    match GameData::load(&files) {
+    files
+}
+
+fn load() -> GameData {
+    match GameData::load(&read()) {
         Ok(g) => g,
         Err(e) => {
             eprintln!("data error: {e}");
@@ -89,16 +93,24 @@ fn playtest(st: &str, h: &str, runs: u32, skill: f32) -> String {
     let g = Rc::new(load());
     let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
     let mut out = String::new();
+    let mut falls: std::collections::BTreeMap<String, u32> = Default::default();
     let (mut clear, mut time, mut deaths, mut best, mut dealt) = (0, 0, 0, 0, 0.0);
     for seed in 0..runs {
         let e = Entry { fighter: h.into(), lives: 3, ..Entry::default() };
         let mut w = World::new(g.clone(), kits.clone(), st, &[e], 77 + seed * 13);
         let mut b = Bot::new(skill);
+        let mut left = 3;
         while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 8 {
             let i = b.play(&w, 0);
             w.step(&[i]);
             w.paused = false;
             w.events.clear();
+            // Note who was swinging when a life was lost.
+            if let Some(p) = w.actors.iter().find(|a| a.player == Some(0)).filter(|a| a.lives < left) {
+                left = p.lives;
+                let by = w.foes().min_by(|a, b| (a.x - p.x).abs().total_cmp(&(b.x - p.x).abs())).map(|f| w.kits[f.kit].id.clone()).unwrap_or("hazard".into());
+                *falls.entry(format!("fight {} {by}", w.run.enc)).or_default() += 1;
+            }
             for a in &w.actors {
                 assert!(a.x.is_finite() && a.y.is_finite() && a.z.is_finite() && a.hp.is_finite(), "NaN in {st}");
             }
@@ -115,8 +127,45 @@ fn playtest(st: &str, h: &str, runs: u32, skill: f32) -> String {
         }
     }
     let r = runs as f32;
-    let _ = writeln!(out, "{st:11} {h:6} cleared {clear}/{runs}  avg {:>4.0}s  lives lost {:.1}  taken {:>4.0}  best combo {best}", time as f32 / r / 60.0, deaths as f32 / r, dealt / r);
+    let _ = writeln!(out, "{st:11} {h:6} cleared {clear}/{runs}  avg {:>4.0}s  lives lost {:.1}  taken {:>4.0}  best combo {best}  lost at {}", time as f32 / r / 60.0, deaths as f32 / r, dealt / r, falls.iter().map(|(k, n)| format!("{k} x{n}")).collect::<Vec<_>>().join(", "));
     out
+}
+
+/// Writes changes copied out of the Workshop into data/. All of them or none.
+fn apply(from: &str) -> Result<String, String> {
+    let text = if from == "-" { std::io::read_to_string(std::io::stdin()) } else { std::fs::read_to_string(from) }.map_err(|e| format!("{from}: {e}"))?;
+    let edits: std::collections::BTreeMap<String, Option<String>> = serde_json::from_str(&text).map_err(|e| format!("that is not a set of Workshop changes: {e}"))?;
+    let mut files = read();
+    for (k, t) in &edits {
+        let tidy = k.ends_with(".jsonc") && k.split('/').all(|p| p.trim_end_matches(".jsonc").chars().all(|c| c.is_ascii_alphanumeric() || c == '_') && p != ".jsonc" && !p.is_empty());
+        if !tidy {
+            return Err(format!("{k:?} is not a data file"));
+        }
+        match t {
+            Some(t) => files.0.insert(k.clone(), t.clone()),
+            None => files.0.remove(k),
+        };
+    }
+    let g = GameData::load(&files)?;
+    for (k, f) in &g.fighters {
+        Kit::build(k, f, &g.anims)?;
+    }
+    let mut out = String::new();
+    for (k, t) in &edits {
+        let p = std::path::Path::new("data").join(k);
+        match t {
+            Some(t) => {
+                std::fs::create_dir_all(p.parent().unwrap()).and_then(|_| std::fs::write(&p, t)).map_err(|e| format!("{k}: {e}"))?;
+                out += &format!("wrote   data/{k}\n");
+            }
+            None if p.exists() => {
+                std::fs::remove_file(&p).map_err(|e| format!("{k}: {e}"))?;
+                out += &format!("removed data/{k}\n");
+            }
+            None => {}
+        }
+    }
+    Ok(out + "Run ./build.sh to bake them in.")
 }
 
 fn wav(path: &str, l: &[f32], r: &[f32]) {
@@ -143,6 +192,16 @@ fn wav(path: &str, l: &[f32], r: &[f32]) {
 
 fn main() {
     let a: Vec<String> = std::env::args().collect();
+    if a.get(1).is_some_and(|s| s == "apply") {
+        match apply(a.get(2).map(|s| s.as_str()).unwrap_or("-")) {
+            Ok(s) => println!("{s}"),
+            Err(e) => {
+                eprintln!("{e}\nNothing was written.");
+                std::process::exit(1)
+            }
+        }
+        return;
+    }
     let g = load();
     match a.get(1).map(|s| s.as_str()).unwrap_or("check") {
         "check" => {
@@ -311,7 +370,7 @@ fn main() {
             save_png(&a[2], &im);
         }
         "songs" => {
-            // Renders the music: songs <folder> [name]
+            // Renders the music: songs <folder> [name]. "songs read" only looks for wrong notes.
             let band: haymaker_synth::song::Band = serde_json::from_value(g.band.clone()).expect("band");
             for (k, v) in g.songs.iter().filter(|(k, _)| a.get(3).is_none_or(|n| n == *k)) {
                 let s: haymaker_synth::song::Song = match serde_json::from_value(v.clone()) {
@@ -321,6 +380,12 @@ fn main() {
                         continue;
                     }
                 };
+                for n in s.sour() {
+                    println!("  {k}: sour? {n}");
+                }
+                if a.get(2).is_some_and(|d| d == "read") {
+                    continue;
+                }
                 let t0 = std::time::Instant::now();
                 match haymaker_synth::song::perform(&s, &band) {
                     Err(e) => println!("{k}: {e}"),
@@ -367,6 +432,6 @@ fn main() {
                 print!("{l}");
             }
         }
-        x => eprintln!("unknown command {x}: check, sheet, lineup, items, play"),
+        x => eprintln!("unknown command {x}. Try: check, play, apply, pak, dist, sheet, lineup, items, charms, faces, set, songs, sounds"),
     }
 }

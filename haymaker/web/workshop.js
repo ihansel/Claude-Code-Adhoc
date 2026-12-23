@@ -96,7 +96,7 @@
   // The files, what has changed in them, and the way back.
   // ---------------------------------------------------------------------------
   let shipped = {}, files = {}, past = [], ahead = [], names = null, drawn = 0;
-  const S = { tab: 'play', who: 'rook', move: '', hit: 0, stage: 'fishmarket', sel: null, wave: 0, talk: '', sound: 'hit_heavy', song: 'row', file: 'tuning.jsonc', item: 'pipe', dummy: 'grit', loop: false, ring: ['rook'], from: 0 };
+  const S = { tab: 'play', who: '', move: '', hit: 0, stage: '', sel: null, wave: 0, talk: '', sound: '', song: '', file: 'tuning.jsonc', item: '', dummy: '', loop: false, ring: [], from: 0 };
   const cmd = (o) => HM.cmd(o);
   const N = () => names || (names = cmd({ do: 'names' }));
   const F = (id) => N().fighters.find((f) => f.id === id);
@@ -217,7 +217,18 @@
   // The room behind the panel
   // ---------------------------------------------------------------------------
   let st = {};
-  const start = (o = {}) => { S.ring[0] = S.ring[0] || 'rook'; const r = cmd({ do: 'stage', stage: S.stage, heroes: S.ring.filter(Boolean), ...(S.from ? { at: S.from } : {}), ...o }); if (r.err) say(r.err, true); st = cmd({ do: 'state' }); };
+  // Whoever and wherever comes first, in place of anything that no longer exists.
+  const tidy = () => {
+    const n = N(), hero = (n.fighters.find((f) => f.hero) || n.fighters[0]).id, foe = (n.fighters.find((f) => !f.hero) || n.fighters[0]).id;
+    if (!F(S.who)) S.who = hero;
+    if (!F(S.dummy)) S.dummy = foe;
+    S.ring = [F(S.ring[0]) ? S.ring[0] : hero, F(S.ring[1]) ? S.ring[1] : ''];
+    if (!n.stages.some((x) => x.id === S.stage)) S.stage = n.first;
+    if (!n.sounds.includes(S.sound)) S.sound = n.sounds.includes('hit_heavy') ? 'hit_heavy' : n.sounds[0];
+    if (!n.songs.some((x) => x.id === S.song)) S.song = (n.songs.find((x) => x.id === get('stage', S.stage).music) || n.songs[0]).id;
+    if (!n.items.some((x) => x.id === S.item)) S.item = n.items[0].id;
+  };
+  const start = (o = {}) => { tidy(); const r = cmd({ do: 'stage', stage: S.stage, heroes: S.ring.filter(Boolean), ...(S.from ? { at: S.from } : {}), ...o }); if (r.err) say(r.err, true); st = cmd({ do: 'state' }); };
   const inRoom = () => { st = cmd({ do: 'state' }); if (st.screen !== 'lab') start(); };
   const rehearse = () => { inRoom(); if (S.ring[0] !== S.who) { S.ring = [S.who]; start(); } const r = cmd({ do: 'rehearse', name: S.move, who: S.dummy }); rested = performance.now(); return r.ok; };
   let rested = 0, again = 0;
@@ -345,7 +356,7 @@
         if (files[file.fighter(id)]) { say(`There is already a ${id}.`, true); return; }
         const t = `// Based on ${d.name}. Only what differs is written here.\n{\n  "base": "${S.who}",\n  "name": ${JSON.stringify(name)}, "title": "NEW IN TOWN", "order": ${20 + N().fighters.length},\n  "look": {"palette": {}}\n}\n`;
         if (commit({ [file.fighter(id)]: t })) { S.who = id; S.ring = [id]; show(); say(`${name} is being drawn. They step in when they are ready.`); const w = setInterval(() => { if (!busy && !queue.length) { clearInterval(w); start(); show(); } }, 300); }
-      }), !shipped[f] && sure(`Remove ${d.name}`, () => { const gone = S.who; S.who = 'rook'; S.ring = ['rook']; start(); commit({ [file.fighter(gone)]: null }); show(); })),
+      }), !shipped[f] && sure(`Remove ${d.name}`, () => { const gone = S.who; const h = N().fighters.find((x) => x.hero && x.id !== gone).id; S.who = h; S.ring = [h]; start(); commit({ [file.fighter(gone)]: null }); show(); })),
     ];
   }];
 
@@ -398,30 +409,29 @@
     if (k === 'lamps') return box('Lamp', h('div', { className: 'w-swatches' }, colour('Light', it.color, (v) => put('color', v))), slider('Reach', it.r, [30, 500, 5], (v) => put('r', v)), slider('Power', it.power, [0, 3, 0.05], (v) => put('power', v)), slider('Out from wall', it.z, [-20, 120, 1], (v) => put('z', v)), pick('Manner', it.mode, ['steady', 'buzz', 'flame', 'ember', 'pulse'], (v) => put('mode', v)), flip('Lampshade', it.cone, (v) => put('cone', v)), foot);
     const things = N().items, kinds = (...a) => ['', ...things.filter((x) => a.includes(x.kind)).map((x) => x.id)];
     if (k === 'props') return box(nice(it.item), pick('Thing', it.item, things.filter((x) => x.kind !== 'shot'), (v) => put('item', v, 1)), pick('Holds', it.holds || '', kinds('weapon', 'food', 'cash'), (v) => put('holds', v, 1)), foot);
-    if (k === 'hazards') return box('Hazard', pick('Kind', it.kind, ['shock', 'steam'], (v) => put('kind', v)), [['w', 'Width', 10, 300, 5], ['d', 'Depth', 5, 120, 5], ['every', 'Every (frames)', 30, 600, 10], ['on', 'Stays on', 5, 300, 5], ['dmg', 'Damage', 0, 40, 1]].map(([a, l, ...r]) => slider(l, it[a], r, (v) => put(a, v))), foot);
+    if (k === 'hazards') return box('Hazard', pick('Kind', it.kind, ['shock', 'steam', 'wave'], (v) => put('kind', v)), [['w', 'Width', 10, 300, 5], ['d', 'Depth', 5, 120, 5], ['every', 'Every (frames)', 30, 600, 10], ['on', 'Stays on', 5, 300, 5], ['dmg', 'Damage', 0, 40, 1]].map(([a, l, ...r]) => slider(l, it[a], r, (v) => put(a, v))), foot);
     const talks = [{ id: '', name: 'nothing' }, ...N().talks];
     return box(it.boss ? 'Boss fight' : `Fight ${i + 1}`,
       it.waves.map((w, wi) => h('div', { className: 'w-wave' }, h('span', { className: 'w-l' }, `Wave ${wi + 1}`), w.map((e, ei) => h('button', { type: 'button', className: S.sel[2] === wi && S.sel[3] === ei ? 'on' : '', title: F(e.who) ? F(e.who).name : e.who, onclick: () => { S.sel = [k, i, wi, ei]; show(); } }, face(e.who, e.tint))),
         h('select', { 'aria-label': 'Add to this wave', onchange: (e) => { put(['waves', wi, w.length], { who: e.target.value, from: w.length % 2 ? 'left' : 'right', delay: w.length * 12 }, 0); S.sel = [k, i, wi, w.length]; show(); } }, h('option', { value: '' }, '+'), N().fighters.map((x) => h('option', { value: x.id }, x.name))))),
       (() => { const [, , wi, ei] = S.sel, e = it.waves[wi] && it.waves[wi][ei]; if (!e) return h('p', { className: 'w-note' }, 'Click a face to change them, or + to add one.'); const p = (a) => ['waves', wi, ei, a]; const tints = (F(e.who) || { tints: [] }).tints;
         return box(F(e.who).name, pick('Who', e.who, N().fighters, (v) => put(p('who'), v, 1)), tints.length > 0 && pick('Colours', e.tint, [{ id: '', name: 'usual' }, ...tints], (v) => put(p('tint'), v, 1)), pick('Arrives', e.from, [{ id: 'left', name: 'from the left' }, { id: 'right', name: 'from the right' }, { id: 'drop', name: 'from above' }, { id: 'door', name: 'out of a door' }, { id: 'sea', name: 'out of the sea' }, { id: 'wait', name: 'already there' }], (v) => put(p('from'), v, 1)), ['drop', 'door', 'sea', 'wait'].includes(e.from) && slider('Where', e.x, [0, 640, 5], (v) => put(p('x'), v)), slider('After', e.delay, [0, 300, 5], (v) => put(p('delay'), v)), slider('Health', e.hp, [0.2, 4, 0.05], (v) => put(p('hp'), v)), pick('Carries', e.item || '', kinds('weapon'), (v) => put(p('item'), v)), tap('Take them out', () => { cut([f, k, i, 'waves', wi, ei]); S.sel = [k, i]; show(); })); })(),
-      h('div', { className: 'w-bar' }, tap('Add a wave', () => { put(['waves', it.waves.length], [{ who: 'grit', from: 'right' }], 1); }), it.waves.length > 1 && tap('Drop last wave', () => { cut([f, k, i, 'waves', it.waves.length - 1]); show(); })),
+      h('div', { className: 'w-bar' }, tap('Add a wave', () => { put(['waves', it.waves.length], [{ who: S.dummy, from: 'right' }], 1); }), it.waves.length > 1 && tap('Drop last wave', () => { cut([f, k, i, 'waves', it.waves.length - 1]); show(); })),
       slider('Next wave when', it.overlap, [0, 6, 1], (v) => put('overlap', v), 'The next wave comes when this many are left standing'), pick('Talk before', it.before, talks, (v) => put('before', v)), pick('Talk after', it.after, talks, (v) => put('after', v)), flip('This is the boss', it.boss, (v) => put('boss', v, 1)),
       h('div', { className: 'w-bar' }, tap('Fight it now', () => { S.from = Math.max(0, it.x - 60); start(); }, 'go')), foot);
   };
   TABS.stage = ['Stages', () => {
-    if (!N().stages.some((x) => x.id === S.stage)) S.stage = N().stages[0].id;
     const s = get('stage', S.stage), f = file.stage(S.stage), M = s.mood, mood = (k, v) => ed([f, 'mood', ...[].concat(k)], v), mid = () => Math.round((st.cam || 0) + 320);
     const add = (k, v) => { ed([f, k, s[k].length], v); S.sel = [k, s[k].length]; show(); };
     return [
       pick('Stage', S.stage, N().stages, (v) => { S.stage = v; S.sel = null; S.from = 0; S.scroll = 0; start(); show(); }),
       strip(s, f),
-      h('div', { className: 'w-bar wrap' }, tap('+ Scenery', () => add('wall', { kit: 'shop', x: mid() - 120, w: 240, color: '#6a5a4e', sign: 'NEW', neon: '#3fe0c8' })), tap('+ Lamp', () => add('lamps', { x: mid(), y: 126, z: 0, color: '#ffc27a', r: 200, power: 1, mode: 'steady' })), tap('+ Thing', () => add('props', { item: 'crate', x: mid(), z: 12, holds: 'apple' })), tap('+ Hazard', () => add('hazards', { kind: 'steam', x: mid(), z: 60, w: 60, d: 50, every: 200, on: 60, dmg: 8 })), tap('+ Fight', () => { add('encounters', { x: mid() - 320, waves: [[{ who: 'grit', from: 'right' }, { who: 'grit', from: 'left', delay: 20 }]], overlap: 1 }); })),
+      h('div', { className: 'w-bar wrap' }, tap('+ Scenery', () => add('wall', { kit: 'shop', x: mid() - 120, w: 240, color: '#6a5a4e', sign: 'NEW', neon: '#3fe0c8' })), tap('+ Lamp', () => add('lamps', { x: mid(), y: 126, z: 0, color: '#ffc27a', r: 200, power: 1, mode: 'steady' })), tap('+ Thing', () => add('props', { item: 'crate', x: mid(), z: 12, holds: 'apple' })), tap('+ Hazard', () => add('hazards', { kind: 'steam', x: mid(), z: 60, w: 60, d: 50, every: 200, on: 60, dmg: 8 })), tap('+ Fight', () => { add('encounters', { x: mid() - 320, waves: [[{ who: S.dummy, from: 'right' }, { who: S.dummy, from: 'left', delay: 20 }]], overlap: 1 }); })),
       inspect(s, f),
       box('Weather and light', h('div', { className: 'w-swatches' }, colour('Key light', M.key, (v) => mood('key', v)), colour('Shade', M.ambient, (v) => mood('ambient', v)), colour('Edge light', M.rim, (v) => mood('rim', v)), colour('Haze', M.haze, (v) => mood('haze', v)), M.sky.map((c, i) => colour(['Sky top', 'Sky', 'Sky low', 'Horizon'][i] || 'Sky', c, (v) => mood(['sky', i], v)))),
         [['rain', 'Rain', 0, 2], ['wind', 'Wind', -1, 1.5], ['wet', 'Wet floor', 0, 1], ['haze_amount', 'Haze', 0, 1.5], ['saturation', 'Colour', 0, 1.8], ['contrast', 'Contrast', 0.6, 1.6], ['drift', 'Rolling by', 0, 8]].map(([k, l, a, b]) => slider(l, M[k], [a, b, 0.05], (v) => mood(k, v))), flip('Thunderstorm', M.storm, (v) => mood('storm', v))),
       fold('The stage', false, word('Name', s.name, (v) => ed([f, 'name'], v.toUpperCase())), word('Place', s.place, (v) => ed([f, 'place'], v.toUpperCase())), word('Clock', s.clock, (v) => ed([f, 'clock'], v.toUpperCase())), slider('Length', s.length, [640, 6000, 20], (v) => { clearTimeout(S.lt); S.lt = setTimeout(() => { ed([f, 'length'], v); show(); }, 250); }), pick('Floor', s.floor.kit, SKY.floor, (v) => ed([f, 'floor', 'kit'], v)), pick('Sky', s.sky.kit, SKY.sky, (v) => ed([f, 'sky', 'kit'], v)), pick('Music', s.music, N().songs, (v) => ed([f, 'music'], v)), pick('Boss music', s.boss_music, N().songs, (v) => ed([f, 'boss_music'], v))),
-      box('Somewhere new', h('p', { className: 'w-note' }, `Starts as a copy of ${s.name}. Add it to the story in the Story tab.`), namer('New stage', 'Name the place', (id, name) => { if (files[file.stage(id)]) { say(`There is already a ${id}.`, true); return; } if (commit({ [file.stage(id)]: Doc.set(files[f], ['name'], name) })) { S.stage = id; S.sel = null; start(); show(); } }), !shipped[f] && sure('Remove this stage', () => { const g = f; S.stage = 'fishmarket'; start(); commit({ [g]: null }); show(); })),
+      box('Somewhere new', h('p', { className: 'w-note' }, `Starts as a copy of ${s.name}. Add it to the story in the Story tab.`), namer('New stage', 'Name the place', (id, name) => { if (files[file.stage(id)]) { say(`There is already a ${id}.`, true); return; } if (commit({ [file.stage(id)]: Doc.set(files[f], ['name'], name) })) { S.stage = id; S.sel = null; start(); show(); } }), !shipped[f] && sure('Remove this stage', () => { const g = f; S.stage = N().first; start(); commit({ [g]: null }); show(); })),
     ];
   }];
 
@@ -448,8 +458,8 @@
         (s.scenes[S.talk] || []).map((l, i) => { const p = (...a) => [f, 'scenes', S.talk, i, ...a], key = l.who === 'lead' && l.text.startsWith('@') ? l.text.slice(1) : ''; return h('div', { className: 'w-line' }, l.who === 'lead' ? h('span', { className: 'w-face lead' }, '1P') : face(l.who),
           h('div', {}, h('div', { className: 'w-pair' }, pick('', l.who, [{ id: 'lead', name: 'Player one' }, ...n.fighters], (v) => { ed(p('who'), v); show(); }), pick('', l.mood || 'calm', moods, (v) => ed(p('mood'), v)), tap('Remove', () => { cut(p()); show(); })),
             key ? heroes.map((hh) => word(hh.name, (s.lead_lines[hh.id] || {})[key], (v) => ed([f, 'lead_lines', hh.id, key], v), true)) : word('', l.text, (v) => ed(p('text'), v), true))); }),
-        h('div', { className: 'w-bar' }, tap('Play it', () => { inRoom(); cmd({ do: 'scene', name: S.talk }); }, 'go'), tap('Add a line', () => { ed([f, 'scenes', S.talk, s.scenes[S.talk].length], { who: s.scenes[S.talk].length % 2 ? 'lead' : 'haddock', side: s.scenes[S.talk].length % 2 ? 'left' : 'right', text: 'Say something.', mood: 'calm' }); show(); })),
-        namer('New conversation', 'Name the scene', (id) => { ed([f, 'scenes', id], [{ who: 'haddock', side: 'right', text: 'You again.', mood: 'angry' }]); S.talk = id; show(); })),
+        h('div', { className: 'w-bar' }, tap('Play it', () => { inRoom(); cmd({ do: 'scene', name: S.talk }); }, 'go'), tap('Add a line', () => { ed([f, 'scenes', S.talk, s.scenes[S.talk].length], { who: s.scenes[S.talk].length % 2 ? 'lead' : S.dummy, side: s.scenes[S.talk].length % 2 ? 'left' : 'right', text: 'Say something.', mood: 'calm' }); show(); })),
+        namer('New conversation', 'Name the scene', (id) => { ed([f, 'scenes', id], [{ who: S.dummy, side: 'right', text: 'You again.', mood: 'angry' }]); S.talk = id; show(); })),
     ];
   }];
 
@@ -521,7 +531,7 @@
       h('div', { className: 'w-bar' }, files[S.file] !== shipped[S.file] && shipped[S.file] !== undefined && sure('Put this file back', () => { commit({ [S.file]: shipped[S.file] }); show(); })),
       box('Your changes', h('p', { className: 'w-note' }, n ? `${n} changed ${n === 1 ? 'file' : 'files'}, kept in this browser. Copy them out to share them, or to put them in the project with "haymaker apply".` : 'Nothing changed yet. This is the game as shipped.'),
         bundle, h('div', { className: 'w-bar wrap' }, tap('Copy my changes', () => { bundle.value = JSON.stringify(HM.edits(), null, 1); bundle.select(); const ok = () => say('Copied.'); try { navigator.clipboard.writeText(bundle.value).then(ok, () => say('Selected. Press Ctrl or Cmd + C.')); } catch (e) { say('Selected. Press Ctrl or Cmd + C.'); } }, 'go'),
-          tap('Load', () => { let o; try { o = JSON.parse(bundle.value); } catch (e) { say('That is not a set of changes: ' + e.message, true); return; } if (commit(o)) { show(); say('Loaded.'); } }), n > 0 && sure('Throw all changes away', () => { const c = {}; for (const k in HM.edits()) c[k] = shipped[k] === undefined ? null : shipped[k]; S.who = 'rook'; S.stage = 'fishmarket'; S.ring = ['rook']; if (Object.values(c).includes(null)) start(); commit(c); show(); }))),
+          tap('Load', () => { let o; try { o = JSON.parse(bundle.value); } catch (e) { say('That is not a set of changes: ' + e.message, true); return; } if (commit(o)) { show(); say('Loaded.'); } }), n > 0 && sure('Throw all changes away', () => { const c = {}; for (const k in HM.edits()) c[k] = shipped[k] === undefined ? null : shipped[k]; S.who = S.stage = ''; S.ring = []; if (Object.values(c).includes(null)) start(); commit(c); show(); }))),
     ];
   }];
 
@@ -531,7 +541,7 @@
   let body = null, built = false;
   const show = () => {
     if (!body) return;
-    st = cmd({ do: 'state' });
+    tidy(); st = cmd({ do: 'state' });
     const y = body.scrollTop, same = body.dataset.tab === S.tab;
     head = view = null;
     try { body.replaceChildren(...[TABS[S.tab][1]()].flat(4).filter(Boolean)); } catch (e) { console.error(e); body.replaceChildren(h('p', { className: 'w-note' }, 'This page could not be drawn: ' + e.message)); }

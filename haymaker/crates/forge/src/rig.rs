@@ -80,7 +80,12 @@ impl Pose {
                 Some(n) => (n, 1.0),
                 None => (k.as_str(), 0.0),
             };
-            let Some(c) = CHANNELS.iter().find(|c| c.0 == name) else { continue };
+            let Some(c) = CHANNELS.iter().find(|c| c.0 == name) else {
+                if matches!(name, "p" | "d" | "n" | "e") {
+                    continue;
+                }
+                return Err(format!("no channel called \"{name}\""));
+            };
             let mut put = |i: usize, n: &Value| -> Result<(), String> {
                 let n = n.as_f64().ok_or_else(|| format!("{k}: not a number"))? as f32;
                 self.0[c.1 + i] = self.0[c.1 + i] * keep + n;

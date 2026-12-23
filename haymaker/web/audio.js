@@ -5,7 +5,7 @@
 function makeAudio(renderSong) {
   let ctx = null, sfxBus, musBus, muffle, out;
   const takes = new Map();          // id -> {l, r, rate, buf}
-  const songs = new Map();          // name -> {base, battle, back, once} | Promise
+  const songs = new Map();          // name -> {base, battle, back, once}
   let want = '', now = null, level = [0, 0], mix = [0.8, 0.7], live = 0;
 
   const start = () => {
@@ -46,14 +46,34 @@ function makeAudio(renderSong) {
     live++; s.onended = () => { live--; };
     s.start();
   };
-  // Songs render once in the worker and stay for a while.
-  const load = (name) => {
-    if (songs.has(name)) { const v = songs.get(name); songs.delete(name); songs.set(name, v); return Promise.resolve(v); }
-    const p = renderSong(name).then((s) => { songs.set(name, s); trim(); return s; }, () => { songs.delete(name); return null; });
-    songs.set(name, p);
-    return p;
+  // Songs are rendered one at a time by the worker, the one wanted now first,
+  // then those the story may reach next. A few stay in memory.
+  let ahead = [], busy = false;
+  const waiting = new Map();        // name -> [callbacks]
+  const pump = () => {
+    if (busy) return;
+    const name = [want, ...waiting.keys(), ...ahead].find((n) => n && !songs.has(n));
+    if (!name) return;
+    busy = true;
+    const stamp = era;
+    renderSong(name).catch((e) => { console.warn(`song ${name}: ${e.message}`); return null; }).then((s) => {
+      busy = false;
+      if (stamp !== era) { pump(); return; }      // edited while it was being rendered
+      songs.set(name, s);
+      for (const f of waiting.get(name) || []) f(s);
+      waiting.delete(name);
+      for (const k of songs.keys()) { if (songs.size <= 5) break; if (k !== want && !ahead.includes(k)) songs.delete(k); }
+      for (const k of songs.keys()) { if (songs.size <= 7) break; if (k !== want) songs.delete(k); }
+      pump();
+    });
   };
-  const trim = () => { for (const k of songs.keys()) { if (songs.size <= 4) break; if (k !== want && !(songs.get(k) instanceof Promise)) songs.delete(k); } };
+  let era = 0;
+  const load = (name) => new Promise((done) => {
+    if (songs.has(name)) { done(songs.get(name)); return; }
+    waiting.set(name, [...(waiting.get(name) || []), done]);
+    pump();
+  });
+  const soon = (list) => { ahead = list; pump(); };
   const stop = (n, fade) => {
     if (!n) return;
     const t = ctx.currentTime;
@@ -61,8 +81,9 @@ function makeAudio(renderSong) {
     n.src.forEach((s) => { try { s.stop(t + fade * 2 + 0.1); } catch (e) { /* already over */ } });
   };
   const play = (name, fade) => {
+    if (want !== name) waiting.delete(want);
     want = name;
-    if (!ctx) { if (name) load(name); return; }
+    if (!ctx) { pump(); return; }
     stop(now, fade); now = null;
     if (!name) return;
     load(name).then((s) => {
@@ -89,5 +110,5 @@ function makeAudio(renderSong) {
     muffle.frequency.setTargetAtTime(muf > 0.5 ? 520 : 18000, ctx.currentTime, 0.08);
   };
   const hush = (on) => { if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => {}); };
-  return { start, put, fx, play, setLevel, setMix, load, hush, forget: (n) => { if (n) songs.delete(n); else songs.clear(); if (now && (!n || now.name === n)) play(want, 0.2); }, get ready() { return !!ctx; }, get song() { return want; } };
+  return { start, put, fx, play, setLevel, setMix, load, soon, hush, forget: (n) => { era++; if (n) songs.delete(n); else songs.clear(); if (want && (!n || want === n)) play(want, 0.2); }, get ready() { return !!ctx; }, get song() { return want; } };
 }

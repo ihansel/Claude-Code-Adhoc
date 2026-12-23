@@ -6,7 +6,7 @@
     "top":"tank","legs":"cargo","shoes":"waders","hands":"gloves","hair":"mohawk","face":["moustache","scar"],"gear":["apron","chain"],
     "palette": {"top":"#c8d3d6","leather":"#d6413a .5","legs":"#37424f","legs2":"#2a333e","shoe":"#d9a92e .6","sole":"#e8dcb0","glove":"#3f7f8a .6","skin":"#d88f6c .4","hair":"#e8622e .3","beard":"#e8622e","lip":"#8a4438","metal":"#e6bf52 .9"}
   },
-  "stats": {"hp":420,"walk":1.15,"run":3.0,"depth":0.72,"weight":3.2,"poise":56,"power":1.0,"grab":false,"score":5000},
+  "stats": {"hp":380,"walk":1.15,"run":3.0,"depth":0.72,"weight":3.2,"poise":56,"power":1.0,"grab":false,"score":5000},
   "wields": "swordfish",
   "moves": {
     "fish":   {"clip":"swing","windup":20,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":14,"joint":"item","r":14,"z":20,"dmg":2,"push":5.4,"lift":4,"stop":11,"react":"launch","shake":5,"fx":"ice","sfx":"hit_fish"}]},

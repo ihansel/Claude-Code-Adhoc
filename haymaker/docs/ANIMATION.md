@@ -1,0 +1,51 @@
+# Posing and animation
+
+`data/anims.jsonc` holds named **poses** and **clips**. Every fighter shares them. A
+fighter file can add its own, or restyle one, under `"anims"`.
+
+A pose sets channels. Anything you leave out comes from the pose named in `"p"`.
+
+| Channel | What | Values |
+|---|---|---|
+| `o` | Whole body moved | x, y, z in body lengths |
+| `r` | Whole body turned | spin, yaw, roll in degrees |
+| `hip` | Pelvis | forward, height, side. Standing is about 0.97 high |
+| `pel` `ch` `hd` | Pelvis, chest, head | yaw, pitch, roll. Yaw 0 faces the way they walk, 90 faces you |
+| `hr` `hl` | Hands, from the base of the neck | forward, up, side, in arm lengths. `r` is the near side |
+| `er` `el` | Where the elbows point | a direction |
+| `fr` `fl` | Feet, from the ground under the hips | forward, up, side, in leg lengths |
+| `kr` `kl` | Where the knees point | a direction |
+| `tr` `tl` | Feet turned | pitch (toe down is positive), yaw |
+| `gr` `gl` | Grip | 0 open, 1 fist |
+| `wp` | Whatever they hold | angle (0 forward, 90 up), lean |
+| `face` | Face | mouth open, eyes shut, anger |
+| `sq` | Squash and stretch | 1 is normal |
+
+Put a plus in front of a name (`"+hip"`) to add to the pose instead of replacing it. One walk
+then fits everybody's own stance.
+
+A clip is a list of keys:
+
+    "jab": {"keys":[
+      {"p":"guard","hip":[-0.03,0.87,0],"d":3},
+      {"hl":[1.62,0.02,-0.02],"ch":[20,14,0],"d":6},
+      {"p":"guard","d":4}]}
+
+- `d` is how long the key lasts, in ticks. There are 60 a second.
+- `n` draws that many inbetweens on the way to the next key. **Leave it out for a punch.**
+  Classic brawlers hit hard because the fist is either back or out, never in between.
+- `e` eases the inbetweens: `in`, `out`, `io`, `snap`.
+- A key starts from the key before it unless it names a pose.
+- `"loop":true` goes round. `"wind":[x,y]` pulls hair and cloth, in metres a second.
+
+## What makes a hit read
+
+1. **Wind up the other way.** Hips and chest turn away first, for 3 to 9 ticks.
+2. **Hold the full stretch.** The contact key is the longest one in the clip.
+3. **Move the hips, not only the arm.** `hip` forward, `ch` yaw through 60 degrees or more.
+4. **Lift a heel.** `tr` 40 to 55 on the back foot sells the weight.
+5. **Come back slower than you went.**
+
+Look at a move as a contact sheet while you work:
+
+    ./target/quick/haymaker sheet out.png rook jab cross uppercut

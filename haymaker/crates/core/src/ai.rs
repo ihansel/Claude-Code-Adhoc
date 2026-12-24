@@ -10,7 +10,7 @@ impl World {
     pub fn think(&mut self, a: &mut Actor, kit: &Kit) {
         let br = &kit.def.brain;
         let t = self.data.tuning.clone();
-        a.mind.age += 1;
+        a.mind.age = a.mind.age.saturating_add(1);
         a.mind.cool = a.mind.cool.saturating_sub(1);
         if a.mind.slot {
             a.mind.slot_t += 1;
@@ -20,6 +20,19 @@ impl World {
             }
         }
         self.threshold(a, br);
+        if br.flees > 0 && !self.calm {
+            self.scram(a, kit);
+            return;
+        }
+
+        // Feet planted while there is somebody on the line.
+        if self.things.iter().any(|t| t.owner == a.id && t.team == a.team && t.hook != 0 && t.hook != BACK) {
+            a.vx = 0.0;
+            a.vz = 0.0;
+            a.st = St::Idle;
+            self.set_clip(a, "haul");
+            return;
+        }
 
         // Stick with one target, switch if another is much closer.
         let mut best = (f32::MAX, None);
@@ -97,10 +110,15 @@ impl World {
             }
         }
 
-        a.face = if dx >= 0.0 { 1.0 } else { -1.0 };
+        // A shield takes a moment to bring round, which is the way past it.
+        let want = if dx >= 0.0 { 1.0 } else { -1.0 };
+        a.mind.turn = if a.guard > 0.0 && want != a.face { a.mind.turn + 1 } else { 0 };
+        if a.guard <= 0.0 || a.mind.turn > 26 {
+            a.face = want;
+        }
 
         // Attack if a tactic fits right now.
-        if a.mind.slot && a.mind.cool == 0 && on_screen && !resting && dz.abs() < 11.0 {
+        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && dz.abs() < 11.0 {
             if let Some((n, cool)) = self.pick(a, br, adx) {
                 a.mind.slot = br.boss;
                 a.mind.slot_t = 0;
@@ -140,6 +158,67 @@ impl World {
         }
     }
 
+    /// Somebody who came for the loot, not for the fight.
+    fn scram(&mut self, a: &mut Actor, kit: &Kit) {
+        let st = &kit.def.stats;
+        let (lo, hi) = (self.cam, self.cam + VIEW_W);
+        let leaving = a.mind.age > kit.def.brain.flees || self.run.phase != crate::stage::Phase::Fight && !self.still;
+        if leaving {
+            let out = if a.x < (lo + hi) * 0.5 { -1.0 } else { 1.0 };
+            if a.mind.side.abs() != 2.0 {
+                a.mind.side = out * 2.0;
+                if !a.mind.sack.is_empty() {
+                    self.events.push(Ev::Bark(a.id, kit.def.brain.barks.last().map(|b| b.1.clone()).unwrap_or("HA!".into())));
+                }
+            }
+            a.mind.gx = if a.mind.side > 0.0 { hi + 90.0 } else { lo - 90.0 };
+            a.mind.gz = a.z;
+            if a.x < lo - 40.0 || a.x > hi + 40.0 {
+                a.gone = true;
+                return;
+            }
+            a.mind.age = GONE;
+        } else {
+            // Anything lying about goes into the sack.
+            let loot = |t: &Thing| t.team == 9 && !t.gone && t.age > 40 && t.y < 2.0 && t.x > lo + 24.0 && t.x < hi - 24.0;
+            let kinds = |d: &ItemDef| d.kind == "food" || d.kind == "cash";
+            let find = (0..self.things.len()).filter(|i| loot(&self.things[*i]) && self.data.items.get(&self.things[*i].item).is_some_and(kinds)).min_by_key(|i| (self.things[*i].x - a.x).abs() as i32);
+            let foe = self.actors.iter().filter(|h| h.id != 0 && h.team == 0 && h.alive()).min_by_key(|h| ((h.x - a.x).abs() + (h.z - a.z).abs()) as i32).map(|h| (h.x, h.z));
+            if a.mind.think > 0 {
+                a.mind.think -= 1;
+            } else {
+                a.mind.think = 8;
+                if let Some(i) = find {
+                    (a.mind.gx, a.mind.gz) = (self.things[i].x, self.things[i].z);
+                } else if let Some((hx, hz)) = foe {
+                    let close = (hx - a.x).abs() < 120.0;
+                    let there = (a.mind.gx - a.x).abs() < 14.0;
+                    if close || there {
+                        // Off to the roomier side, round the back if need be.
+                        let side = if hx - lo > hi - hx { lo + 30.0 } else { hi - 30.0 };
+                        a.mind.gx = side + self.rng.range(-10.0, 10.0);
+                        a.mind.gz = if (side - a.x) * (hx - a.x) > 0.0 { if hz > self.depth() * 0.5 { 4.0 } else { self.depth() - 4.0 } } else { self.rng.range(6.0, self.depth() - 6.0) };
+                    }
+                }
+            }
+            if let Some(i) = find.filter(|i| (self.things[*i].x - a.x).abs() < 16.0 && (self.things[*i].z - a.z).abs() < 12.0) {
+                self.things[i].gone = true;
+                a.mind.sack.insert(0, self.things[i].item.clone());
+                self.sfx("coin", a.x);
+                a.mind.think = 0;
+            }
+        }
+        let (gx, gz) = (a.mind.gx - a.x, a.mind.gz - a.z);
+        let sp = st.run * (0.5 + 0.5 * self.data.tuning.pace);
+        a.vx += (clamp(gx * 0.2, -sp, sp) - a.vx) * 0.22;
+        a.vz += (clamp(gz * 0.2, -st.depth * 2.2, st.depth * 2.2) - a.vz) * 0.25;
+        if a.vx.abs() > 0.4 {
+            a.face = a.vx.signum();
+        }
+        a.st = St::Walk;
+        self.set_clip(a, if a.vx.abs() + a.vz.abs() < 0.5 { "idle" } else { "run" });
+    }
+
     /// The distance at which most of this fighter's close attacks work.
     fn sweet(&self, br: &Brain) -> f32 {
         let mut s = 0.0;
@@ -159,7 +238,9 @@ impl World {
         let hp = a.hp / a.max_hp.max(1.0);
         // Crowded for too long? Swing from wherever you are.
         let fed_up = a.mind.slot_t > 80 && adx < 40.0;
-        let fit: Vec<&Tactic> = br.tactics.iter().filter(|t| (adx >= t.min || fed_up) && adx <= t.max && hp <= t.below && hp >= t.above).collect();
+        // Close work starts at arm's length: the step in is part of the blow.
+        let spare = self.data.tuning.room * 0.3;
+        let fit: Vec<&Tactic> = br.tactics.iter().filter(|t| (adx >= t.min || fed_up) && adx <= t.max + if t.max < 100.0 { spare } else { 0.0 } && hp <= t.below && hp >= t.above).collect();
         // Armed goons use what they carry.
         if a.item.is_some() && adx < 62.0 {
             let k = &self.kits[a.kit].def.binds;

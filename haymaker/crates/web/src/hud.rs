@@ -141,7 +141,7 @@ impl Hud {
         self.cards.retain(|c| {
             c.t < match c.kind {
                 CardKind::Stage(..) => 170.0,
-                CardKind::Boss(_) => 120.0,
+                CardKind::Boss(_) => 96.0,
                 CardKind::Clear => 190.0,
                 CardKind::Go => 200.0,
             }
@@ -164,6 +164,8 @@ impl Hud {
             let z = s.size * 1.55 * [1.55, 1.28, 1.08, 1.0][(s.t as usize).min(3)];
             let half = ty.width(Face::Big, s.text) * z * 0.5 + 8.0;
             let x = clamp(at[0], half, W - half);
+            // Never cut by the edge, never over the bars.
+            let y = at[1].max(58.0 + 11.0 * z);
             let n = s.text.chars().count() as f32;
             // Each letter sits on a tilted, uneven line.
             let mut cx = x - half + 8.0;
@@ -172,8 +174,8 @@ impl Hud {
                 let cw = ty.width(Face::Big, &q) * z;
                 let up = (i as f32 - (n - 1.0) * 0.5) * cw * s.lean + if i % 2 == 0 { 1.5 } else { -1.5 };
                 let big = z * (1.0 + 0.13 * ((i * 7 + 3) % 5) as f32 * 0.25);
-                u.scaled(Face::Big, cx + cw * 0.5 + 2.4, at[1] + up + 3.0, &q, Al::C, ink(DARK).edge(DARK), big * 1.05);
-                u.scaled(Face::Big, cx + cw * 0.5, at[1] + up, &q, Al::C, duo(lerp3(s.c, WHITE_, 0.35), s.c), big);
+                u.scaled(Face::Big, cx + cw * 0.5 + 2.4, y + up + 3.0, &q, Al::C, ink(DARK).edge(DARK), big * 1.05);
+                u.scaled(Face::Big, cx + cw * 0.5, y + up, &q, Al::C, duo(lerp3(s.c, WHITE_, 0.35), s.c), big);
                 cx += cw;
             }
         }
@@ -366,7 +368,7 @@ impl Hud {
         // The gauges leave the page to a card.
         let away = self.cards.iter().fold(0.0f32, |m, c| match c.kind {
             CardKind::Stage(..) => m.max(ease((c.t / 10.0).min(1.0)) * ease(((170.0 - c.t) / 14.0).clamp(0.0, 1.0))),
-            CardKind::Boss(_) => m.max(ease((c.t / 8.0).min(1.0)) * ease(((120.0 - c.t) / 10.0).clamp(0.0, 1.0))),
+            CardKind::Boss(_) => m.max(ease((c.t / 8.0).min(1.0)) * ease(((96.0 - c.t) / 10.0).clamp(0.0, 1.0))),
             _ => m,
         });
         for q in &mut u.q[first..] {
@@ -381,7 +383,7 @@ impl Hud {
             // A finisher announces itself: a blade of colour, a face, a name.
             let kit = &w.kits[a.kit];
             let c = trail_color(&kit.def);
-            let k = 1.0 - self.cutin / 38.0;
+            let k = 1.0 - self.cutin / 27.0;
             let open = ease((k * 7.0).min(1.0)) * ease(((1.0 - k) * 7.0).min(1.0));
             let h = 118.0 * open;
             let y = 186.0 - h / 2.0;

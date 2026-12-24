@@ -1,0 +1,20 @@
+// A door that learned to walk. Go round him, go over him, or take it off him.
+{
+  "name": "HATCH", "title": "UNDERTOW DOORMAN", "order": 10, "voice": 0.8, "wields": "hatch",
+  "look": {
+    "build": {"height":1.93,"shoulders":1.26,"chest":1.22,"waist":1.12,"hips":1.04,"arms":1.34,"forearms":1.44,"hands":1.24,"thighs":1.16,"calves":1.10,"feet":1.14,"neck":1.46,"head":0.94,"jaw":1.34,"nose":1.25,"brow":1.35,"gaunt":0.5,"muscle":0.95},
+    "top":"tank","legs":"overalls","shoes":"boots","hands":"gloves","hair":"bald","hat":"helmet","face":["stubble"],"gear":["armband","tattoo"],
+    "palette": {"top":"#efe6cf","legs":"#c4502c .1","legs2":"#93381d","hat":"#c4502c .5","skin":"#c98a62 .2","glove":"#e9dcc0","shoe":"#33262a .4","sole":"#c4502c","leather":"#2a2226 .4","metal":"#8d97a3 .8","accent":"#efe6cf","beard":"#4a3630"}
+  },
+  "tints": {"scuttle": {"legs":"#33566e","legs2":"#24405a","hat":"#33566e .5","sole":"#33566e","skin":"#8a5a42 .3"}},
+  "stats": {"hp":74,"walk":1.15,"run":2.8,"depth":0.72,"weight":1.6,"poise":0,"guard":46,"power":1.05,"score":600},
+  "moves": {
+    "bash":  {"clip":"dash_shoulder","windup":12,"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":3,"to":12,"vx":4.2}],"hits":[{"at":5,"to":14,"joint":"chest","r":38,"dmg":9,"push":5.4,"lift":3.6,"stop":9,"react":"launch","sfx":"block","fx":"block"}]},
+    "slam":  {"clip":"overhead","windup":24,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"}],"hits":[{"at":9,"to":15,"joint":"item","r":20,"dmg":6,"push":2,"lift":3.6,"stop":11,"react":"slam","sfx":"hit_heavy","fx":"bang","shake":5,"heavy":true}]},
+    "hook":  {"clip":"hook","trail":"hand_l","cues":[{"at":3,"sfx":"whoosh_s"}],"hits":[{"at":4,"to":10,"joint":"hand_l","dmg":7,"stun":22,"push":2.4,"stop":6,"sfx":"hit_mid"}]}
+  },
+  "anims": {"poses":{"guard":{"hip":[-0.02,0.82,0],"pel":[46,10,0],"ch":[52,16,0],"hd":[34,6,0],"hr":[0.62,-0.34,0.26],"hl":[0.40,-0.40,-0.36],"er":[-0.8,-0.5,0.9],"el":[-0.4,-0.6,-0.9],"fr":[-0.38,0,0.20],"fl":[0.36,0,-0.18],"tr":[8,30],"tl":[0,14],"gr":1,"gl":1,"face":[0,0,1],"wp":[90,0]}},
+    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":22,"n":2,"e":"io"},{"p":"guard","+hip":[0.01,-0.02,0],"+ch":[1,3,0],"+hr":[0.02,-0.02,0],"d":22,"n":2,"e":"io"}]}}},
+  "brain": {"nerve":0.55,"ring":84,"tactics":[{"move":"bash","min":20,"max":92,"weight":3,"cool":90},{"move":"slam","max":64,"weight":1.6,"cool":140},{"move":"hook","max":46,"weight":1.6,"cool":80}],
+    "barks":[[0.45,"THAT'S SHIP'S PROPERTY!"]]}
+}

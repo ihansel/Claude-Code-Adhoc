@@ -23,6 +23,7 @@
   "aggression": 0.5,
   "regain": 0.45,        // green health won back per point of damage dealt
   "depth_range": 15,
+  "room": 68,            // how far apart fighters stand until somebody swings
   "arm": 54,             // how far off a struck body is kept
   "slowmo_ko": 40
 }

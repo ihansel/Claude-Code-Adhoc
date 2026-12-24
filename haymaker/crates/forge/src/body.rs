@@ -1320,8 +1320,11 @@ impl Tailor<'_> {
                 self.put(q.zone(z));
             }
             "bob" | "long" => {
+                // Under a hat only what hangs out of it.
+                let brim = self.below(h(0.0, 0.056, 0.0).y);
+                let tuck = |q: Part| if covered { q.cut(brim) } else { q };
                 let q = line(hp().add(cap(0.007)), 0.076, 0.052);
-                self.put(q.zone(z));
+                self.put(tuck(q).zone(z));
                 let low = if l.hair == "bob" { -0.095 } else { -0.060 };
                 let mut q = hp();
                 for i in 0..15 {
@@ -1331,11 +1334,11 @@ impl Tailor<'_> {
                     lock(&mut q, &[h(x * 0.72, 0.100, y * 0.72), h(x * 1.08, 0.040, y * 1.08), h(x * 1.12, -0.030, y * 1.10), h(x * 0.98 + 0.010, low, y * 0.98)], 0.0230 * s, 0.0085 * s, 0.010 * s);
                 }
                 // A fringe across the brow.
-                for i in 0..7 {
+                for i in 0..if covered { 0 } else { 7 } {
                     let t = (i as f32 - 3.0) / 3.0;
                     lock(&mut q, &[h(0.030, 0.118, 0.030 * t), h(0.072, 0.092, 0.046 * t), h(0.084 - 0.020 * t * t, 0.052, 0.060 * t), h(0.082 - 0.024 * t * t, 0.030 - 0.012 * t.abs(), 0.066 * t)], 0.0170 * s, 0.0040 * s, 0.007 * s);
                 }
-                self.put(q.zone(z));
+                self.put(tuck(q).zone(z));
             }
             "curly" | "afro" => {
                 let big = if l.hair == "afro" { 1.45 } else { 1.0 };

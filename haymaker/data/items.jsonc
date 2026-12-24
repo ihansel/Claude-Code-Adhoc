@@ -9,6 +9,9 @@
   "baton":  {"name":"LIVE BATON","model":"baton","dmg":7,"reach":50,"uses":12,"react":"stun","sfx":"zap","fx":"zap","palette":{"glow":"#7fe9ff .6 1"},"light":["#6fdcff",70]},
   "anchor": {"name":"THE ANCHOR","model":"anchor","dmg":16,"reach":76,"uses":99,"react":"launch","sfx":"hit_metal","palette":{"metal":"#6d7686 .7","accent":"#b03a2e","wood":"#6b4a30"}},
 
+  "hatch":  {"name":"BULKHEAD DOOR","model":"hatch","dmg":13,"reach":52,"uses":6,"react":"launch","sfx":"block","fx":"block","palette":{"accent":"#c4502c .3","metal":"#8d97a3 .8","top":"#efe6cf","leather":"#2a2226 .4"}},
+  "harpoon": {"name":"HARPOON","model":"harpoon","dmg":7,"reach":70,"uses":9,"style":"stab","react":"stun","sfx":"hit_blade","fx":"slash","gravity":0.0,"reels":true,"palette":{"wood":"#8a5a34","metal":"#cfd6de .9","accent":"#d8b45a"}},
+
   // Breakables
   "crate":  {"name":"CRATE","kind":"prop","model":"crate","hp":2,"solid":true,"palette":{"wood":"#a8763f","leather":"#7c5229 .2"}},
   "barrel": {"name":"BARREL","kind":"prop","model":"barrel","hp":2,"solid":true,"palette":{"wood":"#8d5c34 .2","metal":"#6e7684 .8"}},

@@ -25,7 +25,7 @@ impl ClipInfo {
 
 /// Clips every fighter needs whatever its moves are.
 const COMMON: &[&str] = &[
-    "idle", "relax", "walk", "run", "jump_up", "jump_down", "land", "hit_high", "hit_low", "tumble", "down", "bounce", "getup", "held", "stun",
+    "idle", "relax", "walk", "run", "jump_up", "jump_down", "land", "hit_high", "hit_low", "tumble", "blown", "jack", "down", "bounce", "getup", "held", "stun",
 ];
 const HERO: &[&str] = &["dodge", "sidestep", "parry", "pickup", "victory", "taunt", "clinch", "eat"];
 
@@ -39,6 +39,8 @@ pub struct Kit {
     pub clip_ix: HashMap<String, usize>,
     pub moves: Vec<Move>,
     pub move_ix: HashMap<String, usize>,
+    /// For each move, the clip tick of its deepest wind-up: what a warning holds.
+    pub cocked: Vec<f32>,
     pub half: f32,
     pub tall: f32,
 }
@@ -52,6 +54,9 @@ impl Kit {
         }
         for m in def.moves.values() {
             want.push(m.clip.clone());
+            if m.shot.is_some() {
+                want.push("haul".into());
+            }
         }
         let mut clips = vec![];
         let mut clip_ix = HashMap::new();
@@ -72,6 +77,14 @@ impl Kit {
             move_ix.insert(k.clone(), moves.len());
             moves.push(m.clone());
         }
+        let cocked = moves
+            .iter()
+            .map(|m| {
+                let first = m.hits.iter().map(|h| h.at).chain(m.shot.iter().map(|s| s.at)).min().unwrap_or(0) as f32;
+                let keys: Vec<f32> = tracks[clip_ix[&m.clip]].keys.iter().copied().filter(|t| *t <= first).collect();
+                if m.windup > 0 && keys.len() > 2 { keys[keys.len() - 2] } else { 0.0 }
+            })
+            .collect();
         let b = &def.look.build;
         Ok(Kit {
             id: id.into(),
@@ -81,6 +94,7 @@ impl Kit {
             clip_ix,
             moves,
             move_ix,
+            cocked,
             half: 15.0 * (0.5 + 0.5 * b.chest.max(b.waist)) * b.height / 1.82,
             tall: b.height * 80.0,
         })

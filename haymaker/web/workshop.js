@@ -272,7 +272,7 @@
 
   // ---- moves ----------------------------------------------------------------
   const JOINTS = ['hand_r', 'hand_l', 'foot_r', 'foot_l', 'knee_r', 'elbow_r', 'head', 'chest', 'around', 'item'], REACT = ['high', 'low', 'launch', 'slam', 'stun'];
-  const FX = ['spark', 'bang', 'super', 'slash', 'ice', 'zap', 'fire', 'grab', 'slam', 'wood'];
+  const FX = ['spark', 'bang', 'super', 'slash', 'ice', 'zap', 'fire', 'grab', 'slam', 'wood', 'block'];
   const HIT = { dmg: ['Damage', 0, 60, 1], r: ['Reach', 4, 120, 1], push: ['Push', -10, 14, 0.2], lift: ['Lift', -6, 14, 0.2], stop: ['Freeze', 0, 30, 1], stun: ['Stagger', 0, 60, 1], shake: ['Shake', 0, 20, 1], z: ['Depth reach', 0, 80, 1] };
   const BINDS = { back: 'Back + hit', dash: 'Run, hit', charge: 'Hold hit', finish_lift: 'Finish, up held', finish_push: 'Finish, forward held', air: 'Jump, hit', air_neutral: 'Jump straight up, hit', air_down: 'Jump, down + hit', special: 'Special', special_dir: 'Forward + special', special_air: 'Jump, special', superm: 'Super', pummel: 'Clinch, hit', throw_fwd: 'Clinch, forward + hit', throw_back: 'Clinch, back + hit', swing: 'Swing a weapon', stab: 'Stab with a weapon', toss: 'Throw a weapon' };
   let head = null, frames = [];
@@ -307,6 +307,14 @@
     const d = get('fighter', S.who), f = file.fighter(S.who);
     if (!d.moves[S.move]) S.move = (d.binds.chain && d.binds.chain[0]) || Object.keys(d.moves)[0];
     frames = cmd({ do: 'frames', who: S.who });
+    if (!d.moves[S.move]) {
+      // Some people only run.
+      return [
+        people(S.who, (id) => { S.who = id; S.move = ''; S.ring = [id]; S.hit = 0; start(); show(); }),
+        box('No moves', h('p', { className: 'w-note' }, `${d.name} does not fight.`),
+          h('div', { className: 'w-bar' }, tap('Teach a punch', () => { ed([f, 'moves'], { jab: { clip: 'jab', hits: [{ ...Doc.lean(get('hit')), at: 3, to: 7, joint: 'hand_l', dmg: 5 }] } }); S.move = 'jab'; show(); }, 'go'))),
+      ];
+    }
     const mv = d.moves[S.move], path = [f, 'moves', S.move], put = (k, v) => { if (ed([...path, ...k], v)) replay(); };
     const info = (Array.isArray(frames) ? frames : []).find((x) => x.move === S.move) || { total: 40 };
     S.hit = Math.min(S.hit, Math.max(0, mv.hits.length - 1));
@@ -353,8 +361,8 @@
   const GEAR = ['belt', 'disc', 'clasp', 'studs', 'title', 'sash', 'rope', 'chain', 'scarf', 'suspenders', 'bandolier', 'satchel', 'pouches', 'pockets', 'backpack', 'tank', 'apron', 'padr', 'padl', 'epaulets', 'armband', 'bracers', 'kneepads', 'longwraps', 'rings', 'earrings', 'badge', 'tattoo', 'stripe', 'stripes', 'plaid', 'floral', 'legcamo', 'highcollar', 'turtle', 'tight', 'long', 'torn', 'nofringe'];
   const PAINT = { skin: 'Skin', hair: 'Hair', beard: 'Beard', lip: 'Lips', hat: 'Hat', top: 'Top', top2: 'Top trim', over: 'Coat', over2: 'Coat trim', legs: 'Legs', legs2: 'Leg trim', shoe: 'Shoes', sole: 'Soles', glove: 'Gloves', belt: 'Belt', leather: 'Leather', metal: 'Metal', accent: 'Accent', glow: 'Glow' };
   const BODY = { height: [1.4, 2.4], shoulders: [0.6, 1.6], chest: [0.6, 1.6], waist: [0.6, 1.6], belly: [0, 1.2], hips: [0.6, 1.6], bust: [0, 1.4], arms: [0.6, 1.8], forearms: [0.6, 1.8], hands: [0.6, 1.8], thighs: [0.6, 1.8], calves: [0.6, 1.8], feet: [0.6, 1.6], arm_len: [0.8, 1.3], leg_len: [0.8, 1.3], torso_len: [0.8, 1.3], muscle: [0, 1.4], head: [0.7, 1.4], neck: [0.6, 1.6], jaw: [0.6, 1.6], nose: [0.4, 1.8] };
-  const STATS = { hp: ['Health', 10, 900, 5], walk: ['Walk', 0.4, 4, 0.05], run: ['Run', 1, 8, 0.1], depth: ['Walk in depth', 0.3, 3, 0.05], jump: ['Jump', 3, 11, 0.1], power: ['Strength', 0.2, 3, 0.02], weight: ['Weight', 0.4, 3, 0.05], poise: ['Poise', 0, 80, 1], score: ['Worth', 0, 20000, 50] };
-  const MIND = { nerve: ['Nerve', 0, 1, 0.05], ring: ['Keeps away by', 30, 260, 2], far: ['Fights from', 0, 300, 5], evade: ['Sidesteps', 0, 1, 0.05] };
+  const STATS = { hp: ['Health', 10, 900, 5], walk: ['Walk', 0.4, 4, 0.05], run: ['Run', 1, 8, 0.1], depth: ['Walk in depth', 0.3, 3, 0.05], jump: ['Jump', 3, 11, 0.1], power: ['Strength', 0.2, 3, 0.02], weight: ['Weight', 0.4, 3, 0.05], poise: ['Poise', 0, 80, 1], guard: ['Shield holds', 0, 200, 2], score: ['Worth', 0, 20000, 50] };
+  const MIND = { nerve: ['Nerve', 0, 1, 0.05], ring: ['Keeps away by', 30, 260, 2], far: ['Fights from', 0, 300, 5], evade: ['Sidesteps', 0, 1, 0.05], flees: ['Runs off after', 0, 1800, 20] };
   TABS.looks = ['Fighters', () => {
     const d = get('fighter', S.who), f = file.fighter(S.who), L = d.look, B = L.build;
     const put = (p, v) => ed([f, ...p], v);
@@ -366,6 +374,7 @@
       fold('Body', true, Object.entries(BODY).map(([k, r]) => slider(nice(k), B[k], [...r, 0.02], (v) => put(['look', 'build', k], v)))),
       fold('Numbers', true, Object.entries(STATS).map(([k, [l, ...r]]) => slider(l, d.stats[k], r, (v) => put(['stats', k], v))), h('div', { className: 'w-flips' }, flip('Can be grabbed', d.stats.grab, (v) => put(['stats', 'grab'], v)))),
       !d.hero && fold('Temper', true, Object.entries(MIND).map(([k, [l, ...r]]) => slider(l, d.brain[k], r, (v) => put(['brain', k], v))), h('div', { className: 'w-flips' }, flip('Runs at you', d.brain.runs, (v) => put(['brain', 'runs'], v)), flip('Is a boss', d.brain.boss, (v) => put(['brain', 'boss'], v))),
+        word('Spills when beaten', d.brain.sack.join(', '), (v) => put(['brain', 'sack'], v.split(',').map((x) => x.trim()).filter((x) => N().items.some((i) => (i.id || i) === x)))),
         d.brain.tactics.map((t, i) => box(`${nice(t.move)}`, slider('How often', t.weight, [0, 6, 0.1], (v) => put(['brain', 'tactics', i, 'weight'], v)), slider('From', t.min, [0, 300, 2], (v) => put(['brain', 'tactics', i, 'min'], v)), slider('Up to', t.max, [10, 400, 2], (v) => put(['brain', 'tactics', i, 'max'], v)), slider('Rest after', t.cool, [0, 300, 5], (v) => put(['brain', 'tactics', i, 'cool'], v))))),
       box('Somebody new', h('p', { className: 'w-note' }, `Starts as a copy of ${d.name}: same moves, own looks and numbers. They get a body of their own.`), namer(`New from ${d.name}`, 'Name them', (id, name) => {
         if (files[file.fighter(id)]) { say(`There is already a ${id}.`, true); return; }
@@ -508,7 +517,7 @@
 
   // ---- feel ---------------------------------------------------------------------------
   const FEEL = {
-    'How hits land': { hitstop: ['Freeze on impact', 0, 3, 0.05], shake: ['Screen shake', 0, 3, 0.05], knockback: ['Knockback', 0.2, 3, 0.05], slowmo_ko: ['Slow motion on a last blow', 0, 120, 5] },
+    'How hits land': { hitstop: ['Freeze on impact', 0, 3, 0.05], shake: ['Screen shake', 0, 3, 0.05], knockback: ['Knockback', 0.2, 3, 0.05], slowmo_ko: ['Slow motion on a last blow', 0, 120, 5], room: ['Room between fighters', 20, 110, 2] },
     'In the air': { gravity: ['Gravity', 0.1, 0.8, 0.01], juggle_weight: ['Bodies get heavier', 0, 0.5, 0.01], wall_bounce: ['Wall bounce', 0, 1.2, 0.02] },
     'Under your thumbs': { buffer: ['Early presses kept for', 0, 30, 1], chain_window: ['Time to continue a combo', 6, 80, 1], combo_timeout: ['Combo counter lasts', 30, 400, 5], parry_window: ['Deflect window', 2, 30, 1], dodge_invuln: ['Dodge is safe for', 0, 50, 1], depth_range: ['Depth forgiveness', 4, 50, 1] },
     'The odds': { hero_damage: ['Heroes hit for', 0.2, 4, 0.05], enemy_damage: ['Enemies hit for', 0, 4, 0.05], enemy_hp: ['Enemy health', 0.2, 4, 0.05], attackers: ['Attack at once', 1, 8, 1], aggression: ['Aggression', 0, 1, 0.05], regain: ['Health won back', 0, 2, 0.05] },
@@ -527,7 +536,7 @@
       box('Whole other games', h('div', { className: 'w-bar wrap' }, Object.entries(PRESETS).map(([k, v]) => tap(k, () => { let s = shipped[f]; for (const q in v || {}) s = Doc.set(s, [q], v[q]); commit({ [f]: s }); show(); say(`${k}. Go and hit somebody.`); })))),
       Object.entries(FEEL).map(([title, rows]) => box(title, Object.entries(rows).map(([k, [l, ...r]]) => slider(l, t[k], r, (v) => ed([f, k], v))))),
       box('Weapons and things', pick('Thing', S.item, N().items, (v) => { S.item = v; show(); }), it && [word('Name', it.name, (v) => put('name', v.toUpperCase())),
-        ['weapon', 'shot'].includes(it.kind) && [slider('Damage', it.dmg, [0, 60, 1], (v) => put('dmg', v)), pick('They', it.react, REACT, (v) => put('react', v)), pick('Sound', it.sfx, N().sounds, (v) => { put('sfx', v); cmd({ do: 'sound', name: v }); })], it.kind === 'weapon' && [slider('Reach', it.reach, [8, 160, 2], (v) => put('reach', v)), slider('Lasts for', it.uses, [1, 99, 1], (v) => put('uses', v))],
+        ['weapon', 'shot'].includes(it.kind) && [slider('Damage', it.dmg, [0, 60, 1], (v) => put('dmg', v)), pick('They', it.react, REACT, (v) => put('react', v)), pick('Sound', it.sfx, N().sounds, (v) => { put('sfx', v); cmd({ do: 'sound', name: v }); })], ['weapon', 'shot'].includes(it.kind) && flip('On a line', it.reels, (v) => put('reels', v), 'Pulls whoever it catches back to the thrower'), it.kind === 'weapon' && [slider('Reach', it.reach, [8, 160, 2], (v) => put('reach', v)), slider('Lasts for', it.uses, [1, 99, 1], (v) => put('uses', v))],
         it.kind === 'food' && slider('Heals', it.heal, [0, 200, 1], (v) => put('heal', v)), it.kind === 'cash' && slider('Worth', it.score, [0, 5000, 50], (v) => put('score', v)), it.kind === 'prop' && [slider('Hits to break', it.hp, [1, 20, 1], (v) => put('hp', v)), slider('Blast', it.blast, [0, 300, 5], (v) => put('blast', v)), slider('Damage', it.dmg, [0, 100, 1], (v) => put('dmg', v))],
         h('div', { className: 'w-swatches' }, Object.entries(it.palette).map(([k, v]) => colour(PAINT[k] || nice(k), v, (c) => ed(['items.jsonc', S.item, 'palette', k], c))))]),
     ];

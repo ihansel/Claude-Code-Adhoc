@@ -235,6 +235,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "hero": p.map(|p| json!({"x":p.x,"z":p.z,"y":p.y,"hp":p.hp,"green":p.green,"meter":p.meter,"combo":p.combo,"clip":a.kits[p.kit].clips[p.clip].name,"ct":p.ct,"frames":a.kits[p.kit].clips[p.clip].total,"lives":p.lives,"score":p.score})),
                 "calm": w.calm, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
                 "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
+                "cast": w.actors.iter().filter(|x| x.id != 0).map(|x| json!([a.kits[x.kit].id, x.x.round(), x.z.round(), format!("{:?}", x.st), x.hp.round()])).collect::<Vec<_>>(),
                 "hash": w.hash().to_string(),
             })
         }
@@ -340,7 +341,9 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         "move" => {
             // Performs a named move, to see an edit at once.
             let m = text(v, "name").to_string();
-            let i = a.world.actors.iter().position(|x| x.player == Some(0));
+            // The hero does it, or with "who" the first fighter of that name.
+            let who = text(v, "who").to_string();
+            let i = a.world.actors.iter().position(|x| if who.is_empty() { x.player == Some(0) } else { x.id != 0 && a.world.kits[x.kit].id == who });
             match i {
                 Some(i) if a.world.kits[a.world.actors[i].kit].def.moves.contains_key(&m) => {
                     a.world.actors[i].meter = 100.0;

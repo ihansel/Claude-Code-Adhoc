@@ -39,8 +39,11 @@ pub fn held(w: &World, a: &Actor) -> Option<String> {
     if let Some(h) = &a.item {
         return Some(h.item.clone());
     }
-    let d = &w.kits[a.kit].def.wields;
-    (!d.is_empty() && a.alive()).then(|| d.clone())
+    let k = &w.kits[a.kit].def;
+    let d = &k.wields;
+    // A shield can be lost, and a hook on a line is in one place at a time.
+    let bare = k.stats.guard > 0.0 && a.guard <= 0.0 || w.things.iter().any(|t| t.owner == a.id && t.team == a.team && t.item == *d);
+    (!d.is_empty() && a.alive() && !bare).then(|| d.clone())
 }
 
 /// Matrices part of the way between two ticks, and how they were a tick before
@@ -100,6 +103,8 @@ pub struct Crew {
     now: Shot,
     was: Shot,
     n: u32,
+    /// Whoever was just sent flying, and when he was last in the air.
+    chase: Option<(f32, u32)>,
     /// Where the last man fell.
     fell: Option<(f32, u32)>,
     /// A picture wants no cleverness.
@@ -148,7 +153,7 @@ impl Crew {
                 let name = kit.clips.get(a.clip).map(|c| c.name.as_str()).unwrap_or("");
                 let k = clamp((act.hp - a.hp) / 7.0, 0.5, 3.2);
                 let turn = if (a.id + self.n) % 2 == 0 { 0.8 } else { -0.8 };
-                act.p.strike(k, name == "hit_high" || name == "tumble", turn);
+                act.p.strike(k, name == "hit_high" || name == "tumble" || name == "blown", turn);
             }
             act.hp = a.hp;
             let v = [(act.at.x - act.old.x) * a.face, act.at.y - act.old.y];
@@ -256,6 +261,17 @@ impl Crew {
             let span = hi - lo + 250.0;
             want.zoom = clamp(700.0 / span, 1.04, 1.34);
             want.slide = ((lo + hi) * 0.5 * M - base) * clamp((want.zoom - 1.0) / 0.20, 0.0, 1.0) * 0.8;
+            // The eye goes with whoever is flying, and stays for the landing.
+            let far = |a: &&&Actor| (a.x - hx).abs() as i32;
+            if let Some(a) = w.actors.iter().filter(on).filter(|a| a.team == 1 && a.st == St::Fly && a.vx.abs() > 2.2).max_by_key(|a| far(&&a)) {
+                self.chase = Some((a.x + a.vx * 10.0, self.n));
+            }
+            if let Some((x, n)) = self.chase.filter(|c| self.n - c.1 < 26) {
+                let _ = n;
+                want.slide = mix(hx, x, 0.58) * M - base;
+                want.zoom = clamp(700.0 / ((x - hx).abs() + 290.0), 1.04, 1.30);
+                speed = 0.085;
+            }
         } else if !heroes.is_empty() {
             let hx = heroes.iter().map(|a| a.x + a.face * 46.0).sum::<f32>() / heroes.len() as f32;
             want.slide = (hx * M - base) * 0.6;
@@ -488,6 +504,21 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         if p.spin != 0.0 {
             rot = M3::rot_z(p.spin.to_radians());
         }
+        if d.is_some_and(|d| d.reels) && p.team != 9 {
+            if let Some(o) = w.find(p.owner) {
+                // A rope from the thrower's hand, slack on the way out and
+                // tight as a string with somebody on it.
+                let o = &w.actors[o];
+                let to = p.x >= o.x;
+                rot = if to { M3::ID } else { M3::rot_y(std::f32::consts::PI) };
+                let hand = crew.acts.get(&o.id).map(|q| {
+                    let g = &q.grip[1];
+                    world(o.x, o.y, o.z) + v3(g[0][3] * o.face, g[1][3], g[2][3])
+                }).unwrap_or(world(o.x, o.y + 70.0, o.z));
+                let tight = p.hook != 0 && p.hook != haymaker_core::sim::BACK;
+                rope(&mut v, hand, at, if tight { 0.01 } else { 0.10 }, t);
+            }
+        }
         if p.jolt > 0 {
             let k = p.jolt as f32 / 8.0;
             rot = M3::rot_z((p.jolt as f32 * 2.1).sin() * 0.16 * k).mul(&rot);
@@ -636,6 +667,12 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     if let Some(h) = w.actors.iter().find(|a| a.player.is_some() && a.alive()) {
         let p = v.cam.project(world(h.x, h.y + 60.0, h.z));
         v.cut = [p[0], p[1], 120.0];
+        // Nor the man they just hit.
+        let hurt = |f: &&Actor| f.id != 0 && f.team != h.team && (f.x - h.x).abs() < 260.0 && matches!(f.st, St::Hit | St::Fly | St::Stun | St::Held | St::Thrown);
+        if let Some(f) = w.actors.iter().filter(hurt).min_by(|a, b| (a.x - h.x).abs().total_cmp(&(b.x - h.x).abs())) {
+            let q = v.cam.project(world(f.x, f.y + 50.0, f.z));
+            v.cut = [(p[0] + q[0]) * 0.5, (p[1] + q[1]) * 0.5, 120.0 + (p[0] - q[0]).abs() * 0.5];
+        }
     }
     if w.hush > 0 {
         v.grey = 0.70;
@@ -649,6 +686,25 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         v.grey = 0.0;
     }
     v
+}
+
+/// A line between two points: ink outside, hemp inside, sagging.
+fn rope(v: &mut View, a: V3, b: V3, sag: f32, t: f32) {
+    let n = 14;
+    let l = (b - a).len();
+    let at = |i: i32| {
+        let k = i as f32 / n as f32;
+        a.lerp(b, k) + v3(0.0, -(k * (1.0 - k)) * 4.0 * sag * l + (k * 9.0 - t * 0.9).sin() * sag * 0.25 * (k * (1.0 - k) * 4.0), 0.04)
+    };
+    for (w, c) in [(0.024, [0.006, 0.005, 0.009, 1.0]), (0.012, [0.80, 0.70, 0.46, 1.0])] {
+        for i in 0..n {
+            let (p, q) = (at(i), at(i + 1));
+            let d = q - p;
+            let mut b = Prim::on(Sh::Box, p.lerp(q, 0.5), d.len() * 0.56, w, c);
+            b.rot = d.y.atan2(d.x);
+            v.fx.push(b);
+        }
+    }
 }
 
 /// Speed lines and signal gantries, seen from a moving train.

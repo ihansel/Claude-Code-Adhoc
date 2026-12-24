@@ -28,6 +28,7 @@ pub struct Bit {
     seed: f32,
     p: f32,
     floor: bool,
+    back: bool,
 }
 
 /// A bit of baked wreckage with its own small life.
@@ -134,7 +135,7 @@ impl Fx {
         if self.bits.len() > 700 {
             self.bits.remove(0);
         }
-        self.bits.push(Bit { sh, x, y, z, v, w, h, grow: 0.0, rot: 0.0, spin: 0.0, t: 0.0, max, c: [c[0], c[1], c[2], 1.0], add: 0.0, glow: 0.0, grav: 0.0, drag: 1.0, seed, p: 0.2, floor: false });
+        self.bits.push(Bit { sh, x, y, z, v, w, h, grow: 0.0, rot: 0.0, spin: 0.0, t: 0.0, max, c: [c[0], c[1], c[2], 1.0], add: 0.0, glow: 0.0, grav: 0.0, drag: 1.0, seed, p: 0.2, floor: false, back: false });
         self.bits.last_mut().unwrap()
     }
     pub fn light(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, k: f32, t: f32) {
@@ -191,6 +192,12 @@ impl Fx {
         b.rot = rot;
         b.grow = r * 0.03;
     }
+    /// A blow on a body: a big star behind it and a small one on the knuckles.
+    fn crack(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {
+        self.burst(x, y, z, r * 1.7, c, t);
+        self.bits.last_mut().unwrap().back = true;
+        self.burst(x, y, z, r * 0.42, c, (t * 0.6).max(4.0));
+    }
     /// Lines rushing in on a blow.
     fn rays(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {
         let b = self.bit(Sh::Rays, x, y, z, [0.0; 3], r * 1.5, r, c, t);
@@ -225,7 +232,7 @@ impl Fx {
         let r = 15.0 + power * 9.0;
         match fx {
             "bang" => {
-                self.burst(x, y, z, r * 1.75, gold, 9.0);
+                self.crack(x, y, z, r * 1.6, gold, 9.0);
                 self.rays(x, y, z, 150.0, INK, 5.0);
                 self.streaks(9, x, y, z, dir, gold, 8.0);
                 if power > 0.62 {
@@ -236,7 +243,7 @@ impl Fx {
                 self.light(x, y, z, 150.0, gold, 1.7, 10.0);
             }
             "super" => {
-                self.burst(x, y, z, 78.0, gold, 15.0);
+                self.crack(x, y, z, 78.0, gold, 15.0);
                 self.rays(x, y, z, 260.0, INK, 9.0);
                 self.panel(x, y, z, hex("#d9261c"), 5.0);
                 self.shout(x + dir * 30.0, y.max(70.0) + 84.0, z, "KRA-KOOM!", hex("#ff4b32"), 1.15);
@@ -291,7 +298,7 @@ impl Fx {
             "slam" => {
                 self.ring(x, 1.0, z, 120.0, hex("#ffe2b0"), 14.0, true);
                 self.burst(x, y.max(6.0), z, r * 1.5, gold, 8.0);
-                self.shout(x, 64.0, z, "WHUMP!", gold, 0.62);
+                self.shout(x, 138.0, z, "WHUMP!", gold, 0.62);
                 self.dust(x, z, true, w.run.def.mood.wet);
                 self.streaks(10, x, y.max(6.0), z, 0.0, gold, 6.0);
                 self.light(x, 20.0, z, 170.0, gold, 1.5, 10.0);
@@ -307,6 +314,17 @@ impl Fx {
                 self.light(x, y, z, 200.0, cyan, 1.9, 16.0);
                 self.kick = self.kick.max(0.7);
             }
+            "block" => {
+                // Iron: a flat, bright star and a word that rings.
+                self.burst(x, y, z, 17.0 + 12.0 * power, hex("#f4efe0"), 6.0);
+                self.rays(x, y, z, 90.0 + 80.0 * power, INK, 4.0);
+                self.streaks(8, x, y, z, -dir, hex("#ffe2a0"), 6.5);
+                self.light(x, y, z, 120.0, hex("#fff0c8"), 1.3, 7.0);
+                if power > 0.42 {
+                    let s = ["KLANG!", "TONK!", "DENG!"][self.rng.range(0.0, 2.99) as usize];
+                    self.shout(x, y.max(70.0) + 66.0, z, s, hex("#dfe6ee"), 0.62);
+                }
+            }
             "armor" => {
                 self.burst(x, y, z, r * 0.6, hex("#b9c4d8"), 5.0);
                 self.streaks(5, x, y, z, -dir, hex("#cfd8ea"), 4.0);
@@ -317,7 +335,7 @@ impl Fx {
                 self.scrap("plank", "crate", x, y, z, 3);
             }
             _ => {
-                self.burst(x, y, z, r * 1.2, gold, 6.0);
+                self.crack(x, y, z, r * 1.1, gold, 6.0);
                 self.streaks(4, x, y, z, dir, gold, 5.0);
                 self.light(x, y, z, 95.0, gold, 1.0, 7.0);
             }
@@ -514,7 +532,7 @@ impl Fx {
             v.fx.push(Prim { p: 0.40, seed: 0.41 + (t * 0.17).fract() * 0.4, life: 0.0, ..Prim::on(Sh::Rays, far, 6.4, 4.8, [INK[0], INK[1], INK[2], 1.0]) });
             for b in self.bits.iter().filter(|b| b.sh == Sh::Burst) {
                 let at = world(b.x, b.y, b.z);
-                let at = at + (eye - at).norm() * 0.55;
+                let at = at + (eye - at).norm() * if b.back { -0.62 } else { 0.55 };
                 v.fx.push(Prim { rot: b.rot, seed: b.seed, life: 0.0, ..Prim::on(b.sh, at, b.w * M * 1.15, b.h * M * 1.15, b.c) });
             }
             return;
@@ -524,7 +542,12 @@ impl Fx {
             let mut at = world(b.x, b.y, b.z);
             if !b.floor {
                 // Clear of the bodies it bursts from, along the line of sight.
-                at += (eye - at).norm() * if b.sh == Sh::Puff { 0.15 } else { 0.55 };
+                // The star goes behind them: it must frame a face, not cover it.
+                at += (eye - at).norm() * match b.sh {
+                    Sh::Puff => 0.15,
+                    Sh::Burst if b.back => -0.62,
+                    _ => 0.55,
+                };
             }
             let mut p = Prim::on(b.sh, at, b.w.max(0.6) * M, b.h.max(0.6) * M, b.c);
             if b.floor {

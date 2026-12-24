@@ -253,7 +253,8 @@ impl World {
         let def = &self.kits[kit].def;
         let boss = def.brain.boss;
         let hp = def.stats.hp * s.hp.max(0.05) * t.enemy_hp * (1.0 + (players - 1.0) * if boss { 0.7 } else { 0.25 });
-        let poise = def.stats.poise;
+        let (poise, guard) = (def.stats.poise, def.stats.guard);
+        let sack = def.brain.sack.clone();
         let id = self.id();
         let z = if s.z >= 0.0 { s.z.min(self.depth()) } else { self.rng.range(8.0, self.depth() - 6.0) };
         let mut a = Actor {
@@ -267,10 +268,12 @@ impl World {
             hp,
             max_hp: hp,
             poise,
+            guard,
             st: St::Enter,
             ..Actor::default()
         };
         a.clip = self.kits[kit].clip("walk");
+        a.mind.sack = sack;
         a.mind.think = self.rng.int(20);
         a.mind.cool = 20 + self.rng.int(40);
         let inset = 40.0 + self.rng.range(0.0, 70.0);
@@ -323,8 +326,9 @@ impl World {
         id
     }
 
+    /// Runaways do not hold up a fight.
     fn live_foes(&self) -> usize {
-        self.actors.iter().filter(|a| a.team == 1 && !a.gone && a.hp > 0.0).count()
+        self.actors.iter().filter(|a| a.team == 1 && !a.gone && a.hp > 0.0 && self.kits[a.kit].def.brain.flees == 0).count()
     }
 
     pub fn step_stage(&mut self) {
@@ -407,7 +411,7 @@ impl World {
                             self.run.wave += 1;
                             self.run.waves_run += 1;
                         }
-                    } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || a.fade > 0.5) {
+                    } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || a.fade > 0.5 || self.kits[a.kit].def.brain.flees > 0) {
                         self.run.enc += 1;
                         self.run.t = 0;
                         for f in &e.end {

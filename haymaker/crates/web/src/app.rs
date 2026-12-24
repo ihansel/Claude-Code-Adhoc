@@ -771,7 +771,7 @@ impl App {
                     }
                 }
                 Ev::Super(id) => {
-                    self.hud.cutin = 38.0;
+                    self.hud.cutin = 27.0;
                     self.hud.cut_id = id;
                     self.sfx("super");
                 }

@@ -79,6 +79,49 @@ pub fn parts(model: &str) -> Vec<Part> {
             v.push(part(mat::ACCENT).add(rod(v3(0.40, 0.0, 0.0), v3(0.62, 0.0, 0.0), 0.062, 0.062)).slab(v3(0.51, 0.0, 0.0), x, -0.07, 0.07).group(4));
             v
         }
+        // A watertight door with the wheel still on it: carried like a shield,
+        // upright when the grip points up, its face turned to the enemy.
+        "hatch" => {
+            let y = M3::rot_z(-1.5708);
+            // Local: X along the door, N out of its face, S across it.
+            let (n, s) = (v3(0.0, -0.80, 0.60), v3(0.0, 0.60, 0.80));
+            let f = M3 { x, y: n, z: s };
+            let c = n * 0.085 + v3(0.05, 0.0, 0.0);
+            let slab = |hx: f32, hz: f32, th: f32, off: f32, r: f32| Prim::new(Shape::Box(v3(hx, th, hz), r), f, c + n * off, 0.0);
+            let mut v = vec![
+                part(mat::ACCENT).add(slab(0.50, 0.30, 0.020, 0.0, 0.018)).cut(Cut::Inside(Prim::new(Shape::Ellipsoid(v3(0.60, 0.9, 0.37)), f, c, 0.0))).cell(0.012),
+                part(mat::METAL).add(Prim::new(Shape::Ellipsoid(v3(0.535, 0.045, 0.325)), f, c, 0.0)).cut(Cut::Outside(Prim::new(Shape::Ellipsoid(v3(0.470, 0.9, 0.262)), f, c, 0.0))).group(1).cell(0.012),
+                part(mat::TOP).add(slab(0.032, 0.20, 0.010, 0.020, 0.004)).add(Prim::new(Shape::Box(v3(0.15, 0.010, 0.032), 0.004), f.mul(&M3::rot_y(-0.42)), c + n * 0.020 + s * 0.09 - x * 0.16, 0.0)).group(2).cell(0.010),
+                part(mat::METAL).add(Prim::new(Shape::Torus(0.105, 0.017), f, c + n * 0.075 + x * 0.17, 0.0)).group(3).cell(0.009),
+            ];
+            let hub = c + x * 0.17;
+            for i in 0..3 {
+                let a = i as f32 * 1.0472 + 0.3;
+                let d = x * a.cos() + s * a.sin();
+                v.push(part(mat::METAL).add(rod(hub + n * 0.075 - d * 0.10, hub + n * 0.075 + d * 0.10, 0.011, 0.011)).group(4).cell(0.008));
+            }
+            v.push(part(mat::METAL).add(rod(hub, hub + n * 0.085, 0.030, 0.026)).group(5).cell(0.009));
+            for (dx, ds) in [(0.36, 0.17), (0.36, -0.17), (-0.36, 0.17), (-0.36, -0.17), (0.0, 0.27), (0.0, -0.27)] {
+                v.push(part(mat::METAL).add(Prim::new(ell(0.026, 0.020, 0.026), f, c + x * dx + s * ds + n * 0.020, 0.0)).group(6).cell(0.008));
+            }
+            // The handle behind it.
+            v.push(part(mat::LEATHER).add(rod(v3(-0.09, 0.0, 0.0), v3(0.09, 0.0, 0.0), 0.024, 0.024)).group(7));
+            let _ = y;
+            v
+        }
+        "harpoon" => {
+            let mut v = vec![
+                part(mat::WOOD).add(rod(v3(-0.55, 0.0, 0.0), v3(0.52, 0.0, 0.0), 0.021, 0.021)),
+                part(mat::METAL).add(rod(v3(0.50, 0.0, 0.0), v3(0.86, 0.0, 0.0), 0.017, 0.013)).group(1),
+                part(mat::METAL).add(at(Shape::Box(v3(0.12, 0.055, 0.010), 0.004), 0.90, 0.0, 0.0)).cut(Cut::Plane(v3(0.42, 0.91, 0.0).norm(), 0.418)).cut(Cut::Plane(v3(0.42, -0.91, 0.0).norm(), 0.418)).group(2).cell(0.008),
+                part(mat::METAL).add(rod(v3(0.84, 0.0, 0.0), v3(0.73, 0.085, 0.0), 0.014, 0.006)).add(rod(v3(0.84, 0.0, 0.0), v3(0.73, -0.085, 0.0), 0.014, 0.006)).group(3).cell(0.007),
+                part(mat::METAL).add(Prim::new(Shape::Torus(0.034, 0.009), M3::rot_x(1.5708), v3(-0.60, 0.0, 0.0), 0.0)).group(4).cell(0.006),
+            ];
+            for (a, b) in [(0.36, 0.50), (-0.10, 0.10)] {
+                v.push(part(mat::ACCENT).add(rod(v3(a, 0.0, 0.0), v3(b, 0.0, 0.0), 0.028, 0.028)).bump(Bump::Ribs(0.006, 160.0), M3::along(x, x), V3::ZERO).group(5));
+            }
+            v
+        }
         "flare" => vec![
             part(mat::ACCENT).add(rod(v3(-0.10, 0.0, 0.0), v3(0.12, 0.0, 0.0), 0.028, 0.028)),
             part(mat::GLOW).add(at(ell(0.065, 0.055, 0.055), 0.17, 0.0, 0.0)).group(1),

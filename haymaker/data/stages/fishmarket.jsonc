@@ -56,9 +56,9 @@
   "hazards": [],
   "encounters": [
     {"x":150,"waves":[[{"who":"grit","from":"right"},{"who":"grit","from":"right","delay":26}],[{"who":"grit","from":"left"},{"who":"grit","tint":"silt","from":"right","delay":20}]],"overlap":1},
-    {"x":800,"waves":[[{"who":"grit","tint":"silt","from":"right"},{"who":"slick","from":"right","delay":30},{"who":"grit","from":"left","delay":10}],[{"who":"slick","from":"left"},{"who":"grit","from":"right"},{"who":"grit","tint":"silt","from":"door","x":226,"delay":30}]],"overlap":1},
-    {"x":1400,"waves":[[{"who":"ballast","from":"right"},{"who":"grit","from":"left"}],[{"who":"siren","from":"drop","x":420},{"who":"grit","tint":"silt","from":"right"},{"who":"grit","from":"left","delay":20}]],"overlap":1},
-    {"x":2010,"waves":[[{"who":"slick","from":"right"},{"who":"slick","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":20}],[{"who":"ballast","from":"right"},{"who":"siren","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":30}]],"overlap":1},
+    {"x":800,"waves":[[{"who":"grit","tint":"silt","from":"right"},{"who":"slick","from":"right","delay":30},{"who":"grit","from":"left","delay":10}],[{"who":"slick","from":"left"},{"who":"grit","from":"right"},{"who":"mudlark","from":"door","x":226,"delay":30}]],"overlap":1},
+    {"x":1400,"waves":[[{"who":"hatch","from":"right"},{"who":"grit","from":"left"}],[{"who":"siren","from":"drop","x":420},{"who":"grit","tint":"silt","from":"right"},{"who":"grit","from":"left","delay":20}]],"overlap":1},
+    {"x":2010,"waves":[[{"who":"gaff","from":"right"},{"who":"slick","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":20}],[{"who":"ballast","from":"right"},{"who":"siren","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":30}]],"overlap":1},
     {"x":2600,"boss":true,"before":"moe","after":"moe_down","start":["music:boss"],"end":[],"waves":[[{"who":"haddock","from":"right","z":60}]]}
   ]
 }

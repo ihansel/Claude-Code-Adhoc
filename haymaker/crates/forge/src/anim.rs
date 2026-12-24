@@ -24,6 +24,8 @@ pub struct Track {
     pub wind: [f32; 2],
     /// How far one loop carries the body, in leg lengths; 0 when it does not.
     pub stride: f32,
+    /// The tick each key is reached.
+    pub keys: Vec<f32>,
 }
 
 impl Track {
@@ -81,7 +83,7 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
         span.push((num(k, "d", 6.0).max(1.0), k.get("n").and_then(|x| x.as_u64()).unwrap_or(0) > 0 || !e.is_empty(), e.to_string()));
     }
     if v.get("turn").is_some() {
-        return Ok(Track { p: vec![pose[0]], looped, turn: true, wind, stride });
+        return Ok(Track { p: vec![pose[0]], looped, turn: true, wind, stride, keys: vec![0.0] });
     }
     let n = pose.len();
     let start: Vec<f32> = span.iter().scan(0.0, |a, s| { let r = *a; *a += s.0; Some(r) }).collect();
@@ -172,7 +174,7 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
             }
         }
     }
-    Ok(Track { p: out, looped, turn: false, wind, stride })
+    Ok(Track { p: out, looped, turn: false, wind, stride, keys: start })
 }
 
 /// A damped spring with a velocity that can be kicked.

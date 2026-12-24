@@ -86,6 +86,9 @@ pub struct Mind {
     pub gx: f32,
     pub gz: f32,
     pub drift: f32,
+    /// Ticks spent wanting to turn round: shields are heavy.
+    pub turn: u32,
+    pub sack: Vec<String>,
     pub barked: usize,
     pub called: usize,
     pub age: u32,
@@ -110,6 +113,11 @@ impl Mods {
         self.flags.extend(p.flags.iter().cloned());
     }
 }
+
+/// A hook on its way home.
+pub const BACK: u32 = u32::MAX;
+/// The age of somebody who has run off the page.
+pub const GONE: u32 = u32::MAX;
 
 #[derive(Clone, Debug, Default)]
 pub struct Actor {
@@ -144,6 +152,8 @@ pub struct Actor {
     pub green: f32,
     pub meter: f32,
     pub poise: f32,
+    /// What is left of the shield.
+    pub guard: f32,
     pub jug: u32,
     pub spin: f32,
     pub spin_v: f32,
@@ -208,6 +218,8 @@ pub struct Thing {
     /// 0/1 while in flight as somebody's missile, 9 when harmless.
     pub team: u8,
     pub owner: u32,
+    /// Whoever hangs on the line; `BACK` when it is on its way home.
+    pub hook: u32,
     pub jolt: u32,
     pub age: u32,
     pub gone: bool,
@@ -398,7 +410,7 @@ impl World {
             self.events.push(Ev::Tell(a.id));
         }
         if mv.cost_meter >= 100.0 {
-            self.hush = 38;
+            self.hush = 27;
             self.super_by = a.id;
             self.events.push(Ev::Super(a.id));
         }
@@ -588,7 +600,7 @@ impl World {
     }
 
     fn keep_in(&self, a: &mut Actor) {
-        if a.st == St::Enter {
+        if a.st == St::Enter || a.mind.age == GONE {
             return;
         }
         a.z = clamp(a.z, 0.0, self.depth());
@@ -792,14 +804,22 @@ impl World {
         let mv = &kit.moves[a.mv];
         let sp = if mv.speed > 0.0 { mv.speed } else { 1.0 } * if a.team == 0 { self.data.tuning.tempo } else { self.data.tuning.enemy_tempo };
         // The wind-up holds the first pose: that is the player's warning.
-        let (t0, t1) = if a.t <= mv.windup { (0.0, 0.5) } else { (if a.t == mv.windup + 1 { 0.0 } else { a.ct }, a.ct + sp) };
+        // It goes to the deepest one in the clip, and there it waits.
+        let cocked = kit.cocked[a.mv];
+        let windup = mv.windup + if mv.windup > 0 { (cocked / sp) as u32 } else { 0 };
+        let (t0, t1) = if a.t <= windup {
+            let u = (a.t as f32 / (windup as f32 * 0.6).clamp(3.0, 12.0)).min(1.0);
+            (0.0, 0.5 + cocked * (1.0 - (1.0 - u) * (1.0 - u)))
+        } else {
+            (if a.t == windup + 1 { 0.0 } else { a.ct }, a.ct + sp)
+        };
         a.ct = t1;
         let clip = &kit.clips[a.clip];
         let over = |at: u32| t0 < at as f32 && t1 >= at as f32 || at == 0 && a.t == 1;
-        if a.t <= mv.windup {
+        if a.t <= windup {
             a.vx *= 0.7;
             a.vz *= 0.7;
-            if mv.windup > 14 && a.t % 3 == 0 {
+            if windup > 14 && a.t % 3 == 0 {
                 a.jolt = 1.6;
             }
             return;
@@ -838,6 +858,26 @@ impl World {
             }
         }
         let airborne = a.y > 0.0;
+        if !airborne && mv.throw.is_none() && mv.cost_meter == 0.0 {
+            let (far, fast) = if a.team == 0 { (60.0, 9.0) } else { (34.0, 6.0) };
+            if let Some(h) = mv.hits.first().filter(|h| !matches!(h.joint, Joint::Around | Joint::Item)) {
+                if a.linked && mv.hits.len() == 1 {
+                    // The blow has landed: the weight stops here and goes on in him.
+                    a.vx *= 0.35;
+                } else if let Some(d) = self.ahead(a, 140.0) {
+                    let mut b = a.clone();
+                    b.ct = h.at as f32 + 1.0;
+                    let want = self.knuckle(&b, h).map(|t| (t[0] - a.x) * a.face).unwrap_or(d) + 6.0;
+                    let ticks = ((h.at as f32 - a.ct) / sp).max(1.0);
+                    if ct <= h.at && d > want && d - want < far {
+                        a.vx = a.face * (a.vx * a.face).max(((d - want) / ticks).min(fast));
+                        gliding = true;
+                    } else if d < want * 0.8 {
+                        a.vx *= 0.25;
+                    }
+                }
+            }
+        }
         if !gliding && !airborne {
             a.vx *= 0.72;
             a.vz *= 0.7;
@@ -941,6 +981,11 @@ impl World {
         }
     }
 
+    /// How far off the nearest enemy in front stands, if there is one to hit.
+    fn ahead(&self, a: &Actor, r: f32) -> Option<f32> {
+        let z = self.data.tuning.depth_range;
+        self.actors.iter().filter(|f| f.id != 0 && f.team != a.team && f.alive() && f.y < 90.0 && f.inv == 0 && f.st != St::Down && (f.z - a.z).abs() < z).map(|f| (f.x - a.x) * a.face - f.bulwark(a.face)).filter(|d| *d > 0.0 && *d < r).min_by(f32::total_cmp)
+    }
     fn near_foe(&self, a: &Actor, r: f32) -> Option<usize> {
         let mut best = (r, None);
         for (i, f) in self.actors.iter().enumerate() {
@@ -966,6 +1011,8 @@ impl World {
                 && f.alive()
                 && f.inv == 0
                 && f.grounded()
+                // Not through a shield, but round the back of it.
+                && (f.guard <= 0.0 || f.face * dx > 0.0 || f.st == St::Stun)
                 && self.kits[f.kit].def.stats.grab
                 && matches!(f.st, St::Idle | St::Walk | St::Run | St::Hit | St::Stun)
                 && (f.x - a.x) * dx > 0.0
@@ -999,8 +1046,13 @@ impl World {
     }
 
     fn pin(&self, a: &Actor, v: &mut Actor) {
-        let gap = 23.0 + self.kits[v.kit].half * 0.35;
-        v.x = a.x + a.face * gap;
+        let (k, q) = (&self.kits[a.kit], &self.kits[v.kit]);
+        // Both hands behind his neck, so that is how far off he stands.
+        let c = k.clips[k.clip("clinch")].at(0.0);
+        let hands = (c.hand_r[0] + c.hand_l[0]) as f32 * 0.5;
+        let gap = clamp(hands + q.clips[q.clip("held")].at(0.0).head[0] as f32 - 10.0, 25.0, 76.0);
+        let was = (v.x - a.x) * a.face;
+        v.x = a.x + a.face * (was + clamp(gap - was, -6.0, 6.0));
         v.z = a.z - 0.5;
         v.y = 0.0;
         v.face = -a.face;
@@ -1069,6 +1121,14 @@ impl World {
                 s = w[0][3] + (w[1][3] - w[0][3]) * k;
             }
         }
+        // From wherever he was held, not from a mark on the floor.
+        if let [p, q, ..] = &tr[..] {
+            let was = (self.actors[i].x - a.x) * a.face;
+            if t0 <= 0.0 {
+                a.touch = clamp(was - p[1], 0.0, 40.0) as u32;
+            }
+            x += a.touch as f32 * (1.0 - clamp((t - p[0]) / (q[0] - p[0]).max(1.0), 0.0, 1.0));
+        }
         let kits = self.kits.clone();
         let mods = (a.mods.get("throw"), a.mods.has("blast_throw"), self.data.tuning.hero_damage);
         let v = &mut self.actors[i];
@@ -1091,9 +1151,9 @@ impl World {
             v.land_dmg = th.dmg * if a.team == 0 { mods.0 * mods.2 } else { self.data.tuning.enemy_damage };
             v.quake = th.quake.max(if mods.1 { 70.0 } else { 0.0 });
             v.clip = kits[v.kit].clip("tumble");
-            if th.vy < 0.0 {
-                v.bounced = false;
-            }
+            let mut v = std::mem::take(&mut self.actors[i]);
+            self.lay(&mut v, 1.0, 60.0);
+            self.actors[i] = v;
             a.linked = true;
             self.sfx("whoosh", a.x);
         }
@@ -1106,8 +1166,8 @@ impl World {
         if (a.x + a.vx <= lo && a.vx < -2.4) || (a.x + a.vx >= hi && a.vx > 2.4) {
             a.vx = -a.vx * self.data.tuning.wall_bounce;
             a.vy = a.vy.max(3.3);
-            a.spin_v = -a.spin_v;
             a.jug += 1;
+            self.lay(a, if a.spin_v < 0.0 { 1.0 } else { -1.0 }, 90.0);
             a.stop = 7;
             a.hp = if a.hp > 0.0 { (a.hp - 3.0).max(if a.team == 0 { 1.0 } else { 0.0 }) } else { a.hp };
             self.sfx("wall", a.x);
@@ -1128,6 +1188,11 @@ impl World {
             self.events.push(Ev::Hit { x: a.x, y: 8.0, z: a.z, dir: 0.0, fx: "slam".into(), power: 1.0, dmg: d, team: a.team ^ 1 });
             self.sfx("slam", a.x);
             self.events.push(Ev::Shake(6.0));
+            let hold = clamp(5.0 + d * 0.22, 6.0, 13.0) as u32;
+            a.stop = hold;
+            if let Some(i) = self.find(a.by).filter(|i| self.actors[*i].st == St::Attack) {
+                self.actors[i].stop = hold;
+            }
             if a.quake > 0.0 {
                 let q = a.quake;
                 a.quake = 0.0;
@@ -1213,6 +1278,48 @@ impl World {
     // ---- strikes -----------------------------------------------------------------------
 
     /// Where a hit reaches: x range in facing direction, and height range.
+    /// Where the striking limb ends this instant, on stage. None for blows
+    /// that go all the way round and for things held, which reach past it.
+    fn knuckle(&self, a: &Actor, h: &Hit) -> Option<[f32; 2]> {
+        let j = self.kits[a.kit].clips[a.clip].at(a.ct);
+        let p = match h.joint {
+            Joint::HandR => j.hand_r,
+            Joint::HandL => j.hand_l,
+            Joint::FootR => j.foot_r,
+            Joint::FootL => j.foot_l,
+            Joint::KneeR => j.knee_r,
+            Joint::ElbowR => j.elbow_r,
+            Joint::Head => j.head,
+            Joint::Chest => j.chest,
+            Joint::Around | Joint::Item => return None,
+        };
+        Some([a.x + a.face * p[0] as f32, a.y + p[1] as f32])
+    }
+    /// Times a tumbling body's turn so that it comes down flat on its back.
+    fn lay(&self, v: &mut Actor, way: f32, least: f32) {
+        let (t, k) = (&self.data.tuning, &self.kits[v.kit]);
+        let fall = t.gravity * (1.0 + v.jug as f32 * t.juggle_weight) * (0.85 + 0.15 * k.def.stats.weight) * t.air_speed;
+        let drop = (v.y + k.tall * 0.36).max(0.0) / t.air_speed;
+        let ticks = ((v.vy + (v.vy * v.vy + 2.0 * fall * drop).sqrt()) / fall).max(6.0);
+        let mut turn = ((-90.0 - v.spin) * way).rem_euclid(360.0);
+        if turn < least {
+            turn += 360.0;
+        }
+        v.spin_v = way * turn / ticks;
+    }
+    /// Stands a struck body where the blow meets it: the jaw on the knuckles,
+    /// not the chest on the elbow. Done on the first tick of the freeze, so
+    /// the picture that is held is the one with contact in it.
+    fn seat(&self, v: &mut Actor, tip: [f32; 2], dir: f32) {
+        let k = &self.kits[v.kit];
+        let j = k.clips[v.clip].at(0.0);
+        let b = &k.def.look.build;
+        let y = tip[1] - v.y;
+        let (part, r) = if y > (j.head[1] + j.chest[1]) as f32 * 0.5 { (j.head, 7.0 * b.head) } else { (j.chest, 11.0 * b.chest) };
+        let want = tip[0] + dir * r - v.face * part[0] as f32;
+        v.x += dir * clamp((want - v.x) * dir, -6.0, 38.0);
+    }
+
     pub fn reach(&self, a: &Actor, h: &Hit) -> ([f32; 2], [f32; 2]) {
         let kit = &self.kits[a.kit];
         let c = &kit.clips[a.clip];
@@ -1276,8 +1383,8 @@ impl World {
                     if low && !h.otg || matches!(v.st, St::GetUp | St::Pose | St::Dead) {
                         continue;
                     }
-                    let (vy0, vy1) = if low { (0.0, 26.0) } else if v.st == St::Fly { (v.y + 4.0, v.y + vk.tall * 0.72) } else { (v.y, v.y + vk.tall) };
-                    let d = (v.x - ax) * face;
+                    let (vy0, vy1) = if low { (0.0, 26.0) } else if v.st == St::Fly { lofted(v, vk) } else { (v.y, v.y + vk.tall) };
+                    let d = (v.x - ax) * face - v.bulwark(face);
                     if d + vk.half < rx[0] || d - vk.half > rx[1] || ry[1] < vy0 || ry[0] > vy1 {
                         continue;
                     }
@@ -1290,6 +1397,11 @@ impl World {
                     }
                     let px = ax + face * clamp(rx[1].min(d + vk.half * 0.4).max(rx[0]), -90.0, 140.0);
                     let py = clamp((ry[0] + ry[1]) * 0.5, vy0 + 6.0, vy1);
+                    // The mark goes where the knuckles are.
+                    let (px, py) = match self.knuckle(&self.actors[i], h) {
+                        Some(t) if h.joint != Joint::Chest => (t[0], clamp(t[1], vy0 + 6.0, vy1 + 4.0)),
+                        _ => (px, py),
+                    };
                     any |= self.land(i, k, hi, h, (px, py, az.max(v.z)));
                 }
                 if team == 0 {
@@ -1392,6 +1504,25 @@ impl World {
         }
         let vid = self.actors[k].id;
         self.actors[i].done.push((hi as u8, vid));
+        {
+            let (a, v) = (&self.actors[i], &self.actors[k]);
+            let dir = if h.joint == Joint::Around { if v.x >= a.x { 1.0 } else { -1.0 } } else { a.face };
+            // From above there is nothing in the way.
+            if v.guard > 0.0 && !(h.react == React::Slam && a.y > 20.0) {
+                let heavy = if h.heavy || h.shake >= 5.0 { 2.6 } else if matches!(h.react, React::Launch | React::Slam) || h.joint == Joint::Item { 1.7 } else { 1.0 };
+                let cost = h.dmg.max(3.0) * heavy;
+                let mut v = std::mem::take(&mut self.actors[k]);
+                let met = self.shield(&mut v, cost, dir, at);
+                self.actors[k] = v;
+                if met {
+                    let a = &mut self.actors[i];
+                    a.stop = 6;
+                    a.vx = -dir * 0.8;
+                    self.credit_block(i);
+                    return true;
+                }
+            }
+        }
         let a = &self.actors[i];
         let kit = &self.kits[a.kit];
         let mut dmg = h.dmg * kit.def.stats.power * if a.team == 0 { t.hero_damage * a.mods.get("power") } else { t.enemy_damage };
@@ -1425,8 +1556,21 @@ impl World {
         self.actors[i].victim = self.actors[k].id;
         let stop = ((h.stop as f32 + dmg * 0.12) * t.hitstop) as u32;
         self.actors[i].stop = stop.min(18);
+        let tip = self.knuckle(&self.actors[i], &h);
         let mut v = std::mem::take(&mut self.actors[k]);
+        let flew = v.st == St::Fly;
         self.wound(&mut v, &h, dmg, face, id, team, at);
+        if let Some(t) = tip.filter(|_| v.t == 0 && matches!(v.st, St::Hit | St::Fly | St::Stun)) {
+            if flew {
+                // Mid-air there is no pose to match: bring the middle to the blow.
+                let mid = v.y + self.kits[v.kit].tall * 0.5;
+                v.x += face * clamp((t[0] + face * 14.0 - v.x) * face, -14.0, 24.0);
+                v.y += clamp(t[1] + 6.0 - mid, -26.0, 26.0);
+            } else {
+                self.seat(&mut v, t, face);
+            }
+            self.keep_in(&mut v);
+        }
         self.actors[k] = v;
         // Weapons wear out.
         if h.joint == Joint::Item {
@@ -1456,6 +1600,49 @@ impl World {
         true
     }
 
+    /// Whether a shield took the blow. It faces one way, and it does not last.
+    pub fn shield(&mut self, v: &mut Actor, cost: f32, dir: f32, at: (f32, f32, f32)) -> bool {
+        if v.guard <= 0.0 || v.face * dir >= 0.0 || v.y > 4.0 || !matches!(v.st, St::Idle | St::Walk | St::Run | St::Land) {
+            return false;
+        }
+        v.guard -= cost;
+        v.stop = 5;
+        v.jolt = 4.0;
+        v.vx = dir * 1.7;
+        self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2 + 1.0, dir, fx: "block".into(), power: clamp(cost / 24.0, 0.2, 1.0), dmg: 0.0, team: 0 });
+        self.sfx("block", at.0);
+        if v.guard <= 0.0 {
+            // Torn out of the hands: theirs a moment ago, yours if you like.
+            let kits = self.kits.clone();
+            let kit = &kits[v.kit];
+            v.st = St::Stun;
+            v.t = 0;
+            v.touch = 100;
+            v.clip = kit.clip("stun");
+            v.ct = 0.0;
+            v.vx = dir * 2.4;
+            v.mind.slot = false;
+            if !kit.def.wields.is_empty() {
+                let id = self.id();
+                let uses = self.data.items.get(&kit.def.wields).map(|d| d.uses).unwrap_or(6);
+                self.things.push(Thing { id, item: kit.def.wields.clone(), x: v.x, y: 60.0, z: v.z + 0.5, vx: dir * 2.0, vy: 5.4, uses, team: 9, ..Thing::default() });
+            }
+            self.events.push(Ev::Text { x: v.x, y: kit.tall + 12.0, z: v.z, text: "WIDE OPEN".into(), kind: 2 });
+            self.events.push(Ev::Shake(5.0));
+            self.sfx("guard_break", v.x);
+        }
+        true
+    }
+
+    /// A blocked blow keeps a combo alive but adds nothing to it.
+    fn credit_block(&mut self, i: usize) {
+        let w = self.data.tuning.combo_timeout;
+        let a = &mut self.actors[i];
+        if a.team == 0 && a.combo > 0 {
+            a.combo_t = a.combo_t.max(w / 2);
+        }
+    }
+
     /// Damage, reaction, credit. Everything that hurts goes through here.
     #[allow(clippy::too_many_arguments)]
     pub fn wound(&mut self, v: &mut Actor, h: &Hit, dmg: f32, dir: f32, by: u32, team: u8, at: (f32, f32, f32)) {
@@ -1467,12 +1654,13 @@ impl World {
         if self.tough && v.team == 0 {
             v.hp = v.hp.max(1.0);
         }
-        v.flash = 4;
         v.by = by;
         v.taken += dmg;
         v.jolt = 5.0 + dmg * 0.2;
         let stop = (((h.stop as f32 + dmg * 0.12) * t.hitstop) as u32).min(18);
         v.stop = stop;
+        // A jab blinks white, a haymaker burns: one picture, two, or three.
+        v.flash = 3 + (stop >= 7) as u32 + (stop >= 11) as u32;
         if v.team == 0 {
             // Green health is only a loan until you are hit.
             v.green = 0.0;
@@ -1486,6 +1674,15 @@ impl World {
             }
         }
         self.credit(by, dmg, false);
+        if !v.mind.sack.is_empty() {
+            // A runaway spills something with every blow, and all of it at the last.
+            for n in 0..if v.hp <= 0.0 { v.mind.sack.len() } else { 1 } {
+                let it = v.mind.sack.remove(0);
+                let (id, x) = (self.id(), clamp(v.x, self.cam + 20.0, self.cam + VIEW_W - 20.0));
+                let vx = self.rng.range(-1.6, 1.6) + dir * 0.6;
+                self.things.push(Thing { id, item: it, x, y: 40.0, z: v.z + 0.5, vx, vy: 4.0 + 0.5 * n as f32, vz: self.rng.range(-0.5, 0.5), uses: 1, team: 9, ..Thing::default() });
+            }
+        }
         let power = clamp(dmg / 22.0, 0.15, 1.0);
         self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2, dir, fx: h.fx.clone(), power, dmg, team });
         self.sfx(&h.sfx, at.0);
@@ -1545,7 +1742,7 @@ impl World {
         let launch = dead || airborne || matches!(h.react, React::Launch | React::Slam);
         if v.st == St::Held && !launch {
             v.ct = 0.0;
-            v.clip = kit.clip("hit_low");
+            v.clip = kit.clip("jack");
             return;
         }
         if dir != 0.0 {
@@ -1572,15 +1769,21 @@ impl World {
                 v.vx = dir * push * 0.6;
                 v.land_dmg = 0.0;
             } else {
-                let lift = if h.lift > 0.0 { h.lift } else if airborne { 3.4 } else { 4.6 };
+                let lift = if h.lift > 0.0 { h.lift } else if airborne { 2.7 } else { 4.6 };
                 v.vy = lift * w.min(1.15) / (1.0 + (v.jug as f32 - 1.0) * 0.06) + if dead && !airborne { 0.8 } else { 0.0 };
                 v.vx = dir * push.max(if airborne { 1.0 } else { 1.6 });
             }
             if !was {
                 v.spin = 0.0;
             }
-            // Being hit from the front rolls the body backwards.
-            v.spin_v = -(5.0 + push * 1.8 + self.rng.range(0.0, 3.0));
+            // Being hit from the front rolls the body backwards, and it always
+            // comes down on its back: once over for a lift, laid flat for a shove.
+            let shove = !was && !slam && push > 4.2 && h.lift < 6.0;
+            v.clip = kit.clip(if shove { "blown" } else { "tumble" });
+            if shove {
+                v.spin = -8.0;
+            }
+            self.lay(v, -1.0, if shove { 60.0 } else { 150.0 });
             v.bowl = h.bowl || v.vx.abs() > 5.0;
             if v.team == 1 && h.lift >= 7.0 {
                 self.sfx("launch", at.0);
@@ -1805,6 +2008,10 @@ impl World {
             t.age += 1;
             let d = self.data.items.get(&t.item).cloned().unwrap_or_default();
             let live = t.team != 9;
+            if live && d.reels && self.reel(&mut t) {
+                self.things[i] = t;
+                continue;
+            }
             if t.y > 0.0 || t.vy > 0.0 || live {
                 t.x += t.vx;
                 t.z = clamp(t.z + t.vz, 0.0, self.depth());
@@ -1859,9 +2066,18 @@ impl World {
                     let dir = if t.vx == 0.0 { 1.0 } else { t.vx.signum() };
                     let mut v = std::mem::take(&mut self.actors[k]);
                     let at = (t.x, t.y, t.z.max(v.z));
-                    self.wound(&mut v, &h, dmg, dir, t.owner, t.team, at);
+                    let met = self.shield(&mut v, dmg, dir, at);
+                    if !met {
+                        self.wound(&mut v, &h, dmg, dir, t.owner, t.team, at);
+                    }
+                    let caught = d.reels && !met && v.alive() && v.st == St::Stun;
+                    let vid = v.id;
                     self.actors[k] = v;
-                    if d.burns > 0 || d.blast > 0.0 {
+                    if d.reels {
+                        t.hook = if caught { vid } else { BACK };
+                        t.vx = 0.0;
+                        t.age = 0;
+                    } else if d.burns > 0 || d.blast > 0.0 {
                         t.y = 0.0;
                         t.vy = -1.0;
                     } else {
@@ -1916,6 +2132,67 @@ impl World {
         }
     }
 
+    /// A hook on a line: out, home again, or with somebody on it. Returns
+    /// whether it has already been moved.
+    fn reel(&mut self, t: &mut Thing) -> bool {
+        let Some(o) = self.find(t.owner) else {
+            t.gone = true;
+            return true;
+        };
+        let (ox, oy, oz) = (self.actors[o].x + self.actors[o].face * 20.0, self.actors[o].y + 70.0, self.actors[o].z);
+        // Hit whoever holds the line and it goes slack.
+        let slack = !self.actors[o].alive() || matches!(self.actors[o].st, St::Hit | St::Fly | St::Stun | St::Down | St::Dead | St::Thrown | St::Held | St::Dodge);
+        if t.hook == 0 {
+            if slack || (t.x - ox).abs() > 250.0 {
+                t.hook = BACK;
+            }
+            return false;
+        }
+        if t.hook == BACK {
+            let (dx, dy) = (ox - t.x, oy - t.y);
+            t.x += clamp(dx * 0.25, -13.0, 13.0);
+            t.y += dy * 0.25;
+            t.z += (oz + 0.5 - t.z) * 0.25;
+            t.gone = slack || dx.abs() < 14.0 || t.age > 60;
+            return true;
+        }
+        let Some(k) = self.find(t.hook) else {
+            t.hook = BACK;
+            return true;
+        };
+        let near = (self.actors[k].x - ox).abs() < 36.0;
+        if slack || near || self.actors[k].st != St::Stun || t.age > 70 {
+            if slack && !near {
+                self.sfx("snap", t.x);
+            }
+            let v = &mut self.actors[k];
+            if v.st == St::Stun {
+                v.vx = 0.0;
+                v.touch = v.t + if near { 26 } else { 4 };
+            }
+            if near && !slack {
+                // Straight into whatever is waiting there.
+                let m = &mut self.actors[o].mind;
+                m.cool = 0;
+                m.slot = true;
+                m.slot_t = 0;
+            }
+            t.hook = BACK;
+            t.gone = slack;
+            return true;
+        }
+        let v = &mut self.actors[k];
+        if v.stop == 0 {
+            v.vx = (ox - v.x).signum() * 5.2;
+            v.vz = clamp((oz - v.z) * 0.2, -2.0, 2.0);
+            v.z += v.vz;
+            v.face = (ox - v.x).signum();
+            v.touch = v.t + 40;
+        }
+        (t.x, t.y, t.z) = (v.x + v.face * 6.0, v.y + 84.0, v.z + 1.0);
+        true
+    }
+
     fn step_fires(&mut self) {
         for f in &mut self.fires {
             f.ttl = f.ttl.saturating_sub(1);
@@ -1948,6 +2225,18 @@ impl World {
         for i in 0..self.actors.len() {
             for k in i + 1..self.actors.len() {
                 let (a, b) = (&self.actors[i], &self.actors[k]);
+                if a.team != b.team && a.id != 0 && b.id != 0 && a.free() && b.free() && a.grounded() && b.grounded() {
+                    // Fighters size each other up at arm's length. Only the
+                    // hero may close that gap, by walking into a hold.
+                    let (h, f) = if a.team == 0 { (i, k) } else { (k, i) };
+                    let (o, e) = (&self.actors[h], &self.actors[f]);
+                    let (dx, dz) = (e.x - o.x, (e.z - o.z).abs());
+                    let gap = self.data.tuning.room + (self.kits[o.kit].half + self.kits[e.kit].half - 32.0) * 0.6 + e.bulwark(-e.face);
+                    if dx.abs() < gap && dz < 9.0 && o.vx * dx <= 0.1 {
+                        self.actors[f].x += if dx >= 0.0 { 1.0 } else { -1.0 } * (gap - dx.abs()).min(1.9);
+                    }
+                    continue;
+                }
                 if a.team != 1 || b.team != 1 || !a.free() || !b.free() {
                     continue;
                 }
@@ -1963,6 +2252,19 @@ impl World {
             }
         }
     }
+}
+
+impl Actor {
+    /// How far a raised shield stands in front of a blow going `dir`.
+    pub fn bulwark(&self, dir: f32) -> f32 {
+        if self.guard > 0.0 && self.face * dir < 0.0 && matches!(self.st, St::Idle | St::Walk | St::Run | St::Land) { 20.0 } else { 0.0 }
+    }
+}
+
+/// The height a tumbling body takes up: it turns about its middle.
+pub fn lofted(v: &Actor, k: &Kit) -> (f32, f32) {
+    let (mid, half) = (v.y + k.tall * 0.5, k.tall * (0.26 + 0.24 * v.spin.to_radians().cos().abs()));
+    (mid - half, mid + half)
 }
 
 fn t_name(d: &ItemDef) -> String {

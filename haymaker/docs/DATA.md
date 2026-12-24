@@ -17,10 +17,10 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | `base` | Copy another fighter first. Then write only what differs |
 | `look` | `build` (proportions, 1 is average), what they wear, `palette` |
 | `tints` | Named sets of palette changes: the classic recoloured tougher version |
-| `stats` | `hp walk run depth jump power weight poise grab score`. `poise` is how much they shrug off before flinching |
+| `stats` | `hp walk run depth jump power weight poise guard grab score`. `poise` is how much they shrug off before flinching. `guard` is a shield: it takes that much from the front, then breaks and drops what they `wields` |
 | `binds` | Which move answers which input |
 | `moves` | See below |
-| `brain` | How they fight when nobody is holding the pad |
+| `brain` | How they fight when nobody is holding the pad. `flees` makes them run off after that many frames, and `sack` lists the items that spill out when somebody stops them |
 | `wields` | An item that never leaves their hand |
 | `color` | Their colour in the HUD and in their trails |
 | `anims` | Own poses and clips, same format as `anims.jsonc` |
@@ -133,6 +133,9 @@ How the whole game feels. Every value has a slider in the Workshop.
 Weapons, food, money, things to break, things that are thrown. Tricks multiply stats
 (`power hp speed meter throw weapon regain`) or switch on a rule (`shock_finish burn_air
 blast_throw slow_dodge echo_parry thorns`).
+
+An item with `"reels": true` flies on a line. It drags whoever it catches back to the thrower,
+unless the thrower is hit first. Deflect it and the line works the other way round.
 
 ## `sounds.jsonc`
 

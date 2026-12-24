@@ -9,7 +9,7 @@
     "palette": {"over":"#f2b705 .35","over2":"#c98f0c .3","legs":"#4c6a78","legs2":"#3c5662","top":"#e9e1cf","skin":"#c5835a .3","beard":"#ece5d8","hair":"#ece5d8","shoe":"#231d22 .5","sole":"#c98f0c","hat":"#f2b705 .35","accent":"#d8cdb4","metal":"#c9b27a .9","ink":"#27384f","leather":"#3a2620 .4","belt":"#3a2620 .4"}
   },
   "tints": {"p2": {"legs":"#4a6d5c .2","top2":"#a33b34","hat":"#a33b34","beard":"#9a5a34"}},
-  "stats": {"hp":140,"walk":1.4,"run":3.1,"jump":5.9,"power":1.18,"depth":0.98,"weight":1.6},
+  "stats": {"hp":140,"walk":1.4,"run":3.5,"jump":5.9,"power":1.18,"depth":0.98,"weight":1.6},
   "binds": {
     "chain": ["slap","elbow","clap","hammer"],
     "finish_lift":"heave","finish_push":"hammer","charge":"hammer","back":"backfist",
@@ -21,7 +21,7 @@
     "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":20,"n":2,"e":"io"},{"hip":[0.01,0.895,0],"ch":[50,-1,0],"hr":[-0.08,-0.38,0.70],"hl":[0.80,-0.24,-0.20],"d":20,"n":2,"e":"io"}]}}},
   "moves": {
     "slap":  {"clip":"cross","trail":"hand_r","speed":0.95,"cues":[{"at":2,"sfx":"whoosh_s"}],"glide":[{"at":2,"to":6,"vx":1.4}],"hits":[{"at":3,"to":8,"joint":"hand_r","r":18,"dmg":7,"stun":22,"push":1.4,"stop":7,"sfx":"hit_mid"}],"cancel":9},
-    "elbow": {"clip":"elbow","speed":0.95,"cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":3,"to":8,"vx":2.4}],"hits":[{"at":4,"to":10,"joint":"elbow_r","r":28,"dmg":9,"stun":26,"push":1.2,"stop":9,"react":"low","sfx":"hit_mid"}],"cancel":11},
+    "elbow": {"clip":"elbow","speed":0.95,"cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":3,"to":8,"vx":2.4}],"hits":[{"at":4,"to":10,"joint":"elbow_r","r":28,"dmg":9,"stun":26,"push":1.2,"stop":9,"sfx":"hit_mid"}],"cancel":11},
     "clap":  {"clip":"clap","speed":1.3,"cues":[{"at":9,"sfx":"whoosh"}],"hits":[{"at":10,"to":16,"joint":"hand_r","r":26,"z":20,"dmg":10,"stun":60,"push":0.8,"stop":11,"react":"stun","sfx":"hit_heavy","fx":"bang","shake":3}],"cancel":16},
     "hammer": {"name":"EIGHT BELLS","clip":"overhead","trail":"hand_r","speed":1.05,"cues":[{"at":8,"sfx":"whoosh"}],"glide":[{"at":8,"to":13,"vx":2.4}],"hits":[{"at":9,"to":16,"joint":"hand_r","r":26,"dmg":19,"push":6.6,"lift":4,"stop":14,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":7,"bowl":true}]},
     "heave": {"name":"HEAVE HO","clip":"uppercut","trail":"hand_r","speed":0.95,"cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":14,"joint":"hand_r","r":26,"dmg":15,"push":0.8,"lift":7.8,"stop":13,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":5}]},
@@ -33,7 +33,7 @@
     "pound": {"name":"GROUNDSWELL","clip":"pound","cost_hp":10,"invuln":[0,20],"cues":[{"at":10,"sfx":"whoosh"},{"at":12,"sfx":"quake","fx":"quake"}],"hits":[{"at":11,"to":18,"joint":"around","r":86,"z":36,"dmg":17,"push":2.6,"lift":6.6,"stop":12,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":9,"otg":true}]},
     "landfall": {"name":"LANDFALL","clip":"pound","cost_meter":100,"speed":0.8,"invuln":[0,44],"cues":[{"at":10,"sfx":"whoosh"},{"at":12,"sfx":"boom","fx":"quake"},{"at":13,"fx":"burst"}],"hits":[{"at":11,"to":24,"joint":"around","r":210,"z":90,"dmg":58,"push":4.6,"lift":10,"stop":18,"react":"launch","sfx":"hit_super","fx":"super","shake":18,"otg":true,"bowl":true}]},
     "butt":  {"clip":"headbutt","hits":[{"at":6,"to":13,"joint":"head","r":26,"dmg":10,"stun":22,"push":0,"stop":11,"sfx":"hit_heavy","fx":"bang","shake":3}]},
-    "slam":  {"name":"DEAD WEIGHT","clip":"slam","invuln":[0,44],"cues":[{"at":9,"sfx":"whoosh_s"},{"at":26,"sfx":"whoosh"}],"throw":{"track":[[0,28,0,0],[8,28,2,10],[14,6,78,84],[24,2,84,92],[27,30,60,110],[30,54,-18,170]],"release":30,"dmg":32,"vx":1.2,"vy":-4,"quake":104}},
+    "slam":  {"name":"DEAD WEIGHT","clip":"slam","invuln":[0,44],"cues":[{"at":9,"sfx":"whoosh_s"},{"at":22,"sfx":"whoosh"}],"throw":{"track":[[0,28,0,0],[8,28,2,10],[13,8,72,74],[21,2,84,90],[24,26,76,112],[26,50,20,152],[27,56,-14,168]],"release":27,"dmg":32,"vx":1.2,"vy":-4,"quake":104}},
     "suplex": {"name":"CAPSIZE","clip":"suplex","invuln":[0,40],"cues":[{"at":8,"sfx":"whoosh"}],"throw":{"track":[[0,28,0,0],[8,26,4,8],[13,16,72,70],[17,-26,74,140],[21,-64,-22,190]],"release":21,"dmg":30,"vx":-2.2,"vy":-4,"quake":84}},
     "swing": {"clip":"swing","trail":"item","speed":0.95,"cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":5,"to":9,"vx":1.6}],"hits":[{"at":6,"to":13,"joint":"item","r":16,"z":18,"dmg":8,"stun":28,"push":4,"stop":10}],"cancel":15},
     "stab":  {"clip":"stab","cues":[{"at":5,"sfx":"whoosh_s"}],"glide":[{"at":5,"to":9,"vx":2}],"hits":[{"at":6,"to":12,"joint":"item","r":14,"dmg":5,"stun":24,"push":2,"stop":8}],"cancel":13},

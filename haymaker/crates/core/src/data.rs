@@ -49,6 +49,8 @@ pub struct Tuning {
     /// Share of dealt damage that wins back spent (green) health.
     pub regain: f32,
     pub depth_range: f32,
+    /// The room two fighters leave between them until somebody swings.
+    pub room: f32,
     /// How far off a struck body is kept.
     pub arm: f32,
     pub slowmo_ko: u32,
@@ -78,6 +80,7 @@ impl Default for Tuning {
             aggression: 0.5,
             regain: 0.45,
             depth_range: 15.0,
+            room: 68.0,
             arm: 54.0,
             slowmo_ko: 40,
         }
@@ -96,6 +99,9 @@ pub struct Stats {
     pub weight: f32,
     /// Hits this fighter shrugs off before flinching. Refills when it breaks.
     pub poise: f32,
+    /// What the shield in hand takes from the front before it is torn away;
+    /// 0 for nobody with a shield.
+    pub guard: f32,
     /// Can be clinched.
     pub grab: bool,
     /// Can clinch by walking in.
@@ -104,7 +110,7 @@ pub struct Stats {
 }
 impl Default for Stats {
     fn default() -> Self {
-        Stats { hp: 100.0, walk: 1.7, depth: 1.15, run: 3.7, jump: 6.6, power: 1.0, weight: 1.0, poise: 0.0, grab: true, grabs: false, score: 100 }
+        Stats { hp: 100.0, walk: 1.7, depth: 1.15, run: 3.7, jump: 6.6, power: 1.0, weight: 1.0, poise: 0.0, guard: 0.0, grab: true, grabs: false, score: 100 }
     }
 }
 
@@ -329,6 +335,10 @@ pub struct Brain {
     /// Ignores the attack queue.
     pub boss: bool,
     pub tactics: Vec<Tactic>,
+    /// Never fights: grabs loot, keeps away and is gone after this many ticks.
+    pub flees: u32,
+    /// What falls out of a runaway's sack, one thing for every blow.
+    pub sack: Vec<String>,
     /// Lines shouted at health thresholds: [share, text].
     pub barks: Vec<(f32, String)>,
     /// Reinforcements at health thresholds: [share, fighter, count].
@@ -336,7 +346,7 @@ pub struct Brain {
 }
 impl Default for Brain {
     fn default() -> Self {
-        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], calls: vec![] }
+        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], calls: vec![], flees: 0, sack: vec![] }
     }
 }
 
@@ -399,6 +409,8 @@ pub struct ItemDef {
     pub burns: u32,
     pub blast: f32,
     pub spin: f32,
+    /// Flies on a line and drags whoever it hits back to the thrower.
+    pub reels: bool,
     pub solid: bool,
     /// Light carried: colour and radius.
     pub light: Option<(String, f32)>,
@@ -425,6 +437,7 @@ impl Default for ItemDef {
             burns: 0,
             blast: 0.0,
             spin: 0.0,
+            reels: false,
             solid: false,
             light: None,
         }

@@ -15,7 +15,7 @@
 | Final Fight | Thirty seconds alone with somebody's car, and the owner's friend finding out | `stages/parking.jsonc`, `bonus` |
 | Shredder's Revenge | A dodge with real safety, and a super meter that fills by fighting | `dodge_invuln`, `cost_meter` |
 | Frank Miller's Sin City | A singer in a red dress has the lights cut. The page goes to ink and paper, and one spot looks for you | `stages/mermaid.jsonc`, the `dark` cue |
-| Turtles in Time | A lift with no walls. Throw them past the edge: they stand on nothing, notice, and go | `stages/tower.jsonc`, `brink`, `lift` |
+| Streets of Rage | A lift with no walls. Throw them past the edge: they stand on nothing, notice, and go | `stages/tower.jsonc`, `brink`, `lift` |
 | Frank Miller's comics | The great lamp comes round, and whoever it passes is black ink on bare paper | `stages/tower.jsonc`, the `glare` hazard |
 | Absolum | Pick one trick of three between stages, and choose your road | `perks.jsonc`, `choice` nodes |
 

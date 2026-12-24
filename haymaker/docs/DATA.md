@@ -183,7 +183,8 @@ for every second left. `call` is shouted at the start. The big thing is a prop w
 ## `story.jsonc`
 
 `nodes` is the road: `panels` (pictures with text), `stage`, `choice` (each option names
-the node it leads to), `perk` (pick one of three tricks) and `credits`. `next` is where it
+the node it leads to, and `views` says what is seen of each: `cam` is place, height and nearness, `cast` is who
+stands there, `lead` and `second` being whoever plays), `perk` (pick one of three tricks) and `credits`. `next` is where it
 goes after. `scenes` holds the conversations. A line whose `who` is `lead` is said by
 player one, and if its text starts with `@` it is looked up in `lead_lines` so each hero
 says it their own way.
@@ -220,7 +221,8 @@ How the whole game feels. Every value has a slider in the Workshop.
 
 Weapons, food, money, things to break, things that are thrown. Tricks multiply stats
 (`power hp speed meter throw weapon regain`) or switch on a rule (`shock_finish burn_air
-blast_throw slow_dodge echo_parry thorns`).
+blast_throw slow_dodge echo_parry thorns`). A trick's `act` is what the hero is seen doing on its card:
+one of their `binds`, or a clip with the tick `at` which it is held.
 
 An item with `"reels": true` flies on a line. It drags whoever it catches back to the thrower,
 unless the thrower is hit first. Deflect it and the line works the other way round.

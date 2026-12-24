@@ -17,7 +17,10 @@
       {"art":"three","pane":[12,238,616,110],"skew":[0,0,-6,0],"cam":[350,124,2.2],"corner":"bl","sfx":"thunder","text":"The harbour police are paid to be elsewhere. That leaves three people, and their fists."}]},
     {"kind":"stage","id":"s1","stage":"fishmarket","next":"p1"},
     {"kind":"perk","id":"p1","next":"c1"},
-    {"kind":"choice","id":"c1","title":"TWO WAYS TO THE POINT","choices":[["HIGH ROAD: jump the night freight tram","s2a"],["LOW ROAD: the smugglers' cut under the city","s2b"]]},
+    {"kind":"choice","id":"c1","title":"TWO WAYS TO THE POINT","choices":[["HIGH ROAD: jump the night freight tram","s2a"],["LOW ROAD: the smugglers' cut under the city","s2b"]],
+     "views":[
+      {"cam":[742,48,1.22],"cast":[{"who":"siren","clip":"guard","x":822,"z":14,"left":true},{"who":"grit","tint":"brack","clip":"guard","x":858,"z":54,"left":true},{"who":"lead","clip":"run","x":706,"z":52},{"who":"second","clip":"run","x":630,"z":26}]},
+      {"cam":[668,46,1.26],"cast":[{"who":"hatch","clip":"guard","x":742,"z":18,"left":true},{"who":"gaff","clip":"guard","x":566,"z":10,"left":true},{"who":"lead","clip":"idle","x":660,"z":62},{"who":"second","clip":"idle","x":604,"z":46}]}]},
     {"kind":"stage","id":"s2a","stage":"tram","next":"p2"},
     {"kind":"stage","id":"s2b","stage":"undercroft","next":"p2"},
     {"kind":"perk","id":"p2","next":"b1"},

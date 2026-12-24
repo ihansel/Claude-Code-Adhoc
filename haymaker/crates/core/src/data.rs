@@ -318,6 +318,34 @@ pub struct Binds {
     pub toss: String,
 }
 
+impl Binds {
+    /// The move behind a bind.
+    pub fn named(&self, n: &str) -> Option<&String> {
+        Some(match n {
+            "chain" => self.chain.last()?,
+            "finish_lift" => &self.finish_lift,
+            "finish_push" => &self.finish_push,
+            "charge" => &self.charge,
+            "back" => &self.back,
+            "dash" => &self.dash,
+            "air" => &self.air,
+            "air_down" => &self.air_down,
+            "air_neutral" => &self.air_neutral,
+            "special" => &self.special,
+            "special_dir" => &self.special_dir,
+            "special_air" => &self.special_air,
+            "superm" => &self.superm,
+            "pummel" => &self.pummel,
+            "throw_fwd" => &self.throw_fwd,
+            "throw_back" => &self.throw_back,
+            "swing" => &self.swing,
+            "stab" => &self.stab,
+            "toss" => &self.toss,
+            _ => return None,
+        })
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Tactic {
@@ -714,7 +742,19 @@ pub struct Node {
     pub panels: Vec<Panel>,
     /// Text and destination node.
     pub choices: Vec<(String, String)>,
+    /// What each choice shows of the stage it leads to.
+    pub views: Vec<Vista>,
     pub next: String,
+}
+
+/// A stage as a picture: where the camera is, and who is there. Somebody called
+/// `lead` or `second` is whoever is playing.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Vista {
+    /// Place along the stage, height, and how near.
+    pub cam: [f32; 3],
+    pub cast: Vec<Cast>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -762,6 +802,10 @@ pub struct Perk {
     pub text: String,
     pub icon: String,
     pub color: String,
+    /// What the hero is seen doing on its card: one of their `binds`, or a clip
+    /// and the tick of it that says it best. Tick 0 lets it run.
+    pub act: String,
+    pub at: u32,
     /// power, hp, speed, meter, regain, throw, weapon, reach
     pub stat: BTreeMap<String, f32>,
     /// shock_finish, burn_air, blast_throw, slow_dodge, echo_parry, thorns
@@ -913,6 +957,11 @@ impl GameData {
             }
             if n.kind == "stage" && !self.stages.contains_key(&n.stage) {
                 return Err(format!("story: \"{}\" wants stages/{}, which does not exist", n.id, n.stage));
+            }
+        }
+        for c in self.story.nodes.iter().flat_map(|n| &n.views).flat_map(|v| &v.cast) {
+            if !["lead", "second"].contains(&c.who.as_str()) && !self.fighters.contains_key(&c.who) {
+                return Err(format!("story: a view shows \"{}\", whom nobody knows", c.who));
             }
         }
         for n in self.story.nodes.iter().flat_map(|n| &n.panels) {

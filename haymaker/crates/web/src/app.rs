@@ -490,6 +490,7 @@ impl App {
                 self.music(if self.camp.stages == 0 { "story" } else { "dawn" });
             }
             "choice" => {
+                self.sheet = None;
                 self.scr = Scr::Choice { sel: 0 };
                 self.choice_view(0);
                 self.music("select");
@@ -523,13 +524,21 @@ impl App {
             self.sfx(&p.sfx);
         }
     }
-    /// The highlighted road, seen from above the fight.
+    /// The highlighted road, with somebody on it.
     pub fn choice_view(&mut self, sel: usize) {
         let to = self.node(&self.camp.node).and_then(|n| n.choices.get(sel)).map(|c| c.1.clone()).unwrap_or_default();
         let st = self.node(&to).map(|n| n.stage.clone()).unwrap_or_default();
         let mut def = self.data.stages.get(&st).cloned().unwrap_or_default();
-        def.pan = [260.0, 900.0, 1500.0];
+        let see = self.node(&self.camp.node).and_then(|n| n.views.get(sel)).cloned().unwrap_or_default();
+        let x = if see.cam[2] > 0.0 { see.cam[0] } else { 580.0 };
+        def.pan = [x - 326.0, x - 314.0, 700.0];
         def.front.clear();
+        def.cast = see.cast;
+        for (who, i, else_) in [("lead", 0, "rook"), ("second", 1, "")] {
+            let h = self.camp.heroes.get(i).map_or(else_.to_string(), |h| h.e.fighter.clone());
+            def.cast.iter_mut().filter(|c| c.who == who).for_each(|c| c.who = h.clone());
+        }
+        def.cast.retain(|c| !c.who.is_empty());
         self.scene(def);
     }
     pub fn offer(&mut self, who: usize) {

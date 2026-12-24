@@ -55,7 +55,8 @@ impl Run {
 }
 
 /// How a player comes into a stage.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Entry {
     pub fighter: String,
     pub tint: String,

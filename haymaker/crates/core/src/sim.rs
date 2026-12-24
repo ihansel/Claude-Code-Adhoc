@@ -114,7 +114,8 @@ pub struct Mind {
     pub age: u32,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Mods {
     pub stat: BTreeMap<String, f32>,
     pub flags: BTreeSet<String>,

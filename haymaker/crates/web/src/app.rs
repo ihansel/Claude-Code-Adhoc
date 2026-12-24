@@ -33,23 +33,28 @@ pub struct Opts {
     pub cleared: u32,
     /// How many fights the longest night had in it.
     pub night: u32,
+    /// A story put down half way: everybody as they came to the page they were
+    /// last on.
+    pub run: Option<Camp>,
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { sfx: 8, music: 7, level: 1, quality: 0, shake: 10, rumble: 8, flash: true, hi: 50000, cleared: 0, night: 0 }
+        Opts { sfx: 8, music: 7, level: 1, quality: 0, shake: 10, rumble: 8, flash: true, hi: 50000, cleared: 0, night: 0, run: None }
     }
 }
 pub const LEVELS: [&str; 3] = ["EASY", "NORMAL", "HARD"];
 
 /// One player's run through the story.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Hero {
     pub e: Entry,
     pub perks: Vec<String>,
     pub kos: u32,
     pub best: u32,
 }
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Camp {
     pub heroes: Vec<Hero>,
     pub node: String,
@@ -58,6 +63,9 @@ pub struct Camp {
     pub time: u32,
     /// In the long night: which one, and how many fights of it are won.
     pub long: Option<(u32, u32)>,
+    /// Played from the title on, not jumped into from the Workshop: worth
+    /// remembering.
+    pub kept: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -291,6 +299,18 @@ impl App {
     pub fn apply_opts(&mut self) {
         self.gfx.scale = [1.0, 0.5, 0.75, 1.0][self.opts.quality.min(3)];
         env::mix(self.opts.sfx as f32 / 10.0, self.opts.music as f32 / 10.0);
+    }
+    /// The story somebody put down, if everything in it is still there.
+    pub fn half_way(&self) -> Option<&Camp> {
+        let r = self.opts.run.as_ref()?;
+        let known = |h: &Hero| self.data.fighters.get(&h.e.fighter).is_some_and(|f| f.hero);
+        (!r.heroes.is_empty() && r.heroes.len() <= 2 && r.heroes.iter().all(known) && self.node(&r.node).is_some()).then_some(r)
+    }
+    /// Nobody is looking: a fight waits for them.
+    pub fn away(&mut self) {
+        if matches!(self.scr, Scr::Play(Mode::Story | Mode::Train)) && self.menu == Menu::None && self.wipe.is_none() && self.dlg.is_none() && self.pacing.is_none() && self.bots.is_empty() {
+            self.menu = Menu::Pause(0);
+        }
     }
     pub fn save(&self) {
         env::save("opts", &serde_json::to_string(&self.opts).unwrap_or_default());
@@ -542,6 +562,10 @@ impl App {
             return;
         };
         self.camp.node = id.into();
+        if self.camp.kept && id != self.data.story.start {
+            self.opts.run = (n.kind != "credits").then(|| self.camp.clone());
+            self.save();
+        }
         match n.kind.as_str() {
             "panels" => {
                 self.sheet = None;

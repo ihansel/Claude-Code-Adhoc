@@ -53,6 +53,13 @@ pub unsafe extern "C" fn boot(o: *mut u8, on: usize) -> i32 {
     APP = Some(App::new(&opts));
     1
 }
+/// The page has been put behind another, or a pad has gone.
+#[no_mangle]
+pub extern "C" fn away() {
+    if let Some(a) = app() {
+        a.away();
+    }
+}
 /// Raises the curtain.
 #[no_mangle]
 pub extern "C" fn open() {

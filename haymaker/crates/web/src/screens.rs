@@ -21,9 +21,10 @@ const OK: u16 = btn::HIT | btn::JUMP | btn::START;
 const MX: f32 = 510.0;
 /// Ticks between one picture landing on the page and the next.
 pub const PASTE: f32 = 13.0;
-const TITLE: [&str; 6] = ["1 PLAYER", "2 PLAYERS", "THE LONG NIGHT", "TRAINING", "OPTIONS", "CREDITS"];
-/// Which of them is played until morning.
-const LONG: usize = 2;
+const TITLE: [&str; 7] = [CONTINUE, "1 PLAYER", "2 PLAYERS", LONG, "TRAINING", "OPTIONS", "CREDITS"];
+const CONTINUE: &str = "CONTINUE";
+/// The one that is played until morning.
+const LONG: &str = "THE LONG NIGHT";
 const PAUSE: [&str; 5] = ["RESUME", "MOVE LIST", "OPTIONS", "RESTART STAGE", "QUIT TO TITLE"];
 const OPTIONS: [&str; 9] = ["DIFFICULTY", "MUSIC", "SOUND", "SCREEN SHAKE", "RUMBLE", "FLASHES", "PICTURE", "CONTROLS", "BACK"];
 /// The last two of them lead somewhere.
@@ -49,8 +50,13 @@ pub fn spot(i: usize, n: usize) -> f32 {
 }
 
 impl App {
+    /// The title's list; a story to go on with stands first, if there is one.
+    fn title_rows(&self) -> &'static [&'static str] {
+        if self.half_way().is_some() { &TITLE } else { &TITLE[1..] }
+    }
     pub fn menu_screens(&mut self, press: [u16; 2], any: u16) {
         let mut blip = false;
+        let rows = self.title_rows();
         match &mut self.scr {
             Scr::Title { menu, sel } => {
                 if !*menu {
@@ -66,16 +72,20 @@ impl App {
                 if any != 0 {
                     self.t = 60.0;
                 }
-                blip = step(sel, TITLE.len(), any & btn::UP != 0, any & btn::DOWN != 0);
-                let s = *sel;
+                blip = step(sel, rows.len(), any & btn::UP != 0, any & btn::DOWN != 0);
+                let s = rows[(*sel).min(rows.len() - 1)];
                 if any & OK != 0 && any & btn::ESC == 0 {
                     self.sfx("start");
                     self.long = s == LONG;
                     match s {
-                        0 | LONG => self.go(Go::Select { two: false, train: false }),
-                        1 => self.go(Go::Select { two: true, train: false }),
-                        3 => self.go(Go::Select { two: false, train: true }),
-                        4 => self.menu = Menu::Options(0, false),
+                        CONTINUE => {
+                            self.camp = self.half_way().cloned().unwrap_or_default();
+                            self.go(Go::Node(self.camp.node.clone()));
+                        }
+                        "1 PLAYER" | LONG => self.go(Go::Select { two: false, train: false }),
+                        "2 PLAYERS" => self.go(Go::Select { two: true, train: false }),
+                        "TRAINING" => self.go(Go::Select { two: false, train: true }),
+                        "OPTIONS" => self.menu = Menu::Options(0, false),
                         _ => self.go(Go::Credits),
                     }
                 } else if any & (btn::SPECIAL | btn::DODGE | btn::ESC) != 0 {
@@ -123,7 +133,7 @@ impl App {
                 if ready && self.t > lock[0].max(lock[1]) as f32 + 58.0 && self.wipe.is_none() {
                     let ids = self.hero_ids();
                     let h = |i: usize, tint: &str| Hero { e: haymaker_core::stage::Entry { fighter: ids[i].clone(), tint: tint.into(), lives: 3, meter: 30.0, ..Default::default() }, ..Hero::default() };
-                    self.camp = Camp { heroes: vec![h(cur[0], "")], credits: 0, ..Camp::default() };
+                    self.camp = Camp { heroes: vec![h(cur[0], "")], credits: 0, kept: !train && !self.long, ..Camp::default() };
                     if two {
                         self.camp.heroes.push(h(cur[1], if cur[1] == cur[0] { "p2" } else { "" }));
                     }
@@ -767,8 +777,10 @@ impl App {
             for (y, h, x) in [(170.0, 82.0, 0.0), (240.0, 90.0, 14.0)] {
                 u.fill(Fin::Brush, MX - 150.0 + x, y, 300.0 * w, h, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
             }
-            for (i, t) in TITLE.iter().enumerate() {
-                let y = 198.0 + i as f32 * 24.0;
+            let rows = self.title_rows();
+            let top = if rows.len() > 6 { 186.0 } else { 198.0 };
+            for (i, t) in rows.iter().enumerate() {
+                let y = top + i as f32 * 24.0;
                 let q = ease(((self.t - 60.0 - i as f32 * 2.0) / 9.0).clamp(0.0, 1.0)).max((self.t > 90.0) as i32 as f32);
                 if i == sel {
                     let p = 1.0 + 0.03 * (self.clock * 0.13).sin();
@@ -785,8 +797,13 @@ impl App {
                 u.scaled(Face::Big, W - 26.0, 238.0, "PRESS START", Al::R, GOLD, 0.95);
             }
         }
-        let long = menu && sel == LONG;
-        let best = if long {
+        let row = if menu { self.title_rows().get(sel).copied().unwrap_or("") } else { "" };
+        let long = row == LONG || row == CONTINUE;
+        let best = if let (CONTINUE, Some(r)) = (row, self.half_way()) {
+            let who: Vec<String> = r.heroes.iter().map(|h| self.data.fighters[&h.e.fighter].name.to_uppercase()).collect();
+            let at = self.node(&r.node).and_then(|n| self.data.stages.get(&n.stage)).map(|s| s.name.clone()).filter(|n| !n.is_empty());
+            format!("{}   {}", who.join(" AND "), at.unwrap_or_else(|| format!("AFTER STAGE {}", r.stages)))
+        } else if long {
             let n = &self.data.night;
             if self.opts.night == 0 { n.line.clone() } else { format!("{}   LONGEST {}", n.line, if self.opts.night >= n.fights() { "DAWN".into() } else { n.clock(self.opts.night) }) }
         } else {

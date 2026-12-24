@@ -278,6 +278,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 a.camp.heroes = vec![Hero { e: haymaker_core::stage::Entry { fighter: a.lead(), lives: 3, ..Default::default() }, ..Hero::default() }];
             }
             a.wipe = None;
+            a.camp.kept = false;
             a.upto = v.get("panel").and_then(|p| p.as_u64()).unwrap_or(0) as usize;
             let to = match id.as_str() {
                 "title" => Go::Title,

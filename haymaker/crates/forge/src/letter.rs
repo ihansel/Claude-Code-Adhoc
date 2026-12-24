@@ -140,8 +140,9 @@ impl Pen {
 
 /// A word as solid type: capitals one metre tall, standing on zero, centred.
 /// The face is cut like a chisel's, with a ridge down the middle of every
-/// stroke, and stands on a dark block. `weight` is half a stroke, in metres.
-pub fn solid(s: &str, weight: f32, slant: f32) -> crate::mesh::Mesh {
+/// stroke, and stands on a dark block. `weight` is half a stroke, in metres,
+/// and `coarse` how many times larger than for the logo its pieces are cut.
+pub fn solid(s: &str, weight: f32, slant: f32, coarse: f32) -> crate::mesh::Mesh {
     use crate::look::mat;
     use crate::math::*;
     use crate::mesh::*;
@@ -170,7 +171,7 @@ pub fn solid(s: &str, weight: f32, slant: f32) -> crate::mesh::Mesh {
         // Ink, block, face: each a little smaller and further forward.
         for (grow, back, front, m, ridge) in [(0.052, -0.34, -0.05, mat::INK, false), (0.0, -0.20, 0.06, mat::TOP, true)] {
             let side = if ridge { mat::ACCENT } else { m };
-            let cell = if ridge { 0.021 } else { 0.034 };
+            let cell = coarse * if ridge { 0.021 } else { 0.034 };
             let pad = weight + grow + cell * 1.5;
             let (nx, ny) = (((hi[0] - lo[0] + pad * 2.0) / cell) as usize + 1, ((hi[1] - lo[1] + pad * 2.0) / cell) as usize + 1);
             let at = |i: usize, j: usize| [lo[0] - pad + i as f32 * cell, lo[1] - pad + j as f32 * cell];

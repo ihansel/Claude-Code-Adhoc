@@ -591,7 +591,7 @@ impl App {
     /// Solid letters on the studio floor. `cap` is the height of a capital on
     /// the page; the picture comes back with its size.
     fn word(&mut self, text: &str, cap: f32, turn: [f32; 2], light: Rgb, lamps: Vec<Light>, flash: f32) -> (Pic, f32, f32) {
-        let geo = self.art.word(text, 0.150, 0.22);
+        let geo = self.art.word(text, 0.150, 0.22, 1.0);
         let pal = self.art.pal("logo", || {
             Palette::build(|n| match n {
                 "top" => Some("#f4ead2 .0".into()),

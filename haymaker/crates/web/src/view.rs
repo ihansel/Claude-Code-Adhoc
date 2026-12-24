@@ -651,7 +651,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 _ => None,
             })
         });
-        b.draw(&mut v, pal, alpha, |c| art.word(&c.to_string(), crate::bill::WEIGHT, 0.0));
+        b.draw(&mut v, pal, alpha, |c| art.word(&c.to_string(), crate::bill::WEIGHT, 0.0, 2.2));
     }
     for s in &fx.scraps {
         if v.bones.n > 70 {

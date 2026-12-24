@@ -133,12 +133,12 @@ impl Art {
     }
     /// A word as solid letters, one metre to the capital, standing on zero and
     /// centred.
-    pub fn word(&mut self, s: &str, weight: f32, slant: f32) -> Geo {
-        let key = format!("w/{s}/{weight}/{slant}");
+    pub fn word(&mut self, s: &str, weight: f32, slant: f32, coarse: f32) -> Geo {
+        let key = format!("w/{s}/{weight}/{slant}/{coarse}");
         if let Some(g) = self.geo.get(&key) {
             return *g;
         }
-        let g = Geo::new(&letter::solid(s, weight, slant));
+        let g = Geo::new(&letter::solid(s, weight, slant, coarse));
         self.geo.insert(key, g);
         g
     }

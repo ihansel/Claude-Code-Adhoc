@@ -1480,6 +1480,13 @@ impl App {
         def.mood.rain = 0.0;
         def.mood.haze_amount = 0.0;
         def.lamps.clear();
+        // Of a shaft, its foot.
+        let mut first = true;
+        def.wall.retain(|p| match p.str("ride", "") {
+            "shaft" => std::mem::replace(&mut first, false),
+            "top" => false,
+            _ => true,
+        });
         let set = crate::art::StageArt::load(&mut self.art, &def);
         let mut v = View { tone: Tone::of(&def.mood), sets: set.walls, sky_kind: 2, ..View::default() };
         let wide = def.length * M;

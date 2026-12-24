@@ -1,7 +1,7 @@
-// Stage 3. The mole, the storm, the man who put the light out.
+// Stage 3. The mole, the storm, and the door he left men on.
 {
   "name": "GALLOWS POINT", "place": "THE CALDER LIGHT", "clock": "4:40 AM",
-  "length": 2300, "depth": 118, "music": "storm", "boss_music": "vane",
+  "length": 2300, "depth": 118, "music": "storm", "boss_music": "boss",
   "mood": {
     "key":"#a9b8e0","ambient":"#4a527c","rim":"#9fd4ff","key_dir":[-0.4,0.7,0.6],"rim_dir":[0.80,0.40,-0.44],
     "haze":"#33507a","haze_amount":0.55,"sky":["#070b18","#121c38","#26406a","#4a6a8c"],
@@ -40,6 +40,6 @@
   "encounters": [
     {"x":120,"waves":[[{"who":"grit","tint":"brack","from":"sea","x":300},{"who":"gaff","tint":"kelp","from":"sea","x":470,"delay":16},{"who":"slick","tint":"viper","from":"right"}],[{"who":"bulkhead","tint":"abyss","from":"right"},{"who":"wick","tint":"ash","from":"right","delay":40},{"who":"grit","tint":"brack","from":"left"}]],"overlap":1},
     {"x":760,"waves":[[{"who":"siren","tint":"scylla","from":"sea","x":180},{"who":"siren","tint":"scylla","from":"sea","x":460,"delay":14},{"who":"hatch","tint":"scuttle","from":"right"}],[{"who":"gaff","tint":"kelp","from":"left"},{"who":"bulkhead","tint":"abyss","from":"right"},{"who":"slick","tint":"viper","from":"sea","x":320,"delay":60}]],"overlap":1},
-    {"x":1600,"boss":true,"before":"vane","after":"vane_down","start":["music:vane"],"end":["lamp","page:"],"waves":[[{"who":"vane","from":"right","z":60}]]}
+    {"x":1600,"before":"door","after":"door_down","start":["music:boss","page:wrath"],"end":["page:"],"waves":[[{"who":"bulkhead","tint":"abyss","from":"door","x":320,"hp":1.15},{"who":"wick","tint":"ash","from":"right","delay":50}],[{"who":"bulkhead","tint":"abyss","from":"right","hp":1.15},{"who":"siren","tint":"scylla","from":"sea","x":170,"delay":40},{"who":"mudlark","from":"left","delay":90}]],"overlap":1}
   ]
 }

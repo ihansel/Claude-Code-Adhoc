@@ -26,7 +26,9 @@
     // With the lamp out, boats steer by the wireless. This is who is on it.
     {"kind":"stage","id":"s2c","stage":"mermaid","next":"p3"},
     {"kind":"perk","id":"p3","next":"s3"},
-    {"kind":"stage","id":"s3","stage":"lighthouse","next":"end"},
+    {"kind":"stage","id":"s3","stage":"lighthouse","next":"p4"},
+    {"kind":"perk","id":"p4","next":"s4"},
+    {"kind":"stage","id":"s4","stage":"tower","next":"end"},
     {"kind":"panels","id":"end","next":"credits","panels":[
       {"art":"lamp","corner":"tl","cam":[330,96,1.0],"text":"At nine minutes past five the Calder light came back on."},
       {"art":"ferry_safe","corner":"bl","cam":[350,80,1.0],"text":"The Marigold turned eleven degrees to port and slid past the reef with a metre to spare. Nobody aboard woke up."},
@@ -65,6 +67,12 @@
     "lorelei_down": [
       {"who":"lorelei","side":"right","text":"They always came... when I sang...","mood":"hurt"},
       {"who":"lead","side":"left","text":"@lorelei_down","mood":"calm"}],
+    "door": [
+      {"who":"vane","side":"right","text":"I can see you from up here. I can see everything from up here. That was always the trouble with this place.","mood":"calm"},
+      {"who":"lead","side":"left","text":"@door","mood":"angry"},
+      {"who":"bulkhead","side":"right","text":"Lift's out of order.","mood":"angry"}],
+    "door_down": [
+      {"who":"lead","side":"left","text":"@door_down","mood":"calm"}],
     "vane": [
       {"who":"vane","side":"right","text":"Listen to it. Forty foot of water, and nothing out there to steer by.","mood":"calm"},
       {"who":"lead","side":"left","text":"@vane","mood":"angry"},
@@ -80,6 +88,7 @@
     "combo": ["{n} hits. {foe} stopped counting at three.","{n} hits, and none of them sorry.","It went on for a while. {n}, somebody said.","{who} was only getting warm. {n} hits."],
     "super": ["{who} had been saving that one.","Nobody gets up from that. {foe} didn't.","For a moment the street belonged to {who}.","You only see {who} do that once."],
     "blast": ["Whoever stacks these drums should be ashamed.","The sun came up early on the Row.","Never stand next to the red ones."],
+    "over": ["{foe} took the quick way down.","It took {foe} a second to notice.","Mind the gap, {foe}."],
     "splat": ["{foe} left the page.","{who} hit {foe} clean out of the story.","Mind the glass."],
     "boss": ["Then {foe} came out of the dark.","{foe} had been told about us.","And there was {foe}, between us and the Point."],
     "last": ["After that it was quiet.","{foe} went down, and the night let go.","{who} didn't look back. There was a boat to meet.","That was the end of {foe}. It was not the end of the night."]
@@ -90,18 +99,21 @@
       "volt":"I'll stand.","divers":"Good. I was starting to feel lonely.","divers_down":"Nine weeks I've been afraid of that water.",
       "car":"He'll need a lift home, then.","car_spared":"Tell him it was lucky.",
       "lorelei":"I heard you, the night we hit. I thought somebody was saving us.","lorelei_down":"Somebody switch that wireless off.",
+      "door":"Then watch.","door_down":"A hundred and sixty feet. I've come further.",
       "vane":"I was on the boat you put on that reef.","vane_down":"Then somebody will light it again."},
     "juno": {
       "moe":"I've got a delivery for the Point. You're in the way.","moe_down":"Knew it. Express, then.",
       "volt":"I never pay for the tram.","divers":"Shortcut's a shortcut.","divers_down":"Never telling anyone I came this way.",
       "car":"Sorry. Were you parked here?","car_spared":"Keep it. It's ugly anyway.",
       "lorelei":"I have a request. Stop.","lorelei_down":"Worst gig I ever went to. Nice room, though.",
+      "door":"Good. Watch the clock too.","door_down":"Top floor. Always the top floor.",
       "vane":"My brother is on that ferry.","vane_down":"Cabin nine. Sleep well, you idiot."},
     "bosun": {
       "moe":"Your father sold honest fish, Moe.","moe_down":"Thirty-one years I climbed those stairs. One more time.",
       "volt":"Son, I have thrown bigger than you off smaller trains.","divers":"I carried lamp oil down this cut before you were born.","divers_down":"Mind the wiring, lads. It bites.",
       "car":"In my day they built them to last longer than that.","car_spared":"I am getting too old for bodywork.",
       "lorelei":"A lamp never had to sing, miss.","lorelei_down":"Boats come home to a light. Not to a tune.",
+      "door":"Get your boots off my gallery.","door_down":"The oil lift still works. I greased it every Sunday.",
       "vane":"You broke my lamp.","vane_down":"Not while I have matches."}
   }
 }

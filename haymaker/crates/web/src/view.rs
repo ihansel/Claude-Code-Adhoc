@@ -333,6 +333,13 @@ impl Crew {
             want.up = 0.12;
             want.roll = -0.012 * a.face;
             speed = 0.24;
+        } else if let (Some(a), Some(h)) = (w.actors.iter().find(|a| a.lost && !a.gone && a.t < haymaker_core::sim::NOTICE + 40), heroes.first()) {
+            // Somebody is standing on nothing. That is worth a look, and so is
+            // the way down.
+            want.zoom = clamp(700.0 / ((a.x - h.x).abs() + 330.0), 1.04, 1.42);
+            want.slide = mix(h.x, a.x, 0.56) * M - base;
+            want.up = if a.t > haymaker_core::sim::NOTICE { -0.42 } else { -0.05 };
+            speed = 0.13;
         } else if let (Some((x, n)), true) = (self.fell, w.slow > 4) {
             if self.n - n < 90 {
                 want.zoom = 1.30;
@@ -446,7 +453,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     let def = &w.run.def;
     let m = &def.mood;
     let cam = crew.cam(w, alpha);
-    let mut v = View { cam, t: t / 60.0, tone: Tone::of(m), sets: st.walls.clone(), far: st.far.clone(), floor: st.floor.clone(), ..View::default() };
+    let mut v = View { cam, t: t / 60.0, tone: Tone::of(m), far: st.far.clone(), floor: st.floor.clone(), ..View::default() };
     let mid = cam.at.x;
     let seen = |x: f32, r: f32| (x - mid).abs() < 5.2 + r;
     v.shake = fx.shake_xy();
@@ -454,6 +461,20 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     v.cam.at.x += fx.shove[0].x;
     v.cam.at.y += fx.shove[1].x;
     v.cam.zoom *= 1.0 + fx.shove[2].x;
+    // Whatever goes by, comes and goes, or turns.
+    let lens = def.hazards.iter().find(|h| h.kind == "glare" && (h.when.is_empty() || w.run.raised.contains(&h.when)));
+    let now = w.tick as f32 + alpha - 1.0;
+    let mut riding: Vec<(V3, [f32; 3])> = vec![];
+    fx.lift.place(&st.walls, &st.tricks, w, fx.lift.at(alpha), lens.map(|h| h.turn(now)), &mut v.sets, |at, c| riding.push((at, hex(c))));
+    v.cam.at.y += fx.lift.sway(t);
+    for (at, c) in riding {
+        v.lights.push(Light { at, r: 4.6, c: mul(linear(c), 3.0), cone: 0.0 });
+        v.fx.push(glow(Sh::Halo, at, 0.8, 0.7, c, 0.16));
+    }
+    if let Some([x0, x1]) = lens.and_then(|h| h.lit(now)) {
+        let page = |x: f32| v.cam.project(world(x, 70.0, def.depth * 0.5))[0] / W;
+        v.sweep = [page(x0), page(x1), 1.0];
+    }
     // Lightning turns the page into its own negative for a few frames.
     let bolt = fx.bolt > 0.60 && fx.flashy;
     let inked = |a: &Actor| a.id == w.super_by && a.st == St::Attack && w.kits[a.kit].moves.get(a.mv).is_some_and(|m| m.ink);
@@ -515,7 +536,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             v.fx.push(Prim { life: ph * 0.6, seed: i as f32 * 0.14, ..q });
         }
     }
-    if v.sea.is_some() && v.floor.kind != 3 {
+    if v.sea.is_some() && v.floor.kind != 3 && def.lift[1] <= 0.0 {
         for i in 0..4 {
             let per = 190.0 + i as f32 * 37.0;
             let c = (t / per + i as f32 * 0.31).floor();
@@ -733,7 +754,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         let wide = 0.36 * kit.half / 15.0;
         if glass {
             b.shadow = false;
-        } else if fx.plate.is_none() {
+        } else if fx.plate.is_none() && !a.lost {
             v.fx.push(Prim { flat: true, ..Prim::on(Sh::Halo, v3(at.x, 0.0, at.z), wide * 1.25, wide * 0.80, [0.0, 0.0, 0.02, 0.62 * up * b.fade]) });
         }
         v.bodies.push(b);

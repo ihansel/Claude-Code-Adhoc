@@ -242,7 +242,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "calm": w.calm, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
                 "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
                 "cast": w.actors.iter().filter(|x| x.id != 0).map(|x| json!([a.kits[x.kit].id, x.x.round(), x.z.round(), format!("{:?}", x.st), x.hp.round()])).collect::<Vec<_>>(),
-                "last": a.hud.last.map(|l| l.t),
+                "last": a.hud.last.map(|l| l.t), "lost": w.actors.iter().filter(|x| x.lost && !x.gone).count(), "fight": w.run.enc,
                 "hash": w.hash().to_string(),
             })
         }
@@ -259,6 +259,12 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             a.start_stage(&id, if v.get("train").is_some() { Mode::Train } else { Mode::Lab }, 7);
             if let Some(x) = v.get("at").and_then(|x| x.as_f64()) {
                 a.world.jump(x as f32);
+            }
+            if let Some(n) = v.get("fight").and_then(|x| x.as_u64()) {
+                a.world.skip(n as usize);
+                if a.world.run.raised.iter().any(|f| f == "top") {
+                    a.fx.lift.arrived();
+                }
             }
             let m = a.world.run.def.music.clone();
             a.music(&m);
@@ -336,7 +342,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         // {"cue"}: raises a cue, as a fight would.
         "cue" => {
             if let Some(f) = v.get("cue").and_then(|x| x.as_str()) {
-                a.world.events.push(haymaker_core::sim::Ev::Flag(f.into()));
+                a.world.raise(f);
             }
             done
         }
@@ -360,6 +366,12 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         "song" => {
             a.song.clear();
             a.music(text(v, "name"));
+            done
+        }
+        // {"share"}: how much of their health the bosses have left.
+        "tire" => {
+            let k = v.get("share").and_then(|x| x.as_f64()).unwrap_or(0.4) as f32;
+            a.world.actors.iter_mut().filter(|f| f.boss && f.alive()).for_each(|f| f.hp = f.max_hp * k.clamp(0.01, 1.0));
             done
         }
         // One of the ways to go down for good, to look at.

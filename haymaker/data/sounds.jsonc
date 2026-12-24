@@ -60,6 +60,14 @@
   "wire":     {"gain":0.8,"layers":[{"wave":"saw","f":[100,100],"a":0.25,"hold":0.9,"d":0.4,"amp":0.55,"trem":[31,0.9],"hp":240,"drive":0.6},{"wave":"noise","hp":3000,"a":0.2,"hold":0.9,"d":0.4,"amp":0.6,"trem":[23,1.0],"wide":0.9}],"room":[0.2,0.6]},
   "steam":    {"gain":0.4,"layers":[{"wave":"noise","hp":2200,"a":0.08,"hold":0.25,"d":0.25,"amp":0.7,"wide":0.8}]},
   "thunder":  {"gain":0.9,"layers":[{"wave":"noise","lp":[5000,110],"a":0.01,"d":0.8,"fk":0.25,"amp":1.4,"wide":0.9,"trem":[7,0.4]},{"wave":"noise","lp":[260,70],"at":0.25,"a":0.2,"d":1.0,"amp":2.0,"wide":0.9,"trem":[4.3,0.6]}],"room":[0.4,1.6]},
+  // The lift: under way, a landing going by, and home. Somebody falling a long
+  // way. The great lamp coming round.
+  "hoist":    {"gain":0.9,"once":true,"layers":[{"wave":"metal","f":[92,88],"d":0.30,"amp":1.0},{"wave":"noise","bp":[260,900],"q":1.2,"a":0.10,"hold":0.5,"d":0.7,"amp":0.9},{"wave":"saw","f":[38,74],"fk":0.6,"a":0.12,"hold":0.6,"d":0.8,"amp":0.5,"lp":[300,1100]}],"room":[0.6,1.4]},
+  "landing":  {"gain":0.42,"layers":[{"wave":"metal","f":[210,196],"d":0.07,"amp":0.7},{"wave":"sine","f":[74,52],"d":0.12,"amp":1.0},{"wave":"noise","bp":[500,1500],"q":1.4,"a":0.04,"d":0.10,"amp":0.6}],"room":[0.6,1.2]},
+  "arrive":   {"gain":1.0,"once":true,"layers":[{"wave":"metal","f":[122,116],"d":0.55,"amp":1.3},{"wave":"sine","f":[66,34],"d":0.45,"amp":1.5,"drive":0.7},{"wave":"noise","bp":[1200,300],"q":1.0,"d":0.20,"amp":1.1}],"room":[0.7,1.8]},
+  "oops":     {"gain":0.5,"layers":[{"wave":"tri","f":[420,760],"fk":0.12,"a":0.01,"d":0.10,"amp":0.9},{"wave":"tri","f":[760,700],"at":0.11,"a":0.01,"hold":0.08,"d":0.10,"amp":0.7}]},
+  "fall":     {"gain":0.55,"layers":[{"wave":"saw","f":[430,120],"fk":0.9,"a":0.02,"hold":0.15,"d":0.75,"amp":0.5,"lp":[1500,300]},{"wave":"noise","bp":[1400,260],"q":1.5,"a":0.05,"d":0.8,"amp":0.7}],"room":[0.8,2.0]},
+  "sweep":    {"gain":0.50,"layers":[{"wave":"noise","bp":[260,2600],"q":1.6,"a":0.34,"d":0.42,"amp":1.0,"wide":0.9},{"wave":"sine","f":[58,96],"a":0.30,"d":0.35,"amp":0.9}],"room":[0.5,1.2]},
   "lamp":     {"gain":1.0,"once":true,"layers":[{"wave":"sine","f":[60,50],"d":0.4,"amp":1.4,"drive":0.8},{"wave":"noise","bp":[900,400],"q":2,"d":0.06,"amp":1.2},{"wave":"saw","f":[55,110],"fk":0.5,"a":0.3,"hold":0.7,"d":0.8,"amp":0.35,"lp":[300,2400]},{"wave":"sine","f":[587,587],"at":0.5,"a":0.25,"d":0.9,"amp":0.4,"fm":[2,0.5,1]},{"wave":"sine","f":[880,880],"at":0.6,"a":0.25,"d":1.0,"amp":0.35,"fm":[2,0.5,1]}],"room":[0.7,1.6]},
   // Voices, of a sort
   "hero_down":{"gain":0.9,"once":true,"layers":[{"wave":"saw","f":[330,98],"fk":0.45,"d":0.45,"amp":0.6,"lp":[2200,300],"vib":[6,0.5]},{"wave":"sine","f":[130,36],"fk":0.12,"d":0.5,"amp":1.3}],"room":[0.5,1.2]},

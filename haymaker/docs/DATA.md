@@ -143,8 +143,10 @@ often the hero was hidden, how often enemies stood in one another, and how fair 
 | `wall` `front` | Scenery behind the fight, and in front of it |
 | `lamps` | Real lights: they light the fighters. `mode`: `steady buzz flame ember pulse` |
 | `props` | Things to break. `holds` is what falls out |
-| `hazards` | Trouble that hits both sides, on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it. An enemy knocked into any of them takes 1.6 times `dmg`, and whoever sent them gets points and meter. A boss takes a third |
+| `hazards` | Trouble that hits both sides, on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it. `glare`: a great lamp at `x` that comes round every `every` ticks and blinds the gang, not the heroes, for `on`; it prints whoever it passes as solid ink on bare paper. `when` keeps any of them asleep until a cue of that name has been raised. An enemy knocked into any of them takes 1.6 times `dmg`, and whoever sent them gets points and meter. A boss takes a third |
 | `encounters` | The fights |
+| `brink` | Where the floor ends, `[left, right]`. An enemy knocked past it is gone. Heroes and bosses hold on |
+| `lift` | `[metres a second, how tall one piece is]` for a shaft that goes by: see below |
 | `bonus` | A round against the clock instead of fights |
 
 `mood.page` is what gives a stage its look. Scenery is not coloured piece by piece: it is
@@ -153,7 +155,7 @@ washes from cool to warm. The spot colour is for neon, graffiti and lifebuoys. P
 keep their own colours, which is why they stand out. Leave `page` out and it is mixed from the light.
 
 Scenery kits: `shop alley warehouse icehouse tramcab boxcar rail tunnel parapet hut lighthouse
-post nets bollards arch ferry reef beacon`. Each takes `x`, `w` and a `color`. Many take a
+post nets bollards arch ferry reef beacon drape bandstand bar booth foyer palm ropes shaft hoist lamproom lens`. Each takes `x`, `w` and a `color`. Many take a
 `sign`, a `neon` colour, and more: look at how the shipped stages use them.
 
 A fight starts when the camera reaches `x`. `waves` is a list of lists of arrivals:
@@ -163,6 +165,16 @@ standing. `before` and `after` name conversations. `start` and `end` raise cues:
 `lamp`, `dark` and `light` (the power goes: ink, paper and a follow-spot that hunts for the
 heroes), `tunnel` (one lamp after another goes by; `light` ends it), `page:<name>` (the scenery is
 printed again in another of the stage's `mood.pages`; `page:` goes back), `music:<song>`, or `music:boss` for the stage's own `boss_music`.
+
+A fight can also `wait` some ticks after the last one, which is how several happen in one place, and say
+that the floor is `whole` there, whatever `brink` says. With a `brink`, arrivals from the `left` and `right` leap the gap.
+
+A **lift** is a stage one screen long whose walls go by. Wall pieces with `"ride":"shaft"` stand on one another
+in the order they are written, over and over, from the cue `rise` until the cue `top`; then the pieces with
+`"ride":"top"` come down into place and it stops. Pieces without `ride` belong to the platform. Any wall piece
+can wait for a cue with `when`, or leave at one with `until`; `glow` hangs a light on it, `[x, y, z]`, in
+`glow_color`; `spin` turns it with a `glare`. `tower.jsonc` uses all of it, with the kits `shaft` (its `kind` is
+`landing window works`), `hoist`, `lamproom` and `lens`.
 
 A `bonus` round is a stage with no fights and one big thing to break:
 `{"seconds":30,"score":10000,"spare":500,"call":"SMASH IT!","win":"scene","lose":"scene"}`. `spare` is paid
@@ -192,7 +204,7 @@ else may be left out, and then the panels share the page among themselves:
 
 `asides` are the narrator's. While a stage is played the engine keeps pictures of its best
 moments, and the clear screen lays them out as a page with a line beside each. The kinds are
-`big combo super blast splat boss down last`; `{who}`, `{foe}` and `{n}` are filled in. No line is
+`big combo super blast splat over boss down last`; `{who}`, `{foe}` and `{n}` are filled in. No line is
 used twice until all of its kind have been.
 
 ## `scenes/<id>.jsonc`

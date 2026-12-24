@@ -10,6 +10,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 mod club;
+mod tower;
 
 /// World units per metre of scenery as authored. The cast stands at 80, so
 /// streets come out a tenth under life size and heroes loom in doorways the
@@ -349,6 +350,10 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
         "foyer" => club::foyer(&mut b, p),
         "palm" => club::palm(&mut b),
         "ropes" => club::ropes(&mut b),
+        "shaft" => tower::shaft(&mut b, p),
+        "hoist" => tower::hoist(&mut b, p),
+        "lamproom" => tower::lamproom(&mut b, p),
+        "lens" => tower::lens(&mut b, p),
         _ => b.wall(WALL, 0.0, 0.0, p.w.max(60.0) / SET_PPM, 3.9, 0.0, Bump::Brick(0.30, 0.13)),
     }
     for q in &mut b.parts {
@@ -359,7 +364,7 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
 /// Kits the Workshop can offer.
 /// Arguments that only touch the palette.
 pub const COLOURS: [&str; 3] = ["color", "neon", "paint"];
-pub const KITS: [&str; 25] = ["drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "hut", "lighthouse", "post", "nets", "bollards", "arch"];
+pub const KITS: [&str; 29] = ["drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
 
 fn shop(b: &mut B, p: &Piece) {
     let w = b.w;

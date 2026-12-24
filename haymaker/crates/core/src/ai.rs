@@ -432,7 +432,7 @@ impl World {
         if let Some((at, cue)) = br.cues.get(a.mind.cued) {
             if hp <= *at {
                 a.mind.cued += 1;
-                self.events.push(Ev::Flag(cue.clone()));
+                self.raise(cue);
             }
         }
         if let Some((at, who, n)) = br.calls.get(a.mind.called).cloned() {

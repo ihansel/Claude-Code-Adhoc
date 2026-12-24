@@ -73,7 +73,7 @@ pub struct Shot {
     pub tick: u64,
     score: f32,
     /// What it was, for finding something to say about it: big, combo, super,
-    /// blast, splat, boss, down or last.
+    /// blast, splat, over, boss, down or last.
     pub kind: &'static str,
     pub who: String,
     pub foe: String,
@@ -111,6 +111,13 @@ impl Album {
                 let h = near(*x, *z, false).map(|a| w.kits[a.kit].def.name.clone()).unwrap_or_default();
                 let f = near(*x, *z, true).map(|a| w.kits[a.kit].def.name.clone()).unwrap_or_default();
                 (shot("blast", 44.0, h, f, 0), [*x, y + 60.0, *z], 7)
+            }
+            // Standing on nothing, and just about to know it.
+            Ev::Overboard(id) => {
+                let Some(i) = w.find(*id) else { return };
+                let v = &w.actors[i];
+                let h = w.find(v.by).map(|i| w.kits[w.actors[i].kit].def.name.clone()).unwrap_or_default();
+                (shot("over", 80.0, h, name(v.id), 0), [v.x, 74.0, v.z], 15)
             }
             // Out of the street and into the page is one for the album.
             Ev::Splat(x) => {

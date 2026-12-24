@@ -10,6 +10,7 @@ use haymaker_forge::math::*;
 use haymaker_forge::mesh::Mesh;
 use haymaker_forge::model::Model;
 use haymaker_forge::scenery::{self, Way};
+use crate::lift::Trick;
 use haymaker_forge::sets::{self, stamp, Piece, SET_SCALE};
 use haymaker_forge::skin::Bind;
 use haymaker_forge::{letter, props};
@@ -204,6 +205,8 @@ impl Art {
 #[derive(Default)]
 pub struct StageArt {
     pub walls: Vec<Placed>,
+    /// What each of them does besides standing there.
+    pub tricks: Vec<Trick>,
     pub far: Vec<Far>,
     pub floor: Floor,
 }
@@ -214,15 +217,22 @@ pub const FRONT_Z: f32 = 5.4;
 impl StageArt {
     pub fn load(a: &mut Art, s: &Stage) -> StageArt {
         let mut walls = vec![];
+        let mut tricks = vec![];
         for p in &s.wall {
-            let geo = a.piece(p);
+            let mut q = p.clone();
+            for k in ["ride", "when", "until", "spin", "glow", "glow_color"] {
+                q.args.remove(k);
+            }
+            let geo = a.piece(&q);
             let x = p.x * M;
-            walls.push(Placed { geo, at: v3(x, 0.0, WALL_Z), scale: SET_SCALE, x: [x - 0.4, x + p.w * M + 0.4], front: false });
+            walls.push(Placed { geo, at: v3(x, p.num("y", 0.0) * M, WALL_Z + p.num("z", 0.0)), scale: SET_SCALE, x: [x - 0.4, x + p.w * M + 0.4], front: false, spin: [1.0, 0.0] });
+            tricks.push(Trick::of(p, &s.wall));
         }
         for p in &s.front {
             let geo = a.piece(p);
             let x = p.x * M;
-            walls.push(Placed { geo, at: v3(x, 0.42, FRONT_Z), scale: SET_SCALE * 0.86, x: [x - 2.6, x + 4.2], front: true });
+            walls.push(Placed { geo, at: v3(x, 0.42, FRONT_Z), scale: SET_SCALE * 0.86, x: [x - 2.6, x + 4.2], front: true, spin: [1.0, 0.0] });
+            tricks.push(Trick::default());
         }
         let mut far = vec![];
         for (list, par, foot, fade) in [(&s.far, 0.10, 226.0, 0.62), (&s.mid, 0.20, 238.0, 0.34)] {
@@ -230,7 +240,7 @@ impl StageArt {
                 far.push(Far { geo: a.piece(p), par, foot, fade, span: scenery::SPAN });
             }
         }
-        StageArt { walls, far, floor: StageArt::ground(s) }
+        StageArt { walls, tricks, far, floor: StageArt::ground(s) }
     }
     pub fn ground(s: &Stage) -> Floor {
         let p = &s.floor;
@@ -252,6 +262,7 @@ impl StageArt {
             depth: s.depth.max(60.0) * DEPTH,
             mark: [paint[0], paint[1], paint[2], if kerb > 0.0 { 0.8 } else { 0.0 }],
             drift: 0.0,
+            brink: if s.brink[1] > s.brink[0] { s.brink.map(|x| x * M) } else { [-1e6, 1e6] },
             on: !p.kit.is_empty(),
         }
     }

@@ -220,6 +220,10 @@ impl Hud {
                 loud.extend(u.q.split_off(from));
             }
         }
+        // Pictures for the album are taken here: lettering belongs in them,
+        // numbers and bars do not.
+        out.push(Page::Flat(std::mem::take(&mut u.q)));
+        let count = self.combo.iter().any(|c| c.0 >= 2 && c.2 > 0.0);
         // Numbers and shouts in the world.
         for p in pops {
             let at = cam.project(world(p.x, p.y, p.z));
@@ -233,7 +237,11 @@ impl Hud {
                 3 => (Face::Head, duo([0.85, 1.0, 0.7], [0.3, 0.85, 0.4]), 1.0),
                 _ => (Face::Small, GOLD, 1.0),
             };
-            u.scaled(f, at[0], at[1] - rise, &p.text, Al::C, c.alpha(a), z * pop);
+            let half = ty.width(f, &p.text) * z * 0.5;
+            let y = at[1] - rise;
+            // Beside the count of hits, never under it.
+            let x = if p.kind >= 1 && count && at[0] - half < 150.0 && y > 88.0 && y < 160.0 { 150.0 + half } else { at[0] };
+            u.scaled(f, x, y, &p.text, Al::C, c.alpha(a), z * pop);
         }
         for (id, s, bt) in &self.barks {
             let Some(a) = w.actors.iter().find(|a| a.id == *id) else { continue };

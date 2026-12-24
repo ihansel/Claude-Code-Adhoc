@@ -6,6 +6,7 @@ uniform vec2 uRes;
 uniform vec3 uTone[6];
 uniform int uKind;        // 0 asphalt, 1 flags, 2 deck, 3 water, 4 tiles
 uniform float uSeed, uWet, uRain, uKerb, uDepthZ, uDrift;
+uniform vec2 uBrink;      // where it ends
 uniform vec4 uMark;       // paint colour, amount
 layout(location=0) out vec4 oC;
 vec3 tone(float s) { s = clamp(s, 0., 5.); int a = int(s); return mix(uTone[a], uTone[min(a + 1, 5)], s - float(a)); }
@@ -30,6 +31,7 @@ vec3 rings(vec2 w) {
   return o;
 }
 void main() {
+  if (vW.x < uBrink.x || vW.x > uBrink.y) discard;
   vec2 p = vW.xz; float px = length(fwidth(p)), fine = clamp(1. - px * 40., 0., 1.);
   float h = 0., s = 2.6, pool = 0., gloss = uWet;
   vec3 paint = vec3(0.); float pk = 0., tile = 0.;

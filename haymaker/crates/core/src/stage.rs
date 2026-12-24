@@ -35,8 +35,20 @@ pub struct Run {
     pub clock: u32,
     pub after: u32,
     pub won: bool,
+    /// Where the floor ends just now; both 0 when it doesn't.
+    pub brink: [f32; 2],
+    /// Every flag raised so far.
+    pub raised: Vec<String>,
 }
 impl Run {
+    /// How far to either side there is something to stand on.
+    pub fn rim(&self) -> (f32, f32) {
+        if self.brink[1] > self.brink[0] { (self.brink[0] + 12.0, self.brink[1] - 12.0) } else { (-1e9, 1e9) }
+    }
+    /// Nothing underfoot at this x.
+    pub fn beyond(&self, x: f32) -> bool {
+        self.brink[1] > self.brink[0] && (x < self.brink[0] || x > self.brink[1])
+    }
     pub fn last_wave(&self) -> bool {
         self.phase == Phase::Fight && self.queue.is_empty() && self.def.encounters.get(self.enc).is_some_and(|e| self.wave >= e.waves.len())
     }
@@ -58,6 +70,7 @@ const ENTER_WALK: f32 = 0.0;
 const ENTER_DROP: f32 = 1.0;
 const ENTER_DOOR: f32 = 2.0;
 const ENTER_SEA: f32 = 3.0;
+const ENTER_LEAP: f32 = 4.0;
 
 impl World {
     pub fn new(data: Rc<GameData>, kits: Rc<Vec<Kit>>, stage: &str, heroes: &[Entry], seed: u32) -> World {
@@ -121,6 +134,7 @@ impl World {
             still: false,
             tough: false,
         };
+        w.floor(0);
         for (i, h) in heroes.iter().enumerate() {
             w.add_hero(i, h, false);
         }
@@ -229,6 +243,25 @@ impl World {
             }
             return;
         }
+        if k == ENTER_LEAP {
+            // Across the gap from the stair.
+            a.vy -= 0.34;
+            a.y += a.vy;
+            a.x += a.mind.gx;
+            a.clip = kit.clip(if a.vy > 0.0 { "jump_up" } else { "jump_down" });
+            if a.y <= 0.0 {
+                a.y = 0.0;
+                a.vy = 0.0;
+                a.st = St::Land;
+                a.t = 0;
+                a.ct = 0.0;
+                a.clip = kit.clip("land");
+                self.sfx("land_big", a.x);
+                self.events.push(Ev::Dust { x: a.x, z: a.z, big: true });
+                self.events.push(Ev::Shake(2.0 + kit.def.stats.weight * 1.5));
+            }
+            return;
+        }
         if k == ENTER_DOOR {
             a.fade = clamp(1.0 - a.t as f32 / 22.0, 0.0, 1.0);
             a.z = clamp(a.t as f32 * 0.45, 0.0, 14.0);
@@ -321,6 +354,17 @@ impl World {
                 a.mind.gx = self.cam + VIEW_W - inset;
             }
         }
+        if self.run.brink[1] > 0.0 && matches!(s.from.as_str(), "left" | "right") {
+            // 46 ticks in the air, whoever they are.
+            let (lo, hi) = self.run.rim();
+            let to = if s.from == "left" { lo + inset * 0.7 } else { hi - inset * 0.7 };
+            a.face = if s.from == "left" { 1.0 } else { -1.0 };
+            a.mind.side = ENTER_LEAP;
+            a.mind.gx = (to - a.x) / 46.0;
+            a.y = 175.0;
+            a.vy = 4.18;
+            self.sfx("jump", a.x);
+        }
         if boss && s.from != "right" && s.from != "left" {
             self.events.push(Ev::BossIntro(id));
         }
@@ -379,14 +423,15 @@ impl World {
         match self.run.phase {
             Phase::Roam => {
                 if let Some(e) = self.run.def.encounters.get(self.run.enc).cloned() {
-                    if self.cam >= e.x - 1.0 {
+                    if self.cam >= e.x - 1.0 && self.run.t >= e.wait {
                         self.run.phase = Phase::Fight;
                         self.run.wave = 0;
                         self.run.t = 0;
+                        self.floor(self.run.enc);
                         self.run.left = e.x;
                         self.run.right = e.x + e.width.max(VIEW_W);
                         for f in &e.start {
-                            self.events.push(Ev::Flag(f.clone()));
+                            self.raise(f);
                         }
                         if !e.before.is_empty() {
                             self.paused = true;
@@ -424,7 +469,7 @@ impl World {
                         self.run.enc += 1;
                         self.run.t = 0;
                         for f in &e.end {
-                            self.events.push(Ev::Flag(f.clone()));
+                            self.raise(f);
                         }
                         let last = self.run.enc >= self.run.def.encounters.len();
                         self.run.phase = if last { Phase::Clear } else { Phase::Roam };
@@ -435,7 +480,7 @@ impl World {
                             self.paused = true;
                             self.events.push(Ev::Scene(e.after.clone()));
                         }
-                        if !last {
+                        if self.run.def.encounters.get(self.run.enc).is_some_and(|n| n.x > self.cam + 8.0) {
                             self.events.push(Ev::Go);
                         }
                     }
@@ -507,6 +552,35 @@ impl World {
             a.st = St::Idle;
             a.t = 0;
         }
+    }
+
+    /// Drops everyone at the start of a fight, with every flag before it raised.
+    pub fn skip(&mut self, n: usize) {
+        let list = self.run.def.encounters.clone();
+        let Some(e) = list.get(n) else { return };
+        self.jump(e.x);
+        self.run.enc = n;
+        self.run.phase = Phase::Roam;
+        self.run.raised.clear();
+        for e in &list[..n] {
+            for f in e.start.iter().chain(&e.end) {
+                self.raise(f);
+            }
+        }
+        self.floor(n);
+        self.run.t = e.wait.max(60) - 60;
+    }
+    /// Raises a script flag: the picture hears of it, and so do the hazards.
+    pub fn raise(&mut self, f: &str) {
+        self.events.push(Ev::Flag(f.into()));
+        if !self.run.raised.iter().any(|r| r == f) {
+            self.run.raised.push(f.into());
+        }
+    }
+    /// Lays the floor for a fight.
+    fn floor(&mut self, n: usize) {
+        let whole = self.run.def.encounters.get(n).is_some_and(|e| e.whole);
+        self.run.brink = if whole { [0.0; 2] } else { self.run.def.brink };
     }
 
     /// Has somebody perform a named move, wherever they are.
@@ -679,6 +753,13 @@ impl World {
     fn hazards(&mut self) {
         let hz = self.run.def.hazards.clone();
         for h in &hz {
+            if !h.when.is_empty() && !self.run.raised.contains(&h.when) {
+                continue;
+            }
+            if h.kind == "glare" {
+                self.glare(h);
+                continue;
+            }
             let p = self.peril(h);
             if h.kind != "wire" && (h.x - self.cam - 320.0).abs() > 320.0 + p.w {
                 continue;
@@ -766,6 +847,56 @@ impl World {
                     self.actors[i] = v;
                 }
             }
+        }
+    }
+}
+
+/// How far in front of the great lamp the fight is, and half the angle of its
+/// beam.
+const NEAR: f32 = 300.0;
+const FAN: f32 = 0.36;
+impl Hazard {
+    /// Where the lamp points at a tick: 0 is out of the page, a quarter turn
+    /// is along the wall. It has two eyes, back to back.
+    pub fn turn(&self, tick: f32) -> f32 {
+        let k = tick / self.every.max(1) as f32;
+        (k - k.floor() - 0.5) * std::f32::consts::PI
+    }
+    /// The stretch of street the lamp lights, if any.
+    pub fn lit(&self, tick: f32) -> Option<[f32; 2]> {
+        let a = self.turn(tick);
+        let at = |a: f32| self.x + NEAR * a.clamp(-1.5, 1.5).tan();
+        (a.abs() < 1.25).then(|| [at(a - FAN), at(a + FAN)])
+    }
+}
+impl World {
+    /// The lamp comes round. Heroes grew up under it; the gang did not.
+    fn glare(&mut self, h: &Hazard) {
+        let Some([x0, x1]) = h.lit(self.tick as f32) else { return };
+        if self.tick % h.every.max(1) as u64 == h.every as u64 * 3 / 10 {
+            self.sfx("sweep", h.x);
+        }
+        for i in 0..self.actors.len() {
+            let a = &self.actors[i];
+            if a.team != 1 || a.x < x0 || a.x > x1 || a.fried > 0 || !a.hittable() || a.y > 0.0 || !matches!(a.st, St::Idle | St::Walk | St::Run | St::Attack | St::Hit) {
+                continue;
+            }
+            let mut a = std::mem::take(&mut self.actors[i]);
+            let tall = self.kits[a.kit].tall;
+            a.st = St::Stun;
+            a.t = 0;
+            a.ct = 0.0;
+            a.clip = self.kits[a.kit].clip("stun");
+            a.touch = h.on;
+            a.vx = 0.0;
+            a.vz = 0.0;
+            a.fried = h.every * 3 / 4;
+            a.mind.slot = false;
+            if a.boss || self.run.told < 3 {
+                self.run.told += 1;
+                self.events.push(Ev::Text { x: a.x, y: (tall + 16.0).min(112.0), z: a.z, text: "BLINDED!".into(), kind: 2 });
+            }
+            self.actors[i] = a;
         }
     }
 }

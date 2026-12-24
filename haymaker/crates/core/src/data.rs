@@ -525,6 +525,10 @@ pub struct Encounter {
     /// Script flags raised on start and end: thunder, lamp, music:<song>, wave
     pub start: Vec<String>,
     pub end: Vec<String>,
+    /// Ticks of quiet before it starts, once the last fight is over.
+    pub wait: u32,
+    /// The floor is whole here, whatever the stage's `brink` says.
+    pub whole: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -542,6 +546,8 @@ pub struct Hazard {
     /// `shock`: a live patch of floor. `steam`: a vent, up to head height.
     /// `wave`: over the sea wall and across the street. `wire`: dragged along
     /// the train at ankle height while the fight is between `x` and `x + w`.
+    /// `glare`: the great lamp at `x`, going round once in two times `every`;
+    /// it hurts nobody, but the gang cannot see for `on` ticks after.
     pub kind: String,
     pub x: f32,
     pub z: f32,
@@ -550,9 +556,11 @@ pub struct Hazard {
     pub every: u32,
     pub on: u32,
     pub dmg: f32,
+    /// Sleeps until this flag has been raised.
+    pub when: String,
 }
 impl Hazard {
-    pub const KINDS: [&'static str; 4] = ["shock", "steam", "wave", "wire"];
+    pub const KINDS: [&'static str; 5] = ["shock", "steam", "wave", "wire", "glare"];
     /// Ticks of warning before it bites.
     pub fn warning(&self) -> u32 {
         match self.kind.as_str() {
@@ -652,6 +660,12 @@ pub struct Stage {
     pub props: Vec<PropAt>,
     pub hazards: Vec<Hazard>,
     pub encounters: Vec<Encounter>,
+    /// Where the floor ends, left and right. Whoever is knocked past it is
+    /// gone. Both 0: it doesn't.
+    pub brink: [f32; 2],
+    /// A shaft that goes by while the flag `rise` is up: metres a second, and
+    /// how tall each piece of it is.
+    pub lift: [f32; 2],
     /// No fight, only something to break and a clock.
     pub bonus: Option<Bonus>,
     /// For story pictures: who stands where.
@@ -736,7 +750,7 @@ pub struct Story {
     /// The lead hero's own words where a scene line says `who: "lead"`.
     pub lead_lines: BTreeMap<String, BTreeMap<String, String>>,
     /// What the narrator says beside the moments kept from a fight, by what
-    /// they were: big, combo, super, blast, splat, boss, down, last. `{who}`, `{foe}`
+    /// they were: big, combo, super, blast, splat, over, boss, down, last. `{who}`, `{foe}`
     /// and `{n}` are filled in.
     pub asides: BTreeMap<String, Vec<String>>,
 }

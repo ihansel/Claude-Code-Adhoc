@@ -75,6 +75,7 @@ pub struct Fx {
     /// The last blow of a fight has the page.
     pub last: bool,
     pub dark: crate::dark::Dark,
+    pub lift: crate::lift::Lift,
     pub bits: Vec<Bit>,
     pub scraps: Vec<Scrap>,
     pub pops: Vec<Pop>,
@@ -111,6 +112,7 @@ impl Fx {
     pub fn new() -> Fx {
         Fx {
             dark: Default::default(),
+            lift: Default::default(),
             last: false,
             bits: vec![],
             scraps: vec![],

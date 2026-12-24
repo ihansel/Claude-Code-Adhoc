@@ -12,6 +12,7 @@ pub mod hud;
 pub mod lab;
 pub mod leaf;
 pub mod dark;
+pub mod lift;
 mod peril;
 pub mod render;
 pub mod screens;

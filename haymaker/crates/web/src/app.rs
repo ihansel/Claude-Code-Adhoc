@@ -768,6 +768,12 @@ impl App {
         self.phase -= 1.0;
         self.world.step(&i);
         self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
+        if let Some(s) = self.fx.lift.step(&self.world) {
+            self.sfx(s);
+            if s != "landing" {
+                self.fx.shake = self.fx.shake.max(7.0);
+            }
+        }
         if let Some(s) = self.fx.dark.step(&self.world) {
             self.sfx(s);
         }
@@ -823,6 +829,7 @@ impl App {
                         self.snd.play("tell", 0.8, pan(a.x));
                     }
                 }
+                Ev::Overboard(_) => self.fx.shake = self.fx.shake.max(2.0),
                 Ev::Splat(x) => {
                     self.fx.shouts.clear();
                     self.fx.word(crate::render::world(x, -6.0, 60.0), "SPLAT!".into(), haymaker_forge::color::hex("#ffd23a"), 1.0, 26.0);
@@ -879,6 +886,11 @@ impl App {
                         self.beam = 1.0;
                         self.fx.white = 0.9;
                         self.sfx("lamp");
+                    } else if f == "lens" {
+                        self.fx.white = 0.9;
+                        self.sfx("lamp");
+                    } else if let Some(s) = self.fx.lift.cue(&f, &self.world) {
+                        self.sfx(s);
                     } else if let Some(s) = self.fx.dark.cue(&f) {
                         self.sfx(s);
                     }

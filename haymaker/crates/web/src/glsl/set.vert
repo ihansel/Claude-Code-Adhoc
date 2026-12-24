@@ -6,13 +6,17 @@ layout(location=3) in vec4 aB;   // palette row, sway, lamp group, spare
 layout(location=5) in vec4 aQ;
 uniform mat4 uVP;
 uniform vec4 uAt;
+uniform vec2 uSpin;
 uniform float uFlip, uT, uWind, uInk;
 out vec3 vW, vN, vQ;
 out vec3 vM;
 flat out ivec3 vT;
 flat out vec2 vR;
 void main() {
-  vec3 p = aP * uAt.w + uAt.xyz, n = normalize(aN.xyz);
+  mat2 r = mat2(uSpin.x, -uSpin.y, uSpin.y, uSpin.x);
+  vec3 p = aP, n = normalize(aN.xyz);
+  p.xz = r * p.xz; n.xz = r * n.xz;
+  p = p * uAt.w + uAt.xyz;
   float s = aB.y / 255.;
   if (s > 0.) {
     float a = uT * (1.7 + uWind) + p.x * 1.9 + p.z * 1.3;

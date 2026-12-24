@@ -158,6 +158,43 @@ fn the_car_gives_or_the_clock_does() {
     }
 }
 
+/// Where the floor ends, the gang goes over it and stays gone; heroes and
+/// bosses hold on. The lamp upstairs sleeps until it is lit, and then it
+/// blinds the gang only.
+#[test]
+fn the_edge_and_the_lamp_are_for_the_gang() {
+    let c = game();
+    let (mut gone, mut blind) = (0, 0);
+    for seed in 0..4 {
+        let mut w = world(&c, "tower", &["bosun"], 40 + seed);
+        let mut b = Bot::new(0.8);
+        let mut over = std::collections::HashMap::new();
+        while w.run.phase != Phase::Done && !w.run.over {
+            let i = b.play(&w, 0);
+            w.step(&[i]);
+            w.paused = false;
+            let lit = w.run.raised.iter().any(|f| f == "lens");
+            for e in std::mem::take(&mut w.events) {
+                if matches!(&e, sim::Ev::Text { text, .. } if text == "BLINDED!") {
+                    assert!(lit, "the lamp shone before anybody lit it");
+                    blind += 1;
+                }
+            }
+            for a in &w.actors {
+                assert!(!(a.lost && (a.team == 0 || a.boss)), "{} fell off", a.id);
+                assert!(a.team != 0 || !w.run.beyond(a.x) || a.st == St::Enter, "a hero stands on nothing at {}", a.x);
+                if a.lost {
+                    let since = *over.entry(a.id).or_insert(w.tick);
+                    assert!(a.gone || w.tick - since < 60 * 6, "somebody is still falling");
+                }
+            }
+        }
+        gone += over.len();
+    }
+    assert!(gone >= 3, "only {gone} went over in four rides");
+    assert!(blind >= 1, "the lamp never caught anybody");
+}
+
 /// Every road through the story arrives at the credits.
 #[test]
 fn the_story_ends() {

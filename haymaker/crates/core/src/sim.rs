@@ -130,6 +130,8 @@ impl Mods {
 
 /// A hook on its way home.
 pub const BACK: u32 = u32::MAX;
+/// How long somebody past the edge takes to notice.
+pub const NOTICE: u32 = 24;
 /// The age of somebody who has run off the page.
 pub const GONE: u32 = u32::MAX;
 
@@ -164,6 +166,8 @@ pub struct Actor {
     pub brace: f32,
     /// Ticks until something on the stage can catch this one in the air again.
     pub fried: u32,
+    /// Past the edge of the floor and on the way down.
+    pub lost: bool,
     /// Which of [`ENDS`] this is.
     pub end: u8,
     pub inv: u32,
@@ -269,6 +273,8 @@ pub enum Ev {
     Tell(u32),
     /// An ordinary blow is on its way, from here.
     Warn { x: f32, y: f32, z: f32 },
+    /// Somebody has been knocked past the end of the floor.
+    Overboard(u32),
     /// Somebody has hit the page itself, at this x.
     Splat(f32),
     Super(u32),
@@ -550,12 +556,39 @@ impl World {
                 }
             }
             St::Fly => {
+                if a.lost && a.t < NOTICE {
+                    // For a moment nothing happens. Then they look down.
+                    a.vx *= 0.80;
+                    a.vz = 0.0;
+                    a.y = 3.0 * (a.t as f32 * 0.5).sin();
+                    a.ct += 1.6;
+                    return self.drift(a);
+                }
+                if a.lost && a.t == NOTICE {
+                    self.go(a, St::Fly, "fly");
+                    a.t = NOTICE + 1;
+                    a.vy = 0.0;
+                    a.spin_v = -0.05 * a.face;
+                    self.sfx("fall", a.x);
+                }
                 a.spin += a.spin_v;
                 let heavy = 1.0 + a.jug as f32 * self.data.tuning.juggle_weight;
                 let k = self.data.tuning.air_speed;
                 a.vy -= g * heavy * (0.85 + 0.15 * kit.def.stats.weight) * k;
                 a.y += a.vy * k;
+                if a.lost {
+                    a.vx *= 0.97;
+                    if a.y < -520.0 {
+                        a.st = St::Dead;
+                        a.gone = true;
+                    }
+                    return self.drift(a);
+                }
                 self.walls(a);
+                if a.y <= 0.0 && a.vy < 0.0 && a.team == 1 && !a.boss && self.run.beyond(a.x) {
+                    self.over_the_edge(a);
+                    return;
+                }
                 // A tumbling body turns about its middle, so it lands lower.
                 let floor = if a.bounced { 0.0 } else { -kit.tall * 0.36 };
                 if a.y <= floor && a.vy < 0.0 {
@@ -672,9 +705,41 @@ impl World {
         }
     }
 
+    /// Nothing under them. It counts as beaten, and it counts for more.
+    fn over_the_edge(&mut self, a: &mut Actor) {
+        a.lost = true;
+        a.inv = 9999;
+        a.item = None;
+        a.y = 0.0;
+        a.vy = 0.0;
+        a.spin = 0.0;
+        a.spin_v = 0.0;
+        a.face = if a.vx >= 0.0 { -1.0 } else { 1.0 };
+        a.t = 0;
+        a.ct = 0.0;
+        a.clip = self.kits[a.kit].clip("stun");
+        self.sfx("oops", a.x);
+        self.events.push(Ev::Text { x: clamp(a.x, self.cam + 70.0, self.cam + VIEW_W - 70.0), y: 128.0, z: a.z, text: "OVERBOARD!".into(), kind: 2 });
+        self.events.push(Ev::Overboard(a.id));
+        self.fell(a);
+        if let Some(k) = self.find(a.by).filter(|k| self.actors[*k].team == 0) {
+            let h = &mut self.actors[k];
+            h.score += 500;
+            h.meter = (h.meter + 8.0).min(100.0);
+        }
+    }
+    fn drift(&self, a: &mut Actor) {
+        a.x += a.vx;
+        a.z += a.vz;
+    }
+
     fn keep_in(&self, a: &mut Actor) {
         if a.st == St::Enter || a.mind.age == GONE {
             return;
+        }
+        if a.team == 0 || a.boss || a.st != St::Fly {
+            let (lo, hi) = self.run.rim();
+            a.x = clamp(a.x, lo, hi);
         }
         a.z = clamp(a.z, 0.0, self.depth());
         let (lo, hi) = (self.cam + 14.0, self.cam + VIEW_W - 14.0);

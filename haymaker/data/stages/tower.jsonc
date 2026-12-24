@@ -1,0 +1,45 @@
+// The last climb. An open lift up the inside of the Calder Light, and at the
+// top of it the lamp, the Commodore, and forty miles of dark water.
+{
+  "name": "INSIDE THE LIGHT", "place": "THE CALDER LIGHT", "clock": "4:52 AM",
+  "length": 640, "depth": 112, "music": "climb", "boss_music": "vane",
+  // The platform ends 86 units in from each side. Knock them off it.
+  "brink": [86, 554], "lift": [2.1, 5.4],
+  "mood": {
+    "key":"#ffd9a0","ambient":"#4a4668","rim":"#ffc46a","key_dir":[-0.35,0.74,0.58],"rim_dir":[0.80,0.44,-0.40],
+    "haze":"#3a3350","haze_amount":0.0,"sky":["#070b18","#121c38","#26406a","#4a6a8c"],
+    "page":["#0c0a12","#5a5270","#d99a4a","#f3e7cc","#ffc42e"],
+    "pages":{"storm":["#0a0c14","#3f5f86","#8fa6b4","#eef0ea","#ffc42e"],"wrath":["#0c0406","#6e1220","#b02a2c","#f8e9da","#ffc42e"]},
+    "rain":0.0,"wind":0.6,"wet":0.0,"saturation":1.05,"contrast":1.1
+  },
+  "sky": {"kit":"stormsky"},
+  "far": [{"kit":"sea","seed":5,"color":"#1f3a5a","height":70}],
+  "mid": [],
+  "floor": {"kit":"deck","color":"#7a5f44","seed":17},
+  "wall": [
+    // The shaft, over and over, from the bottom up.
+    {"kit":"shaft","ride":"shaft","kind":"landing","x":0,"w":640,"color":"#9a6a52","sign":"40 FT","glow":[330,262,-24]},
+    {"kit":"shaft","ride":"shaft","kind":"window","x":0,"w":640,"color":"#9a6a52","seed":2},
+    {"kit":"shaft","ride":"shaft","kind":"works","x":0,"w":640,"color":"#9a6a52","seed":3},
+    {"kit":"shaft","ride":"shaft","kind":"landing","x":0,"w":640,"color":"#9a6a52","sign":"100 FT","seed":4,"glow":[330,262,-24]},
+    {"kit":"shaft","ride":"shaft","kind":"window","x":0,"w":640,"color":"#9a6a52","sign":"MIND YOUR HEAD","seed":5,"at":0.1,"up":4.9},
+    // And the room at the top of it.
+    {"kit":"lamproom","ride":"top","x":0,"w":640,"color":"#8c3a34","from":86,"to":554},
+    {"kit":"lens","ride":"top","x":320,"y":66,"z":-1.75,"w":80,"spin":true,"until":"lens"},
+    {"kit":"lens","ride":"top","x":320,"y":66,"z":-1.75,"w":80,"spin":true,"lit":true,"when":"lens","glow":[320,180,-50],"glow_color":"#fff0c0"},
+    {"kit":"hoist","x":86,"w":468}
+  ],
+  "front": [],
+  "lamps": [{"x":142,"y":170,"z":-4,"color":"#ffc46a","r":230,"power":1.1,"mode":"ember"}],
+  "props": [{"item":"crate","x":180,"z":8,"holds":"pipe"},{"item":"barrel","x":440,"z":10,"holds":"chips"},{"item":"barrel","x":480,"z":18,"holds":"apple"}],
+  "hazards": [{"kind":"glare","when":"lens","x":320,"every":300,"on":46}],
+  "encounters": [
+    {"x":0,"start":["rise"],"waves":[
+      [{"who":"grit","tint":"brack","from":"left"},{"who":"slick","tint":"viper","from":"right","delay":20}],
+      [{"who":"siren","tint":"scylla","from":"drop","x":180},{"who":"grit","tint":"brack","from":"right"},{"who":"gaff","tint":"kelp","from":"left","delay":30}]],"overlap":1},
+    {"x":0,"wait":70,"waves":[
+      [{"who":"wick","tint":"ash","from":"drop","x":460},{"who":"hatch","tint":"scuttle","from":"left"},{"who":"slick","tint":"viper","from":"right","delay":24}],
+      [{"who":"ballast","from":"drop","x":320},{"who":"siren","tint":"scylla","from":"left","delay":30},{"who":"grit","tint":"brack","from":"right","delay":44}]],"overlap":1,"end":["top","page:storm"]},
+    {"x":0,"wait":330,"whole":true,"boss":true,"before":"vane","after":"vane_down","start":["music:vane"],"end":["page:storm"],"waves":[[{"who":"vane","from":"drop","x":440,"z":60}]]}
+  ]
+}

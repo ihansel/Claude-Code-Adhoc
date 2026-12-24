@@ -95,6 +95,13 @@ impl Cam {
         let f = FOCAL * self.zoom;
         self.eye() + M3::rot_y(self.yaw).apply(v3(x * W / H * d / f, (y / f - self.slope) * d, -d))
     }
+    /// What the depth buffer says at this distance from the street.
+    pub fn deep(&self, z: f32) -> f32 {
+        let m = self.matrix(W / H);
+        let e = self.at + v3(0.0, 1.0, 0.0);
+        let f = |i: usize| m[i] * e.x + m[4 + i] * e.y + m[8 + i] * z + m[12 + i];
+        f(2) / f(3) * 0.5 + 0.5
+    }
     /// Where a point lands on the page, and page pixels per metre there.
     pub fn project(&self, p: V3) -> [f32; 3] {
         let m = self.matrix(W / H);
@@ -383,6 +390,8 @@ pub struct Placed {
     pub x: [f32; 2],
     /// Stands between the fight and the lens.
     pub front: bool,
+    /// Turned about its own upright: cosine and sine.
+    pub spin: [f32; 2],
 }
 /// A distant layer: slides by `par` of the camera's travel, its foot on
 /// `foot` (page pixels).
@@ -404,6 +413,8 @@ pub struct Floor {
     pub depth: f32,
     pub mark: [f32; 4],
     pub drift: f32,
+    /// Where it ends, left and right, metres.
+    pub brink: [f32; 2],
     pub on: bool,
 }
 
@@ -439,6 +450,9 @@ pub struct View {
     pub spot: [f32; 4],
     /// Where its shaft comes from, and whether they are.
     pub gloom: [f32; 2],
+    /// The great lamp going by: the left and right of its light on the page, 0
+    /// to 1, and how much of it.
+    pub sweep: [f32; 3],
     /// The inks that are being painted over, and how far that has got.
     pub were: [[f32; 3]; 5],
     pub turn: f32,
@@ -482,6 +496,7 @@ impl Default for View {
             stark: [0.0; 3],
             spot: [0.0, -9.0, 0.0, 0.0],
             gloom: [0.5, 0.0],
+            sweep: [0.0; 3],
             were: [[0.0; 3]; 5],
             turn: 1.0,
             print: None,
@@ -778,6 +793,7 @@ impl Gfx {
         p.f("uInk", 0.0);
         for s in sets.iter().filter(|s| !s.front) {
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
+            p.f2("uSpin", s.spin);
             s.geo.level(1);
         }
 
@@ -861,6 +877,7 @@ impl Gfx {
             for i in 0..3 {
                 let m = [k / l.aspect, 0.0, 0.0, 0.0, 0.0, k, 0.0, 0.0, 0.0, 0.0, -0.004, 0.0, 0.0, foot, 0.98, 1.0];
                 p.m("uVP", &m);
+                p.f2("uSpin", [1.0, 0.0]);
                 p.f4("uAt", [x + f.span * i as f32 - 7.0 * l.aspect + 7.0, 0.0, 0.0, 1.0]);
                 f.geo.draw();
             }
@@ -907,6 +924,7 @@ impl Gfx {
                 p.f3("uCut", if s.front { [v.cut[0] * k, self.size[1] as f32 - v.cut[1] * k, v.cut[2] * k] } else { [0.0; 3] });
             }
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
+            p.f2("uSpin", s.spin);
             Gfx::lamps(p, &v.lights, v3((s.x[0] + s.x[1]) * 0.5, 1.5, s.at.z), (s.x[1] - s.x[0]) * 0.5, if mirror { 6 } else { 12 });
             s.geo.level(mirror as u32);
         }
@@ -920,6 +938,7 @@ impl Gfx {
         for s in sets.iter().filter(|s| !s.front) {
             p.f("uInk", 0.0105 * (l.eye.z - s.at.z) / 16.0);
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
+            p.f2("uSpin", s.spin);
             s.geo.level(1);
         }
     }
@@ -939,6 +958,7 @@ impl Gfx {
             p.f3(n, t[i]);
         }
         p.i("uKind", g.kind);
+        p.f2("uBrink", g.brink);
         p.f("uSeed", g.seed);
         p.f("uWet", v.tone.wet);
         p.f("uRain", v.tone.rain);
@@ -1053,7 +1073,7 @@ impl Gfx {
         } else {
             canvas();
         }
-        let p = &self.p_grade[(v.stark[0] > 0.0 || v.gloom[1] > 0.0 || v.turn < 1.0 || paper) as usize];
+        let p = &self.p_grade[(v.stark[0] > 0.0 || v.gloom[1] > 0.0 || v.turn < 1.0 || v.sweep[2] > 0.0 || paper) as usize];
         p.on();
         let (at, skew) = v.print.map(|q| q.pane.cut()).unwrap_or_default();
         p.f4("uPane", at);
@@ -1079,6 +1099,7 @@ impl Gfx {
         p.f3("uStark", v.stark);
         p.f4("uBeam", v.spot);
         p.f2("uGloom", v.gloom);
+        p.f4("uSweep", [v.sweep[0], v.sweep[1], v.sweep[2], v.cam.deep(WALL_Z - 0.6)]);
         p.f("uGrey", v.grey);
         p.f("uT", v.t);
         p.f3("uTint", v.tint);

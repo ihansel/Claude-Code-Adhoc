@@ -205,7 +205,7 @@
   const namer = (label, hint, on) => { const i = h('input', { placeholder: hint, 'aria-label': label }); const go = () => { const id = i.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); if (id) on(id, i.value.trim().toUpperCase()); }; i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); return h('div', { className: 'w-row' }, i, tap(label, go, 'go')); };
 
   // Faces and scenery, filmed over the big canvas and copied before anybody
-  // sees: the game paints over it on its next frame.
+  // sees.
   const copy = (c, w, h, x, y, sw, sh) => {
     const k = Math.min(self.devicePixelRatio || 1, 2);
     c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
@@ -219,6 +219,8 @@
     if (wall) { const f = wall; wall = null; f(); }
     const set = film.splice(0, 32), k = canvas.width / 8;
     if (set.length && cmd({ do: 'portraits', who: set.map((c) => [c.dataset.who, c.dataset.tint]) }).ok) set.forEach((c, i) => copy(c, 51, 49, (i % 8) * k, (i >> 3) * k + k * 0.02, k, k * 0.96));
+    // Put the game back before the screen is shown.
+    HM.ex.paint(canvas.width, canvas.height);
     if (film.length) later();
   };
   const face = (who, tint) => { const c = h('canvas', { className: 'w-face', 'aria-hidden': 'true' }); c.dataset.who = who; c.dataset.tint = tint || ''; film.push(c); later(); return c; };

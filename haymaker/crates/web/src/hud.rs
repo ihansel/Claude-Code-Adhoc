@@ -272,10 +272,12 @@ impl Hud {
             u.pic_in(&pic, fx, fy, fw, fh, LEAN, [1.0; 3], 1.0, [1.0, 0.25, 0.2, 0.55 * self.ouch[p]]);
             // Name, lives, score.
             let side = if r { Al::R } else { Al::L };
+            // On a stroke of ink: signs and neon go past behind it.
+            u.fill(Fin::Brush, mx(50.0, 0.0), 3.6, if r { -226.0 } else { 226.0 }, 17.0, al(DARK, 0.94), al(DARK, 0.94), 0.0, 0.0);
             let nx = mx(70.0, 0.0);
             let nw = u.scaled(Face::Head, nx, 15.6, &kit.def.name, side, WHITE, 0.82);
-            u.text(Face::Small, mx(70.0 + nw + 7.0, 0.0), 15.6, &format!("x{}", a.lives.max(0)), side, ink(lerp3(c, [1.0; 3], 0.25)));
-            u.text(Face::Small, mx(246.0, 0.0), 15.6, &format!("{:06}", a.score), if r { Al::L } else { Al::R }, DIM);
+            u.scaled(Face::Head, mx(70.0 + nw + 7.0, 0.0), 15.6, &format!("x{}", a.lives.max(0)), side, ink([1.0, 0.77, 0.19]), 0.66);
+            u.scaled(Face::Head, mx(246.0, 0.0), 15.6, &format!("{:06}", a.score), if r { Al::L } else { Al::R }, ink(PAPER), 0.66);
             // Health.
             let (bx, bw, by, bh) = (64.0 + shy.abs() * 0.0, 184.0, 20.0, 9.0);
             let part = |v: f32| bw * clamp(v / a.max_hp, 0.0, 1.0);

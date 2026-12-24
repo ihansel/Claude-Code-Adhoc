@@ -236,6 +236,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "calm": w.calm, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
                 "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
                 "cast": w.actors.iter().filter(|x| x.id != 0).map(|x| json!([a.kits[x.kit].id, x.x.round(), x.z.round(), format!("{:?}", x.st), x.hp.round()])).collect::<Vec<_>>(),
+                "last": a.hud.last.map(|l| l.t),
                 "hash": w.hash().to_string(),
             })
         }

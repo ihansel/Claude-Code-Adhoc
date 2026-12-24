@@ -705,6 +705,15 @@ impl App {
     /// Runs the world for one displayed tick, at whatever speed it is owed.
     pub fn world_tick(&mut self, i: [Input; 2]) {
         self.hud.tick();
+        if let Some(l) = self.hud.last {
+            // Two strips land, then the street comes back with a bang.
+            if l.t == 5.0 || l.t == 10.0 {
+                self.sfx("stamp");
+            } else if l.t == l.long() {
+                self.sfx("hit_super");
+                self.fx.shake = self.fx.shake.max(9.0 * self.opts.shake as f32 / 10.0);
+            }
+        }
         if self.hold > 0.0 {
             self.hold -= 1.0;
             self.crew.step(&self.world, &mut self.art, &mut self.fx, true);
@@ -768,6 +777,15 @@ impl App {
                         let h = self.world.kits[a.kit].tall;
                         self.fx.glint(a.x + a.face * 6.0, a.y + h * 0.92, a.z);
                         self.snd.play("tell", 0.8, pan(a.x));
+                    }
+                }
+                Ev::Last { by, who, x, y, z, boss } => {
+                    // Only a person's own blow gets the page; fire and falls do not.
+                    let near = |id| self.world.find(id).map(|i| (self.world.actors[i].x - x).abs() < 130.0).unwrap_or(false);
+                    if self.opts.flash && near(by) && near(who) {
+                        let l = crate::hud::Last { by, who, at: crate::render::world(x, y, z), boss, t: 0.0 };
+                        self.hold = self.hold.max(l.long());
+                        self.hud.last = Some(l);
                     }
                 }
                 Ev::Super(id) => {

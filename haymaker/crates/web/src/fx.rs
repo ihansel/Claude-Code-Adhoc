@@ -71,6 +71,8 @@ struct Trail {
 }
 
 pub struct Fx {
+    /// The last blow of a fight has the page.
+    pub last: bool,
     pub bits: Vec<Bit>,
     pub scraps: Vec<Scrap>,
     pub pops: Vec<Pop>,
@@ -106,6 +108,7 @@ const INK: Rgb = [0.045, 0.040, 0.060];
 impl Fx {
     pub fn new() -> Fx {
         Fx {
+            last: false,
             bits: vec![],
             scraps: vec![],
             pops: vec![],

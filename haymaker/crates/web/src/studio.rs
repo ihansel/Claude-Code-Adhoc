@@ -215,6 +215,28 @@ impl Studio {
         pic
     }
 
+    /// A second camera on the street itself: the same people in the same pose
+    /// as in `v`, seen from wherever `cam` stands.
+    #[allow(clippy::too_many_arguments)]
+    pub fn close(&mut self, v: &View, pick: impl Fn(&Body) -> bool, cam: Cam, light: Rgb, side: f32, w: f32, h: f32) -> Pic {
+        let mut bodies = vec![];
+        for b in v.bodies.iter().filter(|b| pick(b)) {
+            let mut q = b.clone();
+            q.row = self.bones.copy(&v.bones, b.row);
+            q.ink = 1.35;
+            (q.tint, q.glow, q.fade) = ([0.0; 4], [0.0; 4], 1.0);
+            bodies.push(q);
+        }
+        let mut t = tone(light, 1.0);
+        if side < 0.0 {
+            t.rim_dir[0] = -t.rim_dir[0];
+            t.key_dir[0] = -t.key_dir[0];
+        }
+        let (win, pic) = self.window(w, h);
+        self.takes.push(Take { win, v: View { cam, tone: t, t: self.clock / 60.0, bodies, ..View::default() } });
+        pic
+    }
+
     /// Films a thing or a word: `tall` is how many metres fill the window.
     #[allow(clippy::too_many_arguments)]
     pub fn thing(&mut self, geo: crate::gl::Geo, pal: f32, rot: &M3, at: V3, tall: f32, light: Rgb, lamps: Vec<Light>, flash: f32, w: f32, h: f32) -> Pic {

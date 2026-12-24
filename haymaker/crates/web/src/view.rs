@@ -365,7 +365,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     v.cam.zoom *= 1.0 + fx.shove[2].x;
     // Lightning turns the page into its own negative for a few frames.
     let bolt = fx.bolt > 0.60 && fx.flashy;
-    let still = def.stark || (w.hush > 0 && w.super_by != 0);
+    let still = def.stark || (w.hush > 0 && w.super_by != 0) || fx.last;
     v.stark = if bolt { [1.0, 1.0, 0.0] } else if still { [1.0, 0.0, 1.0] } else { [0.0; 3] };
     v.flash = if fx.flashy { 0.0 } else { fx.bolt * 0.3 };
     v.white = fx.white;

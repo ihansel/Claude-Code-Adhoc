@@ -372,7 +372,16 @@ impl App {
         let live = self.world.tick as f32 + alpha;
         let mut v = view::build(&self.world, &mut self.art, &self.set, &self.crew, &mut self.fx, live, alpha);
         self.fx.shake = shake;
+        self.fx.last = self.hud.last.is_some_and(|l| l.t > 2.0 && l.t < l.long());
         v.t = self.clock / 60.0;
+        if let Some(l) = self.hud.last.filter(|_| self.fx.last) {
+            // The wide shot is a panel too: cut to it.
+            let on = |id| self.crew.act(id).map(|a| a.at.x).unwrap_or(l.at.x);
+            v.cam.at.x = (on(l.by) + on(l.who)) * 0.5;
+            v.cam.at.y = 0.98;
+            v.cam.zoom = 1.42 + 0.004 * l.t;
+            v.cam.roll = 0.0;
+        }
         self.studio.begin(self.clock, self.gfx.out[0] / W);
         let beam = self.world.run.def.beam;
         if beam[3] > 0.0 || self.beam > 0.0 || matches!(self.scr, Scr::Title { .. }) {
@@ -415,6 +424,7 @@ impl App {
                 if self.dlg.is_none() {
                     self.hud.draw(&self.world, &v.cam, &mut self.art, &mut self.studio, &self.ty, self.clock, solo, m == Mode::Story, &mut pages, &self.fx);
                 }
+                self.d_last(&v, &mut pages);
                 self.d_dialog(&mut pages);
                 let mut u = Ui::new(&self.ty);
                 if self.boxes {
@@ -455,6 +465,63 @@ impl App {
         self.gfx.film(&self.studio);
         self.gfx.scene(&v);
         self.gfx.page(&pages, v.t);
+    }
+
+    /// The last panel: the blow that ends a fight tears the page into strips.
+    /// Whoever threw it, whoever took it, and between them the street in
+    /// black and white. Then everything lets go at once.
+    fn d_last(&mut self, v: &View, pages: &mut Vec<Page>) {
+        let Some(l) = self.hud.last else { return };
+        let (Some(a), Some(b)) = (self.world.find(l.by), self.world.find(l.who)) else { return };
+        let (a, b) = (&self.world.actors[a], &self.world.actors[b]);
+        let (Some(p), Some(q)) = (self.crew.act(a.id), self.crew.act(b.id)) else { return };
+        // Where a head really is, however its owner is tumbling.
+        let head = |s: &view::Act, id: u32| {
+            let r = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == id as f32).map(|c| c.head).unwrap_or([0.0, 1.6, 0.0, 0.1]);
+            let m = &s.p.now[haymaker_forge::skin::HEAD as usize];
+            let h = |k: usize| m[k][0] * r[0] + m[k][1] * r[1] + m[k][2] * r[2] + m[k][3];
+            s.at + v3(h(0) * s.side, h(1), h(2))
+        };
+        let (ha, hb) = (head(p, a.id), head(q, b.id));
+        let hue = view::trail_color(&self.world.kits[a.kit].def);
+        let page = self.world.run.def.mood.page.clone();
+        let spot = page.get(4).map(|c| hex(c)).unwrap_or(BLOOD);
+        let (pa, pb) = (p.at, q.at);
+        let pick = move |c: &Body| c.shadow && ((c.at - pa).len() < 0.22 || (c.at - pb).len() < 0.22);
+        let dir = if hb.x >= ha.x { 1.0 } else { -1.0 };
+        let out = ease(((l.t - l.long()) / 8.0).clamp(0.0, 1.0));
+        let lean = 0.20;
+        let mut u = Ui::new(&self.ty);
+        // Struck from the left, read from the left.
+        let strips = [(ha, 0.66, 0.34 * dir, 0.05 * dir, hue, 3.0, -1.0, -dir), (hb.lerp(l.at, if (hb - l.at).len() < 0.7 { 0.06 } else { 0.0 }), 0.70, -0.16 * dir, -0.09 * dir, spot, 7.0, 1.0, dir)];
+        for (at, tall, yaw, roll, field, from, way, place) in strips {
+            let k = ease(((l.t - from) / 5.0).clamp(0.0, 1.0));
+            if k <= 0.0 {
+                continue;
+            }
+            // Both run off the page; the street shows between them.
+            let (w, h) = (208.0, H + 24.0);
+            let x = if place < 0.0 { -38.0 } else { W + 38.0 - w - h * lean };
+            let y = -12.0 + way * (1.0 - k) * (H + 40.0) - way * out * (H + 60.0) + (1.0 - (l.t - from - 5.0) / 6.0).clamp(0.0, 1.0) * k.floor() * way * 5.0;
+            // A gutter of bare paper, an ink rule, a flat field with speed in it.
+            for (g, c) in [(9.0, PAPER), (2.4, INK)] {
+                u.grad(x - g, y, w + g * 2.0, h, c, c, 1.0, lean);
+            }
+            let c4 = |c: Rgb, a: f32| [c[0], c[1], c[2], a];
+            u.fill(Fin::Plain, x, y, w, h, c4(field, 1.0), c4(lerp3(field, INK, 0.30), 1.0), lean, 0.0);
+            u.fill(Fin::Dots, x, y, w, h, c4(lerp3(field, INK, 0.45), 0.9), c4(field, 0.0), lean, 9.0);
+            u.fill(Fin::Speed, x, y, w, h, c4(INK, 1.0), [if dir > 0.0 { 0.0 } else { 1.0 }, 0.0, 0.0, 0.85], lean, 34.0);
+            let mut cam = Cam::new(at, 6.0);
+            let creep = 1.0 - 0.0032 * l.t;
+            cam.yaw = yaw;
+            cam.roll = roll;
+            cam.slope = if place < 0.0 { -0.10 } else { 0.03 };
+            cam.zoom = 2.0 * 6.0 / (FOCAL * tall * creep);
+            let (fw, fh) = (w + h * lean, h);
+            let pic = self.studio.close(v, pick, cam, field, dir, fw, fh);
+            u.pic_in(&pic, x, y, w, h, lean, [1.0; 3], 1.0, [1.0, 1.0, 1.0, (1.0 - (l.t - from) / 7.0).clamp(0.0, 1.0)]);
+        }
+        pages.push(Page::Flat(u.q));
     }
 
     /// Solid letters on the studio floor. `cap` is the height of a capital on

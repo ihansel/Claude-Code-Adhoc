@@ -237,6 +237,8 @@ pub struct Fire {
 #[derive(Clone, Debug)]
 pub enum Ev {
     Hit { x: f32, y: f32, z: f32, dir: f32, fx: String, power: f32, dmg: f32, team: u8 },
+    /// The blow that ends a fight: who threw it, who took it, and where.
+    Last { by: u32, who: u32, x: f32, y: f32, z: f32, boss: bool },
     Sfx(String, f32),
     Dust { x: f32, z: f32, big: bool },
     Break { x: f32, y: f32, z: f32, item: String },
@@ -1695,8 +1697,10 @@ impl World {
             self.hush = 14;
             self.super_by = 0;
             self.events.push(Ev::Flash(1.0));
+            self.events.push(Ev::Last { by, who: v.id, x: at.0, y: at.1, z: at.2, boss: true });
         } else if dead && first && v.team == 1 && self.actors.iter().filter(|a| a.id != 0 && a.id != v.id && a.team == 1 && a.alive()).count() == 0 && self.run.last_wave() {
             self.slow = self.slow.max(t.slowmo_ko / 2);
+            self.events.push(Ev::Last { by, who: v.id, x: at.0, y: at.1, z: at.2, boss: false });
         }
         // Armour and poise decide whether it staggers at all.
         let armored = v.st == St::Attack && kit.moves[v.mv].armor.is_some_and(|w| (v.ct as u32) >= w[0] && (v.ct as u32) <= w[1]);

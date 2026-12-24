@@ -50,8 +50,24 @@ pub enum CardKind {
     Go,
 }
 
+/// The blow that ends a fight, given a page of its own.
+#[derive(Clone, Copy)]
+pub struct Last {
+    pub by: u32,
+    pub who: u32,
+    pub at: V3,
+    pub boss: bool,
+    pub t: f32,
+}
+impl Last {
+    pub fn long(&self) -> f32 {
+        if self.boss { 66.0 } else { 42.0 }
+    }
+}
+
 #[derive(Default)]
 pub struct Hud {
+    pub last: Option<Last>,
     lag: [Lag; 2],
     foe: Lag,
     foe_t: u32,
@@ -135,6 +151,12 @@ impl Hud {
     }
     /// Cards keep moving while the world holds its breath.
     pub fn tick(&mut self) {
+        if let Some(l) = &mut self.last {
+            l.t += 1.0;
+            if l.t > l.long() + 8.0 {
+                self.last = None;
+            }
+        }
         for c in &mut self.cards {
             c.t += 1.0;
         }

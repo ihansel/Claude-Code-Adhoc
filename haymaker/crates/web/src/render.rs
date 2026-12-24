@@ -158,6 +158,17 @@ impl Bones {
         self.n += 1;
         self.n - 1
     }
+    /// The same pose, for another camera.
+    pub fn copy(&mut self, from: &Bones, row: usize) -> usize {
+        let w = BONES * 3 * 2;
+        if self.n >= ROWS / 2 || (row + 1) * w > from.px.len() {
+            return 0;
+        }
+        self.px.resize(((self.n + 1) * w).max(self.px.len()), [0.0; 4]);
+        self.px[self.n * w..(self.n + 1) * w].copy_from_slice(&from.px[row * w..(row + 1) * w]);
+        self.n += 1;
+        self.n - 1
+    }
     /// A rigid thing: one bone.
     pub fn rigid(&mut self, r: &M3, at: V3, k: f32) -> usize {
         let m = [[r.x.x * k, r.y.x * k, r.z.x * k, at.x], [r.x.y * k, r.y.y * k, r.z.y * k, at.y], [r.x.z * k, r.y.z * k, r.z.z * k, at.z]];

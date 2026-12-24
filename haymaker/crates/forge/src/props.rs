@@ -169,6 +169,10 @@ pub fn parts(model: &str) -> Vec<Part> {
             v.push(part(mat::ACCENT).add(at(ell(0.07, 0.055, 0.055), 0.10, 0.35, 0.05)).group(3));
             v
         }
+        "car0" => crate::car::car(0),
+        "car1" => crate::car::car(1),
+        "car2" => crate::car::car(2),
+        "car3" => crate::car::car(3),
         "icebox" => vec![
             part(mat::TOP).add(at(Shape::Box(v3(0.30, 0.17, 0.19), 0.02), 0.0, 0.17, 0.0)).decal(at(Shape::Box(v3(0.20, 0.05, 0.5), 0.0), 0.0, 0.18, 0.0), mat::LEGS),
             part(mat::GLOW).add(at(ell(0.09, 0.07, 0.08), -0.14, 0.35, 0.0)).add(at(ell(0.09, 0.08, 0.08), 0.02, 0.36, 0.02)).add(at(ell(0.08, 0.06, 0.08), 0.16, 0.35, -0.02)).group(1),

@@ -101,6 +101,7 @@ are lines shouted at health marks. `calls` brings friends.
 | `props` | Things to break. `holds` is what falls out |
 | `hazards` | `shock steam wave`, on for `on` ticks out of `every` |
 | `encounters` | The fights |
+| `bonus` | A round against the clock instead of fights |
 
 `mood.page` is what gives a stage its look. Scenery is not coloured piece by piece: it is
 printed in five colours, `["ink", "cool wash", "warm wash", "paper", "spot"]`, and lamps push the
@@ -116,6 +117,10 @@ A fight starts when the camera reaches `x`. `waves` is a list of lists of arriva
 `from` is `left right drop door sea wait`. The next wave comes when `overlap` are left
 standing. `before` and `after` name conversations. `start` and `end` raise cues: `thunder`,
 `lamp`, `music:<song>`, or `music:boss` for the stage's own `boss_music`.
+
+A `bonus` round is a stage with no fights and one big thing to break:
+`{"seconds":30,"score":10000,"spare":500,"call":"SMASH IT!","win":"scene","lose":"scene"}`. `spare` is paid
+for every second left. `call` is shouted at the start. The big thing is a prop whose item has `half`.
 
 ## `story.jsonc`
 
@@ -142,6 +147,9 @@ blast_throw slow_dodge echo_parry thorns`).
 
 An item with `"reels": true` flies on a line. It drags whoever it catches back to the thrower,
 unless the thrower is hit first. Deflect it and the line works the other way round.
+
+A prop with `"half": [width, depth]` is big: nobody walks through it, and its `hp` counts damage and
+not blows. `wears` lists the sculpts it goes through on the way down. The last one stays in the road.
 
 ## `sounds.jsonc`
 

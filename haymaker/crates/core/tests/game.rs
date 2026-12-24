@@ -127,6 +127,35 @@ fn no_stage_gets_stuck() {
     });
 }
 
+/// A bonus round ends both ways, pays when it should, and nobody walks
+/// through the car.
+#[test]
+fn the_car_gives_or_the_clock_does() {
+    let c = game();
+    for idle in [false, true] {
+        let mut w = world(&c, "parking", &["rook"], 7);
+        let mut b = Bot::new(0.8);
+        let (car, half) = (w.props.iter().find(|p| p.item == "saloon").unwrap().clone(), c.0.items["saloon"].half);
+        let mut shapes = vec![];
+        while w.run.phase != Phase::Done {
+            let i = if idle { Input { held: btn::RIGHT, ..Input::default() } } else { b.play(&w, 0) };
+            w.step(&[i]);
+            w.paused = false;
+            w.events.clear();
+            assert!(w.tick < 60 * 90, "the round never ends");
+            let a = &w.actors[0];
+            assert!((a.x - car.x).abs() > half[0] || (a.z - car.z).abs() >= half[1] - 0.01 || a.y > 74.0, "walked into the car at {} {}", a.x, a.z);
+            let s = c.0.items["saloon"].shape(w.props.iter().find(|p| p.id == car.id).expect("the wreck stays").hp).to_string();
+            if shapes.last() != Some(&s) {
+                shapes.push(s);
+            }
+        }
+        assert_eq!(w.run.won, !idle);
+        assert_eq!(shapes.len(), if idle { 1 } else { 4 }, "{shapes:?}");
+        assert_eq!(w.actors[0].score >= 10000, !idle);
+    }
+}
+
 /// Every road through the story arrives at the credits.
 #[test]
 fn the_story_ends() {

@@ -1,0 +1,31 @@
+// The bonus round. Nobody to fight, half a minute, and the Commodore's car.
+{
+  "name": "RESERVED PARKING", "place": "GALLOWS ROAD", "clock": "4:21 AM",
+  "length": 860, "depth": 118, "music": "rails", "boss_music": "boss",
+  "mood": {
+    "key":"#d8dcf4","ambient":"#565a80","rim":"#ffd9a0","key_dir":[-0.45,0.72,0.6],"rim_dir":[0.84,0.36,-0.40],
+    "haze":"#3a4058","haze_amount":0.5,"sky":["#0a0b12","#1a1d2c","#343a52","#6a6a7c"],
+    "page":["#0b0a10","#5a6276","#8f8a86","#f0e9d8","#ffc42e"],
+    "rain":0.8,"wind":0.6,"wet":1.0,"saturation":1.08,"contrast":1.1
+  },
+  "sky": {"kit":"night","stars":0.1,"moon":600},
+  "far": [{"kit":"sea","seed":8,"color":"#262c40","height":60}],
+  "mid": [],
+  "floor": {"kit":"asphalt","color":"#4a4c5a","curb":true,"seed":19},
+  "wall": [
+    {"kit":"parapet","x":0,"w":190,"color":"#646a7c","seed":5},
+    {"kit":"warehouse","x":190,"w":400,"color":"#5c6070","sign":"NO PARKING","number":"1"},
+    {"kit":"parapet","x":590,"w":270,"color":"#646a7c","seed":6}
+  ],
+  "front": [{"kit":"bollards","x":60},{"kit":"bollards","x":790}],
+  "lamps": [
+    {"x":120,"y":130,"z":0,"color":"#ffd08a","r":170,"power":0.9,"mode":"buzz"},
+    {"x":390,"y":140,"z":2,"color":"#ffe2a8","r":240,"power":1.1,"mode":"steady","cone":true},
+    {"x":740,"y":130,"z":0,"color":"#ffd08a","r":170,"power":0.9,"mode":"steady"}
+  ],
+  "props": [
+    {"item":"saloon","x":440,"z":46},
+    {"item":"pipe","x":170,"z":84},{"item":"oar","x":716,"z":84}
+  ],
+  "bonus": {"seconds":30,"score":10000,"spare":500,"call":"MAKE IT FIT THE SPACE","win":"car","lose":"car_spared"}
+}

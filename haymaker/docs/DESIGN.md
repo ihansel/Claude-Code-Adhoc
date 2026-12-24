@@ -11,6 +11,7 @@
 | Cadillacs and Dinosaurs | Running attacks, and weapons that run out | `binds.dash`, `uses` in items |
 | Streets of Rage 4 | A special costs health that turns green, and hitting people wins it back | `cost_hp`, `regain` |
 | Streets of Rage 4 | Walls bounce bodies back into the fight. Each juggled hit makes them heavier | `wall_bounce`, `juggle_weight` |
+| Final Fight | Thirty seconds alone with somebody's car, and the owner's friend finding out | `stages/parking.jsonc`, `bonus` |
 | Shredder's Revenge | A dodge with real safety, and a super meter that fills by fighting | `dodge_invuln`, `cost_meter` |
 | Absolum | Pick one trick of three between stages, and choose your road | `perks.jsonc`, `choice` nodes |
 

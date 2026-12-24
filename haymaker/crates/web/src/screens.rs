@@ -308,7 +308,7 @@ impl App {
                             let id = self.stage_id.clone();
                             match self.scr {
                                 Scr::Play(Mode::Story) => {
-                                    self.camp.stages = self.camp.stages.saturating_sub(1);
+                                    self.camp.stages = self.camp.stages.saturating_sub(self.world.run.def.bonus.is_none() as u32);
                                     self.go(Go::Stage(id, false));
                                 }
                                 _ => self.go(Go::Train(id)),
@@ -425,6 +425,7 @@ impl App {
                 let solo = self.camp.heroes.len() < 2;
                 if self.dlg.is_none() {
                     self.hud.draw(&self.world, &v.cam, &mut self.art, &mut self.studio, &self.ty, self.clock, solo, m == Mode::Story, &mut pages, &self.fx);
+                    self.d_bonus(&mut pages);
                 }
                 self.d_last(&v, &mut pages);
                 self.d_dialog(&mut pages);
@@ -828,12 +829,13 @@ impl App {
         u.rect(0.0, y - 2.0, W, 84.0, INK, 1.0);
         let more = shown < l.text.chars().count() as f32;
         let side = if left { 1.0 } else { -1.0 };
-        let (pw, ph) = (214.0, 204.0);
+        // Wide enough for a raised hand; the balloon covers the rest.
+        let (pw, ph) = (268.0, 204.0);
         let slide = (1.0 - e) * 90.0;
-        let fx = if left { -4.0 - slide } else { W - pw + 4.0 + slide };
+        let fx = if left { -31.0 - slide } else { W - pw + 31.0 + slide };
         // A slash of the speaker's colour behind them.
-        let bx = if left { -30.0 } else { W + 30.0 };
-        u.fill(Fin::Brush, bx, y - 70.0, 262.0 * side * e, 150.0, al4(c, 1.0), al4(c, 1.0), 0.0, 0.0);
+        let bx = if left { -30.0 } else { W + 30.0 - 262.0 * e };
+        u.fill(Fin::Brush, bx, y - 70.0, 262.0 * e, 150.0, al4(c, 1.0), al4(c, 1.0), 0.0, 0.0);
         let f = Framing { tall: 0.72, up: -0.135, ..Framing::bust(side) };
         let pic = self.studio.star(&mut self.art, &self.data, &self.kits, &l.who, "", if left { "talkl" } else { "talkr" }, Mood::named(&l.mood), "idle", more, c, f, pw, ph);
         u.pic(&pic, fx, H - ph, pw, ph, [1.0; 3], e, [0.0; 4]);

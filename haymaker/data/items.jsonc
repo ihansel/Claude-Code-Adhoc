@@ -19,6 +19,10 @@
   "pot":    {"name":"LOBSTER POT","kind":"prop","model":"pot","hp":1,"palette":{"ink":"#33413c","wood":"#a0784a","accent":"#e2643a .6"}},
   "icebox": {"name":"ICE BOX","kind":"prop","model":"icebox","hp":2,"palette":{"top":"#e6e0cc .3","glow":"#dff2f0 .6 .1","legs":"#b8413a .5"}},
   "bin":    {"name":"BIN","kind":"prop","model":"bin","hp":2,"palette":{"metal":"#7f8a92 .8"}},
+  // Something big: hp counts damage, half is its width and depth, wears are the
+  // sculpts it goes through. The last one stays in the road.
+  "saloon": {"name":"THE COMMODORE'S CAR","kind":"prop","model":"car0","wears":["car0","car1","car2","car3"],"hp":600,"half":[184,22],"solid":true,"sfx":"hit_metal","fx":"spark",
+             "palette":{"accent":"#b3161c .5","metal":"#c9d2dc .95","top":"#f2ead8 .3 .30","ink":"#0f0d13 .3","glow":"#ffd257 .6 1","legs":"#ff2412 .4 .45"}},
 
   // Food and loot
   "chips":     {"name":"FISH AND CHIPS","kind":"food","model":"chips","heal":45,"palette":{"top":"#f0ead6","accent":"#3e78b8","wood":"#c9853a .4","glow":"#f3c65a .3 .1"}},

@@ -336,15 +336,20 @@ pub fn preload(art: &mut Art, w: &World) {
     for i in ids {
         art.who(&w.data, &w.kits[i].id);
     }
-    for d in w.data.items.values() {
+    for d in w.data.items.values().filter(|d| d.wears.is_empty()) {
         art.thing(&d.model);
+    }
+    for d in w.props.iter().filter_map(|p| w.data.items.get(&p.item)) {
+        d.wears.iter().for_each(|m| {
+            art.thing(m);
+        });
     }
     art.thing("plank");
     art.thing("shard");
 }
 
 /// A shape in the scene.
-fn glow(sh: Sh, at: V3, w: f32, h: f32, c: Rgb, a: f32) -> Prim {
+pub fn glow(sh: Sh, at: V3, w: f32, h: f32, c: Rgb, a: f32) -> Prim {
     // Flames and sparks are drawn, with ink round them; only haze adds light.
     Prim { add: if matches!(sh, Sh::Flame | Sh::Zap) { 0.0 } else { 1.0 }, ..Prim::on(sh, at, w, h, [c[0], c[1], c[2], a]) }
 }
@@ -494,13 +499,13 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             continue;
         }
         let d = w.data.items.get(&p.item);
-        let model = d.map(|d| d.model.clone()).unwrap_or_default();
-        let geo = art.thing(&model);
+        let geo = art.thing(d.map(|d| d.shape(p.hp)).unwrap_or(""));
+        let big = d.is_some_and(|d| d.half[0] > 0.0);
         let pal = art.item_pal(&w.data, &p.item);
         let solid = d.is_some_and(|d| d.kind == "prop");
         let back = (1.0 - alpha) * if p.team == 9 && p.y <= 0.0 { 0.0 } else { 1.0 };
         let mut at = world(p.x - p.vx * back, p.y - p.vy * back, p.z);
-        let mut rot = if solid { M3::rot_y(0.35 + (p.id as f32 * 1.7).sin() * 0.3) } else { M3::rot_y(0.25) };
+        let mut rot = if big { M3::ID } else if solid { M3::rot_y(0.35 + (p.id as f32 * 1.7).sin() * 0.3) } else { M3::rot_y(0.25) };
         if p.spin != 0.0 {
             rot = M3::rot_z(p.spin.to_radians());
         }
@@ -519,7 +524,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 rope(&mut v, hand, at, if tight { 0.01 } else { 0.10 }, t);
             }
         }
-        if p.jolt > 0 {
+        if big {
+            crate::bonus::engine(p, d.unwrap(), t, &mut at, &mut rot, &mut v);
+        } else if p.jolt > 0 {
             let k = p.jolt as f32 / 8.0;
             rot = M3::rot_z((p.jolt as f32 * 2.1).sin() * 0.16 * k).mul(&rot);
             at.x += (p.jolt as f32 * 2.7).sin() * 0.05 * k;

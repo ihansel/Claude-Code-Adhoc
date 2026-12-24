@@ -15,7 +15,9 @@
     {"kind":"choice","id":"c1","title":"TWO WAYS TO THE POINT","choices":[["HIGH ROAD: jump the night freight tram","s2a"],["LOW ROAD: the smugglers' cut under the city","s2b"]]},
     {"kind":"stage","id":"s2a","stage":"tram","next":"p2"},
     {"kind":"stage","id":"s2b","stage":"undercroft","next":"p2"},
-    {"kind":"perk","id":"p2","next":"s3"},
+    {"kind":"perk","id":"p2","next":"b1"},
+    // Half a minute alone with the Commodore's car.
+    {"kind":"stage","id":"b1","stage":"parking","next":"s3"},
     {"kind":"stage","id":"s3","stage":"lighthouse","next":"end"},
     {"kind":"panels","id":"end","next":"credits","panels":[
       {"art":"lamp","text":"At nine minutes past five the Calder light came back on."},
@@ -41,6 +43,13 @@
       {"who":"lead","side":"left","text":"@divers","mood":"calm"}],
     "divers_down": [
       {"who":"lead","side":"left","text":"@divers_down","mood":"calm"}],
+    "car": [
+      {"who":"grit","side":"right","text":"Oh no. Oh no no no. That is the COMMODORE'S CAR.","mood":"hurt"},
+      {"who":"lead","side":"left","text":"@car","mood":"calm"},
+      {"who":"grit","side":"right","text":"He only waxed it Tuesday...","mood":"hurt"}],
+    "car_spared": [
+      {"who":"grit","side":"right","text":"Oi! Hands off the paintwork!","mood":"angry"},
+      {"who":"lead","side":"left","text":"@car_spared","mood":"calm"}],
     "vane": [
       {"who":"vane","side":"right","text":"Listen to it. Forty foot of water, and nothing out there to steer by.","mood":"calm"},
       {"who":"lead","side":"left","text":"@vane","mood":"angry"},
@@ -53,14 +62,18 @@
     "rook": {
       "moe":"I've been hit with worse fish than that.","moe_down":"Then he's about to get a visitor.",
       "volt":"I'll stand.","divers":"Good. I was starting to feel lonely.","divers_down":"Nine weeks I've been afraid of that water.",
+      "car":"He'll need a lift home, then.","car_spared":"Tell him it was lucky.",
       "vane":"I was on the boat you put on that reef.","vane_down":"Then somebody will light it again."},
     "juno": {
       "moe":"I've got a delivery for the Point. You're in the way.","moe_down":"Knew it. Express, then.",
       "volt":"I never pay for the tram.","divers":"Shortcut's a shortcut.","divers_down":"Never telling anyone I came this way.",
+      "car":"Sorry. Were you parked here?","car_spared":"Keep it. It's ugly anyway.",
       "vane":"My brother is on that ferry.","vane_down":"Cabin nine. Sleep well, you idiot."},
     "bosun": {
       "moe":"Your father sold honest fish, Moe.","moe_down":"Thirty-one years I climbed those stairs. One more time.",
       "volt":"Son, I have thrown bigger than you off smaller trains.","divers":"I carried lamp oil down this cut before you were born.","divers_down":"Mind the wiring, lads. It bites.",
+      "car":"In my day they built them to last longer than that.","car_spared":"I am getting too old for bodywork."
+      ,
       "vane":"You broke my lamp.","vane_down":"Not while I have matches."}
   }
 }

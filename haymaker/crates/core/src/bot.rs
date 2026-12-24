@@ -81,6 +81,17 @@ impl Bot {
                     held |= btn::JUMP;
                 }
             }
+        } else if let Some((p, half)) = w.props.iter().filter(|p| p.hp > 0.0).find_map(|p| w.data.items.get(&p.item).filter(|d| d.half[0] > 0.0).map(|d| (p, d.half))) {
+            // Something big to take apart.
+            let side = if a.x < p.x { -1.0 } else { 1.0 };
+            let there = toward(p.x + side * (half[0] + 16.0), p.z + 6.0, 14.0, &mut held);
+            if there || (a.x - p.x).abs() < half[0] + 34.0 && (a.z - p.z).abs() < half[1] {
+                held &= !(btn::LEFT | btn::RIGHT);
+                held |= if side < 0.0 { btn::RIGHT } else { btn::LEFT };
+                if self.t % 7 == 0 {
+                    held |= btn::HIT;
+                }
+            }
         } else {
             held |= btn::RIGHT;
             let mid = w.depth() * 0.55;

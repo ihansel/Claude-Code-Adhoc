@@ -412,6 +412,11 @@ pub struct ItemDef {
     /// Flies on a line and drags whoever it hits back to the thrower.
     pub reels: bool,
     pub solid: bool,
+    /// Big things: half their width and half their depth. Nobody walks through
+    /// them, and `hp` counts damage, not blows.
+    pub half: [f32; 2],
+    /// Sculpts it goes through as it comes apart. The last one stays behind.
+    pub wears: Vec<String>,
     /// Light carried: colour and radius.
     pub light: Option<(String, f32)>,
 }
@@ -439,8 +444,24 @@ impl Default for ItemDef {
             spin: 0.0,
             reels: false,
             solid: false,
+            half: [0.0; 2],
+            wears: vec![],
             light: None,
         }
+    }
+}
+impl ItemDef {
+    /// How far gone a thing with this much left is: which of `wears`.
+    pub fn worn(&self, hp: f32) -> usize {
+        let n = self.wears.len();
+        if n < 2 || hp <= 0.0 {
+            return n.saturating_sub(1);
+        }
+        ((1.0 - (hp / self.hp).min(1.0)) * (n - 1) as f32) as usize
+    }
+    /// The sculpt to show.
+    pub fn shape(&self, hp: f32) -> &str {
+        self.wears.get(self.worn(hp)).unwrap_or(&self.model)
     }
 }
 
@@ -548,6 +569,26 @@ pub struct Mood {
     pub drift: f32,
 }
 
+/// A round against the clock: take the big thing apart before time is up.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Bonus {
+    pub seconds: f32,
+    /// Points for finishing, and for every second left over.
+    pub score: u32,
+    pub spare: u32,
+    /// What is called out at the start.
+    pub call: String,
+    /// Dialogue scenes for when it was done, and when it was not.
+    pub win: String,
+    pub lose: String,
+}
+impl Default for Bonus {
+    fn default() -> Self {
+        Bonus { seconds: 30.0, score: 10000, spare: 500, call: "SMASH IT!".into(), win: String::new(), lose: String::new() }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Stage {
@@ -574,6 +615,8 @@ pub struct Stage {
     pub props: Vec<PropAt>,
     pub hazards: Vec<Hazard>,
     pub encounters: Vec<Encounter>,
+    /// No fight, only something to break and a clock.
+    pub bonus: Option<Bonus>,
     /// For story pictures: who stands where.
     pub cast: Vec<Cast>,
     /// Lighthouse beam: x, y, sweep speed, strength.
@@ -813,6 +856,16 @@ impl GameData {
                     if !sc.is_empty() && !self.story.scenes.contains_key(sc) {
                         return Err(format!("stages/{k}: unknown scene \"{sc}\""));
                     }
+                }
+            }
+            if let Some(b) = &s.bonus {
+                for sc in [&b.win, &b.lose] {
+                    if !sc.is_empty() && !self.story.scenes.contains_key(sc) {
+                        return Err(format!("stages/{k}: unknown scene \"{sc}\""));
+                    }
+                }
+                if !s.props.iter().any(|p| self.items.get(&p.item).is_some_and(|d| d.half[0] > 0.0)) {
+                    return Err(format!("stages/{k}: a bonus round needs something big to break (an item with \"half\")"));
                 }
             }
             for p in &s.props {

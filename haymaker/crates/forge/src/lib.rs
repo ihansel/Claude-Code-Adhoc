@@ -2,6 +2,7 @@
 
 pub mod anim;
 pub mod body;
+pub mod car;
 pub mod clip;
 pub mod cloth;
 pub mod color;

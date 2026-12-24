@@ -381,9 +381,9 @@ impl App {
                 let _ = fresh;
                 let m = self.data.stages.get(&s).map(|d| d.music.clone()).unwrap_or_default();
                 self.start_stage(&s, Mode::Story, 1 + self.clock as u32);
-                self.camp.stages += 1;
                 let d = &self.world.run.def;
-                self.hud.card(CardKind::Stage(format!("STAGE {}", self.camp.stages), d.name.clone(), d.place.clone(), d.clock.clone()));
+                self.camp.stages += d.bonus.is_none() as u32;
+                self.hud.card(CardKind::Stage(if d.bonus.is_some() { "BONUS ROUND".into() } else { format!("STAGE {}", self.camp.stages) }, d.name.clone(), d.place.clone(), d.clock.clone()));
                 self.music(&m);
             }
             Go::Tally => {
@@ -728,6 +728,14 @@ impl App {
                 Ev::Break { x, y, z, item } => {
                     let blast = self.world.data.items.get(&item).is_some_and(|d| d.blast > 0.0);
                     self.fx.smash(x, y, z, &item, blast);
+                    if self.world.data.items.get(&item).is_some_and(|d| d.half[0] > 0.0) {
+                        self.fx.scrap("shard", &item, x, y + 10.0, z, 14);
+                        // The last of it goes up.
+                        if let Some(p) = self.world.props.iter().find(|p| p.item == item && p.hp <= 0.0) {
+                            let (x, z) = (p.x + 60.0, p.z + 6.0);
+                            self.fx.smash(x, 50.0, z, &item, true);
+                        }
+                    }
                 }
                 Ev::Shake(k) => self.fx.shake = self.fx.shake.max(k * self.opts.shake as f32 / 10.0),
                 Ev::Slow(n) => self.world.slow = self.world.slow.max(n),

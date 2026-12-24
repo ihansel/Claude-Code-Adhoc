@@ -1851,7 +1851,19 @@ impl World {
             let p = &self.props[k];
             let key = (hi as u8, p.id);
             let d = (p.x - ax) * face;
-            if self.actors[i].done.contains(&key) || (p.z - az).abs() > zr + 4.0 || d + 16.0 < rx[0] || d - 16.0 > rx[1] || ry[0] > 60.0 {
+            let [w, deep] = self.data.items.get(&p.item).map(|d| d.half).unwrap_or_default();
+            let (w, deep, top) = (w.max(16.0), deep + 4.0, if w > 0.0 { 110.0 } else { 60.0 });
+            if self.actors[i].done.contains(&key) || (p.z - az).abs() > zr + deep || d + w < rx[0] || d - w > rx[1] || ry[0] > top || p.hp <= 0.0 {
+                continue;
+            }
+            if w > 16.0 {
+                // Where the blow lands on something this size.
+                let (at, big) = (clamp(ax + face * (rx[0] + rx[1]) * 0.5, p.x - w, p.x + w), h.dmg >= 10.0);
+                let to = [at, clamp((ry[0] + ry[1]) * 0.5, 16.0, 96.0), clamp(az, p.z - deep, p.z + deep)];
+                self.actors[i].done.push(key);
+                self.actors[i].stop = if big { 8 } else { 4 };
+                self.batter(k, h.dmg, to, face, i);
+                any = true;
                 continue;
             }
             self.actors[i].done.push(key);
@@ -1862,6 +1874,9 @@ impl World {
         any
     }
     pub fn hurt_prop(&mut self, k: usize, dmg: f32, y: f32) {
+        if self.data.items.get(&self.props[k].item).is_some_and(|d| d.half[0] > 0.0) {
+            return;
+        }
         let p = &mut self.props[k];
         p.hp -= if dmg > 10.0 { 2.0 } else { 1.0 };
         p.jolt = 8;

@@ -13,7 +13,13 @@ uniform vec4 uBeam;     // a follow-spot: middle and radii
 uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec3 uStark;    // on; the sky is paper; hot colours survive
 layout(location=0) out vec4 oC;
+// The plain page is printed by a program of its own, so that an ordinary frame
+// does not pay for what only a cue or a super can do.
+#ifdef CUE
 vec3 P[5];
+#else
+#define P uPage
+#endif
 vec3 film(vec3 x) {
   x = max(vec3(0.), x);
   float l = max(x.r, max(x.g, x.b));
@@ -30,12 +36,14 @@ void main() {
   vec2 u = vU, d = u - .5, px = gl_FragCoord.xy;
   float S = 1. / (uPx.y * 1080.);                 // canvas pixels to a pixel at 1080
   if (uLens.z != 0.) { vec2 q = u - uLens.xy; u -= q * uLens.z * exp(-dot(q, q) * 9.); }
+#ifdef CUE
   P = uPage;
   if (uTurn < 1.) {
     // New inks go on with one wide brush, left to right.
     float e = u.x + (noise(px / S * vec2(.006, .10)) - .5) * .16 + (u.y - .5) * .20;
     if (e > uTurn * 1.5 - .25) P = uWere;
   }
+#endif
   vec4 s = texture(uScene, u);
   vec3 g = s.rgb;
   // Off-register plates on a heavy hit.
@@ -58,6 +66,7 @@ void main() {
   vec3 c = washes(max(t, .16) * spot + mott * .16 * smoothstep(.1, .3, t), warm);
   c *= 1. - rim * .22;
   c = mix(c, own, s.a);
+#ifdef CUE
   float inside = 1.;
   if (uGloom.y > .5) {
     if (uGloom.y > 1.5) {
@@ -87,6 +96,7 @@ void main() {
     two = mix(two, P[4], far * step(.5, warm) * step(.30, t));
     c = mix(two, own, keep);
   }
+#endif
   float l = lum(c);
   c = mix(vec3(l), c, uSat > 1. ? 1. : uSat);
   c = mix(c, washes(l, 0.), uGrey);

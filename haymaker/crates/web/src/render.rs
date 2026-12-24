@@ -492,7 +492,8 @@ pub struct Gfx {
     p_ribbon: Program,
     p_down: Program,
     p_up: Program,
-    p_grade: Program,
+    /// The plain page, and the one with every trick in it.
+    p_grade: [Program; 2],
     p_ui: Program,
     ui: Stream,
     pub font: Tex,
@@ -560,7 +561,7 @@ impl Gfx {
             p_ribbon: Program::new(&[], &[], include_str!("glsl/ribbon.vert"), include_str!("glsl/ribbon.frag")),
             p_down: Program::new(&[], &[], full, include_str!("glsl/down.frag")),
             p_up: Program::new(&[], &[], full, include_str!("glsl/up.frag")),
-            p_grade: Program::new(&[], &[], full, include_str!("glsl/grade.frag")),
+            p_grade: [Program::new(&[], &[], full, include_str!("glsl/grade.frag")), Program::new(&["CUE"], &[], full, include_str!("glsl/grade.frag"))],
             p_ui: Program::new(&[], &[], include_str!("glsl/ui.vert"), include_str!("glsl/ui.frag")),
             ui: Stream::new(&[4, 4, 4, 4, 4], true),
             font: Tex::default(),
@@ -975,7 +976,7 @@ impl Gfx {
         blend(Blend::Off);
         mark(Part::Print);
         canvas();
-        let p = &self.p_grade;
+        let p = &self.p_grade[(v.stark[0] > 0.0 || v.gloom[1] > 0.0 || v.turn < 1.0) as usize];
         p.on();
         p.tex("uScene", 0, self.scene.tex);
         p.tex("uBloom", 3, self.bloom[0].tex);

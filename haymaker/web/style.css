@@ -77,7 +77,7 @@ details.w-box > *:not(summary) { margin-top: 6px; }
 .w-row.tall { align-items: flex-start; }
 .w-row input:not([type]), .w-row textarea, .w-row select { flex: 1; min-width: 0; }
 .w-row input[type=range] { flex: 1; min-width: 60px; accent-color: var(--tide); }
-.w-row input[type=number] { width: 66px; flex: 0 1 66px; }
+.w-row input[type=number] { width: 74px; flex: 0 1 74px; }
 .w-row input:not([type]), .w-row input[type=number], .w-row textarea, .w-row select, .w-wave select, .w-code { background: #0c090d; border: 1px solid #463b42; border-radius: 3px; padding: 4px 7px; min-height: 28px; }
 .w-row textarea { resize: vertical; }
 .w-row:empty { display: none; }

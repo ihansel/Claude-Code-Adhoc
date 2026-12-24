@@ -37,6 +37,8 @@ pub mod zone {
     pub const CHEST: u8 = 9;
     /// + side * 10 + finger * 2 + joint
     pub const FINGER: u8 = 10;
+    /// The cap of a shoulder, stiff, halfway between chest and arm. +1 for the left.
+    pub const PAD: u8 = 30;
     /// + chain index
     pub const CHAIN: u8 = 40;
 }
@@ -246,9 +248,12 @@ impl Bind {
                     stops(tu, &[(-0.075 * s, CHEST), (0.005 * s, o), (0.10 * s, o + 1)])
                 } else {
                     let x = if tu < lu { tu - lu } else { tf.max(0.0) };
-                    stops(x, &[(-0.055 * s, o + 1), (0.0, o + 2), (0.055 * s, o + 3), (lf * 0.40, o + 3), (lf * 0.92, o + 4), (lf * 1.02, o + 5)])
+                    // A thick arm needs a longer bend, or it kinks like a hose.
+                    let e = (0.034 + 0.024 * self.build.forearms.max(self.build.arms)) * s;
+                    stops(x, &[(-e, o + 1), (0.0, o + 2), (e, o + 3), (lf * 0.40, o + 3), (lf * 0.92, o + 4), (lf * 1.02, o + 5)])
                 }
             }
+            30 | 31 => [(ARM + ARM_N * (z - zone::PAD), 1.0), (0, 0.0), (0, 0.0), (0, 0.0)],
             4 | 5 => [(ARM + ARM_N * (z - zone::HAND) + 5, 1.0), (0, 0.0), (0, 0.0), (0, 0.0)],
             6 | 7 => {
                 let side = z - zone::LEG;

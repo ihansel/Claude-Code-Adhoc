@@ -523,7 +523,22 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
             let l = pts[i] - pts[i - 1];
             pts[i] = pts[i - 1] + l.norm() * seg;
             if !matches!(c.kind, ChainKind::Coat | ChainKind::Apron) {
+                if c.kind == ChainKind::Cloth {
+                    // A sash lies on the thigh; it does not come out of it.
+                    for l in [&k.leg_r, &k.leg_l] {
+                        for (a, b, r0, r1) in [(l.a, l.b, 0.094 * b.thighs, 0.066 * b.thighs), (l.b, l.c, 0.066 * b.calves, 0.048 * b.calves)] {
+                            let ab = b - a;
+                            let t = clamp((pts[i] - a).dot(ab) / ab.dot(ab), 0.0, 1.0);
+                            let (o, r) = (a + ab * t, (mix(r0, r1, t) + c.pad + 0.026) * k.s);
+                            let q = pts[i] - o;
+                            if q.len() < r {
+                                pts[i] = o + q.norm() * r;
+                            }
+                        }
+                    }
+                }
                 for (o, r) in balls {
+                    let r = if c.kind == ChainKind::Cloth { r + c.pad * k.s } else { r };
                     let q = pts[i] - o;
                     if q.len() < r {
                         pts[i] = o + q.norm() * r;

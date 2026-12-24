@@ -2,11 +2,11 @@
 {
   "name": "SLICK", "title": "UNDERTOW CUTTER", "order": 5,
   "look": {
-    "build": {"height":1.82,"shoulders":1.02,"chest":0.88,"arms":0.88,"forearms":0.98,"hands":1.1,"waist":0.76,"hips":0.9,"thighs":0.86,"calves":0.9,"muscle":0.8,"neck":0.96,"head":0.99,"gaunt":1.0,"jaw":0.95,"leg_len":1.08,"feet":1.02,"eyes":1.5,"slant":0.10,"brows":0.7},
-    "top":"tank","over":"vest","legs":"tights","shoes":"boots","hands":"fingerless","hair":"mohawk","face":["mask"],"gear":["belt","studs","kneepads"],
-    "palette": {"over":"#2b2436 .3","over2":"#3a3148","top":"#1c1922","legs":"#5b2f68 .3","shoe":"#1c1920 .5","sole":"#c6ff3d","accent":"#1c1922","beard":"#1c1922","hair":"#c6ff3d .2","skin":"#e2ab84 .2","glove":"#1c1922","metal":"#8d94a4 .9","belt":"#5a5266 .5","leather":"#2a2432 .4","legs2":"#472451"}
+    "build": {"height":1.82,"shoulders":1.02,"chest":0.88,"arms":0.88,"forearms":0.98,"hands":1.1,"waist":0.76,"hips":0.9,"thighs":0.88,"calves":0.9,"muscle":0.95,"neck":0.96,"head":0.99,"gaunt":1.0,"jaw":0.95,"leg_len":1.08,"feet":1.02,"eyes":1.5,"slant":0.10,"brows":0.7},
+    "top":"bare","over":"vest","legs":"jeans","shoes":"boots","hands":"fingerless","hair":"mohawk","face":["mask"],"gear":["belt","studs","knives","spikes","legplaid"],
+    "palette": {"over":"#2b2436 .4","over2":"#3a3148","top":"#1c1922","legs":"#7a3a96","legs2":"#c6ff3d","shoe":"#1c1920 .5","sole":"#c6ff3d","accent":"#1c1922","beard":"#1c1922","hair":"#c6ff3d .2","skin":"#e2ab84 .2","glove":"#1c1922","metal":"#b4bccb .9","belt":"#1c1922 .5","leather":"#1c1922 .5"}
   },
-  "tints": {"viper": {"over":"#7a2430 .3","over2":"#4a141e","hair":"#ff9d2e .3","accent":"#22242e","sole":"#d3364a","skin":"#9a6242 .3"}},
+  "tints": {"viper": {"over":"#7a2430 .3","over2":"#4a141e","hair":"#ff9d2e .3","accent":"#22242e","sole":"#ff9d2e","legs":"#3a3f55","legs2":"#d3364a","skin":"#9a6242 .3"}},
   "stats": {"hp":38,"walk":1.8,"run":4.2,"depth":1.2,"weight":0.85,"score":300},
   "wields": "knife",
   "moves": {

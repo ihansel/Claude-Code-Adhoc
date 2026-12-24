@@ -230,6 +230,15 @@ pub enum Bump {
     Sinew(f32, f32),
     /// A bare chest in pen: half its size, below zero for a woman's.
     Chest(f32, f32),
+    /// Folds that burst from the crook of a sleeve: metres down to the elbow,
+    /// and which arm.
+    Crook(f32, f32),
+    /// A bare belly in pen: half its size.
+    Gut(f32),
+    /// Teeth painted on a welder's mask: half its size.
+    Maw(f32),
+    /// `Sinew`, with an anchor on the forearm.
+    Anchor(f32, f32),
 }
 impl Bump {
     /// How the shader is told: a pattern number and one byte of size.
@@ -261,6 +270,10 @@ impl Bump {
             Bump::Fist(a, sd) => [21, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
             Bump::Sinew(a, sd) => [22, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
             Bump::Chest(a, sd) => [23, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Crook(a, sd) => [24, b(clamp(a * 200.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Gut(a) => [25, b(clamp(a * 100.0, 1.0, 127.0))],
+            Bump::Maw(a) => [26, b(clamp(a * 100.0, 1.0, 127.0))],
+            Bump::Anchor(a, sd) => [27, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
         }
     }
 }

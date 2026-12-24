@@ -572,6 +572,11 @@ impl App {
             u.text(Face::Head, W - 34.0 - sw * 0.5, 136.6, &self.data.story.subtitle, Al::C, ink(INK).bare().alpha(a));
         }
         if menu {
+            // Night behind the list, in two strokes with ragged ends.
+            let w = ease((self.t / 10.0).min(1.0)).max((self.t > 90.0) as i32 as f32);
+            for (y, h, x) in [(178.0, 74.0, 0.0), (240.0, 78.0, 14.0)] {
+                u.fill(Fin::Brush, MX - 150.0 + x, y, 300.0 * w, h, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
+            }
             for (i, t) in TITLE.iter().enumerate() {
                 let y = 206.0 + i as f32 * 24.0;
                 let q = ease(((self.t - 60.0 - i as f32 * 2.0) / 9.0).clamp(0.0, 1.0)).max((self.t > 90.0) as i32 as f32);
@@ -583,8 +588,12 @@ impl App {
                     u.text(Face::Head, MX + (1.0 - q) * 80.0, y, t, Al::C, DIM.alpha(q));
                 }
             }
-        } else if (self.clock / 26.0) as i32 % 3 != 2 {
-            u.scaled(Face::Big, W - 26.0, 252.0, "PRESS START", Al::R, GOLD, 0.95);
+        } else {
+            // A stroke of night, so nothing on the wall reads through the words.
+            u.fill(Fin::Brush, W - 262.0, 184.0, 270.0, 74.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
+            if (self.clock / 26.0) as i32 % 3 != 2 {
+                u.scaled(Face::Big, W - 26.0, 238.0, "PRESS START", Al::R, GOLD, 0.95);
+            }
         }
         u.text(Face::Small, 12.0, H - 9.0, &format!("BEST {:06}", self.opts.hi), Al::L, DIM);
         u.text(Face::Small, W - 12.0, H - 9.0, "HAYMAKER ENGINE 2", Al::R, DIM);

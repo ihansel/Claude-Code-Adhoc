@@ -60,18 +60,23 @@ pub struct Look {
     /// topknot, bun, braid, twintails, bob, long, mane, curly, afro, dreads
     pub hair: String,
     /// none, beanie, cap, bucket, bandana, durag, captain, hood, souwester,
-    /// helmet, diver
+    /// helmet, diver, hankie (knotted at the corners), topper (a crushed top
+    /// hat), welder (a mask with a grin painted on it in the lip colour)
     pub hat: String,
     /// Any of: stubble, moustache, handlebar, walrus, goatee, chops, beard,
     /// bigbeard, mask, kerchief, gasmask, shades, goggles, eyepatch, scar,
-    /// lipstick, warpaint, stripesface
+    /// lipstick, warpaint, stripesface, plaster, wisps (a beard of strings),
+    /// cigar, and a nose: bulbnose, hooknose, brokennose
     pub face: Vec<String>,
     /// Any of: belt (with disc, clasp, studs or title for a buckle), sash, rope, chain, scarf, suspenders, bandolier,
     /// satchel, pouches, pockets, backpack, tank (air bottle), apron, padr
     /// (near pauldron), padl, epaulets, armband, bracers, kneepads,
     /// longwraps, rings, earrings, badge, tattoo, stripe, stripes, plaid,
     /// floral, legcamo, highcollar, turtle, tight, panel (dark flanks), long (coat tails), torn,
-    /// nofringe
+    /// nofringe, spikes (shoulder caps), fur (a ruff on a vest or a coat),
+    /// knives (a belt of them across the chest), loot (a sack with a ship's
+    /// horn in it), candle (on the brim of a hat), anchor (on the near
+    /// forearm), legplaid
     pub gear: Vec<String>,
     /// Slot name to `#rrggbb`, optionally `#rrggbb shine glow`.
     pub palette: BTreeMap<String, String>,

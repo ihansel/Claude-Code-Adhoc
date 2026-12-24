@@ -34,20 +34,29 @@ clothes sculpt the body again.
 | Field | Takes |
 |---|---|
 | `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long mane curly afro dreads` |
-| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver` |
+| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder` |
 | `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
 | `over` | `none vest jacket coat robe lifevest plate`; `sleeve` sets its length, 0 to 1 |
 | `legs` | `jeans cargo baggy camo shorts trunks tights overalls` |
 | `shoes` | `boots ankle sneakers waders bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets boxing` |
-| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe` |
+| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
 shoulder plates. `highcollar`, `long` and `torn` shape a coat, `turtle` and
 `tight` a top, `longwraps` the bandages, and `nofringe` sweeps tied hair back.
 `panel` puts dark flanks (`top2`) into a tight suit. A `hood` takes the `hat` colour,
-or the colour of the hoodie it belongs to.
+or the colour of the hoodie it belongs to. A `welder` mask takes the `hat` colour, the lips
+of the grin painted on it are `lip`, and what shines behind the glass is `glow`, like the
+tip of a `cigar` and the flame of a `candle`. `fur` replaces the collar of a vest or a coat
+(`over2`), `knives` have handles in the colour of the soles, `anchor` is a tattoo in `ink` on
+the near forearm, and `legplaid` checks the trousers with `legs2`. `epaulets` are `accent`.
+A big belly under a `bare` top is drawn as one.
+
+In `build`, `crown`, `chin` and `jowls` give a head its outline: how tall the skull is, how
+far the chin juts (below 1 it recedes), and how much fat hangs under the jaw. A villain
+should be known by his shadow, so set these before anything else on the face.
 
 `build` also holds the drawn face. `eyes` is how wide they open, `slant` how far the
 outer corners lift (below zero they droop), `brows` the weight of the brows and

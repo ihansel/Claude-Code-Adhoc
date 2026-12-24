@@ -2,9 +2,9 @@
 {
   "name": "HATCH", "title": "UNDERTOW DOORMAN", "order": 10, "voice": 0.8, "wields": "hatch",
   "look": {
-    "build": {"height":1.93,"shoulders":1.26,"chest":1.22,"waist":1.12,"hips":1.04,"arms":1.34,"forearms":1.44,"hands":1.24,"thighs":1.16,"calves":1.10,"feet":1.14,"neck":1.46,"head":0.94,"jaw":1.34,"nose":1.25,"brow":1.35,"gaunt":0.5,"muscle":0.95},
-    "top":"tank","legs":"overalls","shoes":"boots","hands":"gloves","hair":"bald","hat":"helmet","face":["stubble"],"gear":["armband","tattoo"],
-    "palette": {"top":"#efe6cf","legs":"#c4502c .1","legs2":"#93381d","hat":"#c4502c .5","skin":"#c98a62 .2","glove":"#e9dcc0","shoe":"#33262a .4","sole":"#c4502c","leather":"#2a2226 .4","metal":"#8d97a3 .8","accent":"#efe6cf","beard":"#4a3630"}
+    "build": {"height":1.93,"shoulders":1.26,"chest":1.22,"waist":1.12,"hips":1.04,"arms":1.38,"forearms":1.48,"hands":1.28,"thighs":1.14,"calves":1.10,"feet":1.14,"neck":1.46,"head":0.94,"jaw":1.34,"nose":1.25,"brow":1.35,"gaunt":0.5,"muscle":0.95},
+    "top":"tank","legs":"overalls","shoes":"boots","hands":"gloves","hair":"bald","hat":"welder","gear":["tattoo"],
+    "palette": {"top":"#efe6cf","legs":"#c4502c .1","legs2":"#93381d","hat":"#3f4754 .5","lip":"#d0202a","skin":"#c98a62 .2","glove":"#e9dcc0","shoe":"#33262a .4","sole":"#c4502c","leather":"#2a2226 .4","metal":"#8d97a3 .8","accent":"#efe6cf","beard":"#4a3630","glow":"#ffb52e .4 1","ink":"#23303f"}
   },
   "tints": {"scuttle": {"legs":"#33566e","legs2":"#24405a","hat":"#33566e .5","sole":"#33566e","skin":"#8a5a42 .3"}},
   "stats": {"hp":74,"walk":1.15,"run":2.8,"depth":0.72,"weight":1.6,"poise":0,"guard":46,"power":1.05,"score":600},

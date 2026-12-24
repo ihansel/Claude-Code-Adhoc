@@ -143,6 +143,11 @@ pub struct Build {
     /// How far the brow juts, and how hollow the cheeks are.
     pub brow: f32,
     pub gaunt: f32,
+    /// The shape of the skull: how tall the crown is, how far the chin comes
+    /// out to meet you, and how much fat hangs under the jaw.
+    pub crown: f32,
+    pub chin: f32,
+    pub jowls: f32,
     /// The drawn face: how wide the eyes open, how far their outer corners
     /// lift (below zero they droop), the weight of the brows, the width of
     /// the mouth.
@@ -177,6 +182,9 @@ impl Default for Build {
             nose: 1.0,
             brow: 1.0,
             gaunt: 0.5,
+            crown: 1.0,
+            chin: 1.0,
+            jowls: 0.0,
             eyes: 1.0,
             slant: 0.0,
             brows: 1.0,

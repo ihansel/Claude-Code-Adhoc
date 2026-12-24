@@ -17,6 +17,13 @@ pub struct Model {
     pub head: [f32; 4],
 }
 
+/// One skin, or one garment: a trunk and the limbs that run on from it. Where
+/// they meet there is no edge to draw; a ring there makes a doll.
+fn kin(a: &Part, b: &Part) -> bool {
+    let of = |g: u8| if a.mat == mat::SKIN { g <= 3 } else { matches!(g, 32 | 33 | 40 | 44) };
+    a.mat == b.mat && of(a.line_group) && of(b.line_group)
+}
+
 /// The parts, and the primitives within them, that can matter near one block.
 struct Around {
     list: Vec<(u16, Vec<u16>)>,
@@ -35,11 +42,15 @@ impl Around {
         }
         Around { list }
     }
-    /// Distance to the nearest part, if any is within `far`.
-    fn near(&self, parts: &[Part], p: V3, far: f32) -> f32 {
+    /// Distance to the nearest part, if any is within `far`. With `own`, what
+    /// runs on from that part does not count.
+    fn near(&self, parts: &[Part], own: Option<usize>, p: V3, far: f32) -> f32 {
         let mut d = far;
         for (i, v) in &self.list {
             let q = &parts[*i as usize];
+            if own.is_some_and(|o| o != *i as usize && kin(q, &parts[o])) {
+                continue;
+            }
             if (p - q.bound.0).len() - q.bound.1 < d {
                 d = d.min(q.dist_of(v, p));
             }
@@ -52,9 +63,7 @@ impl Around {
         let mut d = far;
         for (i, v) in &self.list {
             let (q, o) = (&parts[*i as usize], &parts[own]);
-            // Flesh runs on from trunk to arm: a ring there makes a doll.
-            let one = q.mat == mat::SKIN && o.mat == mat::SKIN && q.line_group <= 3 && o.line_group <= 3;
-            if *i as usize == own || one || (q.mat == o.mat && q.line_group == o.line_group) {
+            if *i as usize == own || kin(q, o) || (q.mat == o.mat && q.line_group == o.line_group) {
                 continue;
             }
             if (p - q.bound.0).len() - q.bound.1 < d {
@@ -63,15 +72,31 @@ impl Around {
         }
         (d / far * 127.0) as i8
     }
+    /// How heavy the outline is here. A limb takes over from the trunk's
+    /// outline as it comes clear of it, like a brush being put down.
+    fn weight(&self, parts: &[Part], own: usize, p: V3, s: f32) -> f32 {
+        let o = &parts[own];
+        // The trunk keeps its line right up to the limb that covers it.
+        let limb = |g: u8| matches!(g, 2 | 3 | 32 | 33);
+        let far = if limb(o.line_group) { 0.040 } else { 0.012 } * s;
+        let mut d = far;
+        for (i, v) in &self.list {
+            let q = &parts[*i as usize];
+            if *i as usize != own && limb(q.line_group) != limb(o.line_group) && kin(q, o) {
+                d = d.min(q.dist_of(v, p));
+            }
+        }
+        smoothstep(0.004 * s, far, d)
+    }
     /// Openness and crease for a point on the surface of part `own`.
     fn shade(&self, parts: &[Part], own: usize, p: V3, n: V3, s: f32) -> (u8, i8) {
         let mut open = 0.0;
         for (h, w) in [(0.034, 0.42), (0.110, 0.58)] {
             let h = h * s;
-            open += w * clamp(self.near(parts, p + n * h, h) / h, 0.0, 1.0);
+            open += w * clamp(self.near(parts, None, p + n * h, h) / h, 0.0, 1.0);
         }
         let h = 0.0105 * s;
-        let dip = 1.0 - clamp(self.near(parts, p + n * h, h) / h, 0.0, 1.0);
+        let dip = 1.0 - clamp(self.near(parts, Some(own), p + n * h, h) / h, 0.0, 1.0);
         let h2 = 0.0080 * s;
         let edge = match self.list.iter().find(|q| q.0 as usize == own) {
             Some((_, v)) => 1.0 - clamp(-parts[own].dist_of(v, p - n * h2) / h2, 0.0, 1.0),
@@ -151,15 +176,20 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
     let mut under = vec![false; pos.len()];
     let mut tone = vec![(0u8, 0i8); pos.len()];
     let mut seams = vec![127i8; pos.len()];
+    let mut heavy = vec![1.0f32; pos.len()];
     for l in &lumps {
         let a = Around::new(parts, l.centre, reach + 0.115 * s);
         for k in l.from..l.to {
             let p = pos[k];
             hidden[k] = a.list.iter().any(|(j, v)| {
                 let (j, q) = (*j as usize, &parts[*j as usize]);
-                j != i && !q.free && (q.line_group != part.line_group || q.mat != part.mat) && (p - q.bound.0).len() < q.bound.1 && q.dist_of(v, p) < deep
+                j != i && !q.free && (q.line_group != part.line_group || q.mat != part.mat) && (p - q.bound.0).len() < q.bound.1 && q.dist_of(v, p) < if kin(q, part) { -0.020 * s } else { deep }
             });
-            seams[k] = if hidden[k] { 0 } else { a.seam(parts, i, p, s) };
+            // Under its own trunk a limb is not under anything: no line there,
+            // and enough of it goes on inside that no pose can pull them apart.
+            let own = hidden[k] && a.list.iter().any(|(j, v)| kin(&parts[*j as usize], part) && *j as usize != i && parts[*j as usize].dist_of(v, p) < 0.0);
+            seams[k] = if hidden[k] && !own { 0 } else { a.seam(parts, i, p, s) };
+            heavy[k] = a.weight(parts, i, p, s);
             // Just under a strap or a hem the sky is shut out, but nobody sees
             // that; what shows is the cloth beside it.
             under[k] = hidden[k] || (part.mat != mat::FACE && seams[k] == 0);
@@ -212,7 +242,7 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
                     m: [part.mat, open, pat, size],
                     b,
                     w,
-                    q: [q.x as i16, q.y as i16, q.z as i16, (part.line * 8192.0) as i16],
+                    q: [q.x as i16, q.y as i16, q.z as i16, (part.line * heavy[k] * 8192.0) as i16],
                     f: [ff[0], ff[1], ff[2], seams[k]],
                 });
             }

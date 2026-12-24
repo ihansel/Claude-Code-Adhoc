@@ -78,6 +78,10 @@ void main() {
   vN = vec3(nf.x * uSide, nf.y, nf.z); vF = vec3(ff.x * uSide, ff.y, ff.z);
   vW = w; vQ = aQ.xyz * 2.; vM = vec3(aN.w, aM.y / 255., aF.w * .03 * uAt.w);
   w.y *= uFlip;
-  if (uBehind > 0.) w += normalize(w - uEye) * uBehind;
+  // Where a limb runs on from the trunk there is no outline, and skin that folds
+  // there must not show the ink behind it either.
+  // A finger's breadth of depth is not worth a line anywhere: it reads as grit.
+  float back = uInk > 0. ? max(uBehind, .010) + .07 * (1. - smoothstep(.02, .16, line)) : 0.;
+  if (back > 0.) w += normalize(w - uEye) * back;
   gl_Position = uVP * vec4(w, 1.);
 }

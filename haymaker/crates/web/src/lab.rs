@@ -326,6 +326,13 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             }
             done
         }
+        // {"cue"}: raises a cue, as a fight would.
+        "cue" => {
+            if let Some(f) = v.get("cue").and_then(|x| x.as_str()) {
+                a.world.events.push(haymaker_core::sim::Ev::Flag(f.into()));
+            }
+            done
+        }
         // {"share"}: every enemy standing is down to that much, to see what a
         // boss does next.
         "wound" => {

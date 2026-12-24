@@ -594,6 +594,8 @@ pub struct Mood {
     /// The five colours the scenery is printed in: ink, cool wash, warm wash,
     /// paper, spot. Left out, they are mixed from the light.
     pub page: Vec<String>,
+    /// Other sets of five, by name, for the cue `page:<name>`.
+    pub pages: BTreeMap<String, Vec<String>>,
     pub rain: f32,
     pub wind: f32,
     pub wet: f32,
@@ -886,6 +888,16 @@ impl GameData {
             }
         }
         for (k, s) in &self.stages {
+            if let Some((n, _)) = s.mood.pages.iter().find(|p| p.1.len() != 5) {
+                return Err(format!("stages/{k}: the page \"{n}\" needs five colours"));
+            }
+            let who = s.encounters.iter().flat_map(|e| e.waves.iter().flatten()).filter_map(|p| self.fighters.get(&p.who)).flat_map(|f| f.brain.cues.iter().map(|c| &c.1));
+            for f in s.encounters.iter().flat_map(|e| e.start.iter().chain(&e.end)).chain(who) {
+                match f.strip_prefix("page:") {
+                    Some(n) if !n.is_empty() && !s.mood.pages.contains_key(n) => return Err(format!("stages/{k}: a cue wants the page \"{n}\", which this stage does not have")),
+                    _ => {}
+                }
+            }
             for e in &s.encounters {
                 for sp in e.waves.iter().flatten() {
                     if !self.fighters.contains_key(&sp.who) {

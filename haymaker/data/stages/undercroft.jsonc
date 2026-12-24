@@ -6,6 +6,7 @@
     "key":"#a8d8c0","ambient":"#3f5a68","rim":"#ffb45a","key_dir":[-0.3,0.8,0.52],"rim_dir":[-0.86,0.30,-0.40],
     "haze":"#1f5a52","haze_amount":0.5,"sky":["#06100f","#0a1c1b","#0f2a28","#143a34"],
     "page":["#080e0d","#4c6a5e","#a5935c","#e2dfb8","#f2641b"],
+    "pages":{"rust":["#120806","#6b3a26","#c8622a","#f6e2b4","#7fe0c8"],"deep":["#020d10","#0d5a60","#3a9c8c","#d8f6e4","#ff5a2a"]},
     "rain":0.12,"wind":0.0,"wet":1.0,"saturation":1.08,"contrast":1.1
   },
   "sky": {"kit":"void"},
@@ -35,7 +36,7 @@
   ],
   "encounters": [
     {"x":140,"waves":[[{"who":"grit","tint":"silt","from":"right"},{"who":"slick","from":"right","delay":20},{"who":"grit","tint":"silt","from":"left"}],[{"who":"gaff","from":"right"},{"who":"wick","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":20}]],"overlap":1},
-    {"x":780,"waves":[[{"who":"hatch","from":"right"},{"who":"hatch","tint":"scuttle","from":"left","delay":24},{"who":"mudlark","from":"right","delay":60}],[{"who":"ballast","tint":"tar","from":"left"},{"who":"siren","tint":"scylla","from":"right"},{"who":"wick","tint":"ash","from":"right","delay":40}]],"overlap":1},
-    {"x":1460,"boss":true,"before":"divers","after":"divers_down","start":["music:boss"],"waves":[[{"who":"bulkhead","from":"right","hp":1.7,"z":30},{"who":"bulkhead","tint":"abyss","from":"right","hp":1.7,"z":90,"delay":30}]]}
+    {"x":780,"start":["page:rust"],"end":["page:"],"waves":[[{"who":"hatch","from":"right"},{"who":"hatch","tint":"scuttle","from":"left","delay":24},{"who":"mudlark","from":"right","delay":60}],[{"who":"ballast","tint":"tar","from":"left"},{"who":"siren","tint":"scylla","from":"right"},{"who":"wick","tint":"ash","from":"right","delay":40}]],"overlap":1},
+    {"x":1460,"boss":true,"before":"divers","after":"divers_down","start":["music:boss","page:deep"],"waves":[[{"who":"bulkhead","from":"right","hp":1.7,"z":30},{"who":"bulkhead","tint":"abyss","from":"right","hp":1.7,"z":90,"delay":30}]]}
   ]
 }

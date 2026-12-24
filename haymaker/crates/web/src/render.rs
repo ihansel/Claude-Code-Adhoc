@@ -411,6 +411,9 @@ pub struct View {
     pub spot: [f32; 4],
     /// Where its shaft comes from, and whether they are.
     pub gloom: [f32; 2],
+    /// The inks that are being painted over, and how far that has got.
+    pub were: [[f32; 3]; 5],
+    pub turn: f32,
     pub grey: f32,
     pub tint: [f32; 3],
     pub punch: [f32; 4],
@@ -449,6 +452,8 @@ impl Default for View {
             stark: [0.0; 3],
             spot: [0.0, -9.0, 0.0, 0.0],
             gloom: [0.5, 0.0],
+            were: [[0.0; 3]; 5],
+            turn: 1.0,
             grey: 0.0,
             tint: [1.0; 3],
             punch: [0.0; 4],
@@ -979,6 +984,10 @@ impl Gfx {
         for (i, n) in ["uPage[0]", "uPage[1]", "uPage[2]", "uPage[3]", "uPage[4]"].into_iter().enumerate() {
             p.f3(n, v.tone.page[i]);
         }
+        for (i, n) in ["uWere[0]", "uWere[1]", "uWere[2]", "uWere[3]", "uWere[4]"].into_iter().enumerate() {
+            p.f3(n, v.were[i]);
+        }
+        p.f("uTurn", v.turn);
         p.f("uSat", v.tone.sat);
         p.f("uCon", (v.tone.con - 1.0) * 1.5 + 0.12);
         p.f("uExposure", v.tone.exposure);

@@ -29,6 +29,7 @@
       {"p":"guard","+hip":[0,-0.012,0],"hr":[-0.10,-0.52,0.66],"wp":[119,0],"d":14}]}}},
   "brain": {"nerve":1.0,"ring":130,"boss":true,"runs":true,
     "tactics":[{"move":"sweep","min":10,"max":128,"weight":3,"cool":64},{"move":"gut","max":54,"weight":2,"cool":50},{"move":"drop","min":40,"max":170,"weight":2.2,"cool":90},{"move":"volley","min":150,"max":420,"weight":2,"cool":120},{"move":"whirl","min":60,"max":300,"weight":2.6,"cool":140,"below":0.6},{"move":"rage","max":80,"weight":1.4,"cool":170,"below":0.7}],
+    "cues":[[0.5,"page:wrath"]],
     "barks":[[0.75,"THE SEA TAKES WHAT IT WANTS."],[0.45,"PUT OUT THAT LIGHT!"],[0.2,"I AM THE TIDE!"]],
     "calls":[[0.6,"grit",2],[0.3,"slick",2]]}
 }

@@ -123,7 +123,7 @@ raises the same cues an encounter can, at a health mark: `[[0.5,"dark"]]`.
 |---|---|
 | `name` `place` `clock` | The card at the start |
 | `length` `depth` | Size of the walkable street |
-| `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move, and `page` |
+| `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move, `page`, and more sets of inks by name in `pages` |
 | `stark` | Print it in ink and paper, keeping only the hottest colours |
 | `floor` `sky` | `asphalt deck flags tiles water void`, and `night stormsky` |
 | `far` `mid` | Scrolling backdrops: `skyline harbor sea rooftops` |
@@ -148,7 +148,8 @@ A fight starts when the camera reaches `x`. `waves` is a list of lists of arriva
 `from` is `left right drop door sea wait`. The next wave comes when `overlap` are left
 standing. `before` and `after` name conversations. `start` and `end` raise cues: `thunder`,
 `lamp`, `dark` and `light` (the power goes: ink, paper and a follow-spot that hunts for the
-heroes), `music:<song>`, or `music:boss` for the stage's own `boss_music`.
+heroes), `tunnel` (one lamp after another goes by; `light` ends it), `page:<name>` (the scenery is
+printed again in another of the stage's `mood.pages`; `page:` goes back), `music:<song>`, or `music:boss` for the stage's own `boss_music`.
 
 A `bonus` round is a stage with no fights and one big thing to break:
 `{"seconds":30,"score":10000,"spare":500,"call":"SMASH IT!","win":"scene","lose":"scene"}`. `spare` is paid

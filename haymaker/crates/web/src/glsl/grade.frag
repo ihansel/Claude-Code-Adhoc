@@ -6,11 +6,14 @@ uniform vec2 uPx;
 uniform float uSat, uCon, uWhite, uDanger, uKick, uGrey, uT, uExposure, uFadeAmt, uFocus;
 uniform vec3 uTint, uFade, uShadowTint;
 uniform vec3 uPage[5];  // as displayed: ink, wash 1, wash 2, paper, spot
+uniform vec3 uWere[5];  // the inks being painted over
+uniform float uTurn;    // how far the brush has got
 uniform vec4 uLens;
 uniform vec4 uBeam;     // a follow-spot: middle and radii
 uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec3 uStark;    // on; the sky is paper; hot colours survive
 layout(location=0) out vec4 oC;
+vec3 P[5];
 vec3 film(vec3 x) {
   x = max(vec3(0.), x);
   float l = max(x.r, max(x.g, x.b));
@@ -20,13 +23,19 @@ vec3 film(vec3 x) {
 }
 float val(vec3 c) { return pow(max(lum(c), 0.), .4545); }
 vec3 washes(float t, float warm) {
-  vec3 w = mix(uPage[1], uPage[2], warm);
-  return mix(mix(uPage[0], w, clamp(t / .50, 0., 1.)), uPage[3], smoothstep(.54, .90, t));
+  vec3 w = mix(P[1], P[2], warm);
+  return mix(mix(P[0], w, clamp(t / .50, 0., 1.)), P[3], smoothstep(.54, .90, t));
 }
 void main() {
   vec2 u = vU, d = u - .5, px = gl_FragCoord.xy;
   float S = 1. / (uPx.y * 1080.);                 // canvas pixels to a pixel at 1080
   if (uLens.z != 0.) { vec2 q = u - uLens.xy; u -= q * uLens.z * exp(-dot(q, q) * 9.); }
+  P = uPage;
+  if (uTurn < 1.) {
+    // New inks go on with one wide brush, left to right.
+    float e = u.x + (noise(px / S * vec2(.006, .10)) - .5) * .16 + (u.y - .5) * .20;
+    if (e > uTurn * 1.5 - .25) P = uWere;
+  }
   vec4 s = texture(uScene, u);
   vec3 g = s.rgb;
   // Off-register plates on a heavy hit.
@@ -51,10 +60,16 @@ void main() {
   c = mix(c, own, s.a);
   float inside = 1.;
   if (uGloom.y > .5) {
+    if (uGloom.y > 1.5) {
+      // Lamps on a tunnel wall, going the other way.
+      float tear = noise(px / S * vec2(.010, .13)) - .5;
+      inside = smoothstep(.012, -.012, abs(fract(u.x * 1.55 + (u.y - .5) * .34 + uGloom.x + tear * .035) - .5) - uBeam.z);
+    } else {
     // One lamp on a gantry somewhere above the page.
     float tear = noise(q * vec2(.010, .13)) - .5, k = clamp((1.3 - u.y) / (1.3 - uBeam.y), 0., 1.);
     inside = smoothstep(.02, -.02, length((u - uBeam.xy) / max(uBeam.zw, vec2(1e-4))) - 1. + tear * .10);
     inside = max(inside, step(uBeam.y, u.y) * smoothstep(.02, -.02, abs(u.x - mix(uGloom.x, uBeam.x, k)) / max(uBeam.z * k, 1e-4) - 1. + tear * .10)) * step(.001, uBeam.z);
+    }
   }
   if (uStark.x > .5) {
     // Two values, and whatever burns too hot to be drained.
@@ -68,8 +83,8 @@ void main() {
     }
     float mx = max(own.r, max(own.g, own.b)), sat = (mx - min(own.r, min(own.g, own.b))) / max(mx, .01);
     float keep = s.a * smoothstep(.74, .82, sat) * step(own.b, own.r) * smoothstep(.16, .24, mx) * uStark.z;
-    vec3 two = mix(uPage[0], uPage[3], q);
-    two = mix(two, uPage[4], far * step(.5, warm) * step(.30, t));
+    vec3 two = mix(P[0], P[3], q);
+    two = mix(two, P[4], far * step(.5, warm) * step(.30, t));
     c = mix(two, own, keep);
   }
   float l = lum(c);
@@ -77,11 +92,11 @@ void main() {
   c = mix(c, washes(l, 0.), uGrey);
   // Paper: tooth bites the washes, and lets a little light through the black.
   c *= 1. + tooth * .17 * smoothstep(.04, .30, l);
-  c += uPage[3] * (.012 + .05 * smoothstep(.22, .42, tooth)) * (1. - smoothstep(.0, .12, l));
+  c += P[3] * (.012 + .05 * smoothstep(.22, .42, tooth)) * (1. - smoothstep(.0, .12, l));
   if (uDanger > 0.) { float e = max(abs(d.x) * 1.02, abs(d.y) * 1.0) + (noise(q * .02) - .5) * .05; c = mix(c, vec3(.72, .05, .07), smoothstep(.455, .46, e) * uDanger); }
   // The panel: paper gutter and a pen line that is not quite straight.
   vec2 e = min(vU, 1. - vU) / uPx / S; float b = min(e.x, e.y) + (noise(q * .013) - .5) * 1.6;
-  c = mix(c, uPage[0], smoothstep(14.8, 13.8, b)); c = mix(c, uPage[3] * (1. + tooth * .06), smoothstep(10.5, 9.5, b));
+  c = mix(c, P[0], smoothstep(14.8, 13.8, b)); c = mix(c, P[3] * (1. + tooth * .06), smoothstep(10.5, 9.5, b));
   c += uWhite;
   c = mix(c * uTint, uFade, uFadeAmt);
   oC = vec4(c, 1.);

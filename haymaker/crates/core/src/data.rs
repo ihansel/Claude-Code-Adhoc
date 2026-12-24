@@ -56,6 +56,9 @@ pub struct Tuning {
     pub slowmo_ko: u32,
     /// The share of their speed a runner keeps with every tick of braking.
     pub skid: f32,
+    /// How far limbs go their own way when a body is sent flying: 0 keeps to
+    /// the drawn pose, 1 is a rag doll with opinions.
+    pub limp: f32,
 }
 impl Default for Tuning {
     fn default() -> Self {
@@ -86,6 +89,7 @@ impl Default for Tuning {
             arm: 54.0,
             slowmo_ko: 40,
             skid: 0.84,
+            limp: 1.0,
         }
     }
 }

@@ -11,6 +11,7 @@
 
 use crate::body::{ChainKind, ChainSpec};
 use crate::clip::{ease, Library};
+use crate::limp::Limp;
 use crate::math::*;
 use crate::rig::*;
 use crate::skin::{skin, Bind, Mat};
@@ -250,8 +251,13 @@ pub struct Cue {
     /// How far through a wind-up, from 0 to 1: the pose that is held keeps
     /// going the way it was going, and starts to shake.
     pub brace: f32,
-    /// Limp in the air.
+    /// Off its feet, and not by its own doing.
     pub limp: bool,
+    /// How far limbs go their own way, from 0 to 1: see [`crate::limp`].
+    pub slack: f32,
+    /// Metres off the ground, and what a tick of falling adds to a tick's way.
+    pub high: f32,
+    pub fall: f32,
     /// Metres a tick towards the viewer.
     pub side: f32,
     /// Somebody else's body to take hold of, for each hand: a point in this
@@ -311,7 +317,7 @@ pub struct Puppet {
     hit: [Spring; 3],
     pub squash: Spring,
     air: bool,
-    flail: f32,
+    limbs: Limp,
     hair: Vec<(Vec<V3>, Vec<V3>)>,
     pub skel: Skel,
     pub now: Vec<Mat>,
@@ -344,7 +350,7 @@ impl Puppet {
             hit: [Spring::default(); 3],
             squash: Spring::default(),
             air: false,
-            flail: 0.0,
+            limbs: Limp::default(),
             hair: bind.chains.iter().map(|c| (c.1.clone(), c.1.clone())).collect(),
             skel: bind.skel,
             now: vec![],
@@ -487,28 +493,11 @@ impl Puppet {
         p.0[14] += self.hit[2].x;
         p.0[17] += self.hit[2].x * 1.4;
         p.0[53] = clamp(p.0[53] + self.squash.x, 0.80, 1.22);
-        // A body with nobody in it: limbs trail the way it flies.
-        if c.limp && !c.stop {
-            self.flail += 1.0;
-        } else if !c.limp {
-            self.flail = 0.0;
-        }
-        if self.flail > 0.0 {
-            let (a, k) = (self.flail * 0.31, (self.flail / 6.0).min(1.0));
-            let r = p.0[3].to_radians();
-            // Air rushing past, seen from inside the tumbling body.
-            let (x, y) = (-c.v[0] * 5.0, -c.v[1] * 5.0);
-            let (x, y) = (clamp(x * r.cos() - y * r.sin(), -0.6, 0.6) * k, clamp(x * r.sin() + y * r.cos(), -0.6, 0.6) * k);
-            for (i, (s, ph, g)) in [(18, 0.0f32, 1.0f32), (21, 2.1, 1.0), (30, 1.0, 0.5), (33, 3.4, 0.6)].into_iter().enumerate() {
-                p.0[s] += x * g + (a + ph).sin() * 0.16 * k * g;
-                p.0[s + 1] += y * g + (a * 1.3 + ph).cos() * 0.16 * k * g;
-                p.0[s + 2] += (a * 0.8 + ph + i as f32).sin() * 0.10 * k;
-            }
-            p.0[16] += (a * 0.9).sin() * 12.0 * k;
-            p.0[13] += (a * 0.7 + 1.0).sin() * 9.0 * k;
-        }
         self.stand(bind, &mut p, c, tr, jump);
         self.take(bind, &mut p, c);
+        if c.slack > 0.0 || self.limbs.k > 0.0 {
+            self.limbs.step(&bind.build, &mut p, c, jump);
+        }
         self.shown = p;
         let k = solve(&bind.build, &p);
         self.skel = k;
@@ -613,6 +602,7 @@ impl Puppet {
         }
         self.pose = old;
         self.vel = [0.0; SLOTS];
+        self.limbs.flip();
         self.soles.swap(0, 1);
         for f in &mut self.soles {
             (f.at[0], f.from[0]) = (-f.at[0], -f.from[0]);

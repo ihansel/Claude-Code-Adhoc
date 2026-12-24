@@ -119,6 +119,10 @@ You pencil key poses. The engine turns them into motion, sixty poses a second:
   pull on each other. They swing with the body, lie over the thighs and show their lining when
   they fly.
 - **Hits** bend whoever takes them, at the place they were struck, on top of any clip.
+- **Bodies go limp.** Whoever is sent flying or lies on the ground keeps to the drawn pose only
+  loosely. Hands, feet and head have a weight of their own: they stay behind when the body leaves,
+  swing round when it spins, and slap the ground after it. You draw one fall and never see the
+  same one twice. `limp` in `tuning.jsonc` says how much; at 0 you get exactly what you drew.
 
 ## Going down for good
 

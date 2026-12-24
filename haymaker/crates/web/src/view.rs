@@ -80,6 +80,18 @@ pub fn rigid(r: &M3, at: V3, k: f32) -> Mat {
     [[r.x.x * k, r.y.x * k, r.z.x * k, at.x], [r.x.y * k, r.y.y * k, r.z.y * k, at.y], [r.x.z * k, r.y.z * k, r.z.z * k, at.z]]
 }
 
+/// How far somebody's limbs are out of their hands.
+fn slack(a: &Actor) -> f32 {
+    match a.st {
+        _ if a.hp <= 0.0 && matches!(a.st, St::Fly | St::Thrown | St::Down) => 1.0,
+        St::Fly | St::Thrown => 0.90,
+        St::Down => 0.85,
+        St::Dead => 0.40,
+        St::Hit | St::Reel => 0.30,
+        _ => 0.0,
+    }
+}
+
 /// Where a body has hold of things: the frame of whatever is in its hand, and
 /// of whatever it carries on its back.
 pub fn holds(k: &Skel) -> [Mat; 2] {
@@ -259,7 +271,7 @@ impl Crew {
             act.p.step(
                 &who.bind,
                 &kit.tracks,
-                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, brace: if a.st == St::Attack { a.brace } else { 0.0 }, limp: matches!(a.st, St::Fly | St::Thrown), side: act.at.z - act.old.z, grab, loose: if matches!(a.st, St::Idle | St::Walk | St::Run | St::Air | St::Land | St::Squat | St::Stun) { 1.0 } else { 0.0 } },
+                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, brace: if a.st == St::Attack { a.brace } else { 0.0 }, limp: matches!(a.st, St::Fly | St::Thrown), slack: slack(a) * w.data.tuning.limp, high: at.y, fall: w.data.tuning.gravity * M, side: act.at.z - act.old.z, grab, loose: if matches!(a.st, St::Idle | St::Walk | St::Run | St::Air | St::Land | St::Squat | St::Stun) { 1.0 } else { 0.0 } },
             );
             let k = &act.p.skel;
             let hand = k.arm_r.c + k.arm_r.end.y * (0.055 * k.s);

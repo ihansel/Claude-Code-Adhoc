@@ -8,6 +8,7 @@ pub mod clip;
 pub mod cloth;
 pub mod color;
 pub mod letter;
+pub mod limp;
 pub mod look;
 pub mod math;
 pub mod mesh;

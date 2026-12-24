@@ -556,11 +556,80 @@ impl App {
     /// Where a head really is, however its owner is tumbling.
     fn head(&self, v: &View, id: u32) -> Option<V3> {
         let s = self.crew.act(id)?;
-        let r = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == id as f32).map(|c| c.head).unwrap_or([0.0, 1.6, 0.0, 0.1]);
+        // Where he is drawn, which is on his way to where he will be.
+        let (r, at) = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == id as f32).map(|c| (c.head, c.at)).unwrap_or(([0.0, 1.6, 0.0, 0.1], s.at));
         let m = &s.p.now[haymaker_forge::skin::HEAD as usize];
         let h = |k: usize| m[k][0] * r[0] + m[k][1] * r[1] + m[k][2] * r[2] + m[k][3];
-        Some(s.at + v3(h(0) * s.side, h(1), h(2)))
+        Some(at + v3(h(0) * s.side, h(1), h(2)))
     }
+    /// Looks for a place to see somebody's face from: three quarters on, with
+    /// no arm in the way, his own or anybody's. Gives the lens its yaw, pitch
+    /// and roll. `yaw` is where it would like to stand and `way` the side of
+    /// the page the middle is on.
+    fn vantage(&self, id: u32, other: u32, at: V3, yaw: f32, roll: f32, way: f32) -> [f32; 3] {
+        let Some(me) = self.crew.act(id) else { return [yaw, 0.0, roll] };
+        let turn = |v: V3| v3(v.x * me.side, v.y, v.z);
+        let (face, up) = (turn(me.p.skel.rh.apply(v3(1.0, 0.0, 0.0))), turn(me.p.skel.rh.apply(v3(0.0, 1.0, 0.0))));
+        // Everything that could be in the way, as balls.
+        let mut balls: Vec<(V3, f32)> = vec![];
+        for (who, own) in [(id, true), (other, false)] {
+            let Some(s) = self.crew.act(who) else { continue };
+            let k = &s.p.skel;
+            let mut put = |p: V3, r: f32| balls.push((s.at + v3(p.x * s.side, p.y, p.z), r * k.s));
+            for l in [&k.arm_r, &k.arm_l] {
+                for i in 0..5 {
+                    put(l.a + (l.b - l.a) * (0.45 + 0.11 * i as f32), 0.075);
+                    put(l.b + (l.c - l.b) * (0.2 * i as f32), 0.07);
+                }
+                put(l.c + l.end.y * 0.07, 0.115);
+            }
+            for l in [&k.leg_r, &k.leg_l] {
+                for i in 0..5 {
+                    put(l.b + (l.c - l.b) * (0.25 * i as f32), 0.08);
+                }
+            }
+            if own {
+                // His own shoulders and collar.
+                put(k.arm_r.a, 0.13);
+                put(k.arm_l.a, 0.13);
+                put((k.arm_r.a + k.arm_l.a) * 0.5, 0.10);
+            } else {
+                put(k.head, 0.15);
+                put(k.chest, 0.24);
+                put(k.pelvis, 0.20);
+            }
+        }
+        let mut best = (f32::MAX, [yaw, 0.0, roll]);
+        for i in -13..=13 {
+            for j in -5..=11 {
+                let mut cam = Cam::new(at, 6.0);
+                (cam.yaw, cam.pitch, cam.slope) = (i as f32 * 0.1, j as f32 * 0.1, 0.0);
+                let M3 { x: right, y: high, z: to } = cam.turn();
+                let front = to.dot(face);
+                let mut bad = if front < 0.72 { (0.72 - front) * 2.4 } else { (front - 0.72) * 0.5 };
+                bad += (cam.yaw - yaw).abs() * 0.16 + cam.pitch.abs() * 0.16;
+                // Better looking into the page than out of it.
+                bad += (-right.dot(face) * way).max(0.0) * 0.45;
+                let mut hid = 0.0;
+                for (p, r) in &balls {
+                    let along = (*p - at).dot(to);
+                    if along > 0.02 {
+                        let off = (*p - at - to * along).len();
+                        hid += (1.0 - off / (r + 0.125)).max(0.0);
+                    }
+                }
+                bad += hid.min(3.0) * 1.5;
+                if bad < best.0 {
+                    // Nobody's portrait hangs upside down, whatever befell them.
+                    let lean = up.dot(right).atan2(up.dot(high));
+                    let turn = lean.clamp(-0.55, 0.55) - lean;
+                    best = (bad, [cam.yaw, cam.pitch, if turn.abs() > 0.01 { turn } else { roll }]);
+                }
+            }
+        }
+        best.1
+    }
+
     /// The last panel: the blow that ends a fight tears the page into strips.
     /// Whoever threw it, whoever took it, and between them the street in
     /// black and white. Then everything lets go at once.
@@ -581,11 +650,17 @@ impl App {
         let mut u = Ui::new(&self.ty);
         // Struck from the left, read from the left.
         let strips = [(ha, 0.66, 0.34 * dir, 0.05 * dir, hue, 3.0, -1.0, -dir), (hb.lerp(l.at, if (hb - l.at).len() < 0.7 { 0.06 } else { 0.0 }), 0.70, -0.16 * dir, -0.09 * dir, spot, 7.0, 1.0, dir)];
-        for (at, tall, yaw, roll, field, from, way, place) in strips {
+        for (i, (at, tall, yaw, roll, field, from, way, place)) in strips.into_iter().enumerate() {
             let k = ease(((l.t - from) / 5.0).clamp(0.0, 1.0));
             if k <= 0.0 {
                 continue;
             }
+            // Found once: the bodies hold still from here on.
+            let look = self.hud.look[i].unwrap_or_else(|| {
+                let (me, other) = if i == 0 { (a.id, b.id) } else { (b.id, a.id) };
+                self.vantage(me, other, at, yaw, roll, -place)
+            });
+            self.hud.look[i] = Some(look);
             // Both run off the page; the street shows between them.
             let (w, h) = (208.0, H + 24.0);
             let x = if place < 0.0 { -38.0 } else { W + 38.0 - w - h * lean };
@@ -600,9 +675,8 @@ impl App {
             u.fill(Fin::Speed, x, y, w, h, c4(INK, 1.0), [if dir > 0.0 { 0.0 } else { 1.0 }, 0.0, 0.0, 0.85], lean, 34.0);
             let mut cam = Cam::new(at, 6.0);
             let creep = 1.0 - 0.0032 * l.t;
-            cam.yaw = yaw;
-            cam.roll = roll;
-            cam.slope = if place < 0.0 { -0.10 } else { 0.03 };
+            [cam.yaw, cam.pitch, cam.roll] = look;
+            cam.slope = 0.0;
             cam.zoom = 2.0 * 6.0 / (FOCAL * tall * creep);
             let (fw, fh) = (w + h * lean, h);
             let pic = self.studio.close(v, pick, cam, field, dir, fw, fh);

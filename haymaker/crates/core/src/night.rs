@@ -240,6 +240,8 @@ impl Night {
         let shown = |at: f32, wide: f32| at + wide > x - 30.0 && at < x + 670.0;
         // Nothing as big as a car: there would be no room left to fight in.
         def.props.retain(|p| shown(p.x, 0.0) && g.items.get(&p.item).is_none_or(|d| d.half[0] <= 0.0));
+        // Nor anything close to the lens in the middle of it.
+        def.front.retain(|p| p.x < x + 60.0 || p.x > x + 620.0);
         def.hazards.retain(|h| shown(h.x, h.w) && h.when.is_empty());
         for h in &twist.hazards {
             def.hazards.push(Hazard { x: h.x + x, ..h.clone() });

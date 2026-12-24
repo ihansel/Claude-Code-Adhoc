@@ -46,6 +46,8 @@ pub struct Cam {
     pub dist: f32,
     /// Swing round the target, radians.
     pub yaw: f32,
+    /// Up and over it, radians. The street is always looked at level.
+    pub pitch: f32,
     pub roll: f32,
     /// Lens: 1 for the street, more to bring things closer without moving.
     pub zoom: f32,
@@ -57,16 +59,20 @@ pub const FOCAL: f32 = 6.55;
 const SLOPE: f32 = 0.335;
 impl Cam {
     pub fn new(at: V3, dist: f32) -> Cam {
-        Cam { at, dist, yaw: 0.0, roll: 0.0, zoom: 1.0, slope: SLOPE }
+        Cam { at, dist, yaw: 0.0, pitch: 0.0, roll: 0.0, zoom: 1.0, slope: SLOPE }
+    }
+    /// Which way the lens is turned: right, up and back.
+    pub fn turn(&self) -> M3 {
+        M3::rot_y(self.yaw).mul(&M3::rot_x(-self.pitch))
     }
     pub fn eye(&self) -> V3 {
-        self.at + M3::rot_y(self.yaw).apply(v3(0.0, self.slope * self.dist, self.dist))
+        self.at + self.turn().apply(v3(0.0, self.slope * self.dist, self.dist))
     }
     /// Column-major view-projection.
     pub fn matrix(&self, aspect: f32) -> [f32; 16] {
         let (near, far) = (1.5f32, 90.0f32);
         let (sr, cr) = self.roll.sin_cos();
-        let r = M3::rot_y(self.yaw);
+        let r = self.turn();
         let (x, y, z) = (r.x * cr + r.y * sr, r.y * cr - r.x * sr, r.z);
         let e = self.eye();
         let t = v3(-x.dot(e), -y.dot(e), -z.dot(e));
@@ -74,10 +80,12 @@ impl Cam {
         let (a, b) = (f / aspect, f);
         let (p, q) = ((far + near) / (near - far), 2.0 * far * near / (near - far));
         let sh = f * self.slope;
+        // The lens is shifted along the street's own up, however it is held.
+        let (sx, sy) = (sh * sr / aspect, sh * cr);
         // Rows: x, y + shift * -z, depth, -z.
         let row = |v: V3, w: f32| [v.x, v.y, v.z, w];
-        let rx = row(x * a, t.x * a);
-        let ry = row(y * b - z * sh, t.y * b - t.z * sh);
+        let rx = row(x * a - z * sx, t.x * a - t.z * sx);
+        let ry = row(y * b - z * sy, t.y * b - t.z * sy);
         let rz = row(z * p, t.z * p + q);
         let rw = row(-z, -t.z);
         let mut m = [0.0; 16];
@@ -93,7 +101,7 @@ impl Cam {
     /// up and to the right.
     pub fn pane(&self, x: f32, y: f32, d: f32) -> V3 {
         let f = FOCAL * self.zoom;
-        self.eye() + M3::rot_y(self.yaw).apply(v3(x * W / H * d / f, (y / f - self.slope) * d, -d))
+        self.eye() + self.turn().apply(v3(x * W / H * d / f, (y / f - self.slope) * d, -d))
     }
     /// What the depth buffer says at this distance from the street.
     pub fn deep(&self, z: f32) -> f32 {

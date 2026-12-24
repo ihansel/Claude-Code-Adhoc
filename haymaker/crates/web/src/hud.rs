@@ -68,6 +68,8 @@ impl Last {
 #[derive(Default)]
 pub struct Hud {
     pub last: Option<Last>,
+    /// Where the lens stands for each of the two faces: yaw, pitch, roll.
+    pub look: [Option<[f32; 3]>; 2],
     lag: [Lag; 2],
     foe: Lag,
     foe_t: u32,
@@ -187,7 +189,9 @@ impl Hud {
             let at = cam.project(s.at);
             let z = s.size * 1.55 * [1.55, 1.28, 1.08, 1.0][(s.t as usize).min(3)];
             let half = ty.width(Face::Big, &s.text) * z * 0.53 + 9.0;
-            let x = clamp(at[0], half, W - half);
+            // Between two faces there is less room for it.
+            let side = if fx.last { (W * 0.5 - half).clamp(0.0, 196.0) } else { 0.0 };
+            let x = clamp(at[0], half + side, W - half - side);
             // Never cut by the edge, never over the bars or the count of hits:
             // a word steps aside for them, and only then steps down.
             let tall = 36.0 * s.size * 1.55;
@@ -231,6 +235,11 @@ impl Hud {
         // Pictures for the album are taken here: lettering belongs in them,
         // numbers and bars do not.
         out.push(Page::Flat(std::mem::take(&mut u.q)));
+        if fx.last {
+            // Nothing to read while the last blow has the page.
+            out.push(Page::Flat(loud));
+            return;
+        }
         let count = self.combo.iter().any(|c| c.0 >= 2 && c.2 > 0.0);
         // Numbers and shouts in the world.
         for p in pops {

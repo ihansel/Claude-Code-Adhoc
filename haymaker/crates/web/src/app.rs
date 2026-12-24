@@ -984,7 +984,7 @@ impl App {
                     if self.opts.flash && near(by) && near(who) {
                         let l = crate::hud::Last { by, who, at: crate::render::world(x, y, z), boss, t: 0.0 };
                         self.hold = self.hold.max(l.long());
-                        self.hud.last = Some(l);
+                        (self.hud.last, self.hud.look) = (Some(l), [None; 2]);
                     }
                 }
                 Ev::Super(id) => {

@@ -290,6 +290,21 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 }
                 _ => Go::Node(id),
             });
+            // One road looked down, or one trick held up.
+            if let (Scr::Choice { sel }, Some(j)) = (&mut a.scr, v.get("sel").and_then(|p| p.as_u64())) {
+                *sel = j.min(1) as usize;
+                a.choice_view(j.min(1) as usize);
+            }
+            if let Scr::Perk { picks, .. } = &mut a.scr {
+                let k = text(v, "perk");
+                if a.data.perks.contains_key(k) && picks.len() > 1 {
+                    picks.retain(|p| p != k);
+                    picks.truncate(2);
+                    picks.insert(1, k.to_string());
+                    let icon = a.data.perks[k].icon.clone();
+                    a.art.thing(&format!("i_{icon}"));
+                }
+            }
             done
         }
         "scene" => {

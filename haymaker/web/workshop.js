@@ -96,7 +96,7 @@
   // The files, what has changed in them, and the way back.
   // ---------------------------------------------------------------------------
   let shipped = {}, files = {}, past = [], ahead = [], names = null;
-  const S = { tab: 'play', who: '', move: '', hit: 0, stage: '', sel: null, wave: 0, talk: '', sound: '', song: '', file: 'tuning.jsonc', item: '', dummy: '', loop: false, ring: [], from: 0 };
+  const S = { tab: 'play', who: '', move: '', hit: 0, stage: '', sel: null, wave: 0, talk: '', sound: '', song: '', file: 'tuning.jsonc', item: '', perk: '', dummy: '', loop: false, ring: [], from: 0 };
   const cmd = (o) => HM.cmd(o);
   const N = () => names || (names = cmd({ do: 'names' }));
   const F = (id) => N().fighters.find((f) => f.id === id);
@@ -388,13 +388,14 @@
 
   // ---- fighters ---------------------------------------------------------------
   const WEAR = {
-    hair: ['bald', 'buzz', 'short', 'flattop', 'slick', 'spiky', 'mohawk', 'undercut', 'ponytail', 'topknot', 'bun', 'braid', 'twintails', 'bob', 'long', 'waves', 'mane', 'curly', 'afro', 'dreads'],
-    hat: ['none', 'beanie', 'cap', 'bucket', 'bandana', 'durag', 'captain', 'hood', 'souwester', 'helmet', 'diver', 'hankie', 'topper', 'welder'],
-    top: ['bare', 'tank', 'singlet', 'crop', 'tee', 'shirt', 'longsleeve', 'hoodie'], over: ['none', 'vest', 'jacket', 'coat', 'robe', 'gown', 'lifevest', 'plate'],
+    hair: ['bald', 'buzz', 'short', 'flattop', 'slick', 'spiky', 'mohawk', 'undercut', 'ponytail', 'topknot', 'bun', 'braid', 'twintails', 'bob', 'long', 'waves', 'mane', 'curly', 'afro', 'dreads', 'shock'],
+    hat: ['none', 'beanie', 'cap', 'bucket', 'bandana', 'durag', 'captain', 'hood', 'souwester', 'helmet', 'diver', 'hankie', 'topper', 'welder', 'lantern', 'bicorne'],
+    top: ['bare', 'tank', 'singlet', 'crop', 'tee', 'shirt', 'longsleeve', 'hoodie'], over: ['none', 'vest', 'jacket', 'coat', 'cloak', 'robe', 'gown', 'lifevest', 'plate'],
     legs: ['jeans', 'cargo', 'baggy', 'camo', 'shorts', 'trunks', 'tights', 'overalls'], shoes: ['boots', 'ankle', 'sneakers', 'waders', 'heels', 'bare'], hands: ['bare', 'wraps', 'gloves', 'fingerless', 'gauntlets', 'opera', 'boxing'],
   };
-  const FACE = ['stubble', 'moustache', 'handlebar', 'walrus', 'goatee', 'chops', 'beard', 'bigbeard', 'mask', 'kerchief', 'gasmask', 'shades', 'goggles', 'eyepatch', 'scar', 'lipstick', 'warpaint', 'stripesface', 'plaster', 'cigar', 'wisps', 'bulbnose', 'hooknose', 'brokennose'];
-  const GEAR = ['belt', 'disc', 'clasp', 'studs', 'title', 'sash', 'rope', 'chain', 'scarf', 'suspenders', 'bandolier', 'satchel', 'pouches', 'pockets', 'backpack', 'tank', 'apron', 'padr', 'padl', 'epaulets', 'armband', 'bracers', 'kneepads', 'longwraps', 'rings', 'earrings', 'badge', 'tattoo', 'stripe', 'stripes', 'plaid', 'floral', 'legcamo', 'highcollar', 'turtle', 'tight', 'panel', 'long', 'torn', 'nofringe', 'spikes', 'fur', 'knives', 'loot', 'candle', 'anchor', 'legplaid', 'loadline', 'bands', 'toecaps', 'horns'];
+  const FACE = ['stubble', 'moustache', 'handlebar', 'walrus', 'goatee', 'chops', 'beard', 'bigbeard', 'mask', 'kerchief', 'gasmask', 'shades', 'goggles', 'eyepatch', 'scar', 'lipstick', 'warpaint', 'stripesface', 'plaster', 'cigar', 'wisps', 'bulbnose', 'hooknose', 'brokennose', 'broadnose', 'bolt', 'lens', 'ruddy', 'freckles', 'mole', 'fulllips', 'heavylids', 'stare', 'smirk', 'sour'];
+  const BLACKS = ['plain', 'half', 'jaw', 'shards', 'weathered', 'soot', 'under', 'brim', 'night', 'fringe'];
+  const GEAR = ['belt', 'disc', 'clasp', 'studs', 'title', 'sash', 'rope', 'chain', 'scarf', 'suspenders', 'bandolier', 'satchel', 'pouches', 'pockets', 'backpack', 'tank', 'apron', 'padr', 'padl', 'epaulets', 'armband', 'bracers', 'kneepads', 'longwraps', 'rings', 'earrings', 'badge', 'tattoo', 'stripe', 'stripes', 'plaid', 'floral', 'legcamo', 'highcollar', 'turtle', 'tight', 'panel', 'long', 'torn', 'nofringe', 'spikes', 'fur', 'knives', 'loot', 'candle', 'anchor', 'legplaid', 'loadline', 'bands', 'toecaps', 'horns', 'headlamp', 'jaws', 'starfish'];
   const MARKS = ['none', 'rook', 'moon', 'undertow', 'bones'];
   const PAINT = { skin: 'Skin', hair: 'Hair', beard: 'Beard', lip: 'Lips', hat: 'Hat', top: 'Top', top2: 'Top trim', over: 'Coat', over2: 'Coat trim', legs: 'Legs', legs2: 'Leg trim', shoe: 'Shoes', sole: 'Soles', glove: 'Gloves', belt: 'Belt', leather: 'Leather', metal: 'Metal', accent: 'Accent', glow: 'Glow' };
   const BODY = { height: [1.4, 2.4], shoulders: [0.6, 1.8], chest: [0.6, 1.8], waist: [0.6, 1.8], belly: [0, 1.8], hips: [0.6, 1.6], bust: [0, 1.4], arms: [0.6, 1.8], forearms: [0.6, 2.4], hands: [0.6, 2], thighs: [0.6, 1.8], calves: [0.6, 1.8], feet: [0.6, 1.8], heel: [0, 40], arm_len: [0.8, 1.3], leg_len: [0.8, 1.3], torso_len: [0.8, 1.3], muscle: [0, 1.4], head: [0.7, 1.4], neck: [0.6, 2], jaw: [0.6, 1.8], crown: [0.7, 1.4], chin: [0.4, 2], jowls: [0, 1.5], nose: [0.4, 2.2], brow: [0.4, 1.8], gaunt: [0, 1.4], eyes: [0.5, 1.6], slant: [-0.3, 0.4], brows: [0.4, 1.8], mouth: [0.6, 1.4] };
@@ -407,7 +408,7 @@
       people(S.who, (id) => { S.who = id; S.ring = [id]; start(); show(); }),
       box(null, word('Name', d.name, (v) => { put(['name'], v.toUpperCase()); show(); }), word('Known as', d.title, (v) => put(['title'], v.toUpperCase())), d.hero && word('Story', d.bio, (v) => put(['bio'], v), true), h('div', { className: 'w-flips' }, flip('Can be picked by players', d.hero, (v) => { put(['hero'], v); show(); }))),
       box('Colours', h('div', { className: 'w-swatches' }, Object.entries(PAINT).map(([k, l]) => colour(l, L.palette[k], (v) => { put(['look', 'palette', k], v); clearTimeout(freshFaces.t); freshFaces.t = setTimeout(freshFaces, 250); })), d.hero && colour('Signature', d.color, (v) => put(['color'], v)))),
-      box('Wardrobe', h('p', { className: 'w-note' }, 'A change here sculpts the body again, in the ring, in a second or two.'), Object.entries(WEAR).map(([k, l]) => pick(nice(k), L[k], l, (v) => put(['look', k], v))), chips('Face', L.face, FACE, (v) => put(['look', 'face'], v)), chips('Gear', L.gear, GEAR, (v) => put(['look', 'gear'], v)), pick('Printed on it', L.mark, MARKS, (v) => put(['look', 'mark'], v))),
+      box('Wardrobe', h('p', { className: 'w-note' }, 'A change here sculpts the body again, in the ring, in a second or two.'), Object.entries(WEAR).map(([k, l]) => pick(nice(k), L[k], l, (v) => put(['look', k], v))), chips('Face', L.face, FACE, (v) => put(['look', 'face'], v)), pick('Shadows on the face', L.blacks, BLACKS, (v) => put(['look', 'blacks'], v)), chips('Gear', L.gear, GEAR, (v) => put(['look', 'gear'], v)), pick('Printed on it', L.mark, MARKS, (v) => put(['look', 'mark'], v))),
       fold('Body', true, Object.entries(BODY).map(([k, r]) => slider(nice(k), B[k], [...r, 0.02], (v) => put(['look', 'build', k], v)))),
       fold('Numbers', true, Object.entries(STATS).map(([k, [l, ...r]]) => slider(l, d.stats[k], r, (v) => put(['stats', k], v))), h('div', { className: 'w-flips' }, flip('Can be grabbed', d.stats.grab, (v) => put(['stats', 'grab'], v)))),
       !d.hero && fold('Temper', true, Object.entries(MIND).map(([k, [l, ...r]]) => slider(l, d.brain[k], r, (v) => put(['brain', k], v))), h('div', { className: 'w-flips' }, flip('Runs at you', d.brain.runs, (v) => put(['brain', 'runs'], v)), flip('Is a boss', d.brain.boss, (v) => put(['brain', 'boss'], v))),
@@ -535,6 +536,17 @@
         q.pane[2] > 0 ? [nums('pane', ['Left', 'Top', 'Width', 'Height'], [[[0, 600, 2], [0, 330, 2], [30, 640, 2], [30, 360, 2]]]), nums('skew', ['Left side leans', 'Right side leans', 'Top slopes', 'Foot slopes'], [-60, 60, 1]), tap('Lay it out for me', () => { put(at('pane'), [0, 0, 0, 0]); show(); })]
           : tap('Place it by hand', () => { put(at('pane'), [12, 12, 300, 200]); show(); }));
     };
+    // The two roads: where each picture is taken from, and who is standing in it.
+    const roadBox = (x, j, p) => {
+      const view = x.views[j] || { cam: [320, 48, 1.2], cast: [] }, at = (...k) => p('views', j, ...k);
+      let wait = 0; const put = (path, v) => { if (!x.views[j]) { while (x.views.length < j) { ed(p('views', x.views.length), { cam: [320, 48, 1.2] }); x.views.push({}); } } ed(path, v); clearTimeout(wait); wait = setTimeout(() => cmd({ do: 'goto', node: x.id, sel: j }), 180); };
+      const people = [{ id: 'lead', name: 'Player one' }, { id: 'second', name: 'Player two' }, ...n.fighters];
+      return fold(`The picture of road ${j + 1}`, false, h('p', { className: 'w-note' }, 'A glimpse of the stage this road goes to.'),
+        ['Look along', 'Look up', 'How near'].map((l, i) => slider(l, view.cam[i], [[0, 4000, 4], [0, 200, 1], [0.6, 3, 0.02]][i], (v) => { view.cam[i] = v; put(at('cam'), [...view.cam]); })),
+        view.cast.map((c, k) => h('div', { className: 'w-panel' }, h('div', { className: 'w-pair' }, pick('', c.who, people, (v) => put(at('cast', k, 'who'), v)), pick('', c.clip, n.clips, (v) => put(at('cast', k, 'clip'), v)), tap('Remove', () => { cut(at('cast', k)); show(); })),
+          slider('Along', c.x, [0, 4000, 2], (v) => put(at('cast', k, 'x'), v)), slider('Nearer', c.z, [-10, 110, 1], (v) => put(at('cast', k, 'z'), v)), flip('Faces left', c.left, (v) => put(at('cast', k, 'left'), v)))),
+        tap('Add somebody', () => { put(at('cast', view.cast.length), { who: S.dummy, clip: 'guard', x: Math.round(view.cam[0] + 60), z: 40, left: true }); show(); }));
+    };
     const MOMENT = { big: 'A big hit', combo: 'A long combo', super: 'A finisher', blast: 'An explosion', splat: 'Somebody hits the page', over: 'Somebody goes over the edge', boss: 'A boss comes in', down: 'Somebody goes down', last: 'The last blow' };
     return [
       box(null, word('Title', s.title, (v) => ed([f, 'title'], v.toUpperCase())), word('Tagline', s.subtitle, (v) => ed([f, 'subtitle'], v.toUpperCase())), pick('Opens with', s.start, to, (v) => ed([f, 'start'], v))),
@@ -544,7 +556,7 @@
         x.kind === 'choice' && word('Question', x.title, (v) => ed(p('title'), v.toUpperCase())),
         x.panels.map((q, j) => h('div', { className: 'w-panel' }, pick(`Picture ${j + 1}`, q.art, n.pictures, (v) => ed(p('panels', j, 'art'), v)), word('', q.text, (v) => ed(p('panels', j, 'text'), v), true), panelBox(x, q, j, p), x.panels.length > 1 && tap('Remove', () => { cut(p('panels', j)); show(); }))),
         x.kind === 'panels' && tap('Add a picture', () => { ed(p('panels', x.panels.length), { art: n.pictures[0], text: 'And then...' }); show(); }),
-        x.choices.map((c, j) => h('div', {}, word(`Option ${j + 1}`, c[0], (v) => ed(p('choices', j, 0), v)), pick('goes to', c[1], to, (v) => ed(p('choices', j, 1), v)))),
+        x.choices.map((c, j) => h('div', {}, word(`Option ${j + 1}`, c[0], (v) => ed(p('choices', j, 0), v)), pick('goes to', c[1], to, (v) => ed(p('choices', j, 1), v)), roadBox(x, j, p))),
         x.kind !== 'choice' && x.kind !== 'credits' && pick('Then', x.next, to, (v) => ed(p('next'), v)),
         sure('Remove', () => { cut(p()); show(); })); }),
       h('div', { className: 'w-bar wrap' }, h('span', { className: 'w-l' }, 'Add a'), [['panels', 'story page', () => ({ panels: [{ art: n.pictures[0], text: 'Meanwhile...' }] })], ['stage', 'stage', () => ({ stage: S.stage })], ['choice', 'fork in the road', () => ({ title: 'WHICH WAY?', choices: [['LEFT: the short way', s.nodes[0].id], ['RIGHT: the long way', s.nodes[0].id]] })], ['perk', 'new trick', () => ({})]].map(([k, l, make]) => tap(l, () => { ed([f, 'nodes', s.nodes.length], { kind: k, id: fresh(k), ...make(), ...(k === 'choice' ? {} : { next: '' }) }); show(); }))),
@@ -597,6 +609,22 @@
     'Wrecking ball': { hitstop: 1.8, shake: 1.9, knockback: 2.1, wall_bounce: 1.05, hero_damage: 1.7, slowmo_ko: 80, enemy_hp: 1.3 },
     'On the Moon': { gravity: 0.13, juggle_weight: 0.01, wall_bounce: 1.1, knockback: 1.3 },
   };
+  // What is won between stages: what it does, and the picture on its card.
+  const GAIN = { power: ['Hits harder', .5, 2.5, .01], hp: ['Health', .5, 2.5, .05], speed: ['Moves faster', .5, 2, .01], meter: ['Super fills faster', .5, 4, .05], regain: ['Wins back lost health', .5, 5, .05], throw: ['Throws harder', .5, 3, .05], weapon: ['Weapons last longer', .5, 5, .1], reach: ['Reaches further', .5, 2, .01] };
+  const KNACK = { shock_finish: 'Finishers shock', burn_air: 'Air hits burn', blast_throw: 'Throws blow up', slow_dodge: 'A close dodge slows time', echo_parry: 'A parry hits everybody near', thorns: 'Whoever hits you is hurt' };
+  const trick = () => {
+    const f = 'perks.jsonc', all = get('perks'), n = N(); if (!all[S.perk]) S.perk = n.perks[0];
+    const q = all[S.perk], where = (get('story').nodes.find((x) => x.kind === 'perk') || {}).id;
+    const look = () => where && cmd({ do: 'goto', node: where, perk: S.perk });
+    let wait = 0; const put = (k, v) => { ed([f, S.perk, ...[].concat(k)], v); clearTimeout(wait); wait = setTimeout(look, 180); };
+    const hero = get('fighter', n.fighters.find((x) => x.hero).id);
+    return box('Tricks won between stages', pick('Trick', S.perk, Object.entries(all).map(([id, x]) => ({ id, name: x.name })), (v) => { S.perk = v; show(); look(); }), h('div', { className: 'w-bar' }, tap('Show its card', look, 'go')),
+      word('Name', q.name, (v) => put('name', v.toUpperCase())), word('Words', q.text, (v) => put('text', v), true), colour('Colour', q.color, (c) => put('color', c)),
+      pick('Shown doing', q.act, [...new Set([...Object.entries(hero.binds).filter(([, v]) => v && typeof v === 'string').map(([k]) => k), ...n.clips, q.act])].filter(Boolean), (v) => put('act', v)), slider('Caught at', q.at, [0, 60, 1], (v) => put('at', v), '0 lets it run'),
+      Object.entries(GAIN).map(([k, [l, ...r]]) => slider(l, q.stat[k] ?? 1, r, (v) => { const s = { ...q.stat, [k]: v }; if (v === 1) delete s[k]; q.stat = s; put('stat', s); })),
+      Object.entries(KNACK).map(([k, l]) => flip(l, q.flags.includes(k), (v) => { q.flags = q.flags.filter((x) => x !== k).concat(v ? [k] : []); put('flags', q.flags); })));
+  };
+
   TABS.feel = ['Feel', () => {
     const f = 'tuning.jsonc', t = get('tuning'), it = get('items')[S.item];
     const put = (k, v) => ed(['items.jsonc', S.item, k], v);
@@ -607,6 +635,7 @@
         ['weapon', 'shot'].includes(it.kind) && [slider('Damage', it.dmg, [0, 60, 1], (v) => put('dmg', v)), pick('They', it.react, REACT, (v) => put('react', v)), pick('Sound', it.sfx, N().sounds, (v) => { put('sfx', v); cmd({ do: 'sound', name: v }); })], ['weapon', 'shot'].includes(it.kind) && flip('On a line', it.reels, (v) => put('reels', v), 'Pulls whoever it catches back to the thrower'), it.kind === 'weapon' && [slider('Reach', it.reach, [8, 160, 2], (v) => put('reach', v)), slider('Lasts for', it.uses, [1, 99, 1], (v) => put('uses', v))],
         it.kind === 'food' && slider('Heals', it.heal, [0, 200, 1], (v) => put('heal', v)), it.kind === 'cash' && slider('Worth', it.score, [0, 5000, 50], (v) => put('score', v)), it.kind === 'prop' && [slider('Hits to break', it.hp, [1, 20, 1], (v) => put('hp', v)), slider('Blast', it.blast, [0, 300, 5], (v) => put('blast', v)), slider('Damage', it.dmg, [0, 100, 1], (v) => put('dmg', v))],
         h('div', { className: 'w-swatches' }, Object.entries(it.palette).map(([k, v]) => colour(PAINT[k] || nice(k), v, (c) => ed(['items.jsonc', S.item, 'palette', k], c))))]),
+      trick(),
     ];
   }];
 

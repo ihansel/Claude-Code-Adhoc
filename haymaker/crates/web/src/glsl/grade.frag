@@ -41,7 +41,10 @@ void main() {
   float rim = clamp((hi - t) * 3., 0., 1.) * smoothstep(.10, .25, t);
   vec2 q = px / S;
   float mott = fbm(q * vec2(.0045, .009)) - .5, tooth = noise(q * .55) * .5 + noise(q * 1.15 + 9.) * .5 - .5;
-  vec3 c = washes(t + mott * .16 * smoothstep(.1, .3, t), warm);
+  // Blacks are spotted, not shaded: whatever is dark enough goes all the way,
+  // with the drag of a dry brush along its edge.
+  float drag = noise(q * vec2(.012, .19)) - .5, spot = smoothstep(-.012, .012, t - .205 - drag * .11 - mott * .10);
+  vec3 c = washes(max(t, .16) * spot + mott * .16 * smoothstep(.1, .3, t), warm);
   c *= 1. - rim * .22;
   c = mix(c, own, s.a);
   if (uStark.x > .5) {

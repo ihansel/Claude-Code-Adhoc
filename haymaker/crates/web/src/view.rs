@@ -716,8 +716,9 @@ fn rush(v: &mut View, t: f32, drift: f32) {
         let at = v3(mid + x, 0.6 + hash2(i, 4, 4) * 3.0, -1.6);
         v.fx.push(glow(Sh::Streak, at, 0.9, 0.010, [1.0, 0.82, 0.66], 0.22));
     }
-    let x = 12.0 - (t * drift * M * 2.2) % 33.0;
-    for (dx, wd) in [(0.0, 0.10), (0.42, 0.045)] {
-        v.fx.push(Prim::on(Sh::Box, v3(mid + x + dx, 2.0, 5.2), wd, 3.0, [0.02, 0.015, 0.03, 1.0]));
+    // A gantry whips past, gone before it can hide anything.
+    let x = 12.0 - (t * drift * M * 6.5) % 130.0;
+    for (dx, wd, a) in [(0.0, 0.13, 1.0), (0.26, 0.10, 0.45), (0.50, 0.07, 0.22), (0.95, 0.04, 0.9)] {
+        v.fx.push(Prim::on(Sh::Box, v3(mid + x + dx, 2.0, 5.2), wd, 3.0, [0.02, 0.015, 0.03, a]));
     }
 }

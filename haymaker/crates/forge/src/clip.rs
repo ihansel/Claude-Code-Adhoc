@@ -86,31 +86,64 @@ impl Library {
 }
 
 /// Somebody's own way of doing what everybody does: `"like"` names a clip,
-/// `"add"` changes every key of it, `"sway"` leans one way on one foot and the
-/// other way on the other, `"bob"` does it on every step. Anything else
-/// written beside them (`"stride"`, `"wind"`) replaces the original's.
+/// `"as"` the pose it is done from instead of the guard, `"set"` holds a channel
+/// still all the way through, `"add"` changes every key. `"sway"` leans one way
+/// on one foot and the other way on the other, `"bob"` does it on every step;
+/// `"late"` and `"dip"` are the same two a beat behind, so that arms can trail
+/// the legs. `"spin"` turns whatever is in the hand by so many degrees a round.
+/// Anything else written beside them (`"stride"`, `"wind"`) replaces the
+/// original's.
 fn restyle(base: &Value, own: &Value) -> Value {
     let mut out = base.as_object().cloned().unwrap_or_default();
     for (k, v) in own.as_object().into_iter().flatten() {
-        if !matches!(k.as_str(), "like" | "add" | "sway" | "bob") {
+        if !matches!(k.as_str(), "like" | "as" | "set" | "add" | "sway" | "late" | "bob" | "dip" | "spin") {
             out.insert(k.clone(), v.clone());
         }
     }
     let Some(keys) = out.get_mut("keys").and_then(|k| k.as_array_mut()) else { return Value::Object(out) };
     let n = keys.len().max(1) as f64;
+    let list = |v: &Value| match v {
+        Value::Array(v) => v.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect::<Vec<f64>>(),
+        v => vec![v.as_f64().unwrap_or(0.0)],
+    };
+    let mut last: BTreeMap<String, Vec<f64>> = BTreeMap::new();
     for (i, key) in keys.iter_mut().enumerate() {
         let Some(key) = key.as_object_mut() else { continue };
+        if let (Some(p), true) = (own.get("as"), key.get("p").is_some_and(|p| p == "guard")) {
+            key.insert("p".into(), p.clone());
+        }
+        for (ch, v) in own.get("set").and_then(|x| x.as_object()).into_iter().flatten() {
+            key.remove(&format!("+{ch}"));
+            key.insert(ch.clone(), v.clone());
+        }
+        // What the style adds to every channel of this key, all told.
+        let mut now: BTreeMap<String, Vec<f64>> = BTreeMap::new();
+        if let Some(d) = own.get("spin").and_then(|x| x.as_f64()) {
+            now.insert("wp".into(), vec![d * i as f64 / n, 0.0]);
+        }
         let a = i as f64 / n * std::f64::consts::TAU;
-        for (name, k) in [("add", 1.0), ("sway", a.cos()), ("bob", (a * 2.0).cos())] {
+        for (name, k) in [("add", 1.0), ("sway", a.cos()), ("late", a.sin()), ("bob", (a * 2.0).cos()), ("dip", (a * 2.0).sin())] {
             for (ch, d) in own.get(name).and_then(|x| x.as_object()).into_iter().flatten() {
-                // On top of whatever the key says, whichever way it says it.
-                let bare = ch.trim_start_matches('+');
-                let at = if key.contains_key(bare) { bare.to_string() } else { format!("+{bare}") };
-                let was: Vec<f64> = key.get(&at).and_then(|x| x.as_array()).map(|v| v.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect()).unwrap_or_default();
-                let sum: Vec<Value> = d.as_array().into_iter().flatten().enumerate().map(|(j, x)| (was.get(j).unwrap_or(&0.0) + x.as_f64().unwrap_or(0.0) * k).into()).collect();
-                key.insert(at, Value::Array(sum));
+                let sum = now.entry(ch.trim_start_matches('+').to_string()).or_default();
+                for (j, d) in list(d).into_iter().enumerate() {
+                    sum.resize(sum.len().max(j + 1), 0.0);
+                    sum[j] += d * k;
+                }
             }
         }
+        for (ch, d) in &now {
+            // On top of whatever the key says, whichever way it says it. A key
+            // that says nothing still has the last one's share, so it only gets
+            // the difference.
+            let fresh = key.contains_key("p") || key.contains_key(ch);
+            let old = last.get(ch).filter(|_| !fresh);
+            let at = if key.contains_key(ch) { ch.clone() } else { format!("+{ch}") };
+            let was = key.get(&at).map(list).unwrap_or_default();
+            let get = |v: &[f64], j: usize| v.get(j).copied().unwrap_or(0.0);
+            let sum: Vec<Value> = (0..was.len().max(d.len())).map(|j| (get(&was, j) + get(d, j) - old.map_or(0.0, |o| get(o, j))).into()).collect();
+            key.insert(at, Value::Array(sum));
+        }
+        last = now;
     }
     Value::Object(out)
 }

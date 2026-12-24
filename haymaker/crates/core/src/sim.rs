@@ -104,6 +104,8 @@ pub struct Mind {
     pub sack: Vec<String>,
     pub barked: usize,
     pub called: usize,
+    /// Ticks for which there has been nobody left but them.
+    pub alone: u32,
     pub cued: usize,
     pub age: u32,
 }
@@ -207,6 +209,8 @@ pub struct Actor {
     pub kos: u32,
     pub fade: f32,
     pub gone: bool,
+    /// Speed left over from a run, while the heels dig in.
+    pub brake: f32,
 }
 
 impl Actor {
@@ -418,6 +422,7 @@ impl World {
         a.t = 0;
         a.clip = self.kits[a.kit].clip(clip);
         a.ct = 0.0;
+        a.brake = 0.0;
     }
     fn idle(&self, a: &mut Actor) {
         self.go(a, St::Idle, if a.team == 0 || a.mind.age < 1_000_000 { "idle" } else { "relax" });
@@ -444,6 +449,7 @@ impl World {
         a.mv = m;
         a.clip = self.kits[a.kit].clip(&mv.clip);
         a.done.clear();
+        a.brake = 0.0;
         a.brace = 0.0;
         a.linked = false;
         a.charge = if a.charge >= 1000 { 0 } else { a.charge };
@@ -805,8 +811,20 @@ impl World {
         }
         a.tap.1 = a.tap.1.saturating_sub(1);
         let sp = a.mods.get("speed") * self.data.tuning.pace;
-        if a.st == St::Run && (dx == 0.0 || dx != a.face) {
-            a.st = St::Walk;
+        if a.st == St::Run && dx != a.face {
+            // Nobody stops dead. The heels dig in, and whatever is pressed
+            // next still happens at once.
+            a.st = if dx == 0.0 { St::Idle } else { St::Walk };
+            a.brake = a.vx;
+            if dx == 0.0 {
+                self.set_clip(a, "skid");
+            }
+            self.sfx("skid", a.x);
+            self.events.push(Ev::Dust { x: a.x + a.face * 16.0, z: a.z, big: false });
+        }
+        a.brake *= self.data.tuning.skid;
+        if a.brake.abs() < 0.3 {
+            a.brake = 0.0;
         }
         if a.st == St::Run {
             a.vx = dx * kit.def.stats.run * sp;
@@ -822,9 +840,21 @@ impl World {
                 a.face = dx;
             }
             a.vx = dx * kit.def.stats.walk * sp;
+            if a.brake * dx < 0.0 {
+                // Turned on the run: the ground comes along for a step.
+                a.vx += a.brake;
+            }
             a.vz = dz * kit.def.stats.depth * sp;
             self.set_clip(a, "walk");
             self.try_clinch(a, dx, kit);
+        } else if kit.clip_ix.get("skid") == Some(&a.clip) && (a.ct as u32) < kit.clips[a.clip].total {
+            a.st = St::Idle;
+            a.vx = a.brake;
+            a.vz = 0.0;
+            a.touch = 0;
+            if a.ct as u32 == 5 {
+                self.events.push(Ev::Dust { x: a.x + a.face * 18.0, z: a.z, big: false });
+            }
         } else {
             a.st = St::Idle;
             a.vx = 0.0;
@@ -1024,7 +1054,9 @@ impl World {
         let airborne = a.y > 0.0;
         if !airborne && mv.throw.is_none() && mv.cost_meter == 0.0 {
             let (far, fast) = if a.team == 0 { (60.0, 9.0) } else { (34.0, 6.0) };
-            if let Some(h) = mv.hits.first().filter(|h| !matches!(h.joint, Joint::Around | Joint::Item)) {
+            if a.linked && mv.hits.len() == 1 && mv.hits[0].joint == Joint::Item {
+                a.vx *= 0.35;
+            } else if let Some(h) = mv.hits.first().filter(|h| !matches!(h.joint, Joint::Around | Joint::Item)) {
                 if a.linked && mv.hits.len() == 1 {
                     // The blow has landed: the weight stops here and goes on in him.
                     a.vx *= 0.35;
@@ -1463,7 +1495,11 @@ impl World {
             Joint::Head => j.head,
             Joint::Chest => j.chest,
             Joint::Item => {
-                let (l, an) = (self.item_reach(a) * 0.7, (j.item as f32).to_radians());
+                // A thing of their own meets you with its end. Held level and at
+                // seven tenths, a swordfish comes out of your back.
+                let an = (j.item as f32).to_radians();
+                let part = if a.item.is_none() { 0.7 + 0.27 * clamp((an.cos() - 0.8) * 8.0, 0.0, 1.0) } else { 0.7 };
+                let l = self.item_reach(a) * part;
                 return Some([a.x + a.face * (j.hand_r[0] as f32 + an.cos() * l), a.y + j.hand_r[1] as f32 + an.sin() * l]);
             }
             Joint::Around => return None,
@@ -1485,14 +1521,14 @@ impl World {
     /// Stands a struck body where the blow meets it: the jaw on the knuckles,
     /// not the chest on the elbow. Done on the first tick of the freeze, so
     /// the picture that is held is the one with contact in it.
-    fn seat(&self, v: &mut Actor, tip: [f32; 2], dir: f32) {
+    fn seat(&self, v: &mut Actor, tip: [f32; 2], dir: f32, most: f32) {
         let k = &self.kits[v.kit];
         let j = k.clips[v.clip].at(0.0);
         let b = &k.def.look.build;
         let y = tip[1] - v.y;
         let (part, r) = if y > (j.head[1] + j.chest[1]) as f32 * 0.5 { (j.head, 7.0 * b.head) } else { (j.chest, 11.0 * b.chest) };
         let want = tip[0] + dir * r - v.face * part[0] as f32;
-        v.x += dir * clamp((want - v.x) * dir, -6.0, 38.0);
+        v.x += dir * clamp((want - v.x) * dir, -6.0, most);
     }
 
     pub fn reach(&self, a: &Actor, h: &Hit) -> ([f32; 2], [f32; 2]) {
@@ -1580,7 +1616,9 @@ impl World {
                         Some(t) if h.joint != Joint::Chest => (t[0], clamp(t[1], vy0 + 6.0, vy1 + 4.0)),
                         _ => (px, py),
                     };
-                    any |= self.land(i, k, hi, h, (px, py, az.max(v.z)));
+                    // A super goes off behind the one who does it.
+                    let pz = if h.joint == Joint::Around && mv.cost_meter > 0.0 { az - 14.0 } else { az.max(v.z) };
+                    any |= self.land(i, k, hi, h, (px, py, pz));
                 }
                 if team == 0 {
                     any |= self.smash(i, hi, h, rx, ry, zr);
@@ -1745,7 +1783,9 @@ impl World {
                 v.x += face * clamp((t[0] + face * 14.0 - v.x) * face, -14.0, 24.0);
                 v.y += clamp(t[1] + 6.0 - mid, -26.0, 26.0);
             } else {
-                self.seat(&mut v, t, face);
+                // A long thing of one's own shoves them further.
+                let own = h.joint == Joint::Item && self.actors[i].item.is_none();
+                self.seat(&mut v, t, face, if own { 52.0 } else { 38.0 });
             }
             self.keep_in(&mut v);
         } else if h.joint == Joint::Around && v.t == 0 && v.st == St::Fly && !flew {
@@ -1755,6 +1795,10 @@ impl World {
             let n = a.done.iter().filter(|d| d.0 == hi as u8).count() as f32;
             let want = 34.0 + (h.r * 0.16).min(24.0) + (n - 1.0) * 14.0;
             v.x += face * clamp(want - (v.x - a.x) * face, 0.0, 40.0);
+            if self.kits[a.kit].moves[a.mv].cost_meter > 0.0 {
+                // The one whose page it is stands in front.
+                v.z = v.z.min((a.z - 4.0).max(1.0));
+            }
             self.keep_in(&mut v);
         }
         self.actors[k] = v;

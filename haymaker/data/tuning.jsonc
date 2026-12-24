@@ -25,5 +25,6 @@
   "depth_range": 15,
   "room": 80,            // how far apart fighters stand until somebody swings
   "arm": 54,             // how far off a struck body is kept
-  "slowmo_ko": 40
+  "slowmo_ko": 40,
+  "skid": 0.84           // speed a runner keeps with every tick of braking
 }

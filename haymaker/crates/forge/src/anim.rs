@@ -24,8 +24,12 @@ pub struct Track {
     pub wind: [f32; 2],
     /// How far one loop carries the body, in leg lengths; 0 when it does not.
     pub stride: f32,
+    /// Planted feet go with the body instead of staying where they were put.
+    pub slide: bool,
     /// The tick each key is reached.
     pub keys: Vec<f32>,
+    /// The guard this body fights from: what a wind-up strains away from.
+    pub rest: Pose,
 }
 
 impl Track {
@@ -71,6 +75,7 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
     let num = |k: &serde_json::Value, n: &str, d: f32| k.get(n).and_then(|x| x.as_f64()).map(|x| x as f32).unwrap_or(d);
     let wind = v.get("wind").and_then(|w| w.as_array()).map(|a| [a[0].as_f64().unwrap_or(0.0) as f32, a.get(1).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32]).unwrap_or([0.0; 2]);
     let stride = num(v, "stride", 0.0);
+    let slide = v.get("slide").and_then(|x| x.as_bool()).unwrap_or(false);
     let (mut pose, mut span) = (vec![], vec![]);
     let mut cur = Pose::default();
     for k in keys {
@@ -82,14 +87,18 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
         let e = k.get("e").and_then(|x| x.as_str()).unwrap_or("");
         span.push((num(k, "d", 6.0).max(1.0), k.get("n").and_then(|x| x.as_u64()).unwrap_or(0) > 0 || !e.is_empty(), e.to_string()));
     }
+    let rest = lib.pose("guard", 0).unwrap_or_default();
     if v.get("turn").is_some() {
-        return Ok(Track { p: vec![pose[0]], looped, turn: true, wind, stride, keys: vec![0.0] });
+        return Ok(Track { p: vec![pose[0]], looped, turn: true, wind, stride, slide, keys: vec![0.0], rest });
     }
     let n = pose.len();
     let start: Vec<f32> = span.iter().scan(0.0, |a, s| { let r = *a; *a += s.0; Some(r) }).collect();
     let total: f32 = span.iter().map(|s| s.0).sum();
+    // Whatever is in the hand may go all the way round and carry on from there.
+    let round = if looped { ((pose[n - 1].0[48] - pose[0].0[48]) / 360.0).round() * 360.0 } else { 0.0 };
     // The raw curve, at any time.
     let raw = |t: f32| -> Pose {
+        let lap = if looped { (t / total).floor() * round } else { 0.0 };
         let t = if looped { t.rem_euclid(total) } else { clamp(t, 0.0, total - 0.001) };
         let i = start.iter().rposition(|s| *s <= t).unwrap_or(0);
         let (d, glide, e) = &span[i];
@@ -101,15 +110,19 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
             let (p0, p3) = (&pose[(i + n - 1) % n], &pose[(next + 1) % n]);
             let (d0, d2) = (span[(i + n - 1) % n].0, span[next].0);
             for s in 0..SLOTS {
-                let (a, b) = (pose[i].0[s], pose[next].0[s]);
-                let m1 = (b - p0.0[s]) / (d0 + d) * d;
-                let m2 = (p3.0[s] - a) / (d + d2) * d;
+                let turn = if s == 48 { round } else { 0.0 };
+                let (a, b) = (pose[i].0[s], pose[next].0[s] + if next == 0 { turn } else { 0.0 });
+                let before = p0.0[s] - if i == 0 { turn } else { 0.0 };
+                let after = p3.0[s] + if i + 2 >= n { turn } else { 0.0 };
+                let m1 = (b - before) / (d0 + d) * d;
+                let m2 = (after - a) / (d + d2) * d;
                 let (u2, u3) = (u * u, u * u * u);
                 out.0[s] = (2.0 * u3 - 3.0 * u2 + 1.0) * a + (u3 - 2.0 * u2 + u) * m1 + (3.0 * u2 - 2.0 * u3) * b + (u3 - u2) * m2;
             }
             for s in [31, 34] {
                 out.0[s] = out.0[s].max(0.0);
             }
+            out.0[48] += lap;
             return out;
         }
         let k = if *glide || looped {
@@ -158,7 +171,7 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
                     continue;
                 }
                 if q == 0 && i >= ticks * (cycles - 1) {
-                    out[i % ticks].0[s] = st[s].0;
+                    out[i % ticks].0[s] = st[s].0 - if s == 48 { round * (cycles - 1) as f32 } else { 0.0 };
                 }
                 let h = 1.0 / SUB as f32;
                 st[s].1 += (w * w * (x - st[s].0) - 2.0 * z * w * st[s].1) * h;
@@ -174,7 +187,7 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
             }
         }
     }
-    Ok(Track { p: out, looped, turn: false, wind, stride, keys: start })
+    Ok(Track { p: out, looped, turn: false, wind, stride, slide, keys: start, rest })
 }
 
 /// A damped spring with a velocity that can be kicked.
@@ -189,6 +202,31 @@ impl Spring {
             self.v += (w * w * (to - self.x) - 2.0 * z * w * self.v) * 0.5;
             self.x += self.v * 0.5;
         }
+    }
+    /// One tick towards nought, exactly, however stiff: `z` below one runs a
+    /// little past it and comes back.
+    fn settle(&mut self, w: f32, z: f32) {
+        let a = z * w;
+        let d = w * (1.0 - z * z).max(0.0).sqrt();
+        let (e, c) = ((-a).exp(), d.cos());
+        let s = if d > 1e-4 { d.sin() / d } else { 1.0 };
+        (self.x, self.v) = (e * (self.x * (c + a * s) + self.v * s), e * (self.v * (c - a * s) - w * w * self.x * s));
+    }
+}
+
+/// How long a channel takes to join a new clip, against the others, and how
+/// springily it gets there. The eyes are there first, the hips carry the
+/// weight, and the hands come last and swing past: nothing arrives together.
+/// Not in a blow, where everything lands on its tick.
+fn arrive(slot: usize) -> (f32, f32) {
+    match slot {
+        6..=11 => (0.85, 0.95),
+        12..=14 => (1.05, 0.78),
+        15..=17 => (0.75, 0.80),
+        18..=20 | 24..=26 => (1.30, 0.62),
+        21..=23 | 27..=29 => (1.60, 0.60),
+        46..=49 | 54..=55 => (1.50, 0.70),
+        _ => (1.0, 1.0),
     }
 }
 
@@ -216,6 +254,9 @@ pub struct Cue {
     /// Somebody else's body to take hold of, for each hand: a point in this
     /// body's own space, in metres.
     pub grab: [Option<V3>; 2],
+    /// How freely head and hands trail behind the body, from 0 to 1. A blow
+    /// has none of it.
+    pub loose: f32,
 }
 
 /// A foot that knows where it stood. Poses say where feet should be; the
@@ -240,7 +281,7 @@ pub struct Puppet {
     pub pose: Pose,
     /// What is left of the last clip: how far off the new one, and how fast
     /// it was going.
-    off: [(f32, f32); SLOTS],
+    off: [Spring; SLOTS],
     vel: [f32; SLOTS],
     len: f32,
     soles: [Sole; 2],
@@ -251,7 +292,17 @@ pub struct Puppet {
     held: f32,
     shake: f32,
     face: f32,
-    turn: f32,
+    /// What is left of a turn-round, in degrees: hips, chest and head. They
+    /// set off together and get there one after the other.
+    turn: [Spring; 3],
+    /// How far that turn had to go.
+    whole: f32,
+    /// Hands and head left behind by whatever the body has just done: forward
+    /// and up for each hand, and a nod.
+    drag: [Spring; 5],
+    past: [f32; 2],
+    /// The pose as it was last drawn, with everything on it.
+    shown: Pose,
     lean: Spring,
     vis: f32,
     hit: [Spring; 3],
@@ -271,7 +322,7 @@ impl Puppet {
             clip: usize::MAX,
             t: 0.0,
             pose: Pose::default(),
-            off: [(0.0, 0.0); SLOTS],
+            off: [Spring::default(); SLOTS],
             vel: [0.0; SLOTS],
             len: 1.0,
             soles: Default::default(),
@@ -280,7 +331,11 @@ impl Puppet {
             held: 0.0,
             shake: 0.0,
             face: 0.0,
-            turn: 0.0,
+            turn: [Spring::default(); 3],
+            whole: 1.0,
+            drag: [Spring::default(); 5],
+            past: [0.0; 2],
+            shown: Pose::default(),
             lean: Spring::default(),
             vis: 0.0,
             hit: [Spring::default(); 3],
@@ -314,7 +369,7 @@ impl Puppet {
         if c.brace > 0.0 {
             // Further from the guard than the pencil went: hips, back and
             // arms, never the feet.
-            let (rest, k) = (tracks[0].at(0.0), 0.30 * c.brace);
+            let (rest, k) = (&tr.rest, 0.30 * c.brace);
             for i in 6..24 {
                 p.0[i] += (p.0[i] - rest.0[i]) * if i < 18 { k * 0.7 } else { k };
             }
@@ -324,9 +379,17 @@ impl Puppet {
         }
         // Join clips by carrying over the difference and the momentum, and
         // letting both die away: a fist on its way round keeps going round.
-        let jump = c.clip != self.clip || (!tr.looped && c.t + 1.5 < self.t);
+        if self.face == 0.0 || self.fresh {
+            self.face = c.face;
+        }
+        let about = c.face != self.face;
+        if about {
+            self.face = c.face;
+            self.about(bind, &p);
+        }
+        let jump = about || c.clip != self.clip || (!tr.looped && c.t + 1.5 < self.t);
         if self.fresh {
-            self.off = [(0.0, 0.0); SLOTS];
+            self.off = [Spring::default(); SLOTS];
         } else if jump {
             let next = tr.at(c.t + 1.0);
             for i in 0..SLOTS {
@@ -339,50 +402,33 @@ impl Puppet {
                         d *= 0.4;
                     }
                 }
-                self.off[i] = (d, v);
+                self.off[i] = Spring { x: d, v };
             }
             self.len = c.join.max(1.0);
             // A blow lands on the first frame of the freeze, not after it.
             if c.stop {
-                self.off = [(0.0, 0.0); SLOTS];
+                self.off = [Spring::default(); SLOTS];
+                self.turn = [Spring::default(); 3];
             }
         }
         self.clip = c.clip;
         self.t = c.t;
-        let w = 5.0 / self.len;
-        let fade = (-w).exp();
         for i in 0..SLOTS {
-            let (x, v) = &mut self.off[i];
             if !c.stop {
-                // Critically damped, one tick at a time.
-                let k = *v + w * *x;
-                (*x, *v) = ((*x + k) * fade, (*v - w * k) * fade);
+                let (k, z) = if self.len > 4.0 { arrive(i) } else { (1.0, 1.0) };
+                self.off[i].settle(5.0 / (self.len * k), z);
             }
-            p.0[i] += *x;
+            p.0[i] += self.off[i].x;
+        }
+        for i in [31, 34] {
+            p.0[i] = p.0[i].max(0.0);
         }
         if !c.stop {
             for i in 0..SLOTS {
-                self.vel[i] = if self.fresh { 0.0 } else { p.0[i] - self.pose.0[i] };
+                self.vel[i] = if self.fresh || about { 0.0 } else { p.0[i] - self.pose.0[i] };
             }
         }
         self.pose = p;
-
-        // Facing about: swing round through the front.
-        if self.face == 0.0 {
-            self.face = c.face;
-        }
-        if c.face != self.face {
-            self.face = c.face;
-            self.turn = 1.0;
-            for f in &mut self.soles {
-                (f.at[0], f.from[0]) = (-f.at[0], -f.from[0]);
-            }
-            for s in &mut self.hair {
-                for v in s.0.iter_mut().chain(s.1.iter_mut()) {
-                    v.x = -v.x;
-                }
-            }
-        }
         if c.stop {
             // Frozen flesh still shivers.
             for h in &mut self.hit {
@@ -391,7 +437,20 @@ impl Puppet {
             }
         }
         if !c.stop {
-            self.turn *= 0.62;
+            for (t, k) in self.turn.iter_mut().zip([1.0, 0.82, 0.55]) {
+                t.settle(5.0 / (c.join.clamp(3.0, 9.0) * 1.15 * k), 0.92);
+            }
+            // Whatever the body does, hands and head do a moment later.
+            let a = if self.fresh { [0.0; 2] } else { [c.v[0] - self.past[0], c.v[1] - self.past[1]] };
+            let kick = |s: &mut Spring, k: f32| s.v -= clamp(k, -0.16, 0.16);
+            kick(&mut self.drag[0], a[0] * 2.0);
+            kick(&mut self.drag[1], a[1] * 1.5);
+            kick(&mut self.drag[2], a[0] * 1.6);
+            kick(&mut self.drag[3], a[1] * 1.3);
+            self.drag[4].v += clamp(a[1] * 120.0, -9.0, 9.0);
+            for (d, w) in self.drag.iter_mut().zip([0.34, 0.36, 0.29, 0.31, 0.38]) {
+                d.settle(w, 0.42);
+            }
             // Weight: the chest lags a change of speed and swings back.
             self.vis += (c.v[0] - self.vis) * 0.16;
             self.lean.step((c.v[0] - self.vis) * if c.ground { 340.0 } else { 160.0 }, 0.34, 0.55);
@@ -407,8 +466,12 @@ impl Puppet {
             self.air = !c.ground;
             self.squash.step(0.0, 0.55, 0.42);
         }
+        self.past = c.v;
         let mut p = self.pose;
-        p.0[4] += 100.0 * self.turn;
+        self.facing(&mut p);
+        for (i, k) in [(18, 0), (19, 1), (21, 2), (22, 3), (16, 4)] {
+            p.0[i] += self.drag[k].x * c.loose;
+        }
         let lean = clamp(self.lean.x, -16.0, 16.0);
         p.0[13] += lean + self.hit[0].x;
         p.0[10] += lean * 0.35 + self.hit[0].x * 0.30;
@@ -438,8 +501,9 @@ impl Puppet {
             p.0[16] += (a * 0.9).sin() * 12.0 * k;
             p.0[13] += (a * 0.7 + 1.0).sin() * 9.0 * k;
         }
-        self.stand(bind, &mut p, c, tr.stride, jump);
+        self.stand(bind, &mut p, c, tr, jump);
         self.take(bind, &mut p, c);
+        self.shown = p;
         let k = solve(&bind.build, &p);
         self.skel = k;
         self.hang(bind, &k, c, tr.wind);
@@ -463,9 +527,102 @@ impl Puppet {
         self.fresh = false;
     }
 
+    /// What is left of a turn-round, laid over a pose: each part of the back
+    /// at its own angle, the hands carried round with the chest.
+    fn facing(&self, p: &mut Pose) {
+        let [hips, chest, head] = self.turn.map(|t| t.x);
+        if hips.abs().max(chest.abs()).max(head.abs()) < 0.05 {
+            return;
+        }
+        p.0[9] += hips;
+        p.0[12] += chest;
+        p.0[15] += head;
+        let m = M3::body(chest, 0.0, 0.0);
+        for q in [18, 21, 24, 27] {
+            let v = m.apply(p.v(q));
+            (p.0[q], p.0[q + 1], p.0[q + 2]) = (v.x, v.y, v.z);
+        }
+        // Down into it and up out of it.
+        let u = clamp(hips / self.whole, 0.0, 1.0);
+        p.0[7] -= 0.20 * u * (1.0 - u);
+    }
+
+    /// Turning round, for a body that is drawn as its own mirror image. The
+    /// picture before and the picture after are the same: what was the far
+    /// hand is the near one now. From there it swings round through the front,
+    /// eyes first, and the feet step after it.
+    fn about(&mut self, bind: &Bind, to: &Pose) {
+        let flip = |p: &Pose| {
+            let mut q = *p;
+            for i in [0, 6] {
+                q.0[i] = -p.0[i];
+            }
+            for i in [9, 12, 15] {
+                (q.0[i], q.0[i + 2]) = (180.0 - p.0[i], -p.0[i + 2]);
+            }
+            for (a, b) in [(18, 21), (24, 27), (30, 33), (36, 39)] {
+                for (x, y) in [(a, b), (b, a)] {
+                    (q.0[x], q.0[x + 1], q.0[x + 2]) = (-p.0[y], p.0[y + 1], p.0[y + 2]);
+                }
+            }
+            (q.0[42], q.0[44]) = (p.0[44], p.0[42]);
+            (q.0[43], q.0[45]) = (180.0 - p.0[45], 180.0 - p.0[43]);
+            (q.0[46], q.0[47], q.0[54], q.0[55]) = (p.0[47], p.0[46], p.0[55], p.0[54]);
+            q
+        };
+        // The last picture again, from the other side, to be moved on from.
+        self.shown = flip(&self.shown);
+        let chains = &bind.chains;
+        let twin: Vec<usize> = chains.iter().enumerate().map(|(i, a)| {
+            chains.iter().position(|b| b.0.kind == a.0.kind && b.1.len() == a.1.len() && (b.0.at.z + a.0.at.z).abs() < 0.01 && (b.0.at.x - a.0.at.x).abs() < 0.02).unwrap_or(i)
+        }).collect();
+        for s in &mut self.hair {
+            for v in s.0.iter_mut().chain(s.1.iter_mut()) {
+                v.x = -v.x;
+            }
+        }
+        self.hair = twin.iter().map(|i| self.hair[*i].clone()).collect();
+        let k = solve(&bind.build, &self.shown);
+        let pts: Vec<Vec<V3>> = self.hair.iter().map(|h| h.0.clone()).collect();
+        self.now.clear();
+        skin(bind, &k, &pts, &mut self.now);
+
+        let mut old = self.pose;
+        self.facing(&mut old);
+        let mut old = flip(&old);
+        for (t, i) in self.turn.iter_mut().zip([9, 12, 15]) {
+            let d = old.0[i] - to.0[i];
+            *t = Spring { x: d - (d / 360.0).round() * 360.0, v: -t.v };
+            old.0[i] = to.0[i];
+        }
+        self.whole = if self.turn[0].x.abs() < 20.0 { 20.0 } else { self.turn[0].x };
+        let m = M3::body(self.turn[1].x, 0.0, 0.0);
+        for q in [18, 21, 24, 27] {
+            let v = m.unapply(old.v(q));
+            (old.0[q], old.0[q + 1], old.0[q + 2]) = (v.x, v.y, v.z);
+        }
+        self.pose = old;
+        self.vel = [0.0; SLOTS];
+        self.soles.swap(0, 1);
+        for f in &mut self.soles {
+            (f.at[0], f.from[0]) = (-f.at[0], -f.from[0]);
+        }
+        self.vis = -self.vis;
+        self.past[0] = -self.past[0];
+        for i in [0, 2] {
+            self.drag[i] = Spring { x: -self.drag[i].x, v: -self.drag[i].v };
+        }
+        self.drag.swap(0, 2);
+        self.drag.swap(1, 3);
+        for i in [1, 2] {
+            self.hit[i] = Spring { x: -self.hit[i].x, v: -self.hit[i].v };
+        }
+    }
+
     /// Keeps feet where they were put down. A foot the pose wants elsewhere
     /// stays until it is too far off, and then takes a step to get there.
-    fn stand(&mut self, bind: &Bind, p: &mut Pose, c: &Cue, stride: f32, jump: bool) {
+    fn stand(&mut self, bind: &Bind, p: &mut Pose, c: &Cue, tr: &Track, jump: bool) {
+        let stride = tr.stride;
         let b = &bind.build;
         let s = b.height / 1.82;
         let leg = 0.90 * s * b.leg_len;
@@ -481,7 +638,7 @@ impl Puppet {
         let yaw = M3::body(p.0[4], 0.0, 0.0);
         let upright = p.0[3].abs() < 14.0 && p.0[5].abs() < 14.0;
         let hop = c.ground && !c.limp && upright;
-        let moved = if self.fresh { [0.0; 2] } else { [c.v[0] / leg, c.side / leg] };
+        let moved = if self.fresh || tr.slide { [0.0; 2] } else { [c.v[0] / leg, c.side / leg] };
         let other = [self.soles[1].t > 0.0, self.soles[0].t > 0.0];
         for (i, q) in [(0usize, 30usize), (1, 33)] {
             let tq = if i == 0 { 42 } else { 44 };
@@ -504,6 +661,11 @@ impl Puppet {
                 for n in 0..2 {
                     f.at[n] = want[n] + (f.at[n] - want[n]) * k;
                 }
+                // A foot on its way stays up until it is over its place.
+                if hop && stride == 0.0 {
+                    let e = ((f.at[0] - want[0]).powi(2) + (f.at[1] - want[1]).powi(2)).sqrt();
+                    lift = clamp((e - 0.03) * 0.6, 0.0, 0.14);
+                }
             } else {
                 if c.stop && jump {
                     // Struck: the picture that is held is the one that was drawn.
@@ -515,6 +677,11 @@ impl Puppet {
                     }
                 }
                 let e = ((f.at[0] - want[0]).powi(2) + (f.at[1] - want[1]).powi(2)).sqrt();
+                if stride == 0.0 && !f.down && f.t == 0.0 && e > 0.05 && !c.stop {
+                    // Not there yet: the rest of the way is the end of a step.
+                    (f.from, f.n) = (f.at, clamp(2.6 + e * 7.0, 3.0, 6.0));
+                    f.t = 0.01;
+                }
                 // How far this leg can stretch before the foot has to come.
                 let (hx, hy) = (p.0[6] + p.0[0], p.0[7] + p.0[1] - 0.10);
                 let far = (0.94f32.powi(2) - hy * hy).max(0.04).sqrt();
@@ -541,9 +708,19 @@ impl Puppet {
                     }
                 }
                 f.down = f.t == 0.0;
-                // Never further than a leg is long: the last resort is a drag.
+                // Never further than a leg is long: a foot that is pulled off its
+                // place comes up at once and is put down where it belongs.
                 let lim = far + 0.10;
-                f.at[0] = clamp(f.at[0], hx - lim.max(hx - want[0]), hx + lim.max(want[0] - hx));
+                let x = clamp(f.at[0], hx - lim.max(hx - want[0]), hx + lim.max(want[0] - hx));
+                let pull = (x - f.at[0]).abs();
+                f.at[0] = x;
+                if pull > 0.02 && !c.stop {
+                    if f.t == 0.0 {
+                        *f = Sole { from: f.at, t: 1.0, n: clamp(2.6 + e * 7.0, 3.0, 6.0), down: false, ..*f };
+                    }
+                    lift = lift.max(clamp(pull * 0.8, 0.04, 0.12));
+                    toe = toe.max(30.0);
+                }
             }
             let l = yaw.unapply(v3(f.at[0] - p.0[0], 0.0, f.at[1] - p.0[2]));
             (p.0[q], p.0[q + 2]) = (l.x, l.z);

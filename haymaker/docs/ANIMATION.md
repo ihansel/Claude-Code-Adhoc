@@ -43,12 +43,38 @@ A clip is a list of keys:
 
 A fighter can have their own version of a shared clip without copying it:
 
-    "walk": {"like":"walk", "stride":1.16,
-             "add":{"+ch":[0,6,0]}, "sway":{"+hip":[0,0,0.06],"+ch":[0,0,9]}, "bob":{"+hip":[0,0.02,0]}}
+    "walk": {"like":"strut", "as":"stance", "stride":1.16, "set":{"hl":[-0.36,-0.68,-0.02]},
+             "add":{"+ch":[0,6,0]}, "sway":{"+hip":[0,0,0.06]}, "late":{"+ch":[0,0,9]}, "bob":{"+hip":[0,0.02,0]}}
 
-`like` names the shared clip. `add` changes every key of it. `sway` leans one way on one foot and the
-other way on the other: a waddle, a swagger, a limp. `bob` comes with every step. Anything else,
-such as `stride` or `wind`, replaces the original's.
+| Word | What it does |
+|---|---|
+| `like` | The shared clip it starts from |
+| `as` | The pose it is done from, instead of `guard` |
+| `set` | Holds a channel still all the way through: a hand on a hip, a fish on a shoulder |
+| `add` | Changes every key |
+| `sway` | One way on one foot, the other way on the other: a waddle, a swagger, a limp |
+| `bob` | Once with every step |
+| `late` `dip` | The same as `sway` and `bob`, a quarter of a turn behind. Arms and shoulders that trail the legs belong here |
+| `spin` | Turns whatever is in the hand by so many degrees a round. Use a multiple of 360 |
+
+Anything else, such as `stride` or `wind`, replaces the original's.
+
+Shared ways of getting about: `walk`, `run`, `strut` (heel first, chest out), `prowl` (low, crossing
+over), `stomp` (flat and heavy), `prance` (on the toes) and `scurry` (short and quick). They move the
+feet and hips only, so everybody brings their own arms.
+
+### Your own way of standing
+
+Give a fighter a pose called `stance` and use it in `idle`, `walk`, `run`, `relax`, `dare` and `jeer`.
+`guard` stays what punches start from and come back to; the engine joins the two. Judge a stance by
+its outline: blacked out and thumb-sized, nobody else should fit it. Keep the hands off the face,
+because the portraits are taken in `relax` (heroes) and `idle` (everybody else).
+
+### The last one standing
+
+When the last of a gang of three or more has been alone for half a second, with a little room, they
+play `alone` once, say one of the lines in their brain's `last`, swallow, and come on. The clip ends in
+24 ticks of swallowing: head up, head down, square up.
 
 An `idle` can be as long as you like. Give it a few breaths and then one thing only this person
 does: a knife trick, a look over the shoulder, a pat on the belly.
@@ -62,10 +88,17 @@ You pencil key poses. The engine turns them into motion, sixty poses a second:
 - **Springs.** Each part chases its track on a spring of its own, so a stop settles instead of
   freezing.
 - **Joins.** Going from one clip to another carries the difference and the momentum over and lets
-  them die away. A fist on its way round keeps going round. You never write a transition.
+  them die away, hips first, hands last. A fist on its way round keeps going round. You never write
+  a transition.
+- **Turning round** is played, not flipped: eyes, then shoulders, then hips, in about seven ticks,
+  with the coat coming after. The game itself turns at once, so nothing gets slower.
+- **Following through.** Standing about, walking, running and in the air, the head, the hands and
+  whatever is held trail behind a change of speed and swing past when it stops. Blows are left alone.
+- **Stopping.** Let go of a run and the `skid` clip plays while the speed goes. `"slide":true` on a
+  clip lets its feet slide. How far is `skid` in `tuning.jsonc`.
 - **Feet stay where they are put.** A foot on the ground is nailed to it, whatever the body above
   does. When the pose wants it more than a hand's width away it lifts and steps there. Any foot
-  written lower than 0.035 counts as down. `cargo run -p haymaker-cli -- feet` lists the clips whose
+  written lower than 0.035 counts as down. A foot that is pulled off its place steps after it. `cargo run -p haymaker-cli -- feet` lists the clips whose
   feet still slide.
 - **Hands hold on.** In a clinch and in a throw, hands go to the body they are holding, and whoever
   is held claws at the arms.

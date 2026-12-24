@@ -185,6 +185,7 @@ impl Hud {
 
         // Night above, so the bars read over any sky.
         // Lettering: slams in oversize, holds, and is cut.
+        let mut said: Vec<[f32; 4]> = vec![];
         for s in &fx.shouts {
             let at = cam.project(s.at);
             let z = s.size * 1.55 * [1.55, 1.28, 1.08, 1.0][(s.t as usize).min(3)];
@@ -215,6 +216,13 @@ impl Hud {
                     y = 44.0 + tall;
                 }
             }
+            // Two at once stand one under the other.
+            for q in &said {
+                if x - half < q[1] && x + half > q[0] && y - tall < q[3] && y > q[2] {
+                    y = q[3] + tall + 2.0;
+                }
+            }
+            said.push([x - half, x + half, y - tall, y]);
             let n = s.text.chars().count() as f32;
             let from = u.q.len();
             // Each letter sits on a tilted, uneven line.
@@ -267,7 +275,12 @@ impl Hud {
             let bh = lines.len() as f32 * 11.0 + 9.0;
             let q = cam.project(world(a.x, a.y + w.kits[a.kit].tall, a.z));
             let x = clamp(q[0] - bw / 2.0, 6.0, W - bw - 6.0);
-            let y = (q[1] - bh - 18.0).max(56.0);
+            // Beside one hero's bars there is room up to the top of the page, and the
+            // hit counter is not to be written over.
+            let mut y = (q[1] - bh - 18.0).max(if x > 270.0 && w.actors.iter().all(|a| a.player.unwrap_or(0) == 0) { 10.0 } else { 59.0 });
+            if x < 124.0 && y + bh > 88.0 && self.combo.iter().any(|c| c.0 >= 2 && c.2 > 0.0) {
+                y = 59.0;
+            }
             let k = ease((bt / 7.0).min(1.0));
             let (cx, cy) = (x + bw / 2.0, y + bh);
             let (sw, sh) = (bw * k, bh * k);

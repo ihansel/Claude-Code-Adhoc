@@ -14,19 +14,43 @@
     "whirl":  {"clip":"whirl","windup":24,"tell":true,"trail":"item","armor":[0,30],"glide":[{"at":4,"to":30,"vx":4.2,"home":1.4}],"cues":[{"at":5,"sfx":"whoosh"},{"at":14,"sfx":"whoosh"},{"at":23,"sfx":"whoosh"}],"hits":[{"at":5,"to":28,"joint":"around","r":112,"z":28,"dmg":17,"push":7,"lift":5,"stop":12,"react":"launch","sfx":"hit_metal","fx":"bang","heavy":true,"shake":8}]},
     "gut":    {"clip":"knee","windup":13,"hits":[{"at":4,"to":11,"joint":"knee_r","r":26,"dmg":11,"stun":40,"push":1,"stop":9,"react":"low","sfx":"hit_heavy"}]},
     "volley": {"clip":"toss","windup":20,"tell":true,"shot":{"at":9,"item":"flare","vx":4,"vy":5.4,"count":3,"lob":true}},
-    "rage":   {"clip":"power_up","windup":8,"armor":[0,40],"tell":true,"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":18,"joint":"around","r":110,"z":50,"dmg":8,"push":7,"lift":4,"stop":8,"react":"launch","heavy":true}]}
+    "rage":   {"clip":"power_up","windup":8,"glide":[{"at":0,"to":7,"vx":-4.2}],"armor":[0,40],"tell":true,"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":18,"joint":"around","r":110,"z":50,"dmg":8,"push":7,"lift":4,"stop":8,"react":"launch","heavy":true}]}
   },
-  "anims": {"poses":{"guard":{"hip":[-0.02,0.95,0],"pel":[36,-3,0],"ch":[40,-6,0],"hd":[36,6,0],"hr":[-0.10,-0.46,0.66],"hl":[0.20,-0.88,-0.44],"er":[-0.8,-0.8,0.5],"el":[-0.6,-0.2,-1],"fr":[-0.24,0,0.18],"fl":[0.24,0,-0.16],"tr":[0,28],"tl":[0,16],"gr":1,"gl":1,"face":[0,0,1],"wp":[118,0]}},
+  "anims": {"poses":{
+      // A mast. The anchor is stood out in front of him like a cane, the other hand is behind his back, and he has already stopped listening.
+      "stance": {"hip":[-0.03,0.99,0],"pel":[34,-2,0],"ch":[34,-7,0],"hd":[34,-13,0],"hr":[0.68,-0.76,0.20],"hl":[-0.34,-0.72,-0.04],"er":[-0.8,-0.3,0.6],"el":[-0.6,0.1,-1],"wp":[-90,0],"fr":[-0.05,0,0.09],"fl":[0.05,0,-0.09],"tr":[0,50],"tl":[0,16],"gr":0.9,"gl":0.8,"face":[0,0.3,0.7]},"guard":{"hip":[-0.02,0.95,0],"pel":[36,-3,0],"ch":[40,-6,0],"hd":[36,6,0],"hr":[-0.10,-0.46,0.66],"hl":[0.20,-0.88,-0.44],"er":[-0.8,-0.8,0.5],"el":[-0.6,-0.2,-1],"fr":[-0.24,0,0.18],"fl":[0.24,0,-0.16],"tr":[0,28],"tl":[0,16],"gr":1,"gl":1,"face":[0,0,1],"wp":[118,0]}},
     "clips":{
-    "walk":{"like":"walk","add":{"+hip":[0,0.02,0],"+ch":[0,-3,0]},"stride":1.18},
-    "idle":{"loop":true,"keys":[
-      {"p":"guard","d":34},
-      {"p":"guard","+hip":[0,-0.015,0],"+ch":[2,4,0],"+hr":[0.01,-0.03,0],"wp":[116,0],"d":34},
-      {"p":"guard","+ch":[-2,-4,0],"hd":[30,-10,0],"d":26},
-      {"p":"guard","hd":[30,-8,0],"hr":[-0.10,-0.32,0.68],"wp":[112,0],"d":10},
-      {"p":"guard","+hip":[0,-0.012,0],"hr":[-0.10,-0.52,0.66],"wp":[119,0],"d":6},
-      {"p":"guard","hd":[30,-8,0],"hr":[-0.10,-0.34,0.68],"wp":[112,0],"d":8},
-      {"p":"guard","+hip":[0,-0.012,0],"hr":[-0.10,-0.52,0.66],"wp":[119,0],"d":14}]}}},
+    "run": {"like":"run","stride":2.04,"set":{"hl":[-0.36,-0.68,-0.02],"el":[-0.6,0.1,-1]},"add":{"+hip":[0,0.03,0],"+ch":[0,-10,0],"+pel":[0,-6,0]},"late":{"+ch":[0,0,4]}},
+    "relax": {"loop":true,"keys":[
+      {"p":"stance","d":40},{"p":"stance","+hip":[0,-0.008,0],"+ch":[1,3,0],"d":40},{"p":"stance","hd":[48,-14,3],"d":34},{"p":"stance","+hip":[0,-0.008,0],"hd":[28,-12,0],"+ch":[1,3,0],"d":34}]},
+    // Looks at his nails. Looks at you.
+    "dare": {"keys":[
+      {"p":"stance","d":3},
+      {"p":"stance","+ch":[0,2,0],"hd":[34,14,0],"hl":[0.50,-0.44,0.02],"el":[0,-1,-0.6],"wl":-40,"gl":0.2,"d":14},
+      {"p":"stance","hd":[34,-14,0],"hl":[0.54,-0.40,-0.04],"el":[0,-1,-0.6],"wl":30,"gl":0.1,"face":[0,0.2,1],"d":10},
+      {"p":"stance","hd":[34,-16,0],"hl":[0.84,-0.16,-0.16],"el":[0,-1,-0.6],"wl":60,"gl":0,"d":6},
+      {"p":"stance","d":10}]},
+    // One slow handclap, as far as that is possible with an anchor.
+    "jeer": {"keys":[
+      {"p":"stance","d":3},
+      {"p":"stance","+ch":[0,-8,0],"hd":[36,-22,0],"hr":[0.64,-0.40,0.34],"wp":[-90,0],"face":[0.4,0,1],"d":12},
+      {"p":"stance","+hip":[0,-0.03,0],"+ch":[0,6,0],"hd":[34,-8,0],"hr":[0.67,-0.78,0.20],"face":[0.8,0,1],"d":4},
+      {"p":"stance","+ch":[0,-3,0],"hd":[34,-18,0],"face":[0.6,0,1],"d":20},
+      {"p":"stance","d":6}]},
+    // Takes the anchor for a walk, like a cane. Every other step it strikes the street.
+    "walk": {"like":"strut","as":"stance","stride":1.16,"add":{"+hip":[0,-0.008,0],"+hr":[-0.05,0.06,0]},
+      "sway":{"+hr":[0.16,0.02,0],"+wp":[14,0],"+ch":[-3,0,0]},"late":{"+hr":[0,0.06,0],"+hd":[0,0,1]},"dip":{"+hd":[0,1.5,0]}},
+    // Does not breathe so that you would notice. Lifts the anchor a hand's breadth
+    // and lets it fall: the interview is over.
+    "idle": {"loop":true,"keys":[
+      {"p":"stance","d":36},
+      {"p":"stance","+hip":[0,-0.008,0],"+ch":[1,3,0],"+hd":[0,2,0],"d":36},
+      {"p":"stance","+ch":[-2,-2,0],"hd":[62,-16,6],"d":14},
+      {"p":"stance","+hip":[0,-0.008,0],"+ch":[-2,-1,0],"hd":[66,-15,6],"d":26},
+      {"p":"stance","hd":[30,-14,0],"d":12},
+      {"p":"stance","+ch":[0,-3,0],"hd":[30,-14,0],"hr":[0.70,-0.58,0.22],"d":10},
+      {"p":"stance","+hip":[0,-0.012,0],"+ch":[0,3,0],"hd":[30,-9,0],"hr":[0.67,-0.78,0.20],"d":4},
+      {"p":"stance","+hip":[0,0,0],"hd":[30,-13,0],"d":22}]}}},
   "brain": {"nerve":1.0,"ring":130,"boss":true,"runs":true,
     "tactics":[{"move":"sweep","min":10,"max":128,"weight":3,"cool":74},{"move":"gut","max":54,"weight":2,"cool":50},{"move":"drop","min":40,"max":170,"weight":2.2,"cool":90},{"move":"volley","min":150,"max":420,"weight":2,"cool":120},{"move":"whirl","min":60,"max":300,"weight":2.6,"cool":140,"below":0.6},{"move":"rage","max":80,"weight":1.4,"cool":170,"below":0.7}],
     "cues":[[0.5,"page:wrath"],[0.45,"lens"]],

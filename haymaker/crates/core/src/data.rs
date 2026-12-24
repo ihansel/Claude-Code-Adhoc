@@ -54,6 +54,8 @@ pub struct Tuning {
     /// How far off a struck body is kept.
     pub arm: f32,
     pub slowmo_ko: u32,
+    /// The share of their speed a runner keeps with every tick of braking.
+    pub skid: f32,
 }
 impl Default for Tuning {
     fn default() -> Self {
@@ -83,6 +85,7 @@ impl Default for Tuning {
             room: 68.0,
             arm: 54.0,
             slowmo_ko: 40,
+            skid: 0.84,
         }
     }
 }
@@ -388,6 +391,8 @@ pub struct Brain {
     pub sack: Vec<String>,
     /// Lines shouted at health thresholds: [share, text].
     pub barks: Vec<(f32, String)>,
+    /// What they say on finding that everybody else in the gang is gone.
+    pub last: Vec<String>,
     /// Reinforcements at health thresholds: [share, fighter, count].
     pub calls: Vec<(f32, String, u32)>,
     /// Cues raised at health thresholds, as an encounter raises them at its
@@ -396,7 +401,7 @@ pub struct Brain {
 }
 impl Default for Brain {
     fn default() -> Self {
-        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], calls: vec![], cues: vec![], flees: 0, sack: vec![] }
+        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], last: vec![], calls: vec![], cues: vec![], flees: 0, sack: vec![] }
     }
 }
 

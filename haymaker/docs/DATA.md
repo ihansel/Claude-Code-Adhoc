@@ -141,7 +141,8 @@ its name goes across the top of the page, so give its clip a wind-up of about 34
 `nerve` is how readily they step in. `ring` is how far off they wait for a turn. `far` makes
 them fight from a distance. `evade` is the chance to sidestep. `tactics` lists moves with the
 distances they suit, a `weight`, and a `cool` rest after. `boss` ignores the queue. `barks`
-are lines shouted at health marks. `calls` brings friends. `cues`
+are lines shouted at health marks. `last` holds lines for whoever is left when the rest of the gang is
+gone; one is picked, and the `alone` clip plays. `calls` brings friends. `cues`
 raises the same cues an encounter can, at a health mark: `[[0.5,"dark"]]`.
 
 `cargo run --release --bin haymaker -- crowd 40 0.6` has the bots play every stage and says how

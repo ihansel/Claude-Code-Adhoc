@@ -161,7 +161,6 @@ impl Crew {
             act.seen = self.n;
             act.old = act.at;
             act.at = at;
-            act.side = a.face;
             // Players are in front of whoever is beside them, except while
             // somebody has a fist, or both hands, on them.
             let shown = a.player.is_some() && !matches!(a.st, St::Hit | St::Fly | St::Held | St::Thrown | St::Hold | St::Stun);
@@ -175,6 +174,8 @@ impl Crew {
             }
             act.hp = a.hp;
             let v = [(act.at.x - act.old.x) * a.face, act.at.y - act.old.y];
+            let about = act.side != a.face;
+            act.side = a.face;
             let clip = a.clip.min(kit.clips.len() - 1);
             let loops = kit.clips[clip].looped;
             if clip != act.clip {
@@ -208,13 +209,13 @@ impl Crew {
             act.p.step(
                 &who.bind,
                 &kit.tracks,
-                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, brace: if a.st == St::Attack { a.brace } else { 0.0 }, limp: matches!(a.st, St::Fly | St::Thrown), side: act.at.z - act.old.z, grab },
+                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, brace: if a.st == St::Attack { a.brace } else { 0.0 }, limp: matches!(a.st, St::Fly | St::Thrown), side: act.at.z - act.old.z, grab, loose: if matches!(a.st, St::Idle | St::Walk | St::Run | St::Air | St::Land | St::Squat | St::Stun) { 1.0 } else { 0.0 } },
             );
             let k = &act.p.skel;
             let hand = k.arm_r.c + k.arm_r.end.y * (0.055 * k.s);
             let spin = k.root.x.y.atan2(k.root.x.x);
             let m = rigid(&M3::rot_z(k.weapon.0.to_radians() + spin).mul(&M3::rot_x(k.weapon.1.to_radians())), hand, 1.0);
-            act.grip = if new { [m, m] } else { [act.grip[1], m] };
+            act.grip = if new || about { [m, m] } else { [act.grip[1], m] };
 
             // Too fast to draw: the pen leaves lines instead.
             let rush = (act.at.x - act.old.x).abs();

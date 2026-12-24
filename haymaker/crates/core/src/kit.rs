@@ -25,11 +25,11 @@ impl ClipInfo {
 
 /// Clips every fighter needs whatever its moves are.
 const COMMON: &[&str] = &[
-    "idle", "relax", "walk", "run", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "jack", "down", "bounce", "getup", "held", "stun",
+    "idle", "relax", "walk", "run", "skid", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "jack", "down", "bounce", "getup", "held", "stun",
 ];
 const HERO: &[&str] = &["dodge", "sidestep", "parry", "pickup", "victory", "taunt", "clinch", "eat"];
 /// What people do while it is somebody else's turn, and how they go down.
-const FOE: &[&str] = &["flinch", "jeer", "dare", "swipe", "crumple", "timber", "twirl", "sitdown", "splat"];
+const FOE: &[&str] = &["flinch", "jeer", "dare", "alone", "swipe", "crumple", "timber", "twirl", "sitdown", "splat"];
 
 #[derive(Clone, Debug)]
 pub struct Kit {

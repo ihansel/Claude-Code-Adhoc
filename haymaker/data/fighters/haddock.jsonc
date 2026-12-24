@@ -13,19 +13,39 @@
     "skewer": {"clip":"stab","windup":26,"tell":true,"cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":5,"to":15,"vx":6.6}],"hits":[{"at":6,"to":16,"joint":"item","r":14,"dmg":5,"push":6.4,"lift":4,"stop":11,"react":"launch","fx":"ice","sfx":"hit_fish","shake":5}]},
     "chop":   {"clip":"overhead","windup":22,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"},{"at":12,"sfx":"quake","fx":"quake"}],"hits":[{"at":9,"to":16,"joint":"item","r":20,"z":24,"dmg":7,"push":3,"lift":6,"stop":13,"react":"launch","fx":"ice","sfx":"hit_fish","heavy":true,"shake":8}]},
     "belly":  {"clip":"belly_bump","windup":26,"tell":true,"armor":[0,30],"glide":[{"at":1,"to":24,"vx":6.6}],"cues":[{"at":4,"sfx":"whoosh"}],"hits":[{"at":4,"to":24,"joint":"chest","r":42,"z":20,"dmg":15,"push":7,"lift":4.6,"stop":11,"react":"launch","sfx":"hit_heavy","fx":"bang","heavy":true,"shake":6}]},
-    "roar":   {"clip":"power_up","windup":8,"armor":[0,40],"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":16,"joint":"around","r":92,"z":44,"dmg":5,"push":6,"lift":3.4,"stop":6,"react":"launch","heavy":true}]}
+    "roar":   {"clip":"bellow","windup":8,"glide":[{"at":0,"to":7,"vx":-4.2}],"armor":[0,40],"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":16,"joint":"around","r":92,"z":44,"dmg":5,"push":6,"lift":3.4,"stop":6,"react":"launch","heavy":true}]}
   },
-  "anims": {"poses":{"guard":{"hip":[-0.02,0.88,0],"pel":[38,-4,0],"ch":[42,-2,0],"hd":[36,4,0],"hr":[-0.10,-0.50,0.80],"hl":[0.54,-0.80,-0.52],"er":[-0.8,-0.6,0.8],"el":[-0.3,-0.2,-1],"fr":[-0.30,0,0.22],"fl":[0.30,0,-0.20],"tr":[0,30],"tl":[0,20],"gr":1,"gl":0.6,"face":[0,0,1],"wp":[58,0]}},
+  "anims": {"poses":{
+      // The fishmonger at his own door: swordfish over the shoulder, fist on the hip, no refunds.
+      "stance": {"hip":[0,0.93,0],"pel":[66,-6,0],"ch":[66,-10,0],"hd":[38,8,0],"hr":[-0.16,-0.26,0.62],"hl":[0.66,-0.66,-0.10],"er":[-0.9,-0.7,0.6],"el":[1,0.1,-0.4],"wp":[128,0],"fr":[-0.38,0,0.16],"fl":[0.36,0,-0.14],"tr":[0,90],"tl":[0,20],"gr":1,"gl":0.8,"face":[0.1,0,0.8]},"guard":{"hip":[-0.02,0.88,0],"pel":[38,-4,0],"ch":[42,-2,0],"hd":[36,4,0],"hr":[-0.10,-0.50,0.80],"hl":[0.54,-0.80,-0.52],"er":[-0.8,-0.6,0.8],"el":[-0.3,-0.2,-1],"fr":[-0.30,0,0.22],"fl":[0.30,0,-0.20],"tr":[0,30],"tl":[0,20],"gr":1,"gl":0.6,"face":[0,0,1],"wp":[58,0]}},
     "clips":{
-    "walk":{"like":"walk","sway":{"+ch":[0,0,9],"+pel":[0,0,7],"+hip":[0,0,0.06]},"stride":1.16},
-    "idle":{"loop":true,"keys":[
-      {"p":"guard","d":24},
-      {"p":"guard","+hip":[0.02,-0.02,0.03],"+ch":[2,5,3],"+hr":[0.04,-0.04,0],"wp":[50,0],"d":24},
-      {"p":"guard","+hip":[0,-0.05,0],"+ch":[8,6,4],"hr":[-0.20,-0.40,0.80],"wp":[80,0],"d":10},
-      {"p":"guard","+hip":[0,0.03,0],"+ch":[0,-8,-4],"hr":[-0.26,0.04,0.62],"wp":[146,0],"hl":[0.10,-0.60,-0.70],"d":10},
-      {"p":"guard","+ch":[2,-4,-3],"hr":[-0.24,0.0,0.62],"wp":[152,0],"hl":[0.12,-0.62,-0.70],"d":26},
-      {"p":"guard","+ch":[0,-6,0],"hr":[-0.24,0.03,0.62],"wp":[148,0],"hl":[0.12,-0.60,-0.70],"d":20},
-      {"p":"guard","+hip":[0.02,-0.04,0],"+ch":[-4,8,0],"hr":[-0.02,-0.54,0.80],"wp":[40,0],"d":12}]}}},
+    "run": {"like":"run","stride":1.86,"set":{"hr":[-0.14,-0.26,0.62],"er":[-0.9,-0.7,0.6],"wp":[130,0],"gr":1},"add":{"+hip":[0,-0.02,0],"+ch":[0,-6,0],"+hl":[0,-0.08,-0.16],"+fr":[0,0,0.08],"+fl":[0,0,-0.07]},"late":{"+ch":[0,0,-11],"+pel":[0,0,-6],"+hip":[0,0,0.05],"+hd":[0,0,8]},"dip":{"+wp":[-10,0],"+hr":[0,0.05,0],"+hd":[0,5,0]}},
+    "relax": {"loop":true,"keys":[
+      {"p":"stance","d":38},{"p":"stance","+hip":[0.02,-0.015,0.02],"+ch":[2,5,2],"wp":[131,0],"d":38},{"p":"stance","hd":[56,6,-4],"+ch":[2,0,-2],"d":30},{"p":"stance","+hip":[0.0,-0.015,0],"hd":[32,8,3],"+ch":[0,4,0],"wp":[131,0],"d":30}]},
+    // Steps back to make room for it, fills up, and lets the whole street have it.
+    "bellow": {"wind":[2,0],"keys":[
+      {"p":"stance","hip":[-0.16,0.86,0],"pel":[60,-8,0],"ch":[60,-30,0],"hd":[40,-26,0],"hr":[-0.30,0.10,0.66],"er":[-1,-0.4,0.6],"hl":[0.10,-0.50,-0.80],"el":[-0.4,0.2,-1],"gl":1,"wp":[122,0],"fr":[-0.44,0,0.20],"fl":[0.34,0,-0.20],"face":[0,0.4,1],"d":10,"e":"out"},
+      {"p":"stance","hip":[0.10,0.80,0],"sq":1.04,"pel":[40,14,0],"ch":[42,26,0],"hd":[34,-30,0],"hr":[-0.62,-0.10,0.74],"er":[-0.8,0.2,1],"hl":[-0.30,-0.30,-0.88],"el":[-0.6,0.4,-1],"gl":0,"wp":[150,0],"fr":[-0.46,0,0.24],"fl":[0.44,0,-0.22],"face":[1,0,1],"d":22}]},
+    // Slaps the fish.
+    "dare": {"keys":[
+      {"p":"stance","d":3},
+      {"p":"stance","+hip":[0,-0.03,0],"ch":[60,0,0],"hr":[0.22,-0.52,0.50],"wp":[24,0],"hl":[0.94,0.04,-0.30],"gl":0,"d":10},
+      {"hl":[0.74,-0.34,0.10],"face":[0.6,0,1],"d":4},{"hl":[0.96,0.08,-0.30],"d":5},{"hl":[0.74,-0.34,0.10],"face":[1,0,1],"d":4},{"hl":[0.96,0.04,-0.30],"d":8},
+      {"p":"stance","+hr":[0,0.10,0],"wp":[120,0],"d":7},{"p":"stance","d":7}]},
+    // The shop floor is slippery and he has never once hurried.
+    "walk": {"like":"stomp","as":"stance","stride":1.14,"add":{"+pel":[-20,0,0],"+ch":[-14,2,0],"+hl":[-0.06,0,-0.14]},"sway":{"+ch":[-5,0,0]},
+      "late":{"+ch":[0,0,-9],"+hd":[0,0,7],"+hip":[0,0,0.02]},"bob":{"+hr":[0,0.02,0]},"dip":{"+wp":[-7,0],"+hr":[0,0.04,0],"+hd":[0,4,0],"+ch":[0,3,0]}},
+    // Shifts the weight of it, hitches it up, and has a sniff to see if it is still good.
+    "idle": {"loop":true,"keys":[
+      {"p":"stance","d":22},
+      {"p":"stance","+hip":[0.02,-0.02,0.04],"+pel":[0,0,-3],"+ch":[2,5,4],"+hr":[0,-0.03,0],"wp":[132,0],"d":22},
+      {"p":"stance","+hip":[-0.02,0,-0.02],"+ch":[-2,-1,-3],"wp":[126,0],"d":22},
+      {"p":"stance","+hip":[0,-0.06,0],"+ch":[0,10,3],"+hr":[0.02,-0.06,0],"wp":[136,0],"d":10},
+      {"p":"stance","+hip":[0,0.04,0],"+ch":[0,-6,-2],"+hr":[0,0.14,0],"wp":[118,0],"d":6},
+      {"p":"stance","+hip":[0,-0.04,0],"+ch":[0,5,2],"+hr":[0,-0.02,0],"wp":[133,0],"d":8},
+      {"p":"stance","+hip":[0,-0.01,0],"ch":[66,-6,4],"hd":[88,2,12],"d":14},
+      {"p":"stance","+hip":[0,0.0,0],"ch":[66,-10,6],"hd":[94,-2,16],"face":[0.2,0.5,0.4],"d":12},
+      {"p":"stance","+hip":[0,-0.01,0],"ch":[66,-4,0],"hd":[34,4,0],"face":[0,0,0.9],"d":16}]}}},
   "brain": {"nerve":0.8,"ring":120,"boss":true,
     "tactics":[{"move":"fish","min":10,"max":128,"weight":3,"cool":70},{"move":"skewer","min":110,"max":260,"weight":2.4,"cool":100},{"move":"chop","min":20,"max":120,"weight":1.6,"cool":110,"below":0.7},{"move":"belly","min":80,"max":240,"weight":2.4,"cool":110,"below":0.5},{"move":"roar","max":70,"weight":1.4,"cool":160,"below":0.6}],
     "barks":[[0.66,"FRESH! TODAY!"],[0.33,"NOBODY HAGGLES WITH MOE!"]],

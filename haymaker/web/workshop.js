@@ -412,6 +412,7 @@
       fold('Body', true, Object.entries(BODY).map(([k, r]) => slider(nice(k), B[k], [...r, 0.02], (v) => put(['look', 'build', k], v)))),
       fold('Numbers', true, Object.entries(STATS).map(([k, [l, ...r]]) => slider(l, d.stats[k], r, (v) => put(['stats', k], v))), h('div', { className: 'w-flips' }, flip('Can be grabbed', d.stats.grab, (v) => put(['stats', 'grab'], v)))),
       !d.hero && fold('Temper', true, Object.entries(MIND).map(([k, [l, ...r]]) => slider(l, d.brain[k], r, (v) => put(['brain', k], v))), h('div', { className: 'w-flips' }, flip('Runs at you', d.brain.runs, (v) => put(['brain', 'runs'], v)), flip('Is a boss', d.brain.boss, (v) => put(['brain', 'boss'], v))),
+        d.brain.last && word('Says when left alone', d.brain.last.join(' | '), (v) => put(['brain', 'last'], v.split('|').map((x) => x.trim()).filter(Boolean))),
         word('Spills when beaten', d.brain.sack.join(', '), (v) => put(['brain', 'sack'], v.split(',').map((x) => x.trim()).filter((x) => N().items.some((i) => (i.id || i) === x)))),
         d.brain.tactics.map((t, i) => box(`${nice(t.move)}`, slider('How often', t.weight, [0, 6, 0.1], (v) => put(['brain', 'tactics', i, 'weight'], v)), slider('From', t.min, [0, 300, 2], (v) => put(['brain', 'tactics', i, 'min'], v)), slider('Up to', t.max, [10, 400, 2], (v) => put(['brain', 'tactics', i, 'max'], v)), slider('Rest after', t.cool, [0, 300, 5], (v) => put(['brain', 'tactics', i, 'cool'], v))))),
       box('Somebody new', h('p', { className: 'w-note' }, `Starts as a copy of ${d.name}: same moves, own looks and numbers. They get a body of their own.`), namer(`New from ${d.name}`, 'Name them', (id, name) => {
@@ -621,7 +622,7 @@
 
   // ---- feel ---------------------------------------------------------------------------
   const FEEL = {
-    'How hits land': { hitstop: ['Freeze on impact', 0, 3, 0.05], shake: ['Screen shake', 0, 3, 0.05], knockback: ['Knockback', 0.2, 3, 0.05], slowmo_ko: ['Slow motion on a last blow', 0, 120, 5], room: ['Room between fighters', 20, 110, 2] },
+    'How hits land': { hitstop: ['Freeze on impact', 0, 3, 0.05], shake: ['Screen shake', 0, 3, 0.05], knockback: ['Knockback', 0.2, 3, 0.05], slowmo_ko: ['Slow motion on a last blow', 0, 120, 5], room: ['Room between fighters', 20, 110, 2], skid: ['Slides when stopping a run', 0.6, 0.97, 0.01] },
     'In the air': { gravity: ['Gravity', 0.1, 0.8, 0.01], juggle_weight: ['Bodies get heavier', 0, 0.5, 0.01], wall_bounce: ['Wall bounce', 0, 1.2, 0.02] },
     'Under your thumbs': { buffer: ['Early presses kept for', 0, 30, 1], chain_window: ['Time to continue a combo', 6, 80, 1], combo_timeout: ['Combo counter lasts', 30, 400, 5], parry_window: ['Deflect window', 2, 30, 1], dodge_invuln: ['Dodge is safe for', 0, 50, 1], depth_range: ['Depth forgiveness', 4, 50, 1] },
     'The odds': { hero_damage: ['Heroes hit for', 0.2, 4, 0.05], enemy_damage: ['Enemies hit for', 0, 4, 0.05], enemy_hp: ['Enemy health', 0.2, 4, 0.05], attackers: ['Attack at once', 1, 8, 1], aggression: ['Aggression', 0, 1, 0.05], regain: ['Health won back', 0, 2, 0.05] },

@@ -696,8 +696,12 @@ impl World {
                         self.run.told += 1;
                         self.sfx("tell", self.cam + 560.0);
                         if self.run.told < 3 {
-                            let heads: Vec<_> = self.actors.iter().filter(|a| a.team == 0 && a.alive()).map(|a| (a.x, self.kits[a.kit].tall + 14.0, a.z)).collect();
-                            self.events.extend(heads.into_iter().map(|(x, y, z)| Ev::Text { x, y, z, text: "LIVE WIRE! JUMP!".into(), kind: 2 }));
+                            let heads: Vec<_> = self.actors.iter().filter(|a| a.team == 0 && a.alive()).collect();
+                            if let Some(a) = heads.first() {
+                                let n = heads.len() as f32;
+                                let (x, z) = (heads.iter().map(|a| a.x).sum::<f32>() / n, a.z);
+                                self.events.push(Ev::Text { x, y: self.kits[a.kit].tall + 14.0, z, text: "LIVE WIRE! JUMP!".into(), kind: 2 });
+                            }
                         }
                     }
                     _ => {}

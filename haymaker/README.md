@@ -4,6 +4,8 @@ A side-scrolling beat-'em-up engine written from scratch in Rust and compiled to
 WebAssembly, with **Tidebreakers**, a complete short game, to play on it.
 
 It looks like an animated comic: hard black shadows, flat colour, five inks a page.
+Four heroes, a story in eight stages with three roads through the middle, and a night
+that does not end.
 
 There are no image files and no audio files in this folder. Every character and
 street is sculpted by the engine from a page of numbers when the game starts, then

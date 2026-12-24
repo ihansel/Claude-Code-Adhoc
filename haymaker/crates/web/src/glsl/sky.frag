@@ -1,67 +1,50 @@
-uniform vec3 uS0, uS1, uS2, uS3;
-uniform float uT, uMoon, uStars, uCam, uFlash, uHorizon;
-uniform int uKind; // 0 night, 1 storm, 2 none
-uniform int uSea;
-uniform vec3 uSeaCol, uRimC, uBeamC;
-uniform vec4 uBeam; // origin x, y, angle, strength
-uniform vec2 uMouse;
-in vec2 vP;
-layout(location=0) out vec4 oCol;
-layout(location=1) out vec4 oGlow;
-vec3 grad(float t) {
-  t = clamp(t, 0., 1.) * 3.;
-  return t < 1. ? mix(uS0, uS1, t) : t < 2. ? mix(uS1, uS2, t - 1.) : mix(uS2, uS3, t - 2.);
-}
+// Everything too far away to be a thing: air, cloud, stars, sea, the beam.
+in vec2 vU;
+uniform vec3 uS0, uS1, uS2, uS3, uSeaCol, uRimC, uHaze;
+uniform vec4 uBeam;      // origin x, y (page), angle, strength
+uniform vec2 uMoon;
+uniform float uT, uAspect, uStars, uCam, uFlash;
+uniform int uKind, uSea;
+layout(location=0) out vec4 oC;
+vec3 grad(float t) { t = clamp(t, 0., 1.) * 3.; return t < 1. ? mix(uS0, uS1, t) : t < 2. ? mix(uS1, uS2, t - 1.) : mix(uS2, uS3, t - 2.); }
 void main() {
-  vec2 p = floor(vP);
-  float by = bayer(gl_FragCoord.xy);
-  if (uKind == 2) { oCol = vec4(uS0, 1.); oGlow = vec4(0, 0, 0, 1); return; }
-  float y = p.y / uHorizon;
-  float q = floor(y * 22. + by) / 22.;
-  vec3 c = grad(q);
-  vec3 g = vec3(0.);
-  // Clouds in three flat tones.
-  float sp = uKind == 1 ? 14. : 3.;
-  vec2 cp = vec2((p.x + uCam * .06 + uT * sp) * .0075, p.y * .026);
-  float cl = fbm(cp + fbm(cp * 1.7 + uT * .02) * .8);
-  float cover = uKind == 1 ? .36 : .52;
-  float k = floor(smoothstep(cover, cover + .30, cl + (by - .5) * .05) * 4. + .3) / 4.;
-  vec3 cc = uKind == 1 ? mix(uS1 * .8, uS3 * .9, clamp((cl - cover) * 1.6 + (1. - y) * .3, 0., 1.)) : mix(uS2, uS3, y * .8);
-  if (uKind == 0) {
-    vec2 sc = floor((p + vec2(uCam * .02, 0.)) / 3.);
-    float s = hash(sc);
-    if (s > .9965 - uStars * .004 && k < .2) { float tw = .6 + .4 * sin(uT * 3. + s * 900.); c += vec3(.8, .85, 1.) * tw * (1. - y); g += c * .4; }
-    if (uMoon > 0.) {
-      vec2 d = p - vec2(uMoon - uCam * .02, 46.);
-      float r = length(d);
-      float bands = floor(clamp(1. - r / 120., 0., 1.) * 7. + by) / 7.;
-      c += vec3(.35, .4, .6) * bands * .5;
-      if (r < 19.) { float cr = step(.62, noise(d * .16 + 5.)); c = mix(vec3(1., .97, .86), vec3(.80, .80, .78), cr * .8); g = c * .5; }
+  vec2 p = vec2(vU.x * 640., (1. - vU.y) * 360.);
+  if (uKind == 2) { float n = fbm(p * .006 + uCam * .02); oC = vec4(uS0 * (.6 + .8 * n), 1.); return; }
+  float hz = uSea == 1 ? 142. : 214., y = p.y / hz;
+  vec3 c = grad(y);
+  bool storm = uKind == 1;
+  float sp = storm ? 15. : 3.;
+  vec2 cp = vec2((p.x + uCam * 5. + uT * sp) * .0062, p.y * .021 + 2.);
+  float w = fbm(cp * 1.5 + uT * .012), cl = fbm(cp + vec2(w * .9, w * .5)), lo = fbm(cp + vec2(w * .9, w * .5) + vec2(.05, .09));
+  float cover = storm ? .30 : .50, k = smoothstep(cover, cover + .32, cl), under = clamp((lo - cl) * 5. + .5, 0., 1.);
+  vec3 cc = storm ? mix(uS1 * .55, uS3 * 1.1, clamp((cl - cover) * 1.3 + under * .35 + (1. - y) * .1, 0., 1.)) : mix(uS1 * 1.1, uS3 * 1.15, clamp(y * .7 + under * .4, 0., 1.));
+  if (!storm) {
+    vec2 q = (p + vec2(uCam * .4, 0.)) * .42, i = floor(q); float h = hash(i);
+    if (h > .985 - uStars * .02) { float d = length(fract(q) - .5 - (vec2(hash(i + 3.), hash(i + 8.)) - .5) * .6); c += vec3(.75, .85, 1.) * smoothstep(.20 * hash(i + 5.) + .05, .0, d) * (.6 + .5 * sin(uT * 2. + h * 900.)) * (1. - y) * (1. - k) * 2.; }
+    if (uMoon.x > 0.) {
+      vec2 d = p - uMoon; float r = length(d);
+      c += vec3(.30, .38, .60) * (exp(-r * .020) * .55 + exp(-r * .07) * .7);
+      float m = smoothstep(21., 20., r); vec3 mc = vec3(1.25, 1.2, 1.05) * (1. - .38 * smoothstep(.45, .65, fbm(d * .075 + 5.))) * (1. - .25 * r / 21.);
+      c = mix(c, mc * 1.5, m); cc += vec3(.35, .40, .55) * exp(-r * .022) * .8;
     }
   }
-  c = mix(c, cc, k * (uKind == 1 ? .9 : .55));
-  c += uFlash * vec3(.55, .62, .8) * (.35 + k);
-  if (uSea == 1 && p.y > uHorizon) {
-    float d = (p.y - uHorizon);
-    float w = 0.;
-    float row = floor(d / (1.5 + d * .05));
-    float ph = (p.x + uCam * (.25 + d * .004)) * (.09 / (1. + d * .05)) + row * 7.3;
-    w = sin(ph + uT * 1.6 + sin(uT * .7 + row) * 1.4) * .5 + .5;
-    w *= noise(vec2(p.x * .02 + uT * .4 + uCam * .006, row));
-    c = mix(uS2, uSeaCol, smoothstep(0., 40., d)) * .8;
-    c = mix(c, uSeaCol * .45, step(.45, fract(row * .5)));
-    if (w > .44) c = mix(c, uRimC, .35);
-    if (w > .62) c = mix(c, vec3(.9, .96, 1.), .55);
-    c += uFlash * .25;
+  c = mix(c, cc, k * (storm ? .94 : .72));
+  c += uFlash * vec3(.55, .65, .95) * (.30 + 1.3 * k * smoothstep(0., 1., fbm(cp * 2. + 4.)));
+  if (uSea == 1 && p.y > hz) {
+    float d = p.y - hz, per = 1. / (d * .022 + .05), x = (p.x - 320.) * per * .10 + uCam * .35, z = per * 9.;
+    float a = 0., am = 1., tot = 0.; vec2 q = vec2(x, z);
+    for (int i = 0; i < 5; i++) { float n = sin(q.x * 1.1 + q.y * 2.3 + uT * (1. + .3 * float(i)) + noise(q * .7 + float(i)) * 4.); a += (1. - abs(n)) * am; tot += am; am *= .55; q = q * 1.9 + vec2(3.1, 1.7) + uT * .12; }
+    a /= tot;
+    float f = smoothstep(0., 70., d);
+    vec3 s = mix(uS2 * .8 + uHaze * .3, uSeaCol * .7, f); s = mix(s * .45, s * 1.5, smoothstep(.30, .72, a));
+    s += (uRimC * .5 + .15) * smoothstep(.66, .80, a) * (.25 + .75 * f);
+    s = mix(s, vec3(.85, .92, 1.), smoothstep(.76, .90, a + .10 * noise(q * 3.)) * f * .8);
+    c = mix(c, s, smoothstep(0., 2.5, d)); c += uFlash * vec3(.4, .5, .7) * a * .8;
   }
   if (uBeam.w > 0.) {
-    vec2 d = p - uBeam.xy;
-    float a = atan(d.y, d.x);
-    float df = abs(mod(a - uBeam.z + 3.14159, 6.28318) - 3.14159);
-    float b = max(0., 1. - df / .11) * smoothstep(760., 0., length(d)) + .35 * uBeam.w * max(0., 1. - length(d) / 60.);
-    b = floor(b * 6. + by) / 6.;
-    c += uBeamC * b * uBeam.w; g += uBeamC * b * uBeam.w * .4;
+    vec2 d = p - uBeam.xy; float a = atan(d.y, d.x), df = abs(mod(a - uBeam.z + 3.14159, 6.28318) - 3.14159), r = length(d);
+    float b = exp(-df * df * 260.) * smoothstep(900., 0., r) * (.8 + .5 * noise(d * .02 + uT * .4)) + .8 * exp(-r * .06);
+    c += vec3(1., .88, .58) * b * uBeam.w * 1.3;
   }
-  oCol = vec4(c, 1.);
-  oGlow = vec4(g, 1.);
+  oC = vec4(c, 1.);
 }

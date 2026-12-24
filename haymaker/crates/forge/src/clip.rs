@@ -1,8 +1,6 @@
-//! Animation clips: named key poses in, timed frames with joints out.
+//! Animation clips: named key poses in, timed frames with joints out. The
+//! simulation plays these; [`crate::anim`] turns the same keys into motion.
 
-use crate::bake::{self, project, Sprite, PPM};
-use crate::body::*;
-use crate::look::Look;
 use crate::math::*;
 use crate::rig::*;
 use serde::{Deserialize, Serialize};
@@ -99,7 +97,7 @@ impl Clip {
     }
 }
 
-fn ease(kind: &str, t: f32) -> f32 {
+pub fn ease(kind: &str, t: f32) -> f32 {
     match kind {
         "in" => t * t,
         "out" => 1.0 - (1.0 - t) * (1.0 - t),
@@ -161,7 +159,10 @@ pub fn expand(lib: &Library, name: &str) -> Result<Clip, String> {
     Ok(Clip { frames, looped, wind })
 }
 
-/// Joint positions in sprite pixels from the ground point: x forward, y up.
+/// World units (the simulation's "pixels") per metre.
+pub const PPM: f32 = 80.0;
+
+/// Joint positions in world units from the ground point: x forward, y up.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
 pub struct Joints {
     pub head: [i16; 2],
@@ -179,8 +180,7 @@ pub struct Joints {
 
 pub fn joints(k: &Skel) -> Joints {
     let q = |p: V3| {
-        let s = project(p, PPM);
-        [s[0].round() as i16, (-s[1]).round() as i16]
+        [(p.x * PPM).round() as i16, (p.y * PPM).round() as i16]
     };
     let hand = |l: &Limb| q(l.c + l.end.y * (0.055 * k.s));
     let foot = |l: &Limb| q(l.c + l.end.x * (0.075 * k.s));
@@ -200,122 +200,6 @@ pub fn joints(k: &Skel) -> Joints {
         elbow_r: q(k.arm_r.b),
         item: (k.weapon.0 + spin) as i16,
     }
-}
-
-pub type Chains = Vec<(ChainSpec, Vec<V3>)>;
-
-/// Runs hair and cloth through a clip and reports their shape at every frame.
-pub fn simulate(look: &Look, clip: &Clip) -> Vec<Chains> {
-    let specs = chains(look);
-    if specs.is_empty() {
-        return clip.frames.iter().map(|_| vec![]).collect();
-    }
-    let n = clip.frames.len();
-    let start = solve(&look.build, &clip.frames[0].pose);
-    let mut st: Vec<(Vec<V3>, Vec<V3>)> = specs
-        .iter()
-        .map(|c| {
-            let (a, d) = c.root(&start);
-            let pts: Vec<V3> = (0..=c.segs)
-                .map(|i| a + d.lerp(v3(0.0, -1.0, 0.0), (i as f32 * 0.3).min(0.95)).norm() * (i as f32 * c.len * start.s))
-                .collect();
-            (pts.clone(), pts)
-        })
-        .collect();
-    let mut out: Vec<Chains> = vec![vec![]; n];
-    let loops = if clip.looped { 4 } else { 1 };
-    // Settle before a one-shot starts, so nothing pops.
-    let settle = if clip.looped { 0 } else { 30 };
-    let step = |k: &Skel, st: &mut Vec<(Vec<V3>, Vec<V3>)>, wind: [f32; 2]| {
-        let dt = 1.0 / 60.0f32;
-        for (c, (pts, old)) in specs.iter().zip(st.iter_mut()) {
-            let (a, d) = c.root(k);
-            let seg = c.len * k.s;
-            let light = if c.kind == ChainKind::Cloth { 0.55 } else { 1.0 };
-            for i in 1..pts.len() {
-                let v = (pts[i] - old[i]) * 0.86;
-                old[i] = pts[i];
-                let drag = v3(-wind[0], -wind[1], 0.0) * (3.4 / light);
-                pts[i] += v + (v3(0.0, -9.8 * light, 0.0) + drag) * (dt * dt);
-            }
-            pts[0] = a;
-            old[0] = a;
-            for _ in 0..5 {
-                let mut dir = d;
-                for i in 1..pts.len() {
-                    // Stiffness pulls each link towards the one before it.
-                    let want = pts[i - 1] + dir * seg;
-                    let stiff = c.stiff * (1.0 - i as f32 / pts.len() as f32 * 0.7);
-                    pts[i] = pts[i].lerp(want, stiff);
-                    let l = pts[i] - pts[i - 1];
-                    pts[i] = pts[i - 1] + l.norm() * seg;
-                    dir = (pts[i] - pts[i - 1]).norm();
-                    for (o, r) in [(k.head, 0.120 * k.s * look.build.head), (k.chest, 0.165 * k.s * look.build.chest), (k.pelvis, 0.13 * k.s), (k.neck, 0.10 * k.s)] {
-                        let q = pts[i] - o;
-                        if q.len() < r && c.kind != ChainKind::Coat {
-                            pts[i] = o + q.norm() * r;
-                        }
-                    }
-                    if c.kind == ChainKind::Coat {
-                        for l in [&k.leg_r, &k.leg_l] {
-                            let m = l.a.lerp(l.b, 0.6);
-                            let q = pts[i] - m;
-                            let r = 0.105 * k.s;
-                            if q.len() < r {
-                                pts[i] = m + q.norm() * r;
-                            }
-                        }
-                    }
-                    if pts[i].y < 0.02 {
-                        pts[i].y = 0.02;
-                    }
-                }
-            }
-        }
-    };
-    for _ in 0..settle {
-        step(&start, &mut st, [0.0, 0.0]);
-    }
-    for lp in 0..loops {
-        for i in 0..n {
-            if lp == loops - 1 {
-                out[i] = specs.iter().cloned().zip(st.iter().map(|s| s.0.clone())).collect();
-            }
-            let nx = if i + 1 < n { i + 1 } else if clip.looped { 0 } else { i };
-            let t = clip.frames[i].ticks;
-            for j in 0..t {
-                let p = clip.frames[i].pose.mix(&clip.frames[nx].pose, (j + 1) as f32 / t as f32);
-                step(&solve(&look.build, &p), &mut st, clip.wind);
-            }
-        }
-    }
-    out
-}
-
-/// One frame, ready for the atlas.
-pub fn bake_frame(look: &Look, pose: &Pose, chains: &Chains, ppm: f32, ss: usize) -> (Sprite, Joints) {
-    let k = solve(&look.build, pose);
-    let mut s = bake::bake(&sculpt(look, &k, chains), ppm, ss);
-    let sq = pose.0[53];
-    if (sq - 1.0).abs() > 0.01 {
-        s = stretch(&s, 1.0 / sq.sqrt(), sq);
-    }
-    (s, joints(&k))
-}
-
-/// Nearest-pixel squash and stretch about the ground point.
-fn stretch(s: &Sprite, fx: f32, fy: f32) -> Sprite {
-    let w = (s.w as f32 * fx).round().max(1.0) as usize;
-    let h = (s.h as f32 * fy).round().max(1.0) as usize;
-    let mut px = vec![[0; 4]; w * h];
-    for y in 0..h {
-        for x in 0..w {
-            let sx = ((x as f32 + 0.5) / fx) as usize;
-            let sy = ((y as f32 + 0.5) / fy) as usize;
-            px[y * w + x] = s.px[sy.min(s.h - 1) * s.w + sx.min(s.w - 1)];
-        }
-    }
-    Sprite { w, h, ox: (s.ox as f32 * fx).round() as i32, oy: (s.oy as f32 * fy).round() as i32, px }
 }
 
 pub fn names(m: &BTreeMap<String, Value>) -> Vec<String> {

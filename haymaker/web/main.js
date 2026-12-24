@@ -21,7 +21,7 @@ const HM = self.HM = { ready: null };
 
   // ---- background work ----
   // One helper copy of the engine renders songs; more join in when there are
-  // characters to redraw.
+  // bodies to sculpt.
   const team = [], jobs = new Map();
   let serial = 0, code = null, source = HM.workerURL || 'worker.js', spare = '';
   const give = (w, id) => w.postMessage({ id, job: jobs.get(id).job });
@@ -38,7 +38,7 @@ const HM = self.HM = { ready: null };
       if (m.log) { console.log(m.log); return; }
       const j = jobs.get(m.id);
       if (!j) return;
-      if (m.sprites) { j.onSprites && j.onSprites(m.sprites); return; }
+      if (m.body) { j.onBody && j.onBody(m.body); return; }
       jobs.delete(m.id);
       if (m.r.err) j.bad(new Error(m.r.err)); else j.done(m);
     };
@@ -51,10 +51,10 @@ const HM = self.HM = { ready: null };
     w.postMessage({ wasm: code });
     team[at] = w;
   };
-  const post = (job, onSprites, at = 0) => new Promise((done, bad) => {
+  const post = (job, onBody, at = 0) => new Promise((done, bad) => {
     if (!team.length) { bad(new Error('nobody to do it')); return; }
     const id = ++serial; at %= team.length;
-    jobs.set(id, { done, bad, onSprites, job, at }); give(team[at], id);
+    jobs.set(id, { done, bad, onBody, job, at }); give(team[at], id);
   });
 
   // Edited files, kept in this browser until they are thrown away.
@@ -64,17 +64,13 @@ const HM = self.HM = { ready: null };
   const renderSong = (name) => post({ do: 'song', name, files: edits }).then((m) => ({ base: m.tracks[0], battle: m.tracks[1], back: m.r.back, once: m.r.once, title: m.r.title, levels: m.r.levels }));
   const audio = HM.audio = makeAudio(renderSong);
   const HANDS = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
-  const sprites = (b) => { const p = put(b); ex.sprites(p, b.length); };
-  // Redraws sprite sets, one after another, every helper sharing each one.
-  HM.bake = async (keys, each, stop) => {
-    while (team.length < HANDS) { const n = team.length; hire(); if (team.length === n) break; }
-    for (let k = 0; k < keys.length; k++) {
-      if (stop && stop()) return false;
-      if (each) each(keys[k], k, keys.length);
-      const of = /^(fighter|big)/.test(keys[k]) ? team.length : 1;
-      await Promise.all(Array.from({ length: of }, (_, i) => post({ do: 'bake', keys: [keys[k]], part: i, of, files: edits }, sprites, i)));
-    }
-    if (each) each(null, keys.length, keys.length);
+  const body = (b) => { const p = put(b); ex.body(p, b.length); };
+  // Sculpts fighters, one to a helper, whoever is free next.
+  HM.sculpt = async (ids, each) => {
+    while (team.length < Math.min(HANDS, ids.length)) { const n = team.length; hire(); if (team.length === n) break; }
+    const left = ids.slice(); let done = 0;
+    const hand = async (i) => { for (let id; (id = left.shift());) { try { await post({ do: 'model', id, files: edits }, body, i); } catch (e) { if (!team.length) return; console.warn(id + ': ' + e.message); } done++; if (each) each(id, done, ids.length); } };
+    await Promise.all(Array.from({ length: Math.max(1, team.length) }, (_, i) => hand(i)));
     return true;
   };
 
@@ -131,38 +127,30 @@ const HM = self.HM = { ready: null };
     for (const p of parts) { o.set(p, at); at += p.length; }
     return o;
   };
-  // The art travels as an ordinary picture: three data bytes to a pixel.
-  const unpack = async (bytes) => {
-    const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-    const w = bmp.width, h = bmp.height, rows = 512, c = document.createElement('canvas');
-    c.width = w; c.height = rows;
-    const x = c.getContext('2d', { willReadFrequently: true });
-    const o = new Uint8Array(w * h * 3); let at = 0;
-    for (let y = 0; y < h; y += rows) {
-      const n = Math.min(rows, h - y);
-      x.drawImage(bmp, 0, y, w, n, 0, 0, w, n);
-      const d = x.getImageData(0, 0, w, n).data;
-      for (let i = 0; i < d.length; i += 4) { o[at++] = d[i]; o[at++] = d[i + 1]; o[at++] = d[i + 2]; }
-    }
-    return o.subarray(4, 4 + new DataView(o.buffer).getUint32(0, true));
-  };
   const boot = async () => {
-    const got = { w: 0, a: 0 }, show = () => { bar.style.transform = `scaleX(${got.w * 0.15 + got.a * 0.8})`; };
-    const src = HM.embed ? Promise.all([HM.embed('engine'), HM.embed('art')]) : Promise.all([grab('haymaker.wasm', (k) => { got.w = k; show(); }), grab('art.png', (k) => { got.a = k; show(); })]);
-    const [wasm, png] = await src;
-    note.textContent = 'Lighting the lamps';
+    const show = (k) => { bar.style.transform = `scaleX(${k})`; };
+    const wasm = await (HM.embed ? HM.embed('engine') : grab('haymaker.wasm', (k) => show(k * 0.35)));
+    note.textContent = 'Sculpting the cast';
     const mod = await WebAssembly.compile(wasm);
     const gl = makeGL(canvas, mem);
+    HM.stat = gl.stat;
     ex = (await WebAssembly.instantiate(mod, { env, gl })).exports;
     code = mod;
     try { spare = URL.createObjectURL(new Blob([await (await fetch('worker.js')).text()], { type: 'text/javascript' })); } catch (e) { /* the address alone, then */ }
-    hire();
     fit();
-    const pak = await unpack(png);
-    const p = put(pak), o = te.encode(store.get('opts') || '{}'), q = put(o);
-    ex.boot(p, pak.length, q, o.length);
+    const o = te.encode(store.get('opts') || '{}'), q = put(o);
+    ex.boot(q, o.length);
     if (failed) return;
-    bar.style.transform = 'scaleX(1)';
+    // Everybody is sculpted afresh from their recipe. The faces on the first
+    // screen come first; the rest follow while it plays.
+    const want = HM.cmd({ do: 'stale', first: true });
+    const now = want.first, later = want.rest;
+    hire();
+    const all = HM.sculpt(now.concat(later), (id, n) => { if (n <= now.length) show(0.35 + 0.6 * n / now.length); if (n >= now.length && HM.go) HM.go(); });
+    await Promise.race([all, new Promise((r) => { HM.go = r; }), new Promise((r) => setTimeout(r, 12000))]);
+    ex.open();
+    if (failed) return;
+    show(1);
     try { const e = JSON.parse(store.get('edits') || '{}'); if (Object.keys(e).length) HM.saved = e; } catch (e) { /* nothing worth keeping */ }
     $('#load').hidden = true;
     new ResizeObserver(fit).observe(stage);

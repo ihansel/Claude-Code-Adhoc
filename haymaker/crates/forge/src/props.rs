@@ -1,6 +1,5 @@
 //! Sculpts for things: weapons, crates, food, the odd frozen fish.
 
-use crate::body::{Face, Sculpt};
 use crate::look::mat;
 use crate::math::*;
 use crate::sdf::*;
@@ -17,21 +16,6 @@ fn at(s: Shape, x: f32, y: f32, z: f32) -> Prim {
 fn rod(a: V3, b: V3, r1: f32, r2: f32) -> Prim {
     Prim::bone(a, b, r1, r2, 0.0)
 }
-
-pub const NO_FACE: Face = Face {
-    show: false,
-    eyes: [(V3::ZERO, V3::ZERO); 2],
-    mouth: [V3::ZERO; 3],
-    fwd: V3::ZERO,
-    up: V3::ZERO,
-    fem: false,
-    shut: 0.0,
-    open: 0.0,
-    anger: 0.0,
-    brow: 0,
-    hide_mouth: true,
-    hide_near: true,
-};
 
 /// Weapons lie along +X with the grip at the origin; everything else stands on
 /// the ground.
@@ -280,31 +264,4 @@ pub fn parts(model: &str) -> Vec<Part> {
         "shard" => vec![part(mat::METAL).add(at(ell(0.07, 0.035, 0.03), 0.0, 0.0, 0.0))],
         _ => vec![part(mat::ACCENT).add(at(ell(0.1, 0.1, 0.1), 0.0, 0.1, 0.0))],
     }
-}
-
-/// Builds a thing turned by `deg` in the screen plane, with a little depth so
-/// the light has something to catch.
-pub fn thing(model: &str, deg: f32, yaw: f32) -> Sculpt {
-    let r = M3::rot_z(deg.to_radians()).mul(&M3::rot_y(yaw));
-    let mv = |p: &Prim| Prim { rot: r.mul(&p.rot), pos: r.apply(p.pos), ..*p };
-    let mut out = parts(model);
-    for p in &mut out {
-        for q in &mut p.prims {
-            *q = mv(q);
-        }
-        for d in &mut p.decals {
-            d.vol = mv(&d.vol);
-        }
-        for c in &mut p.cuts {
-            *c = match c {
-                Cut::Plane(n, k) => Cut::Plane(r.apply(*n), *k),
-                Cut::Inside(q) => Cut::Inside(mv(q)),
-                Cut::Outside(q) => Cut::Outside(mv(q)),
-            };
-        }
-        p.frame = r.mul(&p.frame);
-        p.origin = r.apply(p.origin);
-        p.finish();
-    }
-    Sculpt { parts: out, face: NO_FACE }
 }

@@ -1,0 +1,182 @@
+//! One person, ready for the graphics card: a skinned mesh made from a
+//! [`Look`] in a fraction of a second.
+
+use crate::body::{chains, sculpt, HEAD};
+use crate::look::{mat, Look};
+use crate::math::*;
+use crate::mesh::*;
+use crate::sdf::*;
+use crate::skin::{mingle, seal, Bind};
+
+#[derive(Clone, Debug)]
+pub struct Model {
+    pub mesh: Mesh,
+    pub bind: Bind,
+    /// Head centre at rest, and the length that is one unit of the face map.
+    pub head: [f32; 4],
+}
+
+/// The parts, and the primitives within them, that can matter near one block.
+struct Around {
+    list: Vec<(u16, Vec<u16>)>,
+}
+impl Around {
+    fn new(parts: &[Part], c: V3, r: f32) -> Around {
+        let mut list = vec![];
+        for (i, q) in parts.iter().enumerate() {
+            if (c - q.bound.0).len() - q.bound.1 < r {
+                let mut v = vec![];
+                q.close(c, r, &mut v);
+                if !v.is_empty() {
+                    list.push((i as u16, v));
+                }
+            }
+        }
+        Around { list }
+    }
+    /// Distance to the nearest part, if any is within `far`.
+    fn near(&self, parts: &[Part], p: V3, far: f32) -> f32 {
+        let mut d = far;
+        for (i, v) in &self.list {
+            let q = &parts[*i as usize];
+            if (p - q.bound.0).len() - q.bound.1 < d {
+                d = d.min(q.dist_of(v, p));
+            }
+        }
+        d
+    }
+    /// Openness and crease for a point on the surface of part `own`.
+    fn shade(&self, parts: &[Part], own: usize, p: V3, n: V3, s: f32) -> (u8, i8) {
+        let mut open = 0.0;
+        for (h, w) in [(0.034, 0.42), (0.110, 0.58)] {
+            let h = h * s;
+            open += w * clamp(self.near(parts, p + n * h, h) / h, 0.0, 1.0);
+        }
+        let h = 0.0105 * s;
+        let dip = 1.0 - clamp(self.near(parts, p + n * h, h) / h, 0.0, 1.0);
+        let h2 = 0.0080 * s;
+        let edge = match self.list.iter().find(|q| q.0 as usize == own) {
+            Some((_, v)) => 1.0 - clamp(-parts[own].dist_of(v, p - n * h2) / h2, 0.0, 1.0),
+            None => 0.0,
+        };
+        let k = clamp(edge * 1.4 - dip * 1.9, -1.0, 1.0);
+        ((clamp(open, 0.0, 1.0) * 255.0) as u8, (k * 127.0) as i8)
+    }
+}
+
+/// Parts are independent, so a caller with several hands can share them out.
+pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
+    let part = &parts[i];
+    let s = bind.skel.s;
+    let (pos, nor, idx, lumps, reach) = net(part, part.cell * detail);
+    // What lies well under another part can never be seen.
+    let deep = if part.mat == mat::SKIN || part.mat == mat::FACE { -0.0035 } else { -0.007 } * s;
+    let mut hidden = vec![false; pos.len()];
+    let mut tone = vec![(0u8, 0i8); pos.len()];
+    for l in &lumps {
+        let a = Around::new(parts, l.centre, reach + 0.115 * s);
+        for k in l.from..l.to {
+            let p = pos[k];
+            hidden[k] = a.list.iter().any(|(j, v)| {
+                let (j, q) = (*j as usize, &parts[*j as usize]);
+                j != i && !q.free && (q.line_group != part.line_group || q.mat != part.mat) && (p - q.bound.0).len() < q.bound.1 && q.dist_of(v, p) < deep
+            });
+            if !hidden[k] {
+                tone[k] = a.shade(parts, i, p, nor[k], s);
+            }
+        }
+    }
+    let mut map = vec![u32::MAX; pos.len()];
+    let mut m = Mesh::default();
+    let [pat, size] = part.bump.code();
+    let mut zones: Vec<u8> = part.prims.iter().map(|p| p.zone).collect();
+    zones.sort();
+    zones.dedup();
+    for t in idx.chunks(3) {
+        if t.iter().all(|i| hidden[*i as usize]) {
+            continue;
+        }
+        for &i in t {
+            let k = i as usize;
+            if map[k] == u32::MAX {
+                map[k] = m.v.len() as u32;
+                let (p, n) = (pos[k], nor[k]);
+                let mut w = vec![];
+                if zones.len() == 1 {
+                    let q = match zones[0] {
+                        255 => bind.drape(p, crate::body::ChainKind::Coat),
+                        254 => bind.drape(p, crate::body::ChainKind::Apron),
+                        _ => None,
+                    };
+                    mingle(&mut w, &q.unwrap_or_else(|| bind.weigh(p, zones[0].min(200))), 1.0);
+                } else {
+                    let mut d: Vec<f32> = vec![f32::MAX; zones.len()];
+                    for q in &part.prims {
+                        let z = zones.iter().position(|z| *z == q.zone).unwrap();
+                        d[z] = d[z].min(q.dist(p));
+                    }
+                    let lo = d.iter().copied().fold(f32::MAX, f32::min);
+                    for (z, d) in zones.iter().zip(&d) {
+                        let k = (1.0 - (d - lo) / (0.034 * s)).max(0.0);
+                        if k > 0.0 {
+                            mingle(&mut w, &bind.weigh(p, *z), k * k);
+                        }
+                    }
+                }
+                let (b, w) = seal(w);
+                let (open, crease) = tone[k];
+                let q = part.frame.unapply(p - part.origin) * (32767.0 / 2.0);
+                let nn = pack_n(n);
+                m.v.push(Vtx {
+                    p: [p.x, p.y, p.z],
+                    n: [nn[0], nn[1], nn[2], crease],
+                    m: [part.mat, open, pat, size],
+                    b,
+                    w,
+                    q: [q.x as i16, q.y as i16, q.z as i16, (part.line * 8192.0) as i16],
+                });
+            }
+        }
+        m.i.extend(t.iter().map(|i| map[*i as usize]));
+    }
+    m
+}
+
+impl Model {
+    /// `detail` stretches the grid: 1 for heroes, more for crowds.
+    pub fn new(l: &Look, detail: f32) -> Model {
+        let bind = Bind::new(&l.build, chains(l));
+        let parts = sculpt(l, &bind.skel, &bind.chains);
+        let mut mesh = Mesh::default();
+        for i in 0..parts.len() {
+            mesh.join(&part_mesh(&parts, i, &bind, detail));
+        }
+        Model::wrap(mesh, bind, l)
+    }
+    pub fn wrap(mesh: Mesh, bind: Bind, l: &Look) -> Model {
+        let h = bind.skel.head;
+        let head = [h.x, h.y, h.z, bind.skel.s * l.build.head * HEAD];
+        Model { mesh, bind, head }
+    }
+}
+
+/// Meshes travel between copies of the engine as plain bytes.
+impl Mesh {
+    pub fn pack(&self, out: &mut Vec<u8>) {
+        out.extend((self.v.len() as u32).to_le_bytes());
+        out.extend((self.i.len() as u32).to_le_bytes());
+        out.extend(self.bytes());
+        out.extend(self.i.iter().flat_map(|i| i.to_le_bytes()));
+    }
+    pub fn unpack(b: &[u8]) -> Option<Mesh> {
+        let n = |at: usize| Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?) as usize);
+        let (nv, ni) = (n(0)?, n(4)?);
+        let size = std::mem::size_of::<Vtx>();
+        let v = b.get(8..8 + nv * size)?;
+        let i = b.get(8 + nv * size..8 + nv * size + ni * 4)?;
+        let mut m = Mesh { v: vec![Vtx::default(); nv], i: i.chunks(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect() };
+        // Vtx is plain old data: any bytes make one.
+        unsafe { std::ptr::copy_nonoverlapping(v.as_ptr(), m.v.as_mut_ptr() as *mut u8, v.len()) };
+        m.i.iter().all(|i| (*i as usize) < nv).then_some(m)
+    }
+}

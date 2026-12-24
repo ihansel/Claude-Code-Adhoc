@@ -41,6 +41,7 @@ pub struct Scrap {
     pub rot: f32,
     spin: f32,
     pub t: f32,
+    pub size: f32,
 }
 
 pub struct Pop {
@@ -53,9 +54,9 @@ pub struct Pop {
 }
 
 struct Trail {
-    pts: VecDeque<([f32; 2], [f32; 2], f32)>,
+    /// Pivot, tip, age.
+    pts: VecDeque<(V3, V3, f32)>,
     c: Rgb,
-    live: bool,
 }
 
 pub struct Fx {
@@ -65,6 +66,8 @@ pub struct Fx {
     pub lights: Vec<(Light, f32, f32)>,
     trails: HashMap<u32, Trail>,
     pub shake: f32,
+    /// A tilt of the head, radians.
+    pub roll: f32,
     pub kick: f32,
     pub white: f32,
     pub bolt: f32,
@@ -74,6 +77,8 @@ pub struct Fx {
     pub t: f32,
 }
 
+/// Ticks a swoosh hangs in the air.
+const TRAIL: f32 = 7.0;
 const WHITE: Rgb = [1.0, 1.0, 1.0];
 
 impl Fx {
@@ -85,6 +90,7 @@ impl Fx {
             lights: vec![],
             trails: HashMap::new(),
             shake: 0.0,
+            roll: 0.0,
             kick: 0.0,
             white: 0.0,
             bolt: 0.0,
@@ -105,7 +111,7 @@ impl Fx {
         self.bits.last_mut().unwrap()
     }
     pub fn light(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, k: f32, t: f32) {
-        self.lights.push((Light { at: [x, y, z + 14.0], r, c: mul(c, k) }, t, t));
+        self.lights.push((Light { at: world(x, y, z + 14.0), r: r * M * 1.5, c: mul(linear(c), k * 2.6), cone: 0.0 }, t, t));
     }
     fn streaks(&mut self, n: u32, x: f32, y: f32, z: f32, dir: f32, c: Rgb, speed: f32) {
         for _ in 0..n {
@@ -258,7 +264,7 @@ impl Fx {
             "wood" => {
                 self.burst(x, y, z, r * 0.8, hex("#ffd9a0"), 6.0);
                 self.dust(x, z, false, 0.0);
-                self.scrap("item/plank", "crate", x, y, z, 3);
+                self.scrap("plank", "crate", x, y, z, 3);
             }
             _ => {
                 self.burst(x, y, z, r, gold, 7.0);
@@ -296,12 +302,13 @@ impl Fx {
             let v = [self.rng.range(-3.6, 3.6), self.rng.range(2.0, 6.0), self.rng.range(-0.5, 0.5)];
             let (rot, spin) = (self.rng.range(0.0, 12.0), self.rng.range(-0.5, 0.5));
             let (dx, dy) = (self.rng.range(-12.0, 12.0), self.rng.range(0.0, 20.0));
-            self.scraps.push(Scrap { set, pal: pal.into(), x: x + dx, y: y + dy, z, v, rot, spin, t: 0.0 });
+            let size = self.rng.range(0.6, 1.2);
+            self.scraps.push(Scrap { set, pal: pal.into(), x: x + dx, y: y + dy, z, v, rot, spin, t: 0.0, size });
         }
     }
     pub fn smash(&mut self, x: f32, y: f32, z: f32, item: &str, blast: bool) {
         self.dust(x, z, true, 0.0);
-        let (set, n) = if matches!(item, "crate" | "barrel" | "pot") { ("item/plank", 10) } else { ("item/shard", 7) };
+        let (set, n) = if matches!(item, "crate" | "barrel" | "pot") { ("plank", 10) } else { ("shard", 7) };
         self.scrap(set, item, x, y, z, n);
         if blast {
             let hot = hex("#ff8a3a");
@@ -332,28 +339,22 @@ impl Fx {
         self.ring(x, 1.0, z, 60.0, hex("#bfe6f5"), 16.0, true);
     }
 
-    /// Feeds the swoosh behind a limb. `a` is the joint it swings from.
-    pub fn trail(&mut self, id: u32, pivot: [f32; 2], tip: [f32; 2], c: Rgb) {
-        let t = self.trails.entry(id).or_insert(Trail { pts: VecDeque::new(), c, live: true });
+    /// Feeds the swoosh behind a limb: the joint it swings from, and its tip.
+    pub fn trail(&mut self, id: u32, pivot: V3, tip: V3, c: Rgb) {
+        let t = self.trails.entry(id).or_insert(Trail { pts: VecDeque::new(), c });
         t.c = c;
-        t.live = true;
-        // Walk the arc between samples so fast frames still draw a curve.
-        if let Some(&(p0, t0, _)) = t.pts.back() {
-            let a = |p: [f32; 2], q: [f32; 2]| ((q[1] - p[1]).atan2(q[0] - p[0]), ((q[0] - p[0]).powi(2) + (q[1] - p[1]).powi(2)).sqrt());
-            let (a0, r0) = a(p0, t0);
-            let (mut a1, r1) = a(pivot, tip);
-            while a1 - a0 > 3.1416 {
-                a1 -= 6.2832;
-            }
-            while a1 - a0 < -3.1416 {
-                a1 += 6.2832;
-            }
-            let n = 5;
-            for i in 1..n {
-                let k = i as f32 / n as f32;
-                let (an, r) = (mix(a0, a1, k), mix(r0, r1, k));
-                let p = [mix(p0[0], pivot[0], k), mix(p0[1], pivot[1], k)];
-                t.pts.push_back((p, [p[0] + an.cos() * r, p[1] + an.sin() * r], k * -1.0 + 1.0));
+        // Walk the arc between ticks so fast swings still draw a curve.
+        if let Some(&(p0, t0, age)) = t.pts.back() {
+            let (a, b) = (t0 - p0, tip - pivot);
+            let (la, lb) = (a.len(), b.len());
+            if age < 1.5 && la > 0.05 && lb > 0.05 {
+                const N: usize = 6;
+                for i in 1..N {
+                    let k = i as f32 / N as f32;
+                    let d = (a * ((1.0 - k) / la) + b * (k / lb)).norm();
+                    let p = p0.lerp(pivot, k);
+                    t.pts.push_back((p, p + d * mix(la, lb, k), age * (1.0 - k)));
+                }
             }
         }
         t.pts.push_back((pivot, tip, 0.0));
@@ -409,13 +410,13 @@ impl Fx {
             for p in &mut t.pts {
                 p.2 += 1.0;
             }
-            while t.pts.front().is_some_and(|p| p.2 > 7.0) {
+            while t.pts.front().is_some_and(|p| p.2 > TRAIL) {
                 t.pts.pop_front();
             }
-            t.live = false;
         }
         self.trails.retain(|_, t| !t.pts.is_empty());
         self.shake *= 0.86;
+        self.roll *= 0.84;
         self.kick *= 0.82;
         self.white *= 0.80;
         self.bolt *= 0.90;
@@ -440,9 +441,19 @@ impl Fx {
     }
 
     pub fn draw(&self, v: &mut View) {
+        let eye = v.cam.eye();
         for b in &self.bits {
             let life = b.t / b.max;
-            let mut p = Prim::new(b.sh, b.x, FLOOR_Y + b.z - b.y, b.w.max(0.6), b.h.max(0.6), b.c);
+            let mut at = world(b.x, b.y, b.z);
+            if !b.floor {
+                // Clear of the bodies it bursts from, along the line of sight.
+                at += (eye - at).norm() * if b.sh == Sh::Puff { 0.15 } else { 0.55 };
+            }
+            let mut p = Prim::on(b.sh, at, b.w.max(0.6) * M, b.h.max(0.6) * M, b.c);
+            if b.floor {
+                p.flat = true;
+                p.half[1] = p.half[0];
+            }
             p.rot = b.rot;
             p.add = b.add;
             p.glow = b.glow;
@@ -450,77 +461,76 @@ impl Fx {
             p.life = life;
             p.p = b.p * (1.0 - life);
             p.c[3] *= match b.sh {
-                Sh::Puff | Sh::Diamond => 1.0,
-                Sh::Burst => 1.0,
+                Sh::Puff | Sh::Burst | Sh::Splash | Sh::Wave => 1.0,
                 _ => (1.0 - life).powf(0.6),
             };
             if b.sh == Sh::Streak {
                 p.half[0] *= 1.0 - life * 0.6;
             }
-            if b.floor {
-                v.under.push(p);
-            } else {
-                v.over.push(p);
-            }
+            v.fx.push(p);
         }
         for (l, t, m) in &self.lights {
             let k = t / m;
             v.lights.push(Light { c: mul(l.c, k * k), ..*l });
         }
         for t in self.trails.values() {
-            let p: Vec<_> = t.pts.iter().collect();
-            for w in p.windows(2) {
-                let q = |s: &([f32; 2], [f32; 2], f32), k: f32| [mix(s.0[0], s.1[0], k), mix(s.0[1], s.1[1], k)];
-                let k0 = (1.0 - w[0].2 / 7.5).max(0.0);
-                let k1 = (1.0 - w[1].2 / 7.5).max(0.0);
-                let bands = [(0.38, 0.0), (0.80, 0.55), (1.06, 1.0)];
-                for b in bands.windows(2) {
-                    let col = |k: f32, e: f32| {
-                        let c = haymaker_forge::color::lerp3(t.c, WHITE, e * k * 0.8);
-                        let m = e * k;
-                        [c[0] * m, c[1] * m, c[2] * m]
-                    };
-                    let (a, b0) = (q(w[0], b[0].0), q(w[0], b[1].0));
-                    let (c, d) = (q(w[1], b[0].0), q(w[1], b[1].0));
-                    let (ca, cb, cc, cd) = (col(k0, b[0].1), col(k0, b[1].1), col(k1, b[0].1), col(k1, b[1].1));
-                    for (pt, cl) in [(a, ca), (b0, cb), (c, cc), (b0, cb), (d, cd), (c, cc)] {
-                        v.tris.extend([pt[0], pt[1], cl[0], cl[1], cl[2], 0.0, 0.9]);
-                    }
+            for i in 1..t.pts.len() {
+                let (a, b) = (t.pts[i - 1], t.pts[i]);
+                let (ka, kb) = (a.2 / (TRAIL + 0.5), b.2 / (TRAIL + 0.5));
+                let at = |s: &(V3, V3, f32), k: f32| s.0 + (s.1 - s.0) * k;
+                let (lo, hi) = (0.40, 1.07);
+                let q = [(at(&a, lo), ka, 0.0), (at(&a, hi), ka, 1.0), (at(&b, lo), kb, 0.0), (at(&b, hi), kb, 1.0)];
+                for i in [0, 1, 2, 1, 3, 2] {
+                    let (p, k, y) = q[i];
+                    v.ribbons.extend([p.x, p.y, p.z, t.c[0], t.c[1], t.c[2], 0.95, k, y]);
                 }
             }
         }
     }
 
-    /// Falling rain and what it does to the ground.
-    pub fn rain(&self, v: &mut View, amount: f32, wind: f32) {
-        let n = (amount * 170.0) as i32;
-        let slant = 0.16 + wind * 0.20;
+    /// Falling rain, brightest where a lamp catches it, and what it does to
+    /// the ground.
+    pub fn rain(&self, v: &mut View, t: f32, amount: f32, wind: f32) {
+        let n = (amount * 210.0) as i32;
+        let slant = 0.10 + wind * 0.16;
+        let mid = v.cam.at.x;
+        let lamps: Vec<(V3, f32, [f32; 3])> = v.lights.iter().map(|l| (l.at, l.r, l.c)).collect();
         for i in 0..n {
-            let h = hash2(i, 1, 9);
-            let k = hash2(i, 2, 9);
-            let sp = 13.0 + k * 8.0;
-            let y = (self.t * sp + h * 900.0) % 420.0 - 30.0;
-            let x = (hash2(i, 3, 9) * 760.0 - y * slant + (self.t * 0.0)).rem_euclid(720.0) - 40.0;
-            let near = k > 0.7;
-            let mut p = Prim::new(Sh::Box, v.cam + x, y, if near { 0.6 } else { 0.5 }, if near { 9.0 } else { 5.5 }, [0.72, 0.84, 1.0, if near { 0.30 } else { 0.17 }]);
-            p.rot = slant.atan();
-            p.add = 1.0;
-            v.over.push(p);
-        }
-        for i in 0..(amount * 34.0) as i32 {
-            let per = 14.0 + hash2(i, 4, 9) * 8.0;
-            let c = (self.t / per + hash2(i, 5, 9) * 8.0).floor() as i32;
-            let f = (self.t / per + hash2(i, 5, 9) * 8.0).fract();
-            let (x, z) = (hash2(i, c, 21) * 680.0 - 20.0, hash2(i, c, 22) * 138.0 - 6.0);
-            let mut p = Prim::new(Sh::Ring, v.cam + x, FLOOR_Y + z, 1.0 + f * 4.0, 0.6 + f * 1.3, [0.7, 0.85, 1.0, 0.42 * (1.0 - f)]);
-            p.add = 1.0;
-            p.p = 0.5;
-            v.under.push(p);
-            if f < 0.4 {
-                let mut p = Prim::new(Sh::Box, v.cam + x, FLOOR_Y + z - 2.0 - f * 5.0, 0.5, 1.2, [0.8, 0.9, 1.0, 0.5]);
-                p.add = 1.0;
-                v.under.push(p);
+            let (h, k) = (hash2(i, 1, 9), hash2(i, 2, 9));
+            let z = -0.3 + k * k * 9.0;
+            let sp = 0.17 + k * 0.05;
+            let y = 5.0 - (t * sp + h * 31.0) % 5.6;
+            // Drops belong to the street, not to the lens.
+            let x = (hash2(i, 3, 9) * 14.0 + y * slant - mid).rem_euclid(14.0) - 7.0 + mid;
+            let at = v3(x, y, z);
+            let mut c = [0.30, 0.38, 0.50];
+            for (p, r, l) in &lamps {
+                let d = *p - at;
+                let e = 1.0 - (d.x * d.x + d.y * d.y + d.z * d.z * 0.2) / (r * r);
+                if e > 0.0 {
+                    let e = e * e * 0.9;
+                    c = [c[0] + l[0] * e, c[1] + l[1] * e, c[2] + l[2] * e];
+                }
             }
+            let near = z > 4.0;
+            let a = if near { 0.16 } else { 0.24 };
+            let mut p = Prim::on(Sh::Streak, at, if near { 0.20 } else { 0.13 }, if near { 0.0075 } else { 0.0055 }, [c[0].min(2.0), c[1].min(2.0), c[2].min(2.0), a]);
+            p.rot = std::f32::consts::FRAC_PI_2 - slant.atan() * 0.9;
+            p.add = 1.0;
+            v.fx.push(p);
+        }
+        for i in 0..(amount * 26.0) as i32 {
+            let per = 12.0 + hash2(i, 4, 9) * 8.0;
+            let s = t / per + hash2(i, 5, 9) * 8.0;
+            let (c, f) = (s.floor() as i32, s.fract());
+            if f > 0.55 {
+                continue;
+            }
+            let at = v3(mid - 5.0 + hash2(i, c, 21) * 10.0, 0.045, hash2(i, c, 22) * 4.4);
+            let mut p = Prim::on(Sh::Splash, at, 0.055, 0.055, [0.75, 0.86, 1.0, 0.75]);
+            p.life = f / 0.55;
+            p.seed = hash2(i, c, 23);
+            v.fx.push(p);
         }
     }
 }

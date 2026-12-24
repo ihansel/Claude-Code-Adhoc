@@ -1,0 +1,29 @@
+// Scenery: stands still, bar a little wind.
+layout(location=0) in vec3 aP;
+layout(location=1) in vec4 aN;
+layout(location=2) in vec4 aM;
+layout(location=3) in vec4 aB;   // palette row, sway, lamp group, spare
+layout(location=5) in vec4 aQ;
+uniform mat4 uVP;
+uniform vec4 uAt;
+uniform float uFlip, uT, uWind, uInk;
+out vec3 vW, vN, vQ;
+out vec3 vM;
+flat out ivec3 vT;
+flat out vec2 vR;
+void main() {
+  vec3 p = aP * uAt.w + uAt.xyz, n = normalize(aN.xyz);
+  float s = aB.y / 255.;
+  if (s > 0.) {
+    float a = uT * (1.7 + uWind) + p.x * 1.9 + p.z * 1.3;
+    p.x += (sin(a) + .5 * sin(a * 2.3 + 1.)) * s * .055 * (.5 + uWind);
+    p.z += sin(a * .8 + 2.) * s * .035;
+  }
+  p += n * uInk * aQ.w * 4.;
+  vW = p; vN = n; vQ = aQ.xyz * 2.;
+  vM = vec3(aN.w, aM.y / 255., 0.);
+  vT = ivec3(aM.x + .5, aM.z + .5, aM.w + .5);
+  vR = aB.xz;
+  vec3 w = p; w.y *= uFlip;
+  gl_Position = uVP * vec4(w, 1.);
+}

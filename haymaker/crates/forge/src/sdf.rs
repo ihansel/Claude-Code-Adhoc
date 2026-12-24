@@ -29,11 +29,16 @@ pub struct Prim {
     pub k: f32,
     /// Uniform growth, used for clothing shells.
     pub grow: f32,
+    /// Which limb it belongs to, for the skinning.
+    pub zone: u8,
 }
 
 impl Prim {
     pub fn new(shape: Shape, rot: M3, pos: V3, k: f32) -> Prim {
-        Prim { shape, rot, pos, k, grow: 0.0 }
+        Prim { shape, rot, pos, k, grow: 0.0, zone: 0 }
+    }
+    pub fn of(self, zone: u8) -> Prim {
+        Prim { zone, ..self }
     }
     /// Capsule between two world points.
     pub fn bone(a: V3, b: V3, r1: f32, r2: f32, k: f32) -> Prim {
@@ -98,6 +103,68 @@ impl Prim {
     }
 }
 
+impl Prim {
+    /// Distance and the direction it grows in.
+    pub fn grad(&self, p: V3) -> (f32, V3) {
+        let q = self.rot.unapply(p - self.pos);
+        let (d, g) = match self.shape {
+            Shape::Ellipsoid(r) => {
+                let a = v3(q.x / r.x, q.y / r.y, q.z / r.z);
+                let b = v3(a.x / r.x, a.y / r.y, a.z / r.z);
+                let (k0, k1) = (a.len(), b.len());
+                if k1 < 1e-6 { (-r.x.min(r.y).min(r.z), v3(0.0, 1.0, 0.0)) } else { (k0 * (k0 - 1.0) / k1, b * (1.0 / k1)) }
+            }
+            Shape::Cone(h, r1, r2) => {
+                let b = (r1 - r2) / h;
+                let a = (1.0 - b * b).max(0.0).sqrt();
+                let qx = (q.x * q.x + q.z * q.z).sqrt().max(1e-9);
+                let k = qx * -b + q.y * a;
+                if k < 0.0 {
+                    let l = q.len().max(1e-9);
+                    (l - r1, q * (1.0 / l))
+                } else if k > a * h {
+                    let e = v3(q.x, q.y - h, q.z);
+                    let l = e.len().max(1e-9);
+                    (l - r2, e * (1.0 / l))
+                } else {
+                    (qx * a + q.y * b - r1, v3(q.x / qx * a, b, q.z / qx * a))
+                }
+            }
+            Shape::Box(h, r) => {
+                let d = v3(q.x.abs() - h.x + r, q.y.abs() - h.y + r, q.z.abs() - h.z + r);
+                let o = v3(d.x.max(0.0), d.y.max(0.0), d.z.max(0.0));
+                let l = o.len();
+                let s = |v: f32| if v < 0.0 { -1.0 } else { 1.0 };
+                if l > 0.0 {
+                    (l - r, v3(o.x * s(q.x), o.y * s(q.y), o.z * s(q.z)) * (1.0 / l))
+                } else if d.x > d.y && d.x > d.z {
+                    (d.x - r, v3(s(q.x), 0.0, 0.0))
+                } else if d.y > d.z {
+                    (d.y - r, v3(0.0, s(q.y), 0.0))
+                } else {
+                    (d.z - r, v3(0.0, 0.0, s(q.z)))
+                }
+            }
+            Shape::Torus(a, b) => {
+                let r = (q.x * q.x + q.z * q.z).sqrt().max(1e-9);
+                let l = r - a;
+                let m = (l * l + q.y * q.y).sqrt().max(1e-9);
+                (m - b, v3(q.x / r * l / m, q.y / m, q.z / r * l / m))
+            }
+            Shape::Cyl(h, r, e) => {
+                let l = (q.x * q.x + q.z * q.z).sqrt().max(1e-9);
+                let (dx, dy) = (l - r + e, q.y.abs() - h + e);
+                let sy = if q.y < 0.0 { -1.0 } else { 1.0 };
+                let (ox, oy) = (dx.max(0.0), dy.max(0.0));
+                let o = (ox * ox + oy * oy).sqrt();
+                let (gx, gy) = if o > 0.0 { (ox / o, oy / o) } else if dx > dy { (1.0, 0.0) } else { (0.0, 1.0) };
+                (o + dx.max(dy).min(0.0) - e, v3(q.x / l * gx, gy * sy, q.z / l * gx))
+            }
+        };
+        (d - self.grow, self.rot.apply(g))
+    }
+}
+
 #[inline]
 pub fn smin(a: f32, b: f32, k: f32) -> f32 {
     if k <= 0.0 {
@@ -138,6 +205,52 @@ pub enum Bump {
     Corr(f32),
     /// Rough cast: amplitude, frequency.
     Rough(f32, f32),
+    // ---- prints and weaves, in the part's own frame ----
+    /// Hoops across the body: pitch.
+    Stripes(f32),
+    /// Heavy twill with stitching: fold strength.
+    Denim(f32),
+    /// Bandage or cord turns along Y: pitch.
+    Wrap(f32),
+    /// Padded channels: pitch.
+    Quilt(f32),
+    Camo(f32),
+    Plaid(f32),
+    Floral(f32),
+    /// A stripe of the second colour down the outside seam: width.
+    Piping(f32),
+    Curls(f32),
+    /// Tattoos: size.
+    Ink(f32),
+}
+impl Bump {
+    /// How the shader is told: a pattern number and one byte of size.
+    pub fn code(&self) -> [u8; 2] {
+        let b = |x: f32| clamp(x, 0.0, 255.0).round() as u8;
+        let two = |w: f32, h: f32| (clamp((w / 0.04).round(), 1.0, 15.0) as u8) << 4 | clamp((h / 0.04).round(), 1.0, 15.0) as u8;
+        match *self {
+            Bump::None => [0, 0],
+            Bump::Folds(a, _) => [1, b(a * 128.0)],
+            Bump::Ribs(_, f) => [2, b(f)],
+            Bump::Hair(a, _) => [3, b(a * 128.0)],
+            Bump::Brick(w, h) => [4, two(w, h)],
+            Bump::Tile(w, h) => [5, two(w, h)],
+            Bump::Board(w) => [6, b(w * 100.0)],
+            Bump::Slat(h, _) => [7, b(h * 100.0)],
+            Bump::Corr(w) => [8, b(w * 100.0)],
+            Bump::Rough(a, _) => [9, b(a * 64.0)],
+            Bump::Stripes(p) => [10, b(p * 1000.0)],
+            Bump::Denim(a) => [11, b(a * 128.0)],
+            Bump::Wrap(p) => [12, b(p * 1000.0)],
+            Bump::Quilt(p) => [13, b(p * 1000.0)],
+            Bump::Camo(p) => [14, b(p * 1000.0)],
+            Bump::Plaid(p) => [15, b(p * 1000.0)],
+            Bump::Floral(p) => [16, b(p * 1000.0)],
+            Bump::Piping(p) => [17, b(p * 1000.0)],
+            Bump::Curls(p) => [18, b(p * 1000.0)],
+            Bump::Ink(p) => [19, b(p * 1000.0)],
+        }
+    }
 }
 
 /// Recolours the surface wherever it passes through a volume: eyes, stripes,
@@ -161,6 +274,14 @@ pub struct Part {
     /// Parts sharing a line group do not get an ink line where they meet.
     pub line_group: u8,
     pub bound: (V3, f32),
+    /// The same for each primitive.
+    pub balls: Vec<(V3, f32)>,
+    /// Grid size when meshed, metres.
+    pub cell: f32,
+    /// Outline weight, 1 is normal.
+    pub line: f32,
+    /// Moves on its own, so it cannot be trusted to hide what is under it.
+    pub free: bool,
 }
 
 impl Part {
@@ -175,6 +296,10 @@ impl Part {
             origin: V3::ZERO,
             line_group: 0,
             bound: (V3::ZERO, 0.0),
+            balls: vec![],
+            cell: 0.011,
+            line: 1.0,
+            free: false,
         }
     }
     pub fn add(mut self, p: Prim) -> Part {
@@ -209,6 +334,16 @@ impl Part {
         self.origin = origin;
         self
     }
+    pub fn cell(mut self, c: f32) -> Part {
+        self.cell = c;
+        self
+    }
+    pub fn zone(mut self, z: u8) -> Part {
+        for p in &mut self.prims {
+            p.zone = z;
+        }
+        self
+    }
     pub fn group(mut self, g: u8) -> Part {
         self.line_group = g;
         self
@@ -225,13 +360,14 @@ impl Part {
             r = r.max((pc - c).len() + pr);
         }
         self.bound = (c, r);
+        self.balls = self.prims.iter().map(|p| p.bound()).collect();
     }
     #[inline]
     pub fn dist(&self, p: V3) -> f32 {
-        let mut d = f32::MAX;
-        for q in &self.prims {
-            d = if d == f32::MAX { q.dist(p) } else { smin(d, q.dist(p), q.k) };
-        }
+        self.trim(p, self.prims.iter().fold(f32::MAX, |d, q| if d == f32::MAX { q.dist(p) } else { smin(d, q.dist(p), q.k) }))
+    }
+    #[inline]
+    fn trim(&self, p: V3, mut d: f32) -> f32 {
         for c in &self.cuts {
             d = d.max(match c {
                 Cut::Plane(n, k) => n.dot(p) - k,
@@ -241,111 +377,54 @@ impl Part {
         }
         d
     }
-    /// Normal plus any line the surface pattern draws on itself.
-    pub fn surface(&self, p: V3) -> (V3, u8) {
-        let n = self.normal(p);
-        if !matches!(self.bump, Bump::Brick(..) | Bump::Tile(..) | Bump::Board(_) | Bump::Slat(..) | Bump::Corr(_) | Bump::Rough(..)) {
-            return (n, 0);
+    /// The same distance, asking only the listed primitives.
+    #[inline]
+    pub fn dist_of(&self, near: &[u16], p: V3) -> f32 {
+        let mut d = f32::MAX;
+        for i in near {
+            let q = &self.prims[*i as usize];
+            d = if d == f32::MAX { q.dist(p) } else { smin(d, q.dist(p), q.k) };
         }
-        let q = self.frame.unapply(p - self.origin);
-        let m = self.frame.unapply(n);
-        let (u, v) = if m.x.abs() > 0.7 { (q.z, q.y) } else if m.y.abs() > 0.7 { (q.x, q.z) } else { (q.x, q.y) };
-        let (mut a, mut b, mut line) = (0.0f32, 0.0f32, 0u8);
-        match self.bump {
-            Bump::Brick(w, h) | Bump::Tile(w, h) => {
-                let brick = matches!(self.bump, Bump::Brick(..));
-                let row = (v / h).floor();
-                let uu = u / w + if brick && row as i32 & 1 == 0 { 0.5 } else { 0.0 };
-                let col = uu.floor();
-                let (fu, fv) = ((uu - col) * w, v - row * h);
-                let r = hash2(col as i32, row as i32, 11);
-                let r2 = hash2(col as i32, row as i32, 29);
-                let g = if brick { 0.55 } else { 0.22 };
-                b = (r - 0.5) * g + 0.05;
-                a = (r2 - 0.5) * g * 0.7;
-                if fv < 0.0145 || fu < 0.0145 {
-                    line = 3;
-                    b -= 0.25;
-                } else if fv > h - 0.018 {
-                    b += 0.22;
-                }
-                if brick && r2 > 0.93 {
-                    b -= 0.6;
-                }
-            }
-            Bump::Board(w) => {
-                let col = (u / w).floor();
-                let f = u - col * w;
-                let r = hash2(col as i32, 5, 3);
-                b = (r - 0.5) * 0.34 + (noise2(u * 60.0, v * 3.0 + r * 40.0, 5) - 0.5) * 0.7;
-                a = (r - 0.5) * 0.3;
-                if f < 0.0145 {
-                    line = 1;
-                } else if f < 0.032 {
-                    a -= 0.35;
-                }
-            }
-            Bump::Slat(h, k) => {
-                let row = (v / h).floor();
-                let f = v / h - row;
-                let r = hash2(row as i32, 5, 3);
-                b = (f - 0.5) * k + (r - 0.5) * 0.2 + (noise2(u * 3.0 + r * 40.0, v * 60.0, 5) - 0.5) * 0.35;
-                if f * h < 0.0145 {
-                    line = 3;
-                }
-            }
-            Bump::Corr(w) => {
-                a = (u / w * std::f32::consts::TAU).sin() * 0.62;
-                b = (noise2(u * 5.0, v * 1.3, 9) - 0.5) * 0.35;
-            }
-            Bump::Rough(k, f) => {
-                a = (fbm2(u * f, v * f, 3, 3) - 0.5) * k;
-                b = (fbm2(u * f + 40.0, v * f, 3, 7) - 0.5) * k;
-            }
-            _ => {}
-        }
-        let t = if m.x.abs() > 0.7 { v3(0.0, b, a) } else if m.y.abs() > 0.7 { v3(a, 0.0, b) } else { v3(a, b, 0.0) };
-        ((n + self.frame.apply(t)).norm(), line)
+        if d == f32::MAX { d } else { self.trim(p, d) }
     }
-    pub fn normal(&self, p: V3) -> V3 {
-        const E: f32 = 0.0016;
-        let k = [v3(1.0, -1.0, -1.0), v3(-1.0, -1.0, 1.0), v3(-1.0, 1.0, -1.0), v3(1.0, 1.0, 1.0)];
-        let mut n = V3::ZERO;
-        for e in k {
-            n += e * self.dist(p + e * E);
-        }
-        let mut n = n.norm();
-        let bump = |f: &dyn Fn(V3) -> f32, n: V3| {
-            let q = self.frame.unapply(p - self.origin);
-            let h = 0.004;
-            let b = f(q);
-            let g = v3(f(q + v3(h, 0.0, 0.0)) - b, f(q + v3(0.0, h, 0.0)) - b, f(q + v3(0.0, 0.0, h)) - b) * (1.0 / h);
-            let g = self.frame.apply(g);
-            (n - (g - n * g.dot(n))).norm()
-        };
-        match self.bump {
-            Bump::None => {}
-            Bump::Folds(a, f) => {
-                n = bump(
-                    &|q| {
-                        let w = noise3(v3(q.x * f * 0.55, q.y * f * 0.5, q.z * f * 0.55), 7) * 5.0;
-                        ((q.y * f * 1.5 + q.x * f * 0.8 + w).sin() * 0.5 + 0.5).powi(2) * a
-                    },
-                    n,
-                )
+    pub fn grad_of(&self, near: &[u16], p: V3) -> (f32, V3) {
+        let (mut d, mut g) = (f32::MAX, V3::ZERO);
+        for i in near {
+            let q = &self.prims[*i as usize];
+            let (e, f) = q.grad(p);
+            if d == f32::MAX {
+                (d, g) = (e, f);
+                continue;
             }
-            Bump::Ribs(a, f) => n = bump(&|q| (q.y * f).sin() * a, n),
-            Bump::Hair(a, f) => {
-                n = bump(
-                    &|q| {
-                        let w = noise3(q * 14.0, 3) * 2.2;
-                        ((q.z * f + q.x * f * 0.35 + w).sin() * 0.6 + (q.z * f * 2.3 + w * 2.0).sin() * 0.4) * a
-                    },
-                    n,
-                )
-            }
-            _ => {}
+            let h = if q.k > 0.0 { (q.k - (d - e).abs()).max(0.0) / q.k } else { 0.0 };
+            let m = d.min(e) - h * h * q.k * 0.25;
+            g = if d < e { g * (1.0 - h * 0.5) + f * (h * 0.5) } else { f * (1.0 - h * 0.5) + g * (h * 0.5) };
+            d = m;
         }
-        n
+        for c in &self.cuts {
+            let (e, f) = match c {
+                Cut::Plane(n, k) => (n.dot(p) - k, *n),
+                Cut::Inside(q) => q.grad(p),
+                Cut::Outside(q) => {
+                    let (e, f) = q.grad(p);
+                    (-e, -f)
+                }
+            };
+            if e > d {
+                (d, g) = (e, f);
+            }
+        }
+        (d, g.norm())
+    }
+    /// Primitives that matter within `r` of `c`.
+    pub fn close(&self, c: V3, r: f32, out: &mut Vec<u16>) {
+        out.clear();
+        for (i, q) in self.balls.iter().enumerate() {
+            let l = r + q.1 + self.prims[i].k;
+            let e = c - q.0;
+            if e.dot(e) < l * l {
+                out.push(i as u16);
+            }
+        }
     }
 }

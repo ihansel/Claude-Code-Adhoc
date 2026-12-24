@@ -1,19 +1,21 @@
 //! The forge: everything visual that Haymaker makes for itself.
 
-pub mod bake;
+pub mod anim;
 pub mod body;
 pub mod clip;
 pub mod color;
 pub mod letter;
 pub mod look;
 pub mod math;
-pub mod pak;
-pub mod preview;
+pub mod mesh;
+pub mod model;
 pub mod props;
 pub mod rig;
-pub mod scene;
+pub mod scenery;
 pub mod sdf;
 pub mod sets;
+pub mod skin;
 
 pub use look::Look;
+pub use model::Model;
 pub use rig::{Build, Pose, Skel};

@@ -6,6 +6,7 @@ use crate::fx::Fx;
 use crate::hud::*;
 use crate::render::*;
 use crate::snd::Snd;
+use crate::studio::Studio;
 use crate::text::*;
 use crate::view;
 use haymaker_core::bot::Bot;
@@ -14,7 +15,6 @@ use haymaker_core::kit::Kit;
 use haymaker_core::sim::*;
 use haymaker_core::stage::{Entry, Phase};
 use haymaker_forge::math::*;
-use haymaker_forge::pak::Pak;
 use serde::{Deserialize, Serialize};
 use std::rc::Rc;
 
@@ -24,7 +24,8 @@ pub struct Opts {
     pub sfx: u32,
     pub music: u32,
     pub level: usize,
-    pub crt: bool,
+    /// Picture quality: 0 looks after itself, 1 to 3 are fixed.
+    pub quality: usize,
     pub shake: u32,
     pub flash: bool,
     pub hi: u32,
@@ -32,7 +33,7 @@ pub struct Opts {
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { sfx: 8, music: 7, level: 1, crt: false, shake: 10, flash: true, hi: 50000, cleared: 0 }
+        Opts { sfx: 8, music: 7, level: 1, quality: 0, shake: 10, flash: true, hi: 50000, cleared: 0 }
     }
 }
 pub const LEVELS: [&str; 3] = ["EASY", "NORMAL", "HARD"];
@@ -91,6 +92,45 @@ pub enum Menu {
     Moves(usize),
 }
 
+/// Keeps the picture smooth by trading sharpness for speed.
+#[derive(Default)]
+pub struct Pace {
+    slow: f32,
+    good: f32,
+    wait: f32,
+    /// The scale that proved too much.
+    top: f32,
+}
+impl Pace {
+    fn watch(&mut self, dt: f64, scale: f32) -> f32 {
+        if self.top == 0.0 {
+            self.top = 1.0;
+        }
+        // Loading a stage or coming back to the page is not slowness.
+        if dt > 120.0 {
+            self.wait = 60.0;
+        }
+        if self.wait > 0.0 {
+            self.wait -= 1.0;
+            return scale;
+        }
+        self.slow = self.slow * 0.94 + if dt > 19.5 { 0.06 } else { 0.0 };
+        self.good = if dt < 18.5 { self.good + 1.0 } else { 0.0 };
+        if self.slow > 0.45 && scale > 0.42 {
+            self.slow = 0.0;
+            self.wait = 40.0;
+            self.top = scale;
+            return (scale * 0.84).max(0.40);
+        }
+        if self.good > 900.0 && scale * 1.12 < self.top {
+            self.good = 0.0;
+            self.wait = 30.0;
+            return (scale * 1.10).min(1.0);
+        }
+        scale
+    }
+}
+
 /// Where a wipe leads.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Go {
@@ -122,6 +162,8 @@ pub struct App {
     pub world: World,
     pub set: StageArt,
     pub fx: Fx,
+    pub crew: view::Crew,
+    pub studio: Studio,
     pub hud: Hud,
     pub camp: Camp,
     pub wipe: Option<(f32, Go)>,
@@ -141,7 +183,9 @@ pub struct App {
     pub boxes: bool,
     /// The Workshop forces the battle stem on or off.
     pub heat: Option<f32>,
-    pub parts: std::collections::HashMap<String, (u32, Vec<Option<Vec<haymaker_forge::bake::Sprite>>>)>,
+    /// When each player last changed their mind on the select screen.
+    pub moved: [f32; 2],
+    pace: Pace,
     pub stage_id: String,
     pub demo_n: u32,
 }
@@ -172,15 +216,14 @@ pub fn build_kits(g: &GameData) -> Result<Vec<Kit>, String> {
 }
 
 impl App {
-    pub fn new(pak: Pak, saved: &str) -> App {
+    pub fn new(saved: &str) -> App {
         let files = Files::default();
         let data = Rc::new(GameData::load(&files).expect("shipped data"));
         let kits = Rc::new(build_kits(&data).expect("shipped fighters"));
         let mut gfx = Gfx::new();
         let (ty, font) = Type::new();
         gfx.font = font;
-        let mut art = Art::new();
-        art.pak = pak;
+        let art = Art::new(gfx.pals);
         let opts: Opts = serde_json::from_str(saved).unwrap_or_default();
         let world = World::picture(data.clone(), kits.clone(), Stage::default());
         let mut a = App {
@@ -199,6 +242,8 @@ impl App {
             world,
             set: StageArt::default(),
             fx: Fx::new(),
+            crew: view::Crew::default(),
+            studio: Studio::default(),
             hud: Hud::default(),
             camp: Camp::default(),
             wipe: None,
@@ -215,17 +260,17 @@ impl App {
             step_once: false,
             boxes: false,
             heat: None,
-            parts: Default::default(),
+            moved: [0.0; 2],
+            pace: Pace::default(),
             stage_id: String::new(),
             demo_n: 0,
         };
         a.snd.load(&a.data);
         a.apply_opts();
-        a.enter(Go::Title);
         a
     }
     pub fn apply_opts(&mut self) {
-        self.gfx.crt = self.opts.crt as i32 as f32;
+        self.gfx.scale = [1.0, 0.5, 0.75, 1.0][self.opts.quality.min(3)];
         env::mix(self.opts.sfx as f32 / 10.0, self.opts.music as f32 / 10.0);
     }
     pub fn save(&self) {
@@ -265,30 +310,24 @@ impl App {
         self.scene(def);
     }
     fn scene(&mut self, def: Stage) {
-        self.set.free();
         self.art.reset();
         self.world = World::picture(self.data.clone(), self.kits.clone(), def);
         self.set = StageArt::load(&mut self.art, &self.world.run.def);
         for i in 0..self.world.actors.len() {
             let id = self.world.kits[self.world.actors[i].kit].id.clone();
-            self.art.need(&format!("fighter/{id}"));
+            self.art.who(&self.data, &id);
         }
         self.fx = Fx::new();
+        self.crew.clear();
+        self.crew.calm = true;
         self.hud = Hud::default();
         self.dlg = None;
         self.beam = 0.0;
         self.stage_id.clear();
-        self.settle();
-    }
-    fn settle(&mut self) {
-        let j = std::mem::take(&mut self.art.missing);
-        if !j.is_empty() {
-            env::log(&format!("not in the pak: {j:?}"));
-        }
+        self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
     }
 
     pub fn start_stage(&mut self, id: &str, mode: Mode, seed: u32) {
-        self.set.free();
         self.art.reset();
         let level = if matches!(mode, Mode::Demo) { 1 } else { self.opts.level };
         let data = Rc::new(tuned(&self.data, level));
@@ -302,11 +341,9 @@ impl App {
         self.world = World::with(data, self.kits.clone(), def, &es, seed);
         self.world.calm = mode == Mode::Train;
         view::preload(&mut self.art, &self.world);
-        for h in &self.camp.heroes {
-            self.art.need(&format!("faces/{}", h.e.fighter));
-        }
         self.set = StageArt::load(&mut self.art, &self.world.run.def);
         self.fx = Fx::new();
+        self.crew.clear();
         self.hud = Hud::default();
         self.dlg = None;
         self.menu = Menu::None;
@@ -315,7 +352,7 @@ impl App {
         self.stage_id = id.into();
         self.scr = Scr::Play(mode);
         self.t = 0.0;
-        self.settle();
+        self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
     }
 
     /// Reads ahead in the story and says which songs it could reach next.
@@ -375,9 +412,6 @@ impl App {
             }
             Go::Select { two, train } => {
                 self.picture("select");
-                for h in self.hero_ids() {
-                    self.art.need(&format!("faces/{h}"));
-                }
                 self.scr = Scr::Select { cur: [0, 1], lock: [0; 2], two, train };
                 self.music("select");
             }
@@ -492,7 +526,7 @@ impl App {
         }
         for p in &picks {
             let icon = self.data.perks[p].icon.clone();
-            self.art.ensure(&haymaker_core::art::charm(&icon));
+            self.art.thing(&format!("i_{icon}"));
         }
         self.scr = Scr::Perk { who, picks, sel: 1, done: 0.0 };
         self.t = 0.0;
@@ -522,8 +556,14 @@ impl App {
     }
 
     pub fn frame(&mut self, dt: f64, w: f32, h: f32) {
-        // Displays near 60 Hz get exactly one tick a frame.
-        let dt = if (dt - 16.667).abs() < 2.4 { 16.6667 } else { dt.min(100.0) };
+        self.gfx.out = [w, h];
+        if self.opts.quality == 0 {
+            self.gfx.scale = self.pace.watch(dt, self.gfx.scale);
+        }
+        // Displays near 60 Hz get exactly one tick a frame, and faster ones
+        // see the moments in between.
+        let even = (dt - 16.667).abs() < 2.4;
+        let dt = if even { 16.6667 } else { dt.min(100.0) };
         self.acc += dt;
         let mut n = 0;
         while self.acc >= 16.6 && n < 6 {
@@ -531,11 +571,21 @@ impl App {
             self.tick();
             n += 1;
         }
-        self.gfx.out = [w, h];
-        if n > 0 {
-            self.draw();
+        if even {
+            self.acc = self.acc.clamp(-0.1, 0.1);
         }
-        self.gfx.present();
+        let part = if even || n == 6 { 1.0 } else { clamp(self.acc as f32 / 16.6667, 0.0, 1.0) };
+        self.draw(self.instant(part));
+    }
+    /// How far the picture is from the world's last tick to its next, when
+    /// `part` of a displayed tick has passed.
+    pub fn instant(&self, part: f32) -> f32 {
+        let slow = self.world.slow > 0 && matches!(self.scr, Scr::Play(_));
+        let rate = self.rate * if slow { 0.34 } else { 1.0 };
+        if self.hold > 0.0 || self.menu != Menu::None || self.dlg.is_some() {
+            return 1.0;
+        }
+        if rate >= 0.999 { part } else { clamp(self.phase + rate * part, 0.0, 1.0) }
     }
 
     pub fn tick(&mut self) {
@@ -569,6 +619,7 @@ impl App {
             }
             _ => {
                 self.world.live();
+                self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
                 self.fx.step(self.world.run.def.mood.storm);
                 if self.fx.bolt >= 0.99 && matches!(self.scr, Scr::Title { .. } | Scr::Panels { .. }) {
                     self.snd.play("thunder", 0.5, 0.0);
@@ -591,6 +642,7 @@ impl App {
         }
         if self.dlg.is_some() {
             self.dialog_tick(press[0] | press[1]);
+            self.crew.step(&self.world, &mut self.art, &mut self.fx, true);
             self.fx.step(self.world.run.def.mood.storm);
             self.hud.tick();
             return;
@@ -608,8 +660,7 @@ impl App {
             let id = ids.iter().find(|i| **i != taken).cloned().unwrap_or(taken);
             let e = Entry { fighter: id.clone(), lives: 3, meter: 50.0, ..Entry::default() };
             self.camp.heroes.push(Hero { e: e.clone(), ..Hero::default() });
-            self.art.need(&format!("fighter/{id}"));
-            self.art.need(&format!("faces/{id}"));
+            self.art.who(&self.data, &id);
             self.world.add_hero(1, &e, true);
             self.sfx("start");
         } else if press[1] & btn::START != 0 && self.camp.heroes.len() == 2 {
@@ -656,6 +707,7 @@ impl App {
         self.hud.tick();
         if self.hold > 0.0 {
             self.hold -= 1.0;
+            self.crew.step(&self.world, &mut self.art, &mut self.fx, true);
             self.fx.step(false);
             return;
         }
@@ -674,7 +726,7 @@ impl App {
         }
         self.phase -= 1.0;
         self.world.step(&i);
-        view::trace(&self.world, &mut self.fx);
+        self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
         let storm = self.world.run.def.mood.storm;
         if self.fx.step(storm) {
             self.snd.play("thunder", 0.7, 0.0);
@@ -749,8 +801,6 @@ impl App {
                 Ev::BossIntro(id) => {
                     let first = !self.hud.cards.iter().any(|c| matches!(c.kind, CardKind::Boss(_)));
                     if first && self.world.actors.iter().any(|a| a.id == id) {
-                        let k = self.world.actors.iter().find(|a| a.id == id).map(|a| self.world.kits[a.kit].id.clone()).unwrap_or_default();
-                        self.art.need(&format!("faces/{k}"));
                         self.hud.card(CardKind::Boss(id));
                         self.hold = 84.0;
                         self.sfx("boss");
@@ -807,7 +857,9 @@ impl App {
             .filter(|l| !l.text.is_empty())
             .collect();
         for l in &lines {
-            self.art.need(&format!("faces/{}", l.who));
+            if self.data.fighters.contains_key(&l.who) {
+                self.art.who(&self.data, &l.who);
+            }
         }
         if lines.is_empty() {
             self.world.paused = false;

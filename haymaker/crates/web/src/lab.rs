@@ -2,12 +2,11 @@
 
 use crate::app::*;
 use crate::env;
-use haymaker_core::art as list;
+use crate::art::{detail, shape_key};
 use haymaker_core::data::*;
 use haymaker_core::kit::Kit;
-use haymaker_forge::bake::Sprite;
-use haymaker_forge::color::Palette;
-use haymaker_forge::pak::{self, Pak, Set};
+use haymaker_forge::mesh::Mesh;
+use haymaker_forge::model::Model;
 use haymaker_synth::song::{perform, Band, Song};
 use serde_json::{json, Value};
 use std::rc::Rc;
@@ -26,34 +25,7 @@ fn files(v: &Value) -> Files {
     f
 }
 
-/// A still of a sprite in plain colour, for the Workshop's buttons.
-fn thumb(s: &Sprite, p: &Palette, step: usize) -> Value {
-    use std::fmt::Write;
-    let mut o = String::new();
-    let (w, h) = (s.w.div_ceil(step), s.h.div_ceil(step));
-    for y in 0..h {
-        for x in 0..w {
-            let px = s.px[y * step * s.w + x * step];
-            if px[3] == 0 {
-                o.push_str("00000000");
-                continue;
-            }
-            let (m, line) = ((px[0] & 31) as usize, px[0] >> 5);
-            let n = [(px[1] as f32 - 128.0) / 127.0, (px[2] as f32 - 128.0) / 127.0];
-            let nz = (1.0 - n[0] * n[0] - n[1] * n[1]).max(0.0).sqrt();
-            let v = (n[0] * -0.35 + n[1] * 0.72 + nz * 0.6) * 0.5 + 0.5;
-            let i = match line {
-                1 | 2 if step < 3 => 0,
-                _ => 1 + (v > 0.30) as usize + (v > 0.545) as usize + (v > 0.835) as usize,
-            };
-            let c = p.0[m * 8 + i];
-            let _ = write!(o, "{:02x}{:02x}{:02x}ff", c[0], c[1], c[2]);
-        }
-    }
-    json!({"w":w,"h":h,"ox":s.ox / step as i32,"oy":s.oy / step as i32,"px":o})
-}
-
-/// Work for a background copy of this program: songs and sprites.
+/// Work for a background copy of this program: songs and bodies.
 pub fn job(v: &Value) -> Value {
     match text(v, "do") {
         "song" => {
@@ -69,22 +41,20 @@ pub fn job(v: &Value) -> Value {
             };
             r().unwrap_or_else(|e| json!({ "err": e }))
         }
-        "bake" => {
+        // {"id":fighter}: sculpts a body and sends it back whole.
+        "model" => {
             let r = || -> Result<Value, String> {
                 let g = GameData::load(&files(v))?;
-                let want: Vec<&str> = v.get("keys").and_then(|k| k.as_array()).into_iter().flatten().filter_map(|k| k.as_str()).collect();
-                let all = list::everything(&g)?;
-                let mut n = 0;
-                // Several copies of this program can share one character: each
-                // draws every n-th frame.
-                let num = |k: &str, d: u64| v.get(k).and_then(|x| x.as_u64()).unwrap_or(d) as usize;
-                let (part, of) = (num("part", 0), num("of", 1).max(1));
-                for b in all.iter().filter(|b| want.contains(&b.key.as_str())) {
-                    let frames = b.jobs.iter().skip(part).step_by(of).map(|j| j.run(1)).collect();
-                    env::reply(&pak::write(&[Set { key: format!("{}#{part}/{of}", b.key), stamp: b.stamp, frames }]));
-                    n += 1;
-                }
-                Ok(json!({"ok":true,"baked":n}))
+                let id = text(v, "id");
+                let f = g.fighters.get(id).ok_or(format!("nobody called \"{id}\""))?;
+                let d = detail(f.hero);
+                let m = Model::new(&f.look, d);
+                let mut o = vec![72u8, id.len() as u8];
+                o.extend(id.as_bytes());
+                o.extend(shape_key(&f.look, d).to_le_bytes());
+                m.mesh.pack(&mut o);
+                env::reply(&o);
+                Ok(json!({"ok":true,"id":id}))
             };
             r().unwrap_or_else(|e| json!({ "err": e }))
         }
@@ -97,13 +67,6 @@ impl App {
     pub fn reload(&mut self) -> Result<Vec<String>, String> {
         let g = GameData::load(&self.files)?;
         let kits = build_kits(&g)?;
-        // Which sprites no longer match their recipe?
-        let mut stale = vec![];
-        for b in list::everything(&g)? {
-            if self.art.pak.stamp(&b.key) != Some(b.stamp) || self.art.pak.count(&b.key) != b.jobs.len() {
-                stale.push(b.key.clone());
-            }
-        }
         // Poses may have shifted: put everyone back on the same clip by name.
         let old = self.kits.clone();
         let find = |k: &str| kits.iter().position(|x: &Kit| x.id == k);
@@ -122,8 +85,11 @@ impl App {
         self.world.kits = self.kits.clone();
         self.world.data = Rc::new(tuned(&self.data, self.opts.level));
         self.art.repaint();
+        self.crew.clear();
+        self.crew.calm = !matches!(self.scr, Scr::Play(_));
+        self.studio.clear();
         self.snd.load(&self.data);
-        Ok(stale)
+        Ok(self.art.stale(&self.data))
     }
     /// Reloads the stage underneath the fight.
     fn relay(&mut self) {
@@ -140,7 +106,6 @@ impl App {
             self.world.run.def = def;
             return;
         }
-        self.set.free();
         // Old drawings pile up while you try things; start from a clean sheet.
         self.art.reset();
         let keep = std::mem::take(&mut self.world.run.def.encounters);
@@ -169,8 +134,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                     if stage {
                         a.relay();
                     }
-                    let missing = std::mem::take(&mut a.art.missing);
-                    json!({"ok":true,"stale":stale,"missing":missing})
+                    json!({"ok":true,"stale":stale})
                 }
                 Err(e) => {
                     a.files.0 = old;
@@ -213,33 +177,28 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             };
             r.unwrap_or_else(|| json!({"err":format!("nothing called \"{id}\"")}))
         }
-        "portrait" => {
-            let who = text(v, "who");
-            match (a.data.fighters.get(who), a.art.pak.sprite(&format!("mini/{who}"), 0)) {
-                (Some(d), Some(s)) => {
-                    let mut p = d.look.palette.clone();
-                    p.extend(d.tints.get(text(v, "tint")).cloned().unwrap_or_default());
-                    thumb(&s, &Palette::build(|n| p.get(n).cloned()), 1)
-                }
-                _ => json!({"err":"not drawn yet"}),
-            }
-        }
+        // Films somebody, or a piece of scenery, over the whole canvas for the
+        // page to copy.
+        "portrait" => json!({"ok":a.still(text(v, "who"), text(v, "tint"))}),
         "scenery" => {
             let Ok(p) = serde_json::from_value::<Piece>(v.get("piece").cloned().unwrap_or_default()) else { return json!({"err":"not a piece"}) };
-            let b = list::piece(&p);
-            if a.art.pak.sprite(&b.key, 0).is_none() {
-                a.art.pak.fresh.insert(b.key.clone(), b.bake(1));
+            json!({"ok":a.still_piece(&p)})
+        }
+        // Who still has to be sculpted: those on the first screen, then the rest.
+        "stale" => {
+            let all = a.art.stale(&a.data);
+            let title: Vec<&String> = a.data.scenes.get("title").into_iter().flat_map(|s| &s.cast).map(|c| &c.who).collect();
+            let (first, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(|k| title.contains(&k));
+            let (mut first, mut rest) = (first, rest);
+            rest.sort_by_key(|k| (!a.data.fighters[k].hero, a.data.fighters[k].order));
+            if first.is_empty() {
+                first = rest.drain(..rest.len().min(3)).collect();
             }
-            let step = v.get("step").and_then(|x| x.as_u64()).unwrap_or(4) as usize;
-            match a.art.pak.sprite(&b.key, 0) {
-                Some(s) => thumb(&s, &Palette::set(&p), step.max(1)),
-                None => json!({"err":"no such kit"}),
-            }
+            json!({"first":first,"rest":rest})
         }
         "rehearse" => {
             let who = Some(text(v, "who").to_string()).filter(|w| !w.is_empty()).unwrap_or_else(|| a.extra());
             let ok = matches!(a.scr, Scr::Play(_)) && a.world.rehearse(text(v, "name"), &who);
-            a.art.need(&format!("fighter/{who}"));
             a.hud.cutin = 0.0;
             json!({ "ok": ok })
         }
@@ -254,7 +213,6 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             a.heat = v.get("on").and_then(|x| x.as_bool()).map(|x| x as u8 as f32);
             done
         }
-        "missing" => json!(std::mem::take(&mut a.art.missing)),
         "state" => {
             let w = &a.world;
             let p = w.actors.iter().find(|x| x.player == Some(0));
@@ -265,7 +223,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "hero": p.map(|p| json!({"x":p.x,"z":p.z,"y":p.y,"hp":p.hp,"green":p.green,"meter":p.meter,"combo":p.combo,"clip":a.kits[p.kit].clips[p.clip].name,"ct":p.ct,"frames":a.kits[p.kit].clips[p.clip].total,"lives":p.lives,"score":p.score})),
                 "calm": w.calm, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
                 "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
-                "hash": w.hash().to_string(), "full": a.art.full,
+                "hash": w.hash().to_string(),
             })
         }
         // {"stage":id,"heroes":[..],"at":x}
@@ -318,7 +276,6 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             if !a.data.fighters.contains_key(&who) {
                 return json!({"err":format!("nobody called \"{who}\"")});
             }
-            a.art.need(&format!("fighter/{who}"));
             for i in 0..n {
                 a.world.spawn(&Spawn { who: who.clone(), tint: text(v, "tint").into(), from: text(v, "from").into(), x: 420.0 + i as f32 * 30.0, z: 40.0 + (i * 27 % 80) as f32, ..Spawn::default() });
             }
@@ -391,12 +348,6 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 .collect();
             json!(rows)
         }
-        "look" => {
-            // Opens a set in the pak, for the sprite viewer.
-            let key = text(v, "key").to_string();
-            let i = v.get("i").and_then(|x| x.as_u64()).unwrap_or(0) as usize;
-            json!({"count":a.art.pak.count(&key),"i":i})
-        }
         "opts" => {
             if let Ok(o) = serde_json::from_value::<Opts>(v.get("set").cloned().unwrap_or_default()) {
                 a.opts = o;
@@ -416,33 +367,20 @@ pub fn run(a: &mut App, v: &Value) -> Value {
     }
 }
 
-/// Freshly baked sprites coming back from the workers, a share at a time.
-pub fn receive(a: &mut App, bytes: Vec<u8>) -> usize {
-    let Ok(p) = Pak::open(bytes) else { return 0 };
-    let mut n = 0;
-    for s in p.sets() {
-        let Some((key, share)) = s.key.split_once('#') else { continue };
-        let Some((i, of)) = share.split_once('/').and_then(|(i, n)| Some((i.parse::<usize>().ok()?, n.parse::<usize>().ok()?))) else { continue };
-        let e = a.parts.entry(key.to_string()).or_insert((s.stamp, vec![None; of]));
-        if e.0 != s.stamp || e.1.len() != of {
-            *e = (s.stamp, vec![None; of]);
-        }
-        e.1[i.min(of - 1)] = Some(s.frames);
-        if e.1.iter().all(|x| x.is_some()) {
-            let (stamp, parts) = a.parts.remove(key).unwrap();
-            let mut its: Vec<_> = parts.into_iter().map(|p| p.unwrap().into_iter()).collect();
-            let mut frames = vec![];
-            'all: loop {
-                for it in &mut its {
-                    match it.next() {
-                        Some(f) => frames.push(f),
-                        None => break 'all,
-                    }
-                }
-            }
-            a.art.replace(Set { key: key.to_string(), stamp, frames });
-            n += 1;
-        }
+/// A body sculpted elsewhere.
+pub fn receive(a: &mut App, b: Vec<u8>) -> usize {
+    let r = || -> Option<(String, u32, Mesh)> {
+        let n = *b.get(1)? as usize;
+        let id = String::from_utf8(b.get(2..2 + n)?.to_vec()).ok()?;
+        let key = u32::from_le_bytes(b.get(2 + n..6 + n)?.try_into().ok()?);
+        Some((id, key, Mesh::unpack(&b[6 + n..])?))
+    };
+    let Some((id, key, m)) = r() else { return 0 };
+    if !a.art.receive(&a.data, &id, key, m) {
+        return 0;
     }
-    n
+    a.crew.clear();
+    a.crew.calm = !matches!(a.scr, Scr::Play(_));
+    a.studio.clear();
+    1
 }

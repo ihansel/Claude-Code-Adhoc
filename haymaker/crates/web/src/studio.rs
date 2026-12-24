@@ -1,0 +1,233 @@
+//! The portrait studio: people, words and charms filmed live on a little set
+//! of their own, then laid on the page. Nothing here is a still.
+
+use crate::art::*;
+use crate::render::*;
+use haymaker_core::data::GameData;
+use haymaker_core::kit::Kit;
+use haymaker_forge::anim::*;
+use haymaker_forge::color::{lerp3, Rgb};
+use haymaker_forge::math::*;
+use std::collections::HashMap;
+
+/// A window onto the studio, in texels of its film.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Pic {
+    pub uv: [f32; 4],
+}
+
+/// One set-up: a camera, a light, somebody or something in front of them.
+pub struct Take {
+    pub win: [i32; 4],
+    pub v: View,
+}
+
+/// How somebody feels about being filmed.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Mood {
+    Calm = 0,
+    Angry = 1,
+    Hurt = 2,
+    Laugh = 3,
+    /// Set jaw, for a fight.
+    Grim = 4,
+    /// Whatever clip was asked for, untouched.
+    Act = 5,
+}
+impl Mood {
+    pub fn named(s: &str) -> Mood {
+        match s {
+            "angry" => Mood::Angry,
+            "hurt" => Mood::Hurt,
+            "laugh" => Mood::Laugh,
+            _ => Mood::Calm,
+        }
+    }
+}
+
+/// Where the camera stands for somebody.
+#[derive(Clone, Copy, Debug)]
+pub struct Framing {
+    /// Metres from the bottom of the window to the top.
+    pub tall: f32,
+    /// How far above the middle of the head the picture is centred.
+    pub up: f32,
+    pub across: f32,
+    pub yaw: f32,
+    /// Which way they look: 1 to the right.
+    pub side: f32,
+}
+impl Framing {
+    /// Head and shoulders.
+    pub fn face(side: f32) -> Framing {
+        Framing { tall: 0.44, up: -0.035, across: 0.0, yaw: 0.38 * side, side }
+    }
+    /// From the belt up.
+    pub fn bust(side: f32) -> Framing {
+        Framing { tall: 0.80, up: -0.17, across: 0.0, yaw: 0.36 * side, side }
+    }
+}
+
+struct Star {
+    p: Puppet,
+    tracks: Vec<Track>,
+    at: f32,
+    key: u32,
+    talk: f32,
+}
+
+#[derive(Default)]
+pub struct Studio {
+    stars: HashMap<String, Star>,
+    pub bones: Bones,
+    pub takes: Vec<Take>,
+    clock: f32,
+    /// Texels to a page pixel.
+    k: f32,
+    x: i32,
+    y: i32,
+    tall: i32,
+    pub high: i32,
+}
+
+/// Page pixels across one strip of film.
+pub const STRIP: f32 = 720.0;
+
+fn tone(c: Rgb, power: f32) -> Tone {
+    let c = linear(c);
+    let dir = |x: f32, y: f32, z: f32| {
+        let v = v3(x, y, z).norm();
+        [v.x, v.y, v.z]
+    };
+    Tone {
+        key: mul([1.0, 0.92, 0.82], 1.15 * power),
+        key_dir: dir(-0.42, 0.62, 0.66),
+        sky_light: plus([0.26, 0.29, 0.40], mul(c, 0.10)),
+        ground_light: plus([0.16, 0.13, 0.20], mul(c, 0.14)),
+        rim: plus(mul(c, 2.6), [0.35, 0.40, 0.50]),
+        rim_dir: dir(0.86, 0.30, -0.42),
+        sat: 1.0,
+        con: 1.0,
+        exposure: 1.0,
+        ..Tone::default()
+    }
+}
+
+impl Studio {
+    pub fn begin(&mut self, clock: f32, k: f32) {
+        self.takes.clear();
+        self.bones.clear();
+        self.clock = clock;
+        self.k = clamp(k, 0.75, 3.0);
+        (self.x, self.y, self.tall, self.high) = (0, 0, 0, 0);
+    }
+    pub fn clear(&mut self) {
+        self.stars.clear();
+    }
+    pub fn wide(&self) -> i32 {
+        (STRIP * self.k).ceil() as i32
+    }
+    fn window(&mut self, w: f32, h: f32) -> ([i32; 4], Pic) {
+        let (pw, ph) = ((w * self.k).ceil() as i32, (h * self.k).ceil() as i32);
+        if self.x + pw > self.wide() {
+            self.x = 0;
+            self.y += self.tall + 2;
+            self.tall = 0;
+        }
+        let r = [self.x, self.y, pw, ph];
+        self.x += pw + 2;
+        self.tall = self.tall.max(ph);
+        self.high = self.high.max(self.y + ph);
+        (r, Pic { uv: [r[0] as f32, (r[1] + ph) as f32, pw as f32, -ph as f32] })
+    }
+
+    /// Films a fighter. `slot` tells apart two pictures of the same person.
+    #[allow(clippy::too_many_arguments)]
+    pub fn star(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, slot: &str, mood: Mood, clip: &str, talk: bool, light: Rgb, f: Framing, w: f32, h: f32) -> Pic {
+        let Some(kit) = kits.iter().find(|k| k.id == who) else { return Pic::default() };
+        let body = art.who(g, who);
+        let pal = art.fighter_pal(g, who, tint);
+        let key = format!("{who}/{slot}");
+        let act = kit.clip(clip);
+        let fresh = self.stars.get(&key).is_none_or(|s| s.key != body.key ^ act as u32 || self.clock - s.at > 120.0 || self.clock < s.at);
+        if fresh {
+            let rest = &kit.tracks[kit.clip(if kit.def.hero { "relax" } else { "idle" })];
+            let with = |head: [f32; 3], face: [f32; 3]| {
+                let mut t = rest.clone();
+                for p in &mut t.p {
+                    // A portrait sits stiller than a fighter does.
+                    for (i, v) in head.iter().enumerate() {
+                        p.0[15 + i] = *v + p.0[15 + i] * 0.15;
+                    }
+                    p.0[50..53].copy_from_slice(&face);
+                }
+                t
+            };
+            let tracks = vec![
+                with([14.0, 0.0, 0.0], [0.0, 0.0, 0.40]),
+                with([12.0, 8.0, 0.0], [0.18, 0.30, 1.0]),
+                with([4.0, 16.0, -9.0], [0.62, 0.60, 0.15]),
+                with([16.0, -12.0, 3.0], [0.75, 1.0, 0.35]),
+                with([14.0, 3.0, 0.0], [0.05, 0.0, 0.95]),
+                kit.tracks[act].clone(),
+            ];
+            let old = self.stars.remove(&key).filter(|s| s.key ^ body.key == act as u32 && self.clock >= s.at);
+            let p = old.map(|s| s.p).unwrap_or_else(|| Puppet::new(&body.bind));
+            self.stars.insert(key.clone(), Star { p, tracks, at: self.clock - 1.0, key: body.key ^ act as u32, talk: 0.0 });
+        }
+        let s = self.stars.get_mut(&key).unwrap();
+        let n = ((self.clock - s.at) as i32).clamp(0, 4);
+        for i in 0..n {
+            let t = self.clock - (n - 1 - i) as f32;
+            s.talk += ((if talk { 0.5 + 0.5 * (t * 0.55).sin() * (t * 0.23).cos() } else { 0.0 }) - s.talk) * 0.45;
+            s.p.step(&body.bind, &s.tracks, &Cue { clip: mood as usize, t, join: 9.0, face: 1.0, ground: true, ..Cue::default() });
+        }
+        if n > 0 {
+            s.at = self.clock;
+        }
+        let e = s.p.pose.0;
+        let blink = {
+            let c = (self.clock + who.len() as f32 * 37.0) % 211.0;
+            if c < 7.0 { (c / 7.0 * std::f32::consts::PI).sin() } else { 0.0 }
+        };
+        let head = s.p.skel.head;
+        let row = self.bones.push(&s.p.now, &s.p.was);
+        let mut b = Body::new(body.geo, pal, row, V3::ZERO);
+        b.side = f.side;
+        b.head = body.head;
+        b.gaze = [f.side * 0.15, 0.0, body.gaze[2], body.gaze[3]];
+        b.mood = [e[50].max(blink), e[51].max(s.talk), e[52], 0.0];
+        b.ink = 1.35;
+        let dist = 6.0;
+        let mut cam = Cam::new(v3((head.x + f.across) * f.side, head.y + f.up, head.z), dist);
+        cam.yaw = f.yaw;
+        cam.slope = 0.02;
+        cam.zoom = 2.0 * dist / (crate::render::FOCAL * f.tall);
+        let mut t = tone(light, 1.0);
+        if f.side < 0.0 {
+            t.rim_dir[0] = -t.rim_dir[0];
+            t.key_dir[0] = -t.key_dir[0];
+        }
+        let sway = (self.clock * 0.02).sin() * 0.12;
+        let lamp = Light { at: v3(cam.at.x + f.side * (0.75 + sway), head.y - 0.25, head.z + 0.8), r: 2.2, c: mul(linear(lerp3(light, [1.0; 3], 0.15)), 0.9), cone: 0.0 };
+        let (win, pic) = self.window(w, h);
+        self.takes.push(Take { win, v: View { cam, tone: t, t: self.clock / 60.0, bodies: vec![b], lights: vec![lamp], ..View::default() } });
+        pic
+    }
+
+    /// Films a thing or a word: `tall` is how many metres fill the window.
+    #[allow(clippy::too_many_arguments)]
+    pub fn thing(&mut self, geo: crate::gl::Geo, pal: f32, rot: &M3, at: V3, tall: f32, light: Rgb, lamps: Vec<Light>, flash: f32, w: f32, h: f32) -> Pic {
+        let row = self.bones.rigid(rot, V3::ZERO, 1.0);
+        let mut b = Body::new(geo, pal, row, V3::ZERO);
+        b.ink = 1.3;
+        b.tint = [1.0, 1.0, 1.0, flash];
+        let dist = 7.0 * tall.max(0.6);
+        let mut cam = Cam::new(at, dist);
+        cam.slope = 0.03;
+        cam.zoom = 2.0 * dist / (crate::render::FOCAL * tall);
+        let (win, pic) = self.window(w, h);
+        self.takes.push(Take { win, v: View { cam, tone: tone(light, 0.9), t: self.clock / 60.0, bodies: vec![b], lights: lamps, ..View::default() } });
+        pic
+    }
+}

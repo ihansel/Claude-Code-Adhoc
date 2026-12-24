@@ -1212,7 +1212,7 @@ impl World {
     pub fn reach(&self, a: &Actor, h: &Hit) -> ([f32; 2], [f32; 2]) {
         let kit = &self.kits[a.kit];
         let c = &kit.clips[a.clip];
-        let j = &c.frames[c.at(a.ct)].j;
+        let j = c.at(a.ct);
         let long = a.mods.get("reach");
         let p = match h.joint {
             Joint::HandR => j.hand_r,
@@ -1760,7 +1760,7 @@ impl World {
 
     fn shoot(&mut self, a: &mut Actor, s: &Shot, kit: &Kit) {
         let c = &kit.clips[a.clip];
-        let j = c.frames[c.at(a.ct)].j;
+        let j = *c.at(a.ct);
         // A held weapon is what leaves the hand; otherwise the move's own item.
         let (item, uses) = match a.item.take() {
             Some(h) if s.item == "held" || a.team == 0 => (h.item, h.uses),

@@ -1,29 +1,42 @@
-uniform sampler2D uScene, uBloomA, uBloomB;
-uniform vec2 uRes, uKick;
-uniform vec3 uHaze, uTint, uFade;
-uniform float uSat, uCon, uFlash, uDanger, uFadeAmt, uFocus, uGrey;
-in vec2 vP;
-layout(location=0) out vec4 oCol;
+// The last look: bloom, focus, colour, lens.
+in vec2 vU;
+uniform sampler2D uScene, uBloom, uDepth;
+uniform vec2 uPx;
+uniform float uSat, uCon, uWhite, uDanger, uKick, uGrey, uT, uExposure, uFadeAmt, uFocus;
+uniform vec3 uTint, uFade, uShadowTint;
+uniform vec4 uLens;     // punch centre, strength, spare
+layout(location=0) out vec4 oC;
+vec3 film(vec3 x) {
+  // A gentle shoulder that keeps hue in bright lamps.
+  x = max(vec3(0.), x);
+  float l = max(x.r, max(x.g, x.b));
+  float m = l < .7 ? l : .7 + (1. - exp(-(l - .7) / .55)) * .32;
+  vec3 c = x * (m / max(l, 1e-4));
+  return mix(c, vec3(m), smoothstep(1.2, 7., l) * .75);
+}
 void main() {
-  vec2 uv = vec2(vP.x, uRes.y - vP.y) / uRes;
-  vec3 c = texture(uScene, uv).rgb;
-  if (uKick.x + uKick.y > 0.) {
-    vec2 d = (uv - .5) * uKick.x * .012;
-    c = vec3(texture(uScene, uv + d).r, c.g, texture(uScene, uv - d).b);
-  }
-  vec3 b = texture(uBloomA, uv).rgb * .75 + texture(uBloomB, uv).rgb * .95;
-  c = c + b * (1. - c * .45);
-  float l = dot(c, vec3(.3, .55, .15));
+  vec2 u = vU, d = u - .5;
+  if (uLens.z != 0.) { vec2 q = u - uLens.xy; u -= q * uLens.z * exp(-dot(q, q) * 9.); }
+  vec3 c;
+  if (uKick > .001) {
+    vec2 o = d * uKick * .012;
+    c = vec3(texture(uScene, u + o).r, texture(uScene, u).g, texture(uScene, u - o).b);
+  } else c = texture(uScene, u).rgb;
+  c += texture(uBloom, u).rgb;
+  c *= uExposure;
+  float l = lum(c);
   c = mix(vec3(l), c, uSat * (1. - uGrey));
-  c = (c - .42) * uCon + .42;
-  c = mix(c, c * c * (3. - 2. * c), .22);
-  vec2 q = uv - .5;
-  float vig = smoothstep(.86, .32, length(q * vec2(1., .92)));
-  c *= mix(.62, 1., vig);
-  c += uHaze * .025;
-  c = mix(c, vec3(1., .10, .06), uDanger * smoothstep(.30, .72, length(q)) * .55);
-  c = mix(c, vec3(1.), uFlash);
   c *= uTint;
+  c = film(c);
+  c = pow(c, vec3(1. / 2.2));
+  l = lum(c);
+  c = mix(c, c * c * (3. - 2. * c), uCon);
+  c += uShadowTint * (1. - smoothstep(0., .5, l)) * .06;
+  float v = dot(d * vec2(1.1, 1.), d * vec2(1.1, 1.));
+  c *= 1. - smoothstep(.18, .75, v) * .55;
+  if (uDanger > 0.) { float e = smoothstep(.10, .50, v); c = mix(c, vec3(.75, .05, .08) * (.4 + l), e * uDanger); }
+  c += uWhite;
+  c += (hash(gl_FragCoord.xy + fract(uT) * 61.) - .5) * .018;
   c = mix(c, uFade, uFadeAmt);
-  oCol = vec4(c, 1.);
+  oC = vec4(c, 1.);
 }

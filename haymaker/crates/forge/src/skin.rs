@@ -1,0 +1,382 @@
+//! Bones, and which vertex listens to which.
+//!
+//! Between every pair of limb bones sits a helper that takes half the turn, so
+//! elbows, knees, shoulders and hips fold without collapsing, and forearms
+//! wring from the wrist the way real ones do.
+
+use crate::body::{ChainKind, ChainSpec};
+use crate::math::*;
+use crate::rig::*;
+
+pub const PELVIS: u8 = 0;
+pub const BELLY: u8 = 1;
+pub const CHEST: u8 = 2;
+pub const NECK: u8 = 3;
+pub const HEAD: u8 = 4;
+/// Arms: shoulder helper, upper, elbow helper, fore, wrist end, hand, then two
+/// bones for each of five fingers. The right arm first, then the left.
+pub const ARM: u8 = 5;
+pub const ARM_N: u8 = 16;
+/// Legs: hip helper, thigh, knee helper, shin, foot, toes.
+pub const LEG: u8 = 37;
+pub const LEG_N: u8 = 6;
+pub const CHAIN: u8 = 49;
+pub const MAX: usize = 128;
+
+/// Zones a primitive can belong to.
+pub mod zone {
+    pub const TORSO: u8 = 0;
+    pub const HEAD: u8 = 1;
+    /// +1 for the left.
+    pub const ARM: u8 = 2;
+    pub const HAND: u8 = 4;
+    pub const LEG: u8 = 6;
+    /// The pelvis alone, whatever the height: belts, holsters, pouches.
+    pub const HIPS: u8 = 8;
+    /// The chest alone.
+    pub const CHEST: u8 = 9;
+    /// + side * 10 + finger * 2 + joint
+    pub const FINGER: u8 = 10;
+    /// + chain index
+    pub const CHAIN: u8 = 40;
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Xf {
+    pub r: M3,
+    pub p: V3,
+}
+/// A row-major 3x4 matrix, as the vertex shader reads it.
+pub type Mat = [[f32; 4]; 3];
+
+/// Joints of a finger in hand space (thumb side X, fingertips Y): knuckle,
+/// middle joint, tip, and the frames of its two bones. Finger 0 is the thumb.
+pub fn finger(f: usize, side: f32, curl: f32) -> ([V3; 3], [M3; 2]) {
+    let palm = side;
+    if f == 0 {
+        let base = v3(0.030, 0.026, 0.012 * palm);
+        let open = v3(0.62, 0.74, 0.10 * palm);
+        let shut = v3(0.10, 0.70, 0.95 * palm);
+        let d = open.lerp(shut, curl).norm();
+        let a = M3::along(d, v3(0.0, 0.0, -palm));
+        let mid = base + d * 0.044;
+        let e = open.lerp(v3(-0.85, 0.35, 0.45 * palm), curl).norm();
+        let b = M3::along(e, a.x);
+        return ([base, mid, mid + e * 0.036], [a, b]);
+    }
+    let i = f - 1;
+    let x = [0.0335, 0.0115, -0.0105, -0.0315][i];
+    let y = [0.092, 0.098, 0.094, 0.084][i];
+    let l = [0.044, 0.049, 0.046, 0.037][i];
+    let splay = [0.10, 0.02, -0.07, -0.16][i] * (1.0 - curl);
+    let fold = |a: f32| M3::rot_z(-splay).mul(&M3::rot_x(a * palm));
+    let (c1, c2) = (0.14 + curl * 1.42, 0.26 + curl * 3.0);
+    let (a, b) = (fold(c1), fold(c2));
+    let k = v3(x, y, 0.0);
+    let mid = k + a.y * l;
+    ([k, mid, mid + b.y * (l * 0.92)], [a, b])
+}
+
+fn limb_frames(l: &Limb, front: f32) -> (M3, M3) {
+    (M3::along(l.b - l.a, l.n * front), M3::along(l.c - l.b, l.n * front))
+}
+
+/// Absolute frames of the bones that have one of their own; helpers are left
+/// for [`skin`] to fill in.
+pub fn frames(b: &Build, k: &Skel) -> Vec<Xf> {
+    let s = k.s;
+    let mut v = vec![Xf { r: M3::ID, p: V3::ZERO }; CHAIN as usize];
+    v[PELVIS as usize] = Xf { r: k.rp, p: k.pelvis };
+    v[BELLY as usize] = Xf { r: k.rp.blend(&k.rc, 0.5), p: k.pelvis.lerp(k.chest, 0.42) };
+    v[CHEST as usize] = Xf { r: k.rc, p: k.chest };
+    v[NECK as usize] = Xf { r: k.rc.blend(&k.rh, 0.45), p: k.neck };
+    v[HEAD as usize] = Xf { r: k.rh, p: k.head };
+    for (i, (a, grip, side)) in [(&k.arm_r, k.grip_r, 1.0f32), (&k.arm_l, k.grip_l, -1.0)].into_iter().enumerate() {
+        let o = (ARM + ARM_N * i as u8) as usize;
+        let (u, f) = limb_frames(a, -1.0);
+        v[o + 1] = Xf { r: u, p: a.a };
+        v[o + 3] = Xf { r: f, p: a.b };
+        v[o + 5] = Xf { r: a.end, p: a.c };
+        v[o + 4] = Xf { r: a.end, p: a.c };
+        let hs = b.hands * s;
+        for fi in 0..5 {
+            // Fingers close one after another, little finger last to open.
+            let c = clamp(grip * 1.25 - 0.05 * fi as f32, 0.0, 1.0);
+            let (j, m) = finger(fi, side, c);
+            for q in 0..2 {
+                v[o + 6 + fi * 2 + q] = Xf { r: a.end.mul(&m[q]), p: a.c + a.end.apply(j[q] * hs) };
+            }
+        }
+    }
+    for (i, l) in [&k.leg_r, &k.leg_l].into_iter().enumerate() {
+        let o = (LEG + LEG_N * i as u8) as usize;
+        let (t, h) = limb_frames(l, 1.0);
+        v[o + 1] = Xf { r: t, p: l.a };
+        v[o + 3] = Xf { r: h, p: l.b };
+        v[o + 4] = Xf { r: l.end, p: l.c };
+        // Toes stay flat on the floor while the heel comes up.
+        let ball = l.c + l.end.apply(v3(0.088, -0.052, 0.0) * (b.feet * s));
+        let down = clamp(-l.end.x.y, 0.0, 0.94).asin();
+        let near = 1.0 - smoothstep(0.03 * s, 0.10 * s, ball.y);
+        v[o + 5] = Xf { r: l.end.mul(&M3::rot_z(down * 0.92 * near + if l.end.x.y < -0.5 { -0.2 * (1.0 - near) } else { 0.0 })), p: ball };
+    }
+    v
+}
+
+/// Frames for the links of a chain.
+pub fn chain_frames(root: &M3, pts: &[V3], out: &mut Vec<Xf>) {
+    let mut fwd = root.x;
+    for w in pts.windows(2) {
+        let r = M3::along(w[1] - w[0], fwd);
+        fwd = r.x;
+        out.push(Xf { r, p: w[0] });
+    }
+}
+
+/// The skeleton at rest, ready to measure poses against.
+#[derive(Clone, Debug)]
+pub struct Bind {
+    pub build: Build,
+    pub skel: Skel,
+    pub frames: Vec<Xf>,
+    pub chains: Vec<(ChainSpec, Vec<V3>)>,
+}
+impl Bind {
+    pub fn new(build: &Build, specs: Vec<ChainSpec>) -> Bind {
+        let skel = solve(build, &bind_pose());
+        let mut fr = frames(build, &skel);
+        let chains: Vec<_> = specs
+            .into_iter()
+            .map(|c| {
+                let (a, d) = c.root(&skel);
+                // Laid out along its own direction, curving down.
+                let pts: Vec<V3> = {
+                    let mut v = vec![a];
+                    let mut p = a;
+                    for i in 0..c.segs {
+                        let t = (i as f32 + 0.5) / c.segs as f32;
+                        let dir = d.lerp(v3(d.x * 0.3, -1.0, d.z * 0.3), if c.kind == ChainKind::Hair || c.kind == ChainKind::Braid { t } else { 0.0 }).norm();
+                        p += dir * (c.len * skel.s);
+                        v.push(p);
+                    }
+                    v
+                };
+                (c, pts)
+            })
+            .collect();
+        for (c, p) in &chains {
+            chain_frames(&c.frame(&skel), p, &mut fr);
+        }
+        Bind { build: build.clone(), skel, frames: fr, chains }
+    }
+    pub fn count(&self) -> usize {
+        self.frames.len()
+    }
+}
+
+/// Matrices that carry the bind pose to `k`. `extra` holds chain links.
+pub fn skin(bind: &Bind, k: &Skel, chains: &[Vec<V3>], out: &mut Vec<Mat>) {
+    let mut fr = frames(&bind.build, k);
+    for ((c, _), p) in bind.chains.iter().zip(chains) {
+        chain_frames(&c.frame(k), p, &mut fr);
+    }
+    let turn = |i: usize| fr[i].r.mul(&bind.frames[i].r.t());
+    let start = out.len();
+    let mut q: Vec<M3> = (0..fr.len()).map(turn).collect();
+    let mut pivot: Vec<(V3, V3)> = (0..fr.len()).map(|i| (bind.frames[i].p, fr[i].p)).collect();
+    let mut half = |i: usize, a: usize, b: usize, t: f32, at: usize| {
+        q[i] = q[a].blend(&q[b], t);
+        pivot[i] = pivot[at];
+    };
+    for s in 0..2 {
+        let o = (ARM + ARM_N * s) as usize;
+        half(o, CHEST as usize, o + 1, 0.55, o + 1);
+        half(o + 2, o + 1, o + 3, 0.5, o + 3);
+        half(o + 4, o + 3, o + 5, 0.75, o + 5);
+        let o = (LEG + LEG_N * s) as usize;
+        half(o, PELVIS as usize, o + 1, 0.5, o + 1);
+        half(o + 2, o + 1, o + 3, 0.5, o + 3);
+    }
+    for (m, (p0, p1)) in q.iter().zip(&pivot) {
+        let t = *p1 - m.apply(*p0);
+        out.push([[m.x.x, m.y.x, m.z.x, t.x], [m.x.y, m.y.y, m.z.y, t.y], [m.x.z, m.y.z, m.z.z, t.z]]);
+    }
+    debug_assert!(out.len() - start <= MAX);
+}
+
+type W = [(u8, f32); 4];
+
+/// Position along a run of bones: `at` holds (coordinate, bone) stops, and a
+/// point between two stops listens to both.
+fn stops(x: f32, at: &[(f32, u8)]) -> W {
+    let mut w = [(0u8, 0.0f32); 4];
+    if x <= at[0].0 {
+        w[0] = (at[0].1, 1.0);
+        return w;
+    }
+    for q in at.windows(2) {
+        if x < q[1].0 {
+            let t = smoothstep(q[0].0, q[1].0, x);
+            w[0] = (q[0].1, 1.0 - t);
+            w[1] = (q[1].1, t);
+            return w;
+        }
+    }
+    w[0] = (at[at.len() - 1].1, 1.0);
+    w
+}
+
+impl Bind {
+    /// Bones and weights for a point of a zone.
+    pub fn weigh(&self, p: V3, z: u8) -> W {
+        let k = &self.skel;
+        let s = k.s;
+        match z {
+            zone::HEAD => [(HEAD, 1.0), (0, 0.0), (0, 0.0), (0, 0.0)],
+            zone::HIPS => [(PELVIS, 1.0), (0, 0.0), (0, 0.0), (0, 0.0)],
+            zone::CHEST => [(CHEST, 1.0), (0, 0.0), (0, 0.0), (0, 0.0)],
+            2 | 3 => {
+                let side = z - zone::ARM;
+                let o = ARM + ARM_N * side;
+                let a = if side == 0 { &k.arm_r } else { &k.arm_l };
+                let (u, f) = (a.b - a.a, a.c - a.b);
+                let (lu, lf) = (u.len(), f.len());
+                let (tu, tf) = ((p - a.a).dot(u) / lu, (p - a.b).dot(f) / lf);
+                if tu < lu * 0.6 {
+                    stops(tu, &[(-0.075 * s, CHEST), (0.005 * s, o), (0.10 * s, o + 1)])
+                } else {
+                    let x = if tu < lu { tu - lu } else { tf.max(0.0) };
+                    stops(x, &[(-0.055 * s, o + 1), (0.0, o + 2), (0.055 * s, o + 3), (lf * 0.40, o + 3), (lf * 0.92, o + 4), (lf * 1.02, o + 5)])
+                }
+            }
+            4 | 5 => [(ARM + ARM_N * (z - zone::HAND) + 5, 1.0), (0, 0.0), (0, 0.0), (0, 0.0)],
+            6 | 7 => {
+                let side = z - zone::LEG;
+                let o = LEG + LEG_N * side;
+                let l = if side == 0 { &k.leg_r } else { &k.leg_l };
+                let (u, f) = (l.b - l.a, l.c - l.b);
+                let (lu, lf) = (u.len(), f.len());
+                let (tu, tf) = ((p - l.a).dot(u) / lu, (p - l.b).dot(f) / lf);
+                if tu < lu * 0.55 {
+                    stops(tu, &[(-0.09 * s, PELVIS), (0.01 * s, o), (0.13 * s, o + 1)])
+                } else if tf < lf * 0.80 {
+                    let x = if tu < lu { tu - lu } else { tf.max(0.0) };
+                    stops(x, &[(-0.07 * s, o + 1), (0.0, o + 2), (0.07 * s, o + 3)])
+                } else {
+                    let fs = self.build.feet * s;
+                    let w = stops(tf, &[(lf * 0.86, o + 3), (lf * 1.0, o + 4)]);
+                    if w[1].1 > 0.0 {
+                        return w;
+                    }
+                    if w[0].0 == o + 4 {
+                        return stops((p - l.c).dot(l.end.x), &[(0.060 * fs, o + 4), (0.105 * fs, o + 5)]);
+                    }
+                    w
+                }
+            }
+            10..=29 => {
+                let side = (z - 10) / 10;
+                let i = (z - 10) % 10;
+                let o = ARM + ARM_N * side;
+                let b = o + 6 + i;
+                let f = &self.frames[b as usize];
+                let t = (p - f.p).dot(f.r.y);
+                let before = if i & 1 == 1 { b - 1 } else { o + 5 };
+                stops(t, &[(-0.008 * s, before), (0.009 * s, b)])
+            }
+            z if z >= zone::CHAIN => {
+                let mut base = CHAIN;
+                for (i, (c, pts)) in self.chains.iter().enumerate() {
+                    if i as u8 == z - zone::CHAIN {
+                        return Self::along(pts, base, p);
+                    }
+                    base += c.segs as u8;
+                }
+                [(HEAD, 1.0), (0, 0.0), (0, 0.0), (0, 0.0)]
+            }
+            _ => {
+                let waist = k.pelvis.lerp(k.chest, 0.42).y;
+                let w = stops(p.y, &[(k.pelvis.y + 0.01 * s, PELVIS), (waist, BELLY), (k.chest.y - 0.02 * s, CHEST), (k.neck.y - 0.005 * s, CHEST), (k.neck.y + 0.05 * s, NECK), (k.head.y - 0.055 * s, HEAD)]);
+                // Close to a shoulder the cloth follows the arm a little.
+                let (a, side) = if p.z > 0.0 { (&k.arm_r, 0) } else { (&k.arm_l, 1) };
+                let q = (a.a - p).mul_el(v3(0.8, 1.0, 1.0)).len();
+                let f = 0.72 * (1.0 - smoothstep(0.045 * s, 0.150 * s, q));
+                if f <= 0.0 {
+                    return w;
+                }
+                let mut w = w;
+                for q in &mut w {
+                    q.1 *= 1.0 - f;
+                }
+                w[3] = (ARM + ARM_N * side, f);
+                w
+            }
+        }
+    }
+    fn along(pts: &[V3], base: u8, p: V3) -> W {
+        // Nearest point on the run, then share between the links beside it.
+        let mut best = (f32::MAX, 0.0f32);
+        for (i, q) in pts.windows(2).enumerate() {
+            let d = q[1] - q[0];
+            let t = clamp((p - q[0]).dot(d) / d.dot(d), 0.0, 1.0);
+            let e = (q[0] + d * t - p).len();
+            if e < best.0 {
+                best = (e, i as f32 + t);
+            }
+        }
+        let n = pts.len() - 1;
+        let x = clamp(best.1 - 0.5, 0.0, n as f32 - 1.0);
+        let i = x as usize;
+        let t = x - i as f32;
+        let j = (i + 1).min(n - 1);
+        [(base + i as u8, 1.0 - t), (base + j as u8, t), (0, 0.0), (0, 0.0)]
+    }
+    /// Sheets hung from several chains: share between the two nearest.
+    pub fn drape(&self, p: V3, kind: ChainKind) -> Option<W> {
+        let mut near: Vec<(f32, W)> = vec![];
+        let mut base = CHAIN;
+        for (c, pts) in &self.chains {
+            if c.kind == kind {
+                let d = pts.windows(2).map(|q| {
+                    let e = q[1] - q[0];
+                    let t = clamp((p - q[0]).dot(e) / e.dot(e), 0.0, 1.0);
+                    (q[0] + e * t - p).len()
+                });
+                near.push((d.fold(f32::MAX, f32::min), Self::along(pts, base, p)));
+            }
+            base += c.segs as u8;
+        }
+        near.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
+        let (a, b) = (near.first()?, near.get(1).or(near.first())?);
+        let t = a.0 / (a.0 + b.0).max(1e-5);
+        Some([(a.1[0].0, a.1[0].1 * (1.0 - t)), (a.1[1].0, a.1[1].1 * (1.0 - t)), (b.1[0].0, b.1[0].1 * t), (b.1[1].0, b.1[1].1 * t)])
+    }
+}
+/// Adds one set of weights to another.
+pub fn mingle(a: &mut Vec<(u8, f32)>, w: &W, k: f32) {
+    for (b, x) in w {
+        if *x > 0.0 {
+            match a.iter_mut().find(|q| q.0 == *b) {
+                Some(q) => q.1 += x * k,
+                None => a.push((*b, x * k)),
+            }
+        }
+    }
+}
+/// The four strongest, as bytes that sum to 255.
+pub fn seal(mut a: Vec<(u8, f32)>) -> ([u8; 4], [u8; 4]) {
+    a.sort_by(|p, q| q.1.partial_cmp(&p.1).unwrap());
+    a.truncate(4);
+    let s: f32 = a.iter().map(|q| q.1).sum::<f32>().max(1e-6);
+    let (mut b, mut w) = ([0u8; 4], [0u8; 4]);
+    let mut left = 255i32;
+    for (i, q) in a.iter().enumerate() {
+        b[i] = q.0;
+        let v = ((q.1 / s) * 255.0).round() as i32;
+        let v = v.min(left);
+        w[i] = v as u8;
+        left -= v;
+    }
+    w[0] = (w[0] as i32 + left) as u8;
+    (b, w)
+}

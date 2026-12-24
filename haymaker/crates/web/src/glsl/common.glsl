@@ -1,12 +1,16 @@
-float bayer(vec2 p) {
-  ivec2 i = ivec2(p) & 3;
-  int v = i.x ^ i.y;
-  int m = ((v & 1) << 3) | ((i.y & 1) << 2) | ((v & 2)) | ((i.y & 2) >> 1);
-  return (float(m) + .5) / 16.;
-}
+#define PI 3.14159265
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float hash3(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yzx + 33.33); return fract((p.x + p.y) * p.z); }
 float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
 }
+float noise3(vec3 p) {
+  vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
+  vec2 e = vec2(0, 1);
+  return mix(mix(mix(hash3(i), hash3(i + e.yxx), f.x), mix(hash3(i + e.xyx), hash3(i + e.yyx), f.x), f.y),
+             mix(mix(hash3(i + e.xxy), hash3(i + e.yxy), f.x), mix(hash3(i + e.xyy), hash3(i + e.yyy), f.x), f.y), f.z);
+}
 float fbm(vec2 p) { return noise(p) * .5 + noise(p * 2.03 + 7.1) * .27 + noise(p * 4.1 + 3.3) * .15 + noise(p * 8.3) * .08; }
+vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }
+float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }

@@ -218,3 +218,54 @@ pub fn noise3(p: V3, seed: u32) -> f32 {
     let s = seed.wrapping_add((zf as i32 as u32).wrapping_mul(1013));
     mix(noise2(p.x, p.y, s), noise2(p.x, p.y, s.wrapping_add(1013)), w)
 }
+
+/// Unit quaternion, for blending rotations.
+#[derive(Clone, Copy, Debug)]
+pub struct Quat(pub [f32; 4]);
+impl Quat {
+    pub fn of(m: &M3) -> Quat {
+        let t = m.x.x + m.y.y + m.z.z;
+        let q = if t > 0.0 {
+            let s = (t + 1.0).sqrt() * 2.0;
+            [(m.y.z - m.z.y) / s, (m.z.x - m.x.z) / s, (m.x.y - m.y.x) / s, 0.25 * s]
+        } else if m.x.x > m.y.y && m.x.x > m.z.z {
+            let s = (1.0 + m.x.x - m.y.y - m.z.z).max(1e-9).sqrt() * 2.0;
+            [0.25 * s, (m.y.x + m.x.y) / s, (m.z.x + m.x.z) / s, (m.y.z - m.z.y) / s]
+        } else if m.y.y > m.z.z {
+            let s = (1.0 + m.y.y - m.x.x - m.z.z).max(1e-9).sqrt() * 2.0;
+            [(m.y.x + m.x.y) / s, 0.25 * s, (m.z.y + m.y.z) / s, (m.z.x - m.x.z) / s]
+        } else {
+            let s = (1.0 + m.z.z - m.x.x - m.y.y).max(1e-9).sqrt() * 2.0;
+            [(m.z.x + m.x.z) / s, (m.z.y + m.y.z) / s, 0.25 * s, (m.x.y - m.y.x) / s]
+        };
+        Quat(q)
+    }
+    pub fn mat(&self) -> M3 {
+        let [x, y, z, w] = self.0;
+        M3 {
+            x: v3(1.0 - 2.0 * (y * y + z * z), 2.0 * (x * y + z * w), 2.0 * (x * z - y * w)),
+            y: v3(2.0 * (x * y - z * w), 1.0 - 2.0 * (x * x + z * z), 2.0 * (y * z + x * w)),
+            z: v3(2.0 * (x * z + y * w), 2.0 * (y * z - x * w), 1.0 - 2.0 * (x * x + y * y)),
+        }
+    }
+    /// Shortest-way blend.
+    pub fn mix(&self, o: &Quat, t: f32) -> Quat {
+        let d: f32 = (0..4).map(|i| self.0[i] * o.0[i]).sum();
+        let k = if d < 0.0 { -t } else { t };
+        let mut q = [0.0; 4];
+        for i in 0..4 {
+            q[i] = self.0[i] * (1.0 - t) + o.0[i] * k;
+        }
+        let l = q.iter().map(|x| x * x).sum::<f32>().sqrt().max(1e-9);
+        Quat(q.map(|x| x / l))
+    }
+}
+impl M3 {
+    /// Transpose; the inverse of a rotation.
+    pub fn t(&self) -> M3 {
+        M3 { x: v3(self.x.x, self.y.x, self.z.x), y: v3(self.x.y, self.y.y, self.z.y), z: v3(self.x.z, self.y.z, self.z.z) }
+    }
+    pub fn blend(&self, o: &M3, t: f32) -> M3 {
+        Quat::of(self).mix(&Quat::of(o), t).mat()
+    }
+}

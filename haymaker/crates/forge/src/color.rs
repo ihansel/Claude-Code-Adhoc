@@ -68,7 +68,7 @@ pub fn defaults(name: &str) -> &'static str {
         "legs" => "#3e5a86",
         "legs2" => "#2b3f63",
         "shoe" => "#4a3226 .4",
-        "sole" => "#d8d0c0",
+        "sole" => "#4a4448",
         "glove" => "#e4dac4",
         "belt" => "#3a2a22 .4",
         "metal" => "#b8bec8 .9",
@@ -120,6 +120,9 @@ impl Palette {
                 v[i * SHADES + j] = [q(r[0]), q(r[1]), q(r[2]), 255];
             }
             v[i * SHADES + 6] = [(shine * 255.0) as u8, (glow * 255.0) as u8, 0, 255];
+        }
+        for j in 0..SHADES {
+            v[mat::FACE as usize * SHADES + j] = v[mat::SKIN as usize * SHADES + j];
         }
         Palette(v)
     }

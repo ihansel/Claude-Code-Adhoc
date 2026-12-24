@@ -32,8 +32,10 @@ pub const CHANNELS: &[(&str, usize, usize)] = &[
     ("wp", 48, 2),   // held item angle, lean
     ("face", 50, 3), // mouth open, eyes shut, brow anger
     ("sq", 53, 1),   // squash (<1) and stretch (>1)
+    ("wr", 54, 1),   // right wrist roll, degrees, palm down is about 80
+    ("wl", 55, 1),   // left wrist roll
 ];
-pub const SLOTS: usize = 54;
+pub const SLOTS: usize = 56;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pose(pub [f32; SLOTS]);
@@ -174,6 +176,8 @@ pub struct Limb {
     pub c: V3,
     /// Frame at the end effector: Y points down the limb.
     pub end: M3,
+    /// Which way the elbow or knee points.
+    pub n: V3,
 }
 
 /// Solved joints, in metres, x forward, y up from the ground, z to the viewer.
@@ -198,7 +202,7 @@ pub struct Skel {
     pub root: M3,
 }
 
-fn ik(a: V3, target: V3, l1: f32, l2: f32, pole: V3) -> (V3, V3) {
+pub fn ik(a: V3, target: V3, l1: f32, l2: f32, pole: V3) -> (V3, V3, V3) {
     let d = target - a;
     let max = (l1 + l2) * 0.998;
     let min = (l1 - l2).abs() + 0.12 * (l1 + l2);
@@ -210,7 +214,8 @@ fn ik(a: V3, target: V3, l1: f32, l2: f32, pole: V3) -> (V3, V3) {
     if n.len() < 1e-3 {
         n = v3(0.3, 0.2, 1.0) - dir * v3(0.3, 0.2, 1.0).dot(dir);
     }
-    (a + dir * x + n.norm() * h, a + dir * len)
+    let n = n.norm();
+    (a + dir * x + n * h, a + dir * len, n)
 }
 
 pub fn solve(b: &Build, p: &Pose) -> Skel {
@@ -248,11 +253,11 @@ pub fn solve(b: &Build, p: &Pose) -> Skel {
         if h.y > 0.0 {
             sh += rc.y * (0.05 * s * clamp(h.y, 0.0, 1.0));
         }
-        let (e, w) = ik(sh, tgt, arm_u, arm_f, pole);
-        (sh, e, w)
+        let (e, w, n) = ik(sh, tgt, arm_u, arm_f, pole);
+        (sh, e, w, n)
     };
-    let (ra, rb, rcx) = limb(p.v(18), p.v(24), 1.0);
-    let (la, lb, lc) = limb(p.v(21), p.v(27), -1.0);
+    let (ra, rb, rcx, rn) = limb(p.v(18), p.v(24), 1.0);
+    let (la, lb, lc, ln) = limb(p.v(21), p.v(27), -1.0);
     let hw = 0.092 * s * b.hips;
     let legf = |f: V3, pole: V3, side: f32, tp: f32, ty: f32| {
         let hip = pelvis + rp.apply(v3(0.0, -0.02 * s, side * hw));
@@ -261,12 +266,12 @@ pub fn solve(b: &Build, p: &Pose) -> Skel {
         let ground = v3(f.x * leg, f.y * leg, f.z * leg);
         let lift = tp.max(0.0).to_radians().sin() * 0.13 * s * b.feet;
         let an = ground + v3(0.0, ankle + lift, 0.0);
-        let (k, a) = ik(hip, an, th, sh, pole);
-        (hip, k, a, toe)
+        let (k, a, n) = ik(hip, an, th, sh, pole);
+        (hip, k, a, toe, n)
     };
-    let (r0, r1, r2, rt) = legf(p.v(30), p.v(36), 1.0, p.0[42], p.0[43]);
-    let (l0, l1, l2, lt) = legf(p.v(33), p.v(39), -1.0, p.0[44], p.0[45]);
-    let hand = |a: V3, b: V3| M3::along(b - a, v3(0.2, 1.0, 0.1));
+    let (r0, r1, r2, rt, rkn) = legf(p.v(30), p.v(36), 1.0, p.0[42], p.0[43]);
+    let (l0, l1, l2, lt, lkn) = legf(p.v(33), p.v(39), -1.0, p.0[44], p.0[45]);
+    let hand = |a: V3, b: V3, roll: f32| M3::along(b - a, v3(0.2, 1.0, 0.1)).mul(&M3::rot_y(roll.to_radians()));
     let g = |m: M3| root.mul(&m);
     Skel {
         s,
@@ -277,14 +282,37 @@ pub fn solve(b: &Build, p: &Pose) -> Skel {
         neck: place(neck),
         head: place(head),
         rh: g(rh),
-        arm_r: Limb { a: place(ra), b: place(rb), c: place(rcx), end: g(hand(rb, rcx)) },
-        arm_l: Limb { a: place(la), b: place(lb), c: place(lc), end: g(hand(lb, lc)) },
-        leg_r: Limb { a: place(r0), b: place(r1), c: place(r2), end: g(rt) },
-        leg_l: Limb { a: place(l0), b: place(l1), c: place(l2), end: g(lt) },
+        arm_r: Limb { a: place(ra), b: place(rb), c: place(rcx), end: g(hand(rb, rcx, -p.0[54])), n: root.apply(rn) },
+        arm_l: Limb { a: place(la), b: place(lb), c: place(lc), end: g(hand(lb, lc, p.0[55])), n: root.apply(ln) },
+        leg_r: Limb { a: place(r0), b: place(r1), c: place(r2), end: g(rt), n: root.apply(rkn) },
+        leg_l: Limb { a: place(l0), b: place(l1), c: place(l2), end: g(lt), n: root.apply(lkn) },
         grip_r: p.0[46],
         grip_l: p.0[47],
         weapon: (p.0[48], p.0[49]),
         face: p.v(50),
         root,
     }
+}
+
+/// The pose every body is sculpted in: upright, arms out at an easy angle,
+/// joints a touch bent so the skinning knows which way they fold.
+pub fn bind_pose() -> Pose {
+    let mut p = Pose::default();
+    p.set("hip", &[0.0, 0.985, 0.0]);
+    p.set("pel", &[0.0, 0.0, 0.0]);
+    p.set("ch", &[0.0, 0.0, 0.0]);
+    p.set("hd", &[0.0, 0.0, 0.0]);
+    p.set("hr", &[0.03, -0.80, 0.98]);
+    p.set("hl", &[0.03, -0.80, -0.98]);
+    p.set("er", &[-1.0, 0.0, 0.0]);
+    p.set("el", &[-1.0, 0.0, 0.0]);
+    p.set("fr", &[-0.01, 0.0, 0.17]);
+    p.set("fl", &[-0.01, 0.0, -0.17]);
+    p.set("kr", &[1.0, 0.0, 0.0]);
+    p.set("kl", &[1.0, 0.0, 0.0]);
+    p.set("tr", &[0.0, 0.0]);
+    p.set("tl", &[0.0, 0.0]);
+    p.set("gr", &[0.0]);
+    p.set("gl", &[0.0]);
+    p
 }

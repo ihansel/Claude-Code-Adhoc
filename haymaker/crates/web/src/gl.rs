@@ -1,6 +1,8 @@
 //! A thin hand-written binding to WebGL2. The browser side lives in
 //! `web/glue.js`; objects are small integers handed out by it.
 
+use haymaker_forge::mesh;
+
 #[link(wasm_import_module = "gl")]
 extern "C" {
     fn gl_program(v: *const u8, vl: usize, f: *const u8, fl: usize) -> u32;
@@ -9,16 +11,23 @@ extern "C" {
     fn gl_f(loc: i32, n: i32, a: f32, b: f32, c: f32, d: f32);
     fn gl_i(loc: i32, v: i32);
     fn gl_v4(loc: i32, p: *const f32, n: usize);
-    fn gl_tex(w: i32, h: i32, layers: i32, linear: i32, wrap: i32) -> u32;
+    fn gl_m4(loc: i32, p: *const f32);
+    fn gl_tex(w: i32, h: i32, layers: i32, fmt: i32, linear: i32, wrap: i32, mips: i32) -> u32;
     fn gl_put(t: u32, x: i32, y: i32, layer: i32, w: i32, h: i32, p: *const u8);
     fn gl_free(t: u32);
     fn gl_bind(unit: u32, t: u32);
-    fn gl_target(w: i32, h: i32, n: i32, linear: i32) -> u32;
+    fn gl_target(w: i32, h: i32, fmt: i32, samples: i32, depth: i32, linear: i32) -> u32;
+    fn gl_target_free(t: u32);
     fn gl_target_tex(t: u32, i: i32) -> u32;
-    fn gl_into(t: u32, clear: i32, r: f32, g: f32, b: f32, a: f32);
+    fn gl_into(t: u32, what: i32, r: f32, g: f32, b: f32, a: f32);
+    fn gl_view(x: i32, y: i32, w: i32, h: i32);
+    fn gl_resolve(t: u32, depth: i32);
+    fn gl_state(blend: i32, depth: i32, write: i32, cull: i32, bias: f32);
+    fn gl_geo(v: *const u8, vl: usize, i: *const u32, il: usize) -> u32;
+    fn gl_geo_draw(g: u32);
+    fn gl_geo_free(g: u32);
     fn gl_mesh(stride: i32, attrs: *const u8, n: usize, instanced: i32) -> u32;
     fn gl_draw(mesh: u32, p: *const f32, len: usize, verts: i32, inst: i32);
-    fn gl_blend(m: i32);
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -29,19 +38,50 @@ pub enum Blend {
     Max = 2,
     Mul = 3,
 }
+#[derive(Clone, Copy, PartialEq)]
+pub enum Cull {
+    None = 0,
+    Back = 1,
+    Front = 2,
+}
+/// Flat things: no depth, no culling.
 pub fn blend(b: Blend) {
-    unsafe { gl_blend(b as i32) }
+    unsafe { gl_state(b as i32, 0, 0, 0, 0.0) }
+}
+/// Solid things.
+pub fn solid(c: Cull, bias: f32) {
+    unsafe { gl_state(0, 1, 1, c as i32, bias) }
 }
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy, PartialEq)]
+pub enum Fmt {
+    Rgba8 = 0,
+    Float = 1,
+    Half = 2,
+    Depth = 3,
+    Grey = 4,
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
 pub struct Tex(pub u32);
 impl Tex {
-    pub fn new(w: usize, h: usize, layers: usize, linear: bool, wrap: bool) -> Tex {
-        Tex(unsafe { gl_tex(w as i32, h as i32, layers as i32, linear as i32, wrap as i32) })
+    pub fn new(w: usize, h: usize, fmt: Fmt, linear: bool, wrap: bool) -> Tex {
+        Tex(unsafe { gl_tex(w as i32, h as i32, 0, fmt as i32, linear as i32, wrap as i32, 0) })
     }
-    pub fn put(&self, x: usize, y: usize, layer: usize, w: usize, h: usize, px: &[[u8; 4]]) {
+    pub fn mipped(w: usize, h: usize, fmt: Fmt) -> Tex {
+        Tex(unsafe { gl_tex(w as i32, h as i32, 0, fmt as i32, 1, 0, 1) })
+    }
+    pub fn put(&self, x: usize, y: usize, w: usize, h: usize, px: &[[u8; 4]]) {
         assert!(px.len() >= w * h);
-        unsafe { gl_put(self.0, x as i32, y as i32, layer as i32, w as i32, h as i32, px.as_ptr() as *const u8) }
+        unsafe { gl_put(self.0, x as i32, y as i32, 0, w as i32, h as i32, px.as_ptr() as *const u8) }
+    }
+    pub fn put_grey(&self, w: usize, h: usize, px: &[u8]) {
+        assert!(px.len() >= w * h);
+        unsafe { gl_put(self.0, 0, 0, 0, w as i32, h as i32, px.as_ptr()) }
+    }
+    pub fn put_f(&self, w: usize, h: usize, px: &[[f32; 4]]) {
+        assert!(px.len() >= w * h);
+        unsafe { gl_put(self.0, 0, 0, 0, w as i32, h as i32, px.as_ptr() as *const u8) }
     }
     pub fn bind(&self, unit: u32) {
         unsafe { gl_bind(unit, self.0) }
@@ -51,21 +91,42 @@ impl Tex {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+pub enum Depth {
+    None = 0,
+    Plain = 1,
+    Compare = 2,
+}
 #[derive(Clone, Copy, Default)]
 pub struct Target {
     id: u32,
-    pub tex: [Tex; 2],
+    pub tex: Tex,
+    pub depth: Tex,
+    pub w: f32,
+    pub h: f32,
 }
 impl Target {
-    pub fn new(w: usize, h: usize, n: usize, linear: bool) -> Target {
+    pub fn new(w: usize, h: usize, fmt: Option<Fmt>, samples: i32, depth: Depth, linear: bool) -> Target {
         unsafe {
-            let id = gl_target(w as i32, h as i32, n as i32, linear as i32);
-            Target { id, tex: [Tex(gl_target_tex(id, 0)), Tex(if n > 1 { gl_target_tex(id, 1) } else { 0 })] }
+            let id = gl_target(w as i32, h as i32, fmt.map(|f| f as i32).unwrap_or(-1), samples, depth as i32, linear as i32);
+            Target { id, tex: Tex(gl_target_tex(id, 0)), depth: Tex(gl_target_tex(id, 1)), w: w as f32, h: h as f32 }
         }
     }
-    pub fn begin(&self, clear: Option<[f32; 4]>) {
+    pub fn begin(&self, clear: Option<[f32; 4]>, depth: bool) {
         let c = clear.unwrap_or([0.0; 4]);
-        unsafe { gl_into(self.id, clear.is_some() as i32, c[0], c[1], c[2], c[3]) }
+        unsafe { gl_into(self.id, clear.is_some() as i32 | (depth as i32) << 1, c[0], c[1], c[2], c[3]) }
+    }
+    /// Draw over the settled picture, leaving its depth free to be read.
+    pub fn over(&self) {
+        unsafe { gl_into(self.id, 4, 0.0, 0.0, 0.0, 0.0) }
+    }
+    pub fn resolve(&self, depth: bool) {
+        unsafe { gl_resolve(self.id, depth as i32) }
+    }
+    pub fn free(&self) {
+        if self.id != 0 {
+            unsafe { gl_target_free(self.id) }
+        }
     }
 }
 /// Draw to the canvas itself.
@@ -73,23 +134,44 @@ pub fn canvas() {
     unsafe { gl_into(0, 1, 0.0, 0.0, 0.0, 1.0) }
 }
 
+/// Draw over what the canvas already shows.
+pub fn canvas_over() {
+    unsafe { gl_into(0, 0, 0.0, 0.0, 0.0, 1.0) }
+}
+/// Keeps to one window of the target.
+pub fn view(x: usize, y: usize, w: usize, h: usize) {
+    unsafe { gl_view(x as i32, y as i32, w as i32, h as i32) }
+}
+
 pub struct Program {
     id: u32,
     locs: std::cell::RefCell<std::collections::HashMap<&'static str, i32>>,
 }
 impl Program {
-    pub fn new(v: &str, f: &str) -> Program {
-        let head = "#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2DArray;\n";
-        let common = include_str!("glsl/common.glsl");
+    /// `defs` is a list of `#define` names; `inc` goes ahead of both stages.
+    pub fn new(defs: &[&str], inc: &[&str], v: &str, f: &str) -> Program {
+        let mut head = String::from("#version 300 es\nprecision highp float;\nprecision highp int;\nprecision highp sampler2DShadow;\n");
+        for d in defs {
+            head += &format!("#define {d}\n");
+        }
         let v = format!("{head}{v}");
-        let f = format!("{head}{common}{f}");
+        head += include_str!("glsl/common.glsl");
+        for i in inc {
+            head += i;
+        }
+        let f = format!("{head}{f}");
         Program { id: unsafe { gl_program(v.as_ptr(), v.len(), f.as_ptr(), f.len()) }, locs: Default::default() }
     }
     pub fn on(&self) {
         unsafe { gl_use(self.id) }
     }
     fn loc(&self, n: &'static str) -> i32 {
-        *self.locs.borrow_mut().entry(n).or_insert_with(|| unsafe { gl_loc(self.id, n.as_ptr(), n.len()) })
+        if let Some(l) = self.locs.borrow().get(n) {
+            return *l;
+        }
+        let l = unsafe { gl_loc(self.id, n.as_ptr(), n.len()) };
+        self.locs.borrow_mut().insert(n, l);
+        l
     }
     pub fn f(&self, n: &'static str, v: f32) {
         unsafe { gl_f(self.loc(n), 1, v, 0.0, 0.0, 0.0) }
@@ -106,25 +188,56 @@ impl Program {
     pub fn i(&self, n: &'static str, v: i32) {
         unsafe { gl_i(self.loc(n), v) }
     }
+    pub fn m(&self, n: &'static str, m: &[f32; 16]) {
+        unsafe { gl_m4(self.loc(n), m.as_ptr()) }
+    }
     pub fn v4(&self, n: &'static str, v: &[[f32; 4]]) {
         if !v.is_empty() {
             unsafe { gl_v4(self.loc(n), v.as_ptr() as *const f32, v.len()) }
         }
     }
+    /// Points a sampler at a unit and puts a texture there.
+    pub fn tex(&self, n: &'static str, unit: u32, t: Tex) {
+        t.bind(unit);
+        self.i(n, unit as i32);
+    }
 }
 
-/// A stream of vertices or instances. Attribute 0 of an instanced mesh is the
-/// unit quad.
-pub struct Mesh {
+/// A solid on the graphics card.
+#[derive(Clone, Copy, Default, PartialEq, Debug)]
+pub struct Geo(u32);
+impl Geo {
+    pub fn new(m: &mesh::Mesh) -> Geo {
+        if m.i.is_empty() {
+            return Geo(0);
+        }
+        let b = m.bytes();
+        Geo(unsafe { gl_geo(b.as_ptr(), b.len(), m.i.as_ptr(), m.i.len()) })
+    }
+    pub fn draw(&self) {
+        if self.0 != 0 {
+            unsafe { gl_geo_draw(self.0) }
+        }
+    }
+    pub fn free(&self) {
+        if self.0 != 0 {
+            unsafe { gl_geo_free(self.0) }
+        }
+    }
+}
+
+/// A stream of vertices or instances. Attribute 0 of an instanced stream is
+/// the unit quad.
+pub struct Stream {
     id: u32,
     stride: usize,
     instanced: bool,
     pub data: Vec<f32>,
 }
-impl Mesh {
-    pub fn new(attrs: &[u8], instanced: bool) -> Mesh {
+impl Stream {
+    pub fn new(attrs: &[u8], instanced: bool) -> Stream {
         let stride = attrs.iter().map(|a| *a as usize).sum::<usize>();
-        Mesh { id: unsafe { gl_mesh(stride as i32, attrs.as_ptr(), attrs.len(), instanced as i32) }, stride, instanced, data: vec![] }
+        Stream { id: unsafe { gl_mesh(stride as i32, attrs.as_ptr(), attrs.len(), instanced as i32) }, stride, instanced, data: vec![] }
     }
     pub fn draw(&mut self) {
         let n = (self.data.len() / self.stride) as i32;

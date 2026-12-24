@@ -1,32 +1,25 @@
 //! A fighter compiled for play: clip timings, joint tracks and move indices.
 
 use crate::data::*;
+use haymaker_forge::anim::{compile, Track};
 use haymaker_forge::clip::*;
 use haymaker_forge::rig::solve;
 use std::collections::HashMap;
+use std::rc::Rc;
 
-#[derive(Clone, Copy, Debug)]
-pub struct FrameInfo {
-    /// Index into the fighter's sprite list.
-    pub sprite: u32,
-    /// Clip tick at which this frame ends.
-    pub end: u32,
-    pub j: Joints,
-}
 #[derive(Clone, Debug, Default)]
 pub struct ClipInfo {
     pub name: String,
-    pub frames: Vec<FrameInfo>,
+    /// Joints at every tick, read off the same motion that is drawn.
+    pub j: Vec<Joints>,
     pub total: u32,
     pub looped: bool,
 }
 impl ClipInfo {
-    pub fn at(&self, t: f32) -> usize {
-        let mut t = t.max(0.0) as u32;
-        if self.looped && self.total > 0 {
-            t %= self.total;
-        }
-        self.frames.iter().position(|f| t < f.end).unwrap_or(self.frames.len() - 1)
+    pub fn at(&self, t: f32) -> &Joints {
+        let t = t.max(0.0) as usize;
+        let n = self.j.len();
+        &self.j[if self.looped { t % n } else { t.min(n - 1) }]
     }
 }
 
@@ -41,10 +34,11 @@ pub struct Kit {
     pub id: String,
     pub def: Fighter,
     pub clips: Vec<ClipInfo>,
+    /// The motion itself, clip for clip.
+    pub tracks: Rc<Vec<Track>>,
     pub clip_ix: HashMap<String, usize>,
     pub moves: Vec<Move>,
     pub move_ix: HashMap<String, usize>,
-    pub frames: u32,
     pub half: f32,
     pub tall: f32,
 }
@@ -61,24 +55,16 @@ impl Kit {
         }
         let mut clips = vec![];
         let mut clip_ix = HashMap::new();
-        let mut frames = 0;
+        let mut tracks = vec![];
         for n in want {
             if clip_ix.contains_key(&n) {
                 continue;
             }
-            let c = expand(&lib, &n).map_err(|e| format!("fighters/{id}: {e}"))?;
-            let mut end = 0;
-            let fr = c
-                .frames
-                .iter()
-                .map(|f| {
-                    end += f.ticks as u32;
-                    frames += 1;
-                    FrameInfo { sprite: frames - 1, end, j: joints(&solve(&def.look.build, &f.pose)) }
-                })
-                .collect();
+            let c = compile(&lib, &n).map_err(|e| format!("fighters/{id}: {e}"))?;
+            let j: Vec<Joints> = c.p.iter().map(|p| joints(&solve(&def.look.build, p))).collect();
             clip_ix.insert(n.clone(), clips.len());
-            clips.push(ClipInfo { name: n, frames: fr, total: end, looped: c.looped });
+            clips.push(ClipInfo { name: n, total: if c.turn { 36 } else { j.len() as u32 }, looped: c.looped, j });
+            tracks.push(c);
         }
         let mut moves = vec![];
         let mut move_ix = HashMap::new();
@@ -91,38 +77,15 @@ impl Kit {
             id: id.into(),
             def: def.clone(),
             clips,
+            tracks: Rc::new(tracks),
             clip_ix,
             moves,
             move_ix,
-            frames,
             half: 15.0 * (0.5 + 0.5 * b.chest.max(b.waist)) * b.height / 1.82,
-            tall: b.height * 76.0,
+            tall: b.height * 80.0,
         })
     }
     pub fn clip(&self, n: &str) -> usize {
         self.clip_ix.get(n).copied().unwrap_or(0)
-    }
-    /// Fingerprint of everything that shapes the sprites (palette excluded).
-    pub fn stamp(def: &Fighter, list: &[(haymaker_forge::Pose, Chains)]) -> u32 {
-        let mut l = def.look.clone();
-        l.palette.clear();
-        let mut h = haymaker_forge::pak::stamp(&serde_json::to_string(&l).unwrap_or_default());
-        for (p, _) in list {
-            for v in p.0 {
-                h = (h ^ (v * 2048.0).round() as i32 as u32).wrapping_mul(0x0100_0193);
-            }
-        }
-        h
-    }
-    /// The poses behind each sprite, in sprite order, for baking.
-    pub fn bake_list(def: &Fighter, shared: &Library, kit: &Kit) -> Vec<(haymaker_forge::Pose, Chains)> {
-        let lib = shared.with(&Library::parse(&def.anims));
-        let mut v = vec![];
-        for c in &kit.clips {
-            let Ok(clip) = expand(&lib, &c.name) else { continue };
-            let ch = simulate(&def.look, &clip);
-            v.extend(clip.frames.iter().map(|f| f.pose).zip(ch));
-        }
-        v
     }
 }

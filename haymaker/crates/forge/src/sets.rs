@@ -2,18 +2,19 @@
 //! sculpt, which the same baker that draws the fighters inks into the same kind
 //! of sprite. So neon lights the brickwork the way it lights a jaw.
 
-use crate::body::Sculpt;
 use crate::letter;
 use crate::math::*;
-use crate::props::NO_FACE;
 use crate::sdf::*;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-/// Pixels per metre for scenery: a touch smaller than the cast, so heroes
-/// loom over doorways the way they did in the arcades.
-pub const SET_PPM: f32 = 60.0;
+/// World units per metre of scenery as authored. The cast stands at 80, so
+/// streets come out a tenth under life size and heroes loom in doorways the
+/// way they did in the arcades.
+pub const SET_PPM: f32 = 72.0;
+/// Authored metres to world metres.
+pub const SET_SCALE: f32 = SET_PPM / crate::clip::PPM;
 
 /// A piece of scenery: a kit name plus its parameters.
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -128,6 +129,10 @@ pub fn piece_paint(p: &Piece, name: &str) -> Option<String> {
     }
 }
 
+/// Fingerprint of a string.
+pub fn stamp(s: &str) -> u32 {
+    s.bytes().fold(0x811c_9dc5, |h, b| (h ^ b as u32).wrapping_mul(0x0100_0193))
+}
 fn v(x: f32, y: f32, z: f32) -> V3 {
     v3(x, y, z)
 }
@@ -306,7 +311,7 @@ impl B {
 
 /// Builds the sculpt for a piece. Origin: where the wall meets the floor, at
 /// the piece's left edge.
-pub fn sculpt(p: &Piece) -> Sculpt {
+pub fn sculpt(p: &Piece) -> Vec<Part> {
     // The same piece looks the same wherever it stands, so it can be moved
     // without being drawn again.
     let mut q = p.clone();
@@ -314,7 +319,7 @@ pub fn sculpt(p: &Piece) -> Sculpt {
     for k in COLOURS {
         q.args.remove(k);
     }
-    let seed = crate::pak::stamp(&serde_json::to_string(&q).unwrap_or_default()) & 0xffff;
+    let seed = stamp(&serde_json::to_string(&q).unwrap_or_default()) & 0xffff;
     let mut b = B { parts: vec![], g: 0, r: Rng::new(seed), w: p.w / SET_PPM };
     match p.kit.as_str() {
         "shop" => shop(&mut b, p),
@@ -340,16 +345,8 @@ pub fn sculpt(p: &Piece) -> Sculpt {
     for q in &mut b.parts {
         q.finish();
     }
-    Sculpt { parts: b.parts, face: NO_FACE }
+    b.parts
 }
-/// Bakes a piece, clipped to its slot plus a little overhang.
-pub fn bake_piece(p: &Piece, ss: usize) -> crate::bake::Sprite {
-    let front = matches!(p.kit.as_str(), "post" | "nets" | "bollards" | "arch");
-    let ppm = SET_PPM * if front { 1.45 } else { 1.0 };
-    let clip = if front { [-260.0, -330.0, 330.0, 60.0] } else { [-14.0, -232.0, p.w + 14.0, 44.0] };
-    crate::bake::bake_in(&sculpt(p), ppm, ss, Some(clip))
-}
-
 /// Kits the Workshop can offer.
 /// Arguments that only touch the palette.
 pub const COLOURS: [&str; 3] = ["color", "neon", "paint"];

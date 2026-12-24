@@ -1,16 +1,20 @@
-layout(location=0) in vec2 q;
-layout(location=1) in vec4 a0; // centre x, y; half w, h
-layout(location=2) in vec4 a1; // rotation, shape, seed, add (0 covers, 1 adds)
-layout(location=3) in vec4 a2; // colour, alpha
-layout(location=4) in vec4 a3; // shape parameter, life 0..1, glow, unused
-uniform vec2 uRes;
+layout(location=0) in vec2 aQ;
+layout(location=1) in vec4 aA;   // place, lies flat
+layout(location=2) in vec4 aB;   // half size, turn, shape
+layout(location=3) in vec4 aC;   // colour
+layout(location=4) in vec4 aD;   // parameter, life, glow, add + seed/2
+uniform mat4 uVP;
+uniform vec3 uLens;              // z: 1 on the page, where xy is its size
 out vec2 vU;
-flat out vec4 vA0, vA1, vA2, vA3;
+out float vD;
+flat out vec4 vB, vC, vP;
 void main() {
-  vU = q * 2. - 1.;
-  vec2 l = vU * a0.zw;
-  float s = sin(a1.x), c = cos(a1.x);
-  vec2 p = a0.xy + vec2(l.x * c - l.y * s, l.x * s + l.y * c);
-  vA0 = a0; vA1 = a1; vA2 = a2; vA3 = a3;
-  gl_Position = vec4(p / uRes * vec2(2., -2.) + vec2(-1., 1.), 0., 1.);
+  vec2 u = aQ * 2. - 1.;
+  float s = sin(aB.z), c = cos(aB.z);
+  vec2 o = vec2(u.x * aB.x * c - u.y * aB.y * s, u.x * aB.x * s + u.y * aB.y * c);
+  vU = u; vB = aB; vC = aC; vP = aD;
+  if (uLens.z > .5) { vec2 p = (aA.xy + vec2(o.x, -o.y)) / uLens.xy; gl_Position = vec4(p.x * 2. - 1., 1. - p.y * 2., 0., 1.); vD = 0.; vU.y = -u.y; return; }
+  if (aA.w > .5) { gl_Position = uVP * vec4(aA.xyz + vec3(o.x, .012, o.y), 1.); }
+  else { gl_Position = uVP * vec4(aA.xyz, 1.); gl_Position.xy += o * uLens.xy; }
+  vD = gl_Position.w;
 }

@@ -8,9 +8,9 @@ use crate::view;
 use crate::view::trail_color;
 use haymaker_core::data::*;
 use haymaker_core::sim::btn;
+use crate::studio::{Framing, Mood, Pic, STRIP};
 use haymaker_forge::color::{hex, lerp3, Palette, Rgb};
 use haymaker_forge::letter;
-use haymaker_forge::look::mat;
 use haymaker_forge::math::*;
 
 const OK: u16 = btn::HIT | btn::JUMP | btn::START;
@@ -19,7 +19,7 @@ const MX: f32 = 510.0;
 const TEAL: Rgb = [0.25, 0.88, 0.82];
 const TITLE: [&str; 5] = ["1 PLAYER", "2 PLAYERS", "TRAINING", "OPTIONS", "CREDITS"];
 const PAUSE: [&str; 5] = ["RESUME", "MOVE LIST", "OPTIONS", "RESTART STAGE", "QUIT TO TITLE"];
-const OPTIONS: [&str; 7] = ["DIFFICULTY", "MUSIC", "SOUND", "SCREEN SHAKE", "FLASHES", "TUBE SCREEN", "BACK"];
+const OPTIONS: [&str; 7] = ["DIFFICULTY", "MUSIC", "SOUND", "SCREEN SHAKE", "FLASHES", "PICTURE", "BACK"];
 
 fn step(sel: &mut usize, n: usize, less: bool, more: bool) -> bool {
     let old = *sel;
@@ -84,7 +84,10 @@ impl App {
                         b |= press[0];
                     }
                     if lock[p] == 0 {
-                        blip |= step(&mut cur[p], n, b & btn::LEFT != 0, b & btn::RIGHT != 0);
+                        if step(&mut cur[p], n, b & btn::LEFT != 0, b & btn::RIGHT != 0) {
+                            blip = true;
+                            self.moved[p] = self.clock;
+                        }
                         if b & OK != 0 && self.t > 14.0 {
                             if p == 1 && cur[1] == cur[0] && lock[0] > 0 {
                                 step(&mut cur[1], n, false, true);
@@ -250,7 +253,6 @@ impl App {
             self.world.actors.truncate(1);
         }
         if let Some(id) = ids.get(k) {
-            self.art.need(&format!("fighter/{id}"));
             let kit = self.world.kit_of(id);
             let def = self.kits[kit].def.clone();
             let c = {
@@ -343,7 +345,7 @@ impl App {
                         2 => bump(&mut o.sfx, 10),
                         3 => bump(&mut o.shake, 10),
                         4 => o.flash = !o.flash,
-                        5 => o.crt = !o.crt,
+                        5 => o.quality = (o.quality as i32 + d).rem_euclid(4) as usize,
                         _ => {}
                     }
                     self.apply_opts();
@@ -361,33 +363,34 @@ impl App {
 
     // ---- drawing ----------------------------------------------------------------
 
-    pub fn draw(&mut self) {
+    /// Draws the instant `alpha` of the way from the last tick to this one.
+    pub fn draw(&mut self, alpha: f32) {
         let shake = self.fx.shake;
         if self.menu != Menu::None {
             self.fx.shake = 0.0;
         }
-        let mut v = view::build(&self.world, &mut self.art, &self.set, &mut self.fx, self.world.tick as f32);
+        let live = self.world.tick as f32 + alpha;
+        let mut v = view::build(&self.world, &mut self.art, &self.set, &self.crew, &mut self.fx, live, alpha);
         self.fx.shake = shake;
         v.t = self.clock / 60.0;
+        self.studio.begin(self.clock, self.gfx.out[0] / W);
         let beam = self.world.run.def.beam;
         if beam[3] > 0.0 || self.beam > 0.0 || matches!(self.scr, Scr::Title { .. }) {
             let (bx, by, sp, k) = if self.beam > 0.0 { (1870.0, -60.0, 0.5, 1.3) } else { (beam[0], beam[1], beam[2].max(0.2), beam[3]) };
             let k = if matches!(self.scr, Scr::Title { .. }) { 0.9 } else { k };
             // A lamp turning on its post, seen from the side: wide sweeps, brightest as it passes us.
             let a = v.t * sp * 2.0;
-            v.beam = [bx - v.cam, by, (a.sin() * 0.20).atan2(a.cos()), k * (0.75 + 0.45 * a.sin())];
+            v.beam = [bx - self.world.cam, by, (a.sin() * 0.20).atan2(a.cos()), k * (0.75 + 0.45 * a.sin())];
         }
         let mut pages: Vec<Page> = vec![];
-        let mut tone = Tone { key: [0.92, 0.94, 1.05], amb: [0.62, 0.64, 0.86], rim: v.tone.rim, key_dir: [-0.40, 0.62, 0.67], rim_dir: [0.86, 0.36, -0.36], ..Tone::default() };
         let vig = |v: &mut View, k: f32| v.tint = [k; 3];
         match &self.scr {
-            Scr::Title { .. } => vig(&mut v, 0.92),
-            Scr::Perk { .. } => vig(&mut v, 0.34),
+            Scr::Perk { .. } => vig(&mut v, 0.30),
             Scr::Continue { .. } => {
                 v.grey = 0.85;
                 vig(&mut v, 0.42);
             }
-            Scr::Tally { .. } => vig(&mut v, 0.52),
+            Scr::Tally { .. } => vig(&mut v, 0.45),
             Scr::Over => {
                 v.grey = 0.5;
                 vig(&mut v, 0.5);
@@ -395,12 +398,11 @@ impl App {
             _ => {}
         }
         if self.menu != Menu::None {
-            vig(&mut v, 0.38);
+            vig(&mut v, 0.34);
         }
-        self.gfx.scene(&self.art, &self.set, &v);
         match &self.scr {
-            Scr::Title { menu, sel } => self.d_title(*menu, *sel, &v, &mut tone, &mut pages),
-            Scr::Select { cur, lock, two, train } => self.d_select(*cur, *lock, *two, *train, &mut pages),
+            Scr::Title { menu, sel } => self.d_title(*menu, *sel, &v, &mut pages),
+            Scr::Select { cur, lock, two, train } => self.d_select(*cur, *lock, *two, *train, &v, &mut pages),
             Scr::Panels { i, shown } => self.d_panels(*i, *shown, &mut pages),
             Scr::Choice { sel } => self.d_choice(*sel, &mut pages),
             Scr::Perk { who, picks, sel, done } => {
@@ -411,16 +413,16 @@ impl App {
                 let m = *m;
                 let solo = self.camp.heroes.len() < 2;
                 if self.dlg.is_none() {
-                    self.hud.draw(&self.world, &mut self.art, &self.ty, self.clock, solo, m == Mode::Story, &mut pages, &self.fx.pops);
+                    self.hud.draw(&self.world, &v.cam, &mut self.art, &mut self.studio, &self.ty, self.clock, solo, m == Mode::Story, &mut pages, &self.fx.pops);
                 }
                 self.d_dialog(&mut pages);
                 let mut u = Ui::new(&self.ty);
                 if self.boxes {
-                    self.d_zones(&mut u);
+                    self.d_zones(&v.cam, &mut u);
                 }
                 if m == Mode::Demo && (self.clock / 30.0) as i32 % 3 != 2 {
-                    u.text(Face::Big, W / 2.0, 120.0, "PRESS START", Al::C, GOLD);
-                    u.text(Face::Small, W / 2.0, 134.0, "DEMONSTRATION", Al::C, WHITE);
+                    u.scaled(Face::Big, W / 2.0, 120.0, "PRESS START", Al::C, GOLD, 1.3);
+                    u.text(Face::Small, W / 2.0, 136.0, "DEMONSTRATION", Al::C, WHITE);
                 }
                 if m == Mode::Train {
                     u.text(Face::Small, W - 12.0, 15.0, "TRAINING     START: MOVE LIST", Al::R, DIM);
@@ -433,10 +435,11 @@ impl App {
             Scr::Over => {
                 let mut u = Ui::new(&self.ty);
                 let k = ease((self.t / 40.0).min(1.0));
-                u.scaled(Face::Big, W / 2.0, 150.0, "THE LIGHT STAYS OUT", Al::C, duo([1.0, 0.75, 0.7], [0.85, 0.15, 0.2]).alpha(k), 1.0 + (1.0 - k) * 0.6);
-                u.text(Face::Small, W / 2.0, 172.0, "The Marigold is still out there.", Al::C, WHITE.alpha(k));
+                u.fill(Fin::Brush, 40.0, 108.0, 560.0 * k, 62.0, [0.10, 0.0, 0.04, 0.9], [0.45, 0.04, 0.10, 0.8], 0.0, 0.0);
+                u.scaled(Face::Big, W / 2.0, 150.0, "THE LIGHT STAYS OUT", Al::C, duo([1.0, 0.75, 0.7], [0.95, 0.15, 0.2]).alpha(k), 1.3 + (1.0 - k) * 0.8);
+                u.text(Face::Small, W / 2.0, 188.0, "The Marigold is still out there.", Al::C, WHITE.alpha(k));
                 let s = self.camp.heroes.iter().map(|h| h.e.score).max().unwrap_or(0);
-                u.text(Face::Head, W / 2.0, 204.0, &format!("SCORE {s}   BEST {}", self.opts.hi), Al::C, GOLD.alpha(k));
+                u.text(Face::Head, W / 2.0, 214.0, &format!("SCORE {s}   BEST {}", self.opts.hi), Al::C, GOLD.alpha(k));
                 pages.push(Page::Flat(u.q));
             }
             Scr::Cast { i } => self.d_cast(*i, &mut pages),
@@ -449,129 +452,137 @@ impl App {
             wipe(&mut u, *t);
             pages.push(Page::Flat(u.q));
         }
-        self.gfx.page(&self.art, &tone, &pages, v.t);
+        self.gfx.film(&self.studio);
+        self.gfx.scene(&v);
+        self.gfx.page(&pages, v.t);
     }
 
-    fn word(&mut self, key: &str, text: &str, cap: f32, weight: f32) -> (usize, f32) {
-        let set = self.art.raw(&format!("word/{key}"), || vec![letter::emboss(text, cap, weight, 0.22, mat::TOP, mat::ACCENT, mat::INK)]);
+    /// Solid letters on the studio floor. `cap` is the height of a capital on
+    /// the page; the picture comes back with its size.
+    fn word(&mut self, text: &str, cap: f32, turn: [f32; 2], light: Rgb, lamps: Vec<Light>, flash: f32) -> (Pic, f32, f32) {
+        let geo = self.art.word(text, 0.150, 0.22);
         let pal = self.art.pal("logo", || {
             Palette::build(|n| match n {
-                "top" => Some("#ffc23a .8".into()),
+                "top" => Some("#ff9d1c .9".into()),
                 "accent" => Some("#ff7a2a .9".into()),
-                "ink" => Some("#0a0c1c".into()),
+                "ink" => Some("#101430 .7".into()),
                 _ => None,
             })
         });
-        (set, pal)
+        let w = ((letter::measure(text) / 6.0 + 1.0) * cap).min(STRIP - 4.0);
+        let h = cap * 1.75;
+        let r = M3::rot_y(turn[0]).mul(&M3::rot_x(turn[1]));
+        (self.studio.thing(geo, pal, &r, v3(0.0, 0.5, 0.0), h / cap, light, lamps, flash, w, h), w, h)
     }
 
-    fn d_title(&mut self, menu: bool, sel: usize, v: &View, tone: &mut Tone, out: &mut Vec<Page>) {
-        let k = ease(((self.t.min(self.clock) - 12.0) / 34.0).clamp(0.0, 1.0));
+    fn d_title(&mut self, menu: bool, sel: usize, v: &View, out: &mut Vec<Page>) {
+        let t0 = self.t.min(self.clock);
+        let k = ease(((t0 - 12.0) / 26.0).clamp(0.0, 1.0));
         let title = self.data.story.title.clone();
         // Whatever the game is called, its name fits.
-        let cap = (640.0 / title.chars().count().max(6) as f32).min(72.0) * 0.98;
-        let (set, pal) = self.word("logo", &title, cap, 1.0);
-        let s = self.art.slot(set, 0);
-        let y = 104.0 - (1.0 - k) * 130.0;
-        let mut u = Ui::new(&self.ty);
-        u.grad(0.0, 0.0, W, 150.0, [0.01, 0.02, 0.07], [0.01, 0.02, 0.07], 0.30, 0.0);
-        out.push(Page::Flat(u.q));
+        let cap = (596.0 / (letter::measure(&title) / 6.0 + 0.6)).min(92.0);
         // The beam comes round and the letters catch it.
         let sweep = (v.t * 0.42).rem_euclid(3.4) - 0.7;
-        let bx = -260.0 + sweep * 640.0;
-        let d = (bx - 320.0) / 320.0;
-        tone.key = [0.86, 0.80, 0.94];
-        tone.amb = [0.62, 0.52, 0.76];
-        let q = Quad { z: 0.0, h: 0.0, ..Quad::new(s, pal, ((W - s.w) / 2.0 + s.ox).round(), y) };
-        let near = clamp(1.0 - d.abs() * 0.9, 0.0, 1.0);
-        out.push(Page::Art(
-            vec![q],
-            vec![Light { at: [bx, 34.0, 80.0], r: 330.0, c: mul([1.0, 0.92, 0.70], 1.1 + near * 1.3) }, Light { at: [320.0 + 260.0 * (v.t * 0.5).sin(), -30.0, 40.0], r: 240.0, c: [0.15, 0.7, 0.75] }],
-        ));
+        let half = 300.0 / cap;
+        let bx = -half * 1.6 + sweep * half * 2.0;
+        let near = clamp(1.0 - (bx / half).abs() * 0.8, 0.0, 1.0);
+        let lamps = vec![
+            Light { at: v3(bx, 0.7, 1.3), r: 3.4, c: mul([1.0, 0.86, 0.55], 2.0 + near * 3.0), cone: 0.0 },
+            Light { at: v3(half * (v.t * 0.5).sin(), -0.6, 0.9), r: 2.4, c: [0.05, 1.1, 1.2], cone: 0.0 },
+        ];
+        let turn = [(v.t * 0.55).sin() * 0.10 + (1.0 - k) * 0.7, (v.t * 0.7).cos() * 0.05];
+        let (pic, w, h) = self.word(&title, cap, turn, [0.2, 0.6, 0.9], lamps, 0.0);
+        let z = 1.0 + (1.0 - k) * 1.6;
         let mut u = Ui::new(&self.ty);
+        u.fill(Fin::Plain, 0.0, 0.0, W, 170.0, [0.01, 0.02, 0.07, 0.62], [0.01, 0.02, 0.07, 0.0], 0.0, 0.0);
+        let cy = 72.0;
+        u.pic(&pic, W / 2.0 - w * z / 2.0, cy - h * z / 2.0, w * z, h * z, [1.0; 3], k, [1.0, 1.0, 1.0, (1.0 - (t0 - 36.0) / 14.0).clamp(0.0, 1.0) * k * 0.8]);
         if k >= 1.0 {
-            u.text(Face::Head, W / 2.0, 132.0, &self.data.story.subtitle, Al::C, ink([0.62, 0.95, 0.95]));
+            let a = ((t0 - 40.0) / 16.0).clamp(0.0, 1.0);
+            u.fill(Fin::Brush, W / 2.0 - 190.0, 121.0, 380.0 * ease(a), 21.0, [0.02, 0.05, 0.14, 0.85], [0.05, 0.25, 0.38, 0.75], 0.0, 0.0);
+            u.text(Face::Head, W / 2.0, 136.0, &self.data.story.subtitle, Al::C, ink([0.62, 0.98, 0.98]).alpha(a));
         }
         if menu {
-            u.grad(MX - 92.0, 200.0, 184.0, 118.0, NIGHT, [0.06, 0.07, 0.20], 0.82, 0.18);
             for (i, t) in TITLE.iter().enumerate() {
-                let y = 222.0 + i as f32 * 21.0;
+                let y = 206.0 + i as f32 * 24.0;
+                let q = ease(((self.t - 60.0 - i as f32 * 2.0) / 9.0).clamp(0.0, 1.0)).max((self.t > 90.0) as i32 as f32);
                 if i == sel {
-                    u.grad(MX - 86.0, y - 15.0, 168.0, 19.0, TEAL, [0.10, 0.45, 0.62], 0.95, 0.3);
+                    let p = 1.0 + 0.03 * (self.clock * 0.13).sin();
+                    u.fill(Fin::Brush, MX - 104.0 * p, y - 18.0, 208.0 * p, 25.0, [0.10, 0.72, 0.78, 1.0], [0.05, 0.36, 0.62, 1.0], 0.0, 0.0);
+                    u.scaled(Face::Head, MX, y, t, Al::C, WHITE, 1.25);
+                } else {
+                    u.text(Face::Head, MX + (1.0 - q) * 80.0, y, t, Al::C, DIM.alpha(q));
                 }
-                u.text(Face::Head, MX, y, t, Al::C, if i == sel { WHITE } else { DIM });
             }
         } else if (self.clock / 26.0) as i32 % 3 != 2 {
-            u.scaled(Face::Big, MX, 250.0, "PRESS START", Al::C, GOLD, 1.0);
+            u.scaled(Face::Big, W - 26.0, 252.0, "PRESS START", Al::R, GOLD, 0.95);
         }
-        u.text(Face::Small, 10.0, H - 7.0, &format!("BEST {:06}", self.opts.hi), Al::L, DIM);
-        u.text(Face::Small, W - 10.0, H - 7.0, "HAYMAKER ENGINE 0.1", Al::R, DIM);
+        u.text(Face::Small, 12.0, H - 9.0, &format!("BEST {:06}", self.opts.hi), Al::L, DIM);
+        u.text(Face::Small, W - 12.0, H - 9.0, "HAYMAKER ENGINE 2", Al::R, DIM);
         out.push(Page::Flat(u.q));
     }
 
-    fn d_select(&mut self, cur: [usize; 2], lock: [u32; 2], two: bool, train: bool, out: &mut Vec<Page>) {
+    fn d_select(&mut self, cur: [usize; 2], lock: [u32; 2], two: bool, train: bool, v: &View, out: &mut Vec<Page>) {
         let ids = self.hero_ids();
         let mut u = Ui::new(&self.ty);
-        u.grad(0.0, 0.0, W, 30.0, NIGHT, NIGHT, 0.85, 0.0);
-        u.text(Face::Head, W / 2.0, 21.0, if train { "WHO IS TRAINING?" } else { "WHO GOES TO THE POINT?" }, Al::C, WHITE);
-        let mut faces = vec![];
+        u.fill(Fin::Plain, 0.0, 0.0, W, 60.0, [NIGHT[0], NIGHT[1], NIGHT[2], 0.9], [NIGHT[0], NIGHT[1], NIGHT[2], 0.0], 0.0, 0.0);
+        u.fill(Fin::Brush, 130.0, 9.0, 380.0, 27.0, [0.05, 0.40, 0.55, 0.95], [0.03, 0.12, 0.28, 0.9], 0.0, 0.0);
+        u.scaled(Face::Head, W / 2.0, 28.0, if train { "WHO IS TRAINING?" } else { "WHO GOES TO THE POINT?" }, Al::C, WHITE, 1.15);
         for p in 0..1 + two as usize {
             let id = &ids[cur[p]];
             let d = &self.data.fighters[id];
             let c = trail_color(d);
-            let x = spot(cur[p], ids.len());
+            let over = |i: usize| v.cam.project(world(self.world.cam + spot(i, ids.len()), d.look.build.height * 80.0 + 10.0, 60.0));
             // Marker over the head.
-            let my = 100.0 + (self.clock * 0.12).sin() * 3.0 - if p == 1 && cur[0] == cur[1] { 16.0 } else { 0.0 };
-            u.text(Face::Head, x, my, if two { ["1P", "2P"][p] } else { "" }, Al::C, ink(c));
-            for r in 0..9 {
-                let r = r as f32;
-                u.rect(x - 10.0 + r, my + 3.0 + r, 20.0 - r * 2.0, 1.0, NIGHT, 1.0);
-                if r > 0.0 && r < 7.0 {
-                    u.rect(x - 8.0 + r, my + 3.0 + r, 16.0 - r * 2.0, 1.0, if r < 3.0 { [1.0; 3] } else { c }, 1.0);
+            let q = over(cur[p]);
+            let my = q[1] - 12.0 + (self.clock * 0.12).sin() * 3.0 - if p == 1 && cur[0] == cur[1] { 18.0 } else { 0.0 };
+            u.text(Face::Head, q[0], my - 3.0, if two { ["1P", "2P"][p] } else { "" }, Al::C, ink(c));
+            for r in 0..20 {
+                let r = r as f32 * 0.6;
+                u.rect(q[0] - 12.5 + r, my + r, 25.0 - r * 2.0, 0.7, NIGHT, 1.0);
+                if r > 1.2 && r < 9.0 {
+                    u.rect(q[0] - 10.4 + r, my + r, 20.8 - r * 2.0, 0.7, lerp3([1.0; 3], c, r / 6.0), 1.0);
                 }
             }
-            let (px, pw) = if two { (6.0 + 318.0 * p as f32, 310.0) } else { (70.0, 500.0) };
-            let py = 270.0;
-            u.grad(px, py, pw, 84.0, lerp3(c, NIGHT, 0.72), NIGHT, 0.94, 0.0);
-            u.rect(px, py, pw, 2.0, c, 1.0);
-            let fx = px + 6.0;
-            u.rect(fx - 1.0, py - 13.0, 98.0, 98.0, c, 1.0);
-            u.grad(fx, py - 12.0, 96.0, 96.0, lerp3(c, [0.0; 3], 0.45), lerp3(c, NIGHT, 0.85), 1.0, 0.0);
-            let set = self.art.need(&format!("faces/{id}"));
-            let pal = self.art.fighter_pal(&self.data, id, if p == 1 && cur[0] == cur[1] { "p2" } else { "" });
-            let s = self.art.slot(set, if lock[p] > 0 { 3 } else { 0 });
-            faces.push(Quad { h: 96.0, ..Quad::new(crate::art::Slot { ox: 0.0, oy: 0.0, ..s }, pal, fx, py - 12.0) });
-            let tx = fx + 106.0;
-            u.text(Face::Big, tx, py + 25.0, &d.name, Al::L, duo([1.0; 3], c));
+            let (px, pw) = if two { (6.0 + 318.0 * p as f32, 310.0) } else { (24.0, 592.0) };
+            let py = 262.0;
+            u.grad(px + 6.0, py - 2.0, pw - 12.0, 92.0, c, lerp3(c, NIGHT, 0.5), 1.0, 0.18);
+            u.grad(px + 6.0, py, pw - 12.0, 90.0, lerp3(c, NIGHT, 0.70), NIGHT, 0.97, 0.18);
+            u.fill(Fin::Dots, px + 6.0, py, pw - 12.0, 90.0, [c[0], c[1], c[2], 0.30], [c[0], c[1], c[2], 0.0], 0.18, 6.0);
+            // The face, bursting out of its frame.
+            let (fw, fh) = if two { (124.0, 118.0) } else { (178.0, 142.0) };
+            let tint = if p == 1 && cur[0] == cur[1] { "p2" } else { "" };
+            let f = Framing { tall: if two { 0.52 } else { 0.56 }, up: -0.045, ..Framing::face(1.0) };
+            let mood = if lock[p] > 0 { Mood::Laugh } else { Mood::Grim };
+            let pic = self.studio.star(&mut self.art, &self.data, &self.kits, id, tint, ["sel1", "sel2"][p], mood, "idle", false, c, f, fw, fh);
+            let sl = (1.0 - ease(((self.clock - self.moved[p]) / 10.0).clamp(0.0, 1.0))) * 40.0;
+            u.pic(&pic, px + 6.0 - sl, py + 88.0 - fh, fw, fh, [1.0; 3], 1.0 - sl / 60.0, [0.0; 4]);
+            let tx = px + fw + 14.0 + sl * 0.5;
+            let z = if two { 1.0 } else { 1.35 };
+            u.scaled(Face::Big, tx, py + 27.0, &d.name, Al::L, duo([1.0; 3], lerp3(c, [1.0; 3], 0.15)), z);
+            let nw = self.ty.width(Face::Big, &d.name) * z;
             if !two {
-                let nw = self.ty.width(Face::Big, &d.name);
-                u.text(Face::Small, tx + nw + 6.0, py + 24.0, &d.title, Al::L, ink(c));
+                u.text(Face::Head, tx + nw + 8.0, py + 26.0, &d.title, Al::L, ink(lerp3(c, [1.0; 3], 0.35)));
             } else {
-                u.text(Face::Small, tx + 4.0, py + 36.0, &d.title, Al::L, ink(c));
+                u.text(Face::Small, tx + 2.0, py + 39.0, &d.title, Al::L, ink(lerp3(c, [1.0; 3], 0.35)));
             }
-            let (sx, sy) = if two { (tx + 4.0, py + 50.0) } else { (px + 384.0, py + 24.0) };
+            let (sx, sy) = if two { (tx + 2.0, py + 54.0) } else { (px + 462.0, py + 48.0) };
             for (i, (n, v)) in [("POWER", d.power), ("SPEED", d.speed), ("REACH", d.reach)].iter().enumerate() {
                 let y = sy + i as f32 * 13.0;
                 u.text(Face::Small, sx, y, n, Al::L, DIM);
                 for k in 0..5 {
                     let on = k < *v as i32;
-                    u.grad(sx + 40.0 + k as f32 * 13.0, y - 7.0, 11.0, 7.0, if on { [1.0, 0.85, 0.4] } else { [0.13, 0.14, 0.26] }, if on { [0.95, 0.5, 0.15] } else { [0.10, 0.10, 0.20] }, 1.0, 0.3);
+                    u.grad(sx + 44.0 + k as f32 * 13.0, y - 7.0, 11.0, 7.0, if on { [1.0, 0.88, 0.45] } else { [0.13, 0.14, 0.26] }, if on { [0.98, 0.48, 0.12] } else { [0.10, 0.10, 0.20] }, 1.0, 0.3);
                 }
             }
             if !two {
-                for (i, l) in self.ty.wrap(Face::Small, &d.bio, 262.0).iter().enumerate() {
-                    u.text(Face::Small, tx, py + 43.0 + i as f32 * 13.0, l, Al::L, WHITE);
+                for (i, l) in self.ty.wrap(Face::Small, &d.bio, 250.0).iter().enumerate() {
+                    u.text(Face::Small, tx + 2.0, py + 48.0 + i as f32 * 13.0, l, Al::L, WHITE);
                 }
             }
-        }
-        out.push(Page::Flat(u.q));
-        let t = self.clock * 0.05;
-        out.push(Page::Art(faces, vec![Light { at: [180.0 + 60.0 * t.sin(), 130.0, 80.0], r: 260.0, c: [0.9, 0.6, 0.3] }, Light { at: [560.0, 100.0, 60.0], r: 240.0, c: [0.2, 0.6, 0.7] }]));
-        let mut u = Ui::new(&self.ty);
-        for p in 0..1 + two as usize {
             if lock[p] > 0 {
                 let k = ((self.t - lock[p] as f32) / 9.0).clamp(0.0, 1.0);
-                u.scaled(Face::Big, spot(cur[p], ids.len()), 246.0, "READY!", Al::C, GOLD.alpha(k), 2.4 - 1.4 * ease(k));
+                u.scaled(Face::Big, q[0], 226.0, "READY!", Al::C, GOLD.alpha(k), 1.2 + 2.2 * (1.0 - ease(k)));
             }
         }
         out.push(Page::Flat(u.q));
@@ -639,9 +650,8 @@ impl App {
         u.text(Face::Big, W / 2.0, 42.0, "LEARN A TRICK", Al::C, GOLD);
         u.text(Face::Small, W / 2.0, 58.0, &format!("{name} picks one. It lasts all night."), Al::C, WHITE);
         let cw = 178.0;
-        let mut charms = vec![];
-        let mut lights = vec![];
         let mut halos = vec![];
+        let mut charms = vec![];
         for (i, id) in picks.iter().enumerate() {
             let p = self.data.perks[id].clone();
             let c = hex(&p.color);
@@ -660,7 +670,7 @@ impl App {
             for (j, l) in self.ty.wrap(Face::Small, &p.text, cw - 26.0).iter().enumerate() {
                 u.text(Face::Small, x + cw / 2.0, y + 168.0 + j as f32 * 14.0, l, Al::C, if on { WHITE } else { DIM });
             }
-            let set = self.art.need(&format!("charm/{}", p.icon));
+            let geo = self.art.thing(&format!("i_{}", p.icon));
             let pal = self.art.pal(&format!("c/{}", p.color), || {
                 Palette::build(|n| match n {
                     "accent" => Some(format!("{} .6", p.color)),
@@ -670,31 +680,33 @@ impl App {
                     _ => None,
                 })
             });
-            let sp = if done > 0.0 && on { 2.0 } else if on { 5.0 } else { 14.0 };
-            let f = (self.clock / sp) as usize % 16;
+            let sp = if done > 0.0 && on { 0.22 } else if on { 0.05 } else { 0.012 };
             let bob = if on { (self.clock * 0.08).sin() * 4.0 } else { 0.0 };
             let (cx, cy) = (x + cw / 2.0, y + 62.0 + bob);
-            let mut p1 = Prim::new(Sh::Halo, cx, cy, if on { 74.0 } else { 46.0 }, if on { 66.0 } else { 42.0 }, [c[0], c[1], c[2], if on { 0.55 } else { 0.2 }]);
+            let mut p1 = Prim::new(Sh::Halo, cx, cy, if on { 82.0 } else { 50.0 }, if on { 74.0 } else { 46.0 }, [c[0], c[1], c[2], if on { 0.55 } else { 0.2 }]);
             p1.add = 1.0;
             halos.push(p1);
             if done > 0.0 && on {
                 let k = done / 46.0;
-                let mut r = Prim::new(Sh::Ring, cx, cy, 30.0 + 260.0 * ease(k), 30.0 + 260.0 * ease(k), [c[0], c[1], c[2], 1.0 - k]);
+                let mut r = Prim::new(Sh::Ring, cx, cy, 30.0 + 300.0 * ease(k), 30.0 + 300.0 * ease(k), [c[0], c[1], c[2], 1.0 - k]);
                 r.add = 1.0;
                 r.p = 0.09 * (1.0 - k);
                 halos.push(r);
             }
-            let mut q = Quad::new(self.art.slot(set, f), pal, cx, cy + 4.0);
-            q.h = 360.0 - cy;
-            q.flash = if done > 0.0 && on { (1.0 - done / 12.0).max(0.0) } else { 0.0 };
-            charms.push(q);
-            if on {
-                lights.push(Light { at: [cx + 60.0 * (self.clock * 0.06).cos(), 360.0 - cy + 40.0, 60.0], r: 170.0, c: [1.0, 0.9, 0.7] });
-            }
+            let r = M3::rot_x(0.18).mul(&M3::rot_y(self.clock * sp + i as f32));
+            let lamps = vec![Light { at: v3(0.4 * (self.clock * 0.06).cos(), 0.35, 0.5), r: 1.4, c: [1.6, 1.4, 1.0], cone: 0.0 }];
+            let flash = if done > 0.0 && on { (1.0 - done / 12.0).max(0.0) } else { 0.0 };
+            let pic = self.studio.thing(geo, pal, &r, V3::ZERO, 0.62, c, lamps, flash, 150.0, 130.0);
+            let z = if on { 1.12 } else { 0.92 };
+            charms.push((pic, cx - 75.0 * z, cy - 65.0 * z, 150.0 * z, 130.0 * z, if on { 1.0 } else { 0.55 }));
         }
         out.push(Page::Flat(u.q));
         out.push(Page::Fx(halos));
-        out.push(Page::Art(charms, lights));
+        let mut u = Ui::new(&self.ty);
+        for (p, x, y, w, h, k) in charms {
+            u.pic(&p, x, y, w, h, [k; 3], 1.0, [0.0; 4]);
+        }
+        out.push(Page::Flat(u.q));
         if !h.perks.is_empty() {
             let mut u = Ui::new(&self.ty);
             let l: Vec<&str> = h.perks.iter().filter(|p| done == 0.0 || !picks.contains(p)).filter_map(|p| self.data.perks.get(p)).map(|p| p.name.as_str()).collect();
@@ -706,16 +718,18 @@ impl App {
     }
 
     /// What can hurt and what can be hurt.
-    fn d_zones(&self, u: &mut Ui) {
+    fn d_zones(&self, cam: &Cam, u: &mut Ui) {
         let w = &self.world;
         for z in w.zones() {
             let c = [[0.25, 0.9, 0.8], [1.0, 0.25, 0.25], [1.0, 0.8, 0.2], [0.6, 0.6, 0.75]][z.kind as usize & 3];
-            let (x0, x1) = ((z.x[0] - w.cam).round(), (z.x[1] - w.cam).round());
-            let f = crate::render::FLOOR_Y + z.z;
-            let (y0, y1) = ((f - z.y[1]).round(), (f - z.y[0]).round());
             let hot = z.kind == 1;
             // Depth it covers, on the ground.
-            u.rect(x0, f - z.dz, x1 - x0, z.dz * 2.0, c, if hot { 0.30 } else { 0.22 });
+            let far = cam.project(world(z.x[0], 0.0, z.z - z.dz));
+            let near = cam.project(world(z.x[1], 0.0, z.z + z.dz));
+            u.rect(far[0], far[1], near[0] - far[0], near[1] - far[1], c, if hot { 0.30 } else { 0.22 });
+            let a = cam.project(world(z.x[0], z.y[1], z.z));
+            let b = cam.project(world(z.x[1], z.y[0], z.z));
+            let (x0, y0, x1, y1) = (a[0], a[1], b[0], b[1]);
             u.rect(x0, y0, x1 - x0, y1 - y0, c, if hot { 0.28 } else { 0.10 });
             for (x, y, ww, h) in [(x0, y0, x1 - x0, 1.0), (x0, y1 - 1.0, x1 - x0, 1.0), (x0, y0, 1.0, y1 - y0), (x1 - 1.0, y0, 1.0, y1 - y0)] {
                 u.rect(x, y, ww, h, c, 0.95);
@@ -726,54 +740,57 @@ impl App {
     fn d_dialog(&mut self, out: &mut Vec<Page>) {
         let Some(d) = &self.dlg else { return };
         let l = d.lines[d.i].clone();
-        let (shown, t, last) = (d.shown, d.t, d.i);
+        let (shown, t, at) = (d.shown, d.t, d.i);
         let left = l.side != "right";
         let hero = self.data.fighters.get(&l.who).is_some_and(|f| f.hero);
         let c = if hero { trail_color(&self.data.fighters[&l.who]) } else { hex("#e8453a") };
-        let k = if last == 0 { ease((t / 12.0).min(1.0)) } else { 1.0 };
+        // The panel arrives once; a new speaker slides in every time.
+        let k = if at == 0 { ease((t / 12.0).min(1.0)) } else { 1.0 };
+        let same = at > 0 && d.lines[at - 1].who == l.who;
+        let e = if same { 1.0 } else { ease((t / 11.0).min(1.0)) };
         let mut u = Ui::new(&self.ty);
         u.rect(0.0, 0.0, W, 26.0 * k, [0.0; 3], 1.0);
-        let y = H - 84.0 * k;
-        u.grad(0.0, y, W, 84.0, [0.05, 0.06, 0.15], [0.02, 0.02, 0.06], 0.97, 0.0);
+        let y = H - 80.0 * k;
+        u.fill(Fin::Plain, 0.0, y - 60.0, W, 60.0, [0.02, 0.02, 0.06, 0.0], [0.02, 0.02, 0.06, 0.75], 0.0, 0.0);
+        u.grad(0.0, y, W, 80.0, [0.05, 0.06, 0.15], [0.02, 0.02, 0.06], 0.97, 0.0);
+        u.fill(Fin::Dots, 0.0, y, W, 80.0, [c[0], c[1], c[2], 0.22], [c[0], c[1], c[2], 0.0], 0.0, 7.0);
+        let more = shown < l.text.chars().count() as f32;
+        let side = if left { 1.0 } else { -1.0 };
+        let (pw, ph) = (214.0, 204.0);
+        let slide = (1.0 - e) * 90.0;
+        let fx = if left { -4.0 - slide } else { W - pw + 4.0 + slide };
+        // A slash of the speaker's colour behind them.
+        let bx = if left { -30.0 } else { W + 30.0 };
+        u.fill(Fin::Brush, bx, y - 74.0, 250.0 * side * e, 120.0, [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55, 0.95], [c[0] * 0.25, c[1] * 0.25, c[2] * 0.25, 0.8], 0.0, 0.0);
+        let f = Framing { tall: 0.72, up: -0.135, ..Framing::bust(side) };
+        let pic = self.studio.star(&mut self.art, &self.data, &self.kits, &l.who, "", if left { "talkl" } else { "talkr" }, Mood::named(&l.mood), "idle", more, c, f, pw, ph);
+        u.pic(&pic, fx, H - ph, pw, ph, [1.0; 3], e, [0.0; 4]);
         u.rect(0.0, y, W, 2.0, c, 1.0);
-        let slide = (1.0 - ease((t / 9.0).min(1.0))) * 40.0;
-        let fx = if left { 18.0 - slide } else { W - 114.0 + slide };
-        let fy = y - 22.0;
-        u.grad(fx - 2.0, fy - 2.0, 100.0, 100.0, lerp3(c, [1.0; 3], 0.2), lerp3(c, NIGHT, 0.4), 1.0, 0.0);
-        u.grad(fx, fy, 96.0, 96.0, lerp3(c, [0.0; 3], 0.45), lerp3(c, NIGHT, 0.85), 1.0, 0.0);
         let name = self.data.fighters.get(&l.who).map(|f| f.name.clone()).unwrap_or_default();
-        let tx = if left { 134.0 } else { 54.0 };
-        let nw = self.ty.width(Face::Head, &name) + 26.0;
-        u.grad(tx - 14.0, y - 11.0, nw, 19.0, lerp3(c, [0.0; 3], 0.1), lerp3(c, NIGHT, 0.45), 1.0, 0.3);
-        u.text(Face::Head, tx, y + 4.0, &name, Al::L, WHITE);
-        let lines = self.ty.wrap(Face::Small, &l.text, 440.0);
+        let tx = if left { 216.0 } else { 44.0 };
+        let nw = self.ty.width(Face::Head, &name) * 1.1 + 28.0;
+        u.grad(tx - 14.0, y - 12.0, nw, 21.0, lerp3(c, [1.0; 3], 0.05), lerp3(c, NIGHT, 0.45), 1.0, 0.3);
+        u.scaled(Face::Head, tx, y + 4.5, &name, Al::L, WHITE, 1.1);
+        let lines = self.ty.wrap(Face::Small, &l.text, 384.0);
         let mut n = shown as usize;
         for (j, s) in lines.iter().enumerate() {
             let q: String = s.chars().take(n).collect();
             n = n.saturating_sub(s.chars().count() + 1);
-            u.text(Face::Small, tx, y + 32.0 + j as f32 * 16.0, &q, Al::L, WHITE);
+            u.scaled(Face::Small, tx, y + 29.0 + j as f32 * 16.0, &q, Al::L, WHITE, 1.12);
         }
-        if shown >= l.text.chars().count() as f32 && (self.clock / 16.0) as i32 % 2 == 0 {
-            let x = if left { W - 24.0 } else { W - 134.0 };
-            for r in 0..5 {
-                u.rect(x - 5.0 + r as f32, H - 14.0 + r as f32, 10.0 - r as f32 * 2.0, 1.0, c, 1.0);
+        if !more && (self.clock / 16.0) as i32 % 2 == 0 {
+            let x = if left { W - 24.0 } else { W - 190.0 };
+            for r in 0..10 {
+                let r = r as f32 * 0.6;
+                u.rect(x - 6.0 + r, H - 15.0 + r, 12.0 - r * 2.0, 0.7, c, 1.0);
             }
         }
         out.push(Page::Flat(u.q));
-        let mood = haymaker_core::art::MOODS.iter().position(|m| *m == l.mood).unwrap_or(0);
-        let set = self.art.need(&format!("faces/{}", l.who));
-        let pal = self.art.fighter_pal(&self.data, &l.who, "");
-        let s = self.art.slot(set, mood);
-        let talk = if shown < l.text.chars().count() as f32 { ((self.clock / 5.0) as i32 % 2) as f32 } else { 0.0 };
-        let q = Quad { h: 96.0, flip: !left, ..Quad::new(crate::art::Slot { ox: if left { 0.0 } else { s.w }, oy: 0.0, ..s }, pal, fx, fy + talk) };
-        let sway = (self.clock * 0.03).sin() * 30.0;
-        out.push(Page::Art(vec![q], vec![Light { at: [fx + if left { 110.0 } else { -14.0 } + sway, 80.0, 60.0], r: 170.0, c: mul(lerp3(c, [1.0, 0.8, 0.6], 0.4), 1.1) }]));
     }
 
     fn d_tally(&mut self, done: f32, out: &mut Vec<Page>) {
         let t = self.t;
         let k = ease((t / 18.0).min(1.0));
-        let mut words = vec![];
         let run = self.world.run.time;
         let sec = run / 60;
         let par = 150 + 30 * self.camp.stages;
@@ -781,7 +798,15 @@ impl App {
             let q = a.best as f32 * 1.6 + (300.0 - a.taken).max(0.0) * 0.18 + (par as f32 + 60.0 - sec as f32).max(0.0) * 0.18 - (3 - a.lives.min(3)) as f32 * 14.0;
             if q > 88.0 { "S" } else if q > 62.0 { "A" } else if q > 38.0 { "B" } else { "C" }
         };
-        let ranks: Vec<_> = self.world.actors.iter().filter(|a| a.team == 0).map(grade).collect::<Vec<_>>().into_iter().map(|r| self.word(&format!("rank{r}"), r, 58.0, 1.05)).collect();
+        let ranks: Vec<_> = self.world.actors.iter().filter(|a| a.team == 0).map(grade).collect();
+        let r = ((t - 120.0) / 7.0).clamp(0.0, 1.0);
+        let ranks: Vec<_> = ranks
+            .into_iter()
+            .map(|w| {
+                let lamps = vec![Light { at: v3((self.clock * 0.045).sin() * 1.2, 0.9, 1.0), r: 2.6, c: [2.4, 2.0, 1.3], cone: 0.0 }];
+                self.word(w, 74.0, [(self.clock * 0.05).sin() * 0.35, 0.0], [1.0, 0.6, 0.2], lamps, 1.0 - r)
+            })
+            .collect();
         let mut u = Ui::new(&self.ty);
         let two = self.camp.heroes.len() > 1;
         u.text(Face::Big, W / 2.0, 46.0, &self.world.run.def.name, Al::C, GOLD.alpha(k));
@@ -818,18 +843,11 @@ impl App {
             u.text(Face::Head, x + 16.0, y + 180.0, "SCORE", Al::L, WHITE);
             u.text(Face::Head, x + 16.0, y + 198.0, &(a.score + total).to_string(), Al::L, GOLD);
             if t > 120.0 {
-                let r = ((t - 120.0) / 7.0).min(1.0);
-                let (set, pal) = ranks[p];
-                let s = self.art.slot(set, 0);
-                let mut q = Quad::new(s, pal, x + pw - 92.0, y + 222.0);
-                q.h = 60.0;
-                q.scale = 1.0;
-                q.flash = 1.0 - r;
-                if r < 1.0 {
-                    q.y -= (1.0 - r) * 40.0;
-                }
-                words.push(q);
-                u.text(Face::Small, x + pw - 120.0, y + 218.0, "RANK", Al::R, DIM);
+                let (pic, w, h) = ranks[p];
+                let z = 1.0 + (1.0 - ease(r)) * 2.0;
+                u.fill(Fin::Brush, x + pw - 150.0, y + 168.0, 140.0 * r, 44.0, [0.95, 0.45, 0.10, 0.8], [0.6, 0.1, 0.1, 0.6], 0.0, 0.0);
+                u.pic(&pic, x + pw - 74.0 - w * z / 2.0, y + 190.0 - h * z / 2.0, w * z, h * z, [1.0; 3], r, [0.0; 4]);
+                u.text(Face::Small, x + pw - 74.0, y + 229.0, "RANK", Al::C, DIM);
             }
             if done == 0.0 && t == 125.0 {
                 self.camp.heroes.get_mut(p).map(|h| h.e.score = a.score + total);
@@ -839,8 +857,6 @@ impl App {
             u.text(Face::Small, W / 2.0, 322.0, "PRESS HIT TO GO ON", Al::C, WHITE);
         }
         out.push(Page::Flat(u.q));
-        let sw = (self.clock * 0.045).sin();
-        out.push(Page::Art(words, vec![Light { at: [420.0 + 170.0 * sw, 110.0, 70.0], r: 190.0, c: [1.5, 1.3, 0.9] }]));
     }
 
     fn d_continue(&mut self, t: f32, out: &mut Vec<Page>) {
@@ -859,8 +875,13 @@ impl App {
     }
 
     fn d_cast(&mut self, i: usize, out: &mut Vec<Page>) {
-        let done = self.word("done", "THE LIGHT IS ON", 42.0, 1.0);
-        let mut end = None;
+        let n = self.roll().len();
+        let k1 = ((self.t - 170.0 * n as f32) / 40.0).clamp(0.0, 1.0);
+        let done = (i >= n).then(|| {
+            let sway = (self.clock * 0.02).sin();
+            let lamps = vec![Light { at: v3(sway * 5.0, 0.8, 1.2), r: 3.4, c: [3.2, 2.7, 1.6], cone: 0.0 }];
+            self.word("THE LIGHT IS ON", 46.0, [sway * 0.08, 0.0], [0.3, 0.6, 0.9], lamps, 0.0)
+        });
         let mut u = Ui::new(&self.ty);
         u.rect(0.0, 0.0, W, 26.0, [0.0; 3], 1.0);
         u.rect(0.0, H - 34.0, W, 34.0, [0.0; 3], 1.0);
@@ -874,11 +895,11 @@ impl App {
             u.text(Face::Big, x + 8.0, 164.0, &f.name, Al::L, duo([1.0; 3], c));
             u.text(Face::Head, x + 6.0, 183.0, &f.title, Al::L, GOLD);
         } else {
-            let k = ((self.t - 170.0 * self.roll().len() as f32) / 40.0).clamp(0.0, 1.0);
-            let s = self.art.slot(done.0, 0);
-            let sway = (self.clock * 0.02).sin();
+            let k = k1;
             u.grad(0.0, 26.0, W, 120.0, NIGHT, NIGHT, 0.55 * k, 0.0);
-            end = Some((Quad { h: 0.0, ..Quad::new(s, done.1, ((W - s.w) / 2.0 + s.ox).round(), 92.0 - (1.0 - ease(k)) * 90.0) }, Light { at: [320.0 + sway * 300.0, 60.0, 70.0], r: 260.0, c: [1.6, 1.3, 0.8] }));
+            if let Some((pic, w, h)) = done {
+                u.pic(&pic, W / 2.0 - w / 2.0, 70.0 - h / 2.0 - (1.0 - ease(k)) * 90.0, w, h, [1.0; 3], 1.0, [0.0; 4]);
+            }
             u.text(Face::Head, W / 2.0, 116.0, "THANK YOU FOR PLAYING", Al::C, WHITE.alpha(k));
             if let Some(h) = self.camp.heroes.first() {
                 let s = self.camp.time / 60;
@@ -887,9 +908,6 @@ impl App {
         }
         u.text(Face::Small, W / 2.0, H - 13.0, "TIDEBREAKERS runs on HAYMAKER, a beat-em-up engine written from scratch in Rust.", Al::C, DIM);
         out.push(Page::Flat(u.q));
-        if let Some((q, l)) = end {
-            out.push(Page::Art(vec![q], vec![l]));
-        }
     }
 
     fn d_inputs(&self, u: &mut Ui) {
@@ -970,7 +988,7 @@ impl App {
                 u.text(Face::Big, W / 2.0, 98.0, "OPTIONS", Al::C, GOLD);
                 let o = &self.opts;
                 let on = |b: bool| if b { "ON".to_string() } else { "OFF".to_string() };
-                let vals = [LEVELS[o.level].to_string(), String::new(), String::new(), String::new(), on(o.flash), on(o.crt), String::new()];
+                let vals = [LEVELS[o.level].to_string(), String::new(), String::new(), String::new(), on(o.flash), ["AUTO", "FAST", "GOOD", "BEST"][o.quality.min(3)].to_string(), String::new()];
                 for (i, t) in OPTIONS.iter().enumerate() {
                     let y = 130.0 + i as f32 * 24.0;
                     if i == s {
@@ -1019,5 +1037,35 @@ pub fn wipe(u: &mut Ui, t: f32) {
                 }
             }
         }
+    }
+}
+
+impl App {
+    /// Films one fighter over the whole canvas, for the Workshop's buttons.
+    pub fn still(&mut self, who: &str, tint: &str) -> bool {
+        let Some(f) = self.data.fighters.get(who) else { return false };
+        let c = trail_color(f);
+        self.studio.begin(self.clock, self.gfx.out[0] / W);
+        let mut u = Ui::new(&self.ty);
+        u.grad(0.0, 0.0, W, H, lerp3(c, NIGHT, 0.55), NIGHT, 1.0, 0.0);
+        let pic = self.studio.star(&mut self.art, &self.data, &self.kits, who, tint, "still", Mood::Grim, "idle", false, c, Framing { tall: 0.42, ..Framing::face(1.0) }, H, H);
+        u.pic(&pic, (W - H) / 2.0, 0.0, H, H, [1.0; 3], 1.0, [0.0; 4]);
+        let pages = [Page::Flat(u.q)];
+        self.gfx.film(&self.studio);
+        self.gfx.page(&pages, 0.0);
+        true
+    }
+    pub fn still_piece(&mut self, p: &Piece) -> bool {
+        let mut def = Stage { wall: vec![Piece { x: 0.0, ..p.clone() }], ..Stage::default() };
+        def.mood = self.data.stages.values().next().map(|s| s.mood.clone()).unwrap_or_default();
+        def.mood.rain = 0.0;
+        def.mood.haze_amount = 0.0;
+        let set = crate::art::StageArt::load(&mut self.art, &def);
+        let mut v = View { tone: Tone::of(&def.mood), sets: set.walls, far: set.far, sky_kind: 2, ..View::default() };
+        let w = (p.w * M).max(1.0);
+        v.cam = Cam::new(v3(w * 0.5, 1.5, WALL_Z), 16.0);
+        v.cam.zoom = (4.4 / w).min(1.15);
+        self.gfx.scene(&v);
+        true
     }
 }

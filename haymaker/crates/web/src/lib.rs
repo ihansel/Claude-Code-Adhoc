@@ -12,11 +12,11 @@ pub mod lab;
 pub mod render;
 pub mod screens;
 pub mod snd;
+pub mod studio;
 pub mod text;
 pub mod view;
 
 use app::App;
-use haymaker_forge::pak::Pak;
 
 static mut APP: Option<App> = None;
 #[allow(static_mut_refs)]
@@ -39,20 +39,20 @@ fn hook() {
     std::panic::set_hook(Box::new(|i| env::log(&format!("panic: {i}"))));
 }
 
-/// Takes the art, the saved options and any saved edits.
+/// Takes the saved options. The picture comes later, with `open`.
 #[no_mangle]
-pub unsafe extern "C" fn boot(p: *mut u8, n: usize, o: *mut u8, on: usize) -> i32 {
+pub unsafe extern "C" fn boot(o: *mut u8, on: usize) -> i32 {
     hook();
-    let pak = match Pak::open(take(p, n)) {
-        Ok(p) => p,
-        Err(e) => {
-            env::log(&format!("art: {e}"));
-            Pak::default()
-        }
-    };
     let opts = String::from_utf8(take(o, on)).unwrap_or_default();
-    APP = Some(App::new(pak, &opts));
+    APP = Some(App::new(&opts));
     1
+}
+/// Raises the curtain.
+#[no_mangle]
+pub extern "C" fn open() {
+    if let Some(a) = app() {
+        a.enter(app::Go::Title);
+    }
 }
 #[no_mangle]
 pub extern "C" fn input(player: usize, held: u32) {
@@ -79,8 +79,7 @@ pub extern "C" fn tick(n: u32) {
 pub extern "C" fn paint(w: f32, h: f32) {
     if let Some(a) = app() {
         a.gfx.out = [w, h];
-        a.draw();
-        a.gfx.present();
+        a.draw(1.0);
     }
 }
 /// How many players' controls the page should listen for.
@@ -93,9 +92,9 @@ pub extern "C" fn players() -> u32 {
 pub extern "C" fn warm() -> u32 {
     app().map(|a| a.snd.warm() as u32).unwrap_or(0)
 }
-/// Sprites baked by the worker. Returns how many sets were swapped in.
+/// A body sculpted by a helper. Returns 1 if it was put to use.
 #[no_mangle]
-pub unsafe extern "C" fn sprites(p: *mut u8, n: usize) -> usize {
+pub unsafe extern "C" fn body(p: *mut u8, n: usize) -> usize {
     let v = take(p, n);
     app().map(|a| lab::receive(a, v)).unwrap_or(0)
 }

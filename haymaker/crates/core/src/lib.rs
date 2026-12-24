@@ -2,7 +2,6 @@
 //! back actors and events.
 
 pub mod ai;
-pub mod art;
 pub mod bot;
 pub mod data;
 pub mod kit;

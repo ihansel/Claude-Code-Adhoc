@@ -1,9 +1,6 @@
 //! The house display face: chunky stroke letters on a 4 x 6 grid. One set of
 //! strokes serves neon tubes, painted signs, the logo and the arcade captions.
 
-use crate::bake::Sprite;
-use crate::math::*;
-
 /// Polylines for one character: `x,y` pairs on a 0..4 by 0..6 grid (y up),
 /// strokes split by a space. Lower case uses the capitals.
 pub fn strokes(c: char) -> &'static str {
@@ -100,52 +97,160 @@ pub fn segments(s: &str) -> Vec<([f32; 2], [f32; 2])> {
     out
 }
 
-fn seg_dist(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
-    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
-    let t = clamp(((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy).max(1e-9), 0.0, 1.0);
-    ((a[0] + dx * t - p[0]).powi(2) + (a[1] + dy * t - p[1]).powi(2)).sqrt()
+/// Strokes with the ends of a broad pen: square where a line stops or turns a
+/// right angle, round where it meets a slope.
+pub struct Pen {
+    segs: Vec<([f32; 2], [f32; 2], [bool; 2])>,
+    pub weight: f32,
+}
+impl Pen {
+    pub fn new(segs: &[([f32; 2], [f32; 2])], weight: f32) -> Pen {
+        let flat = |s: &([f32; 2], [f32; 2])| (s.0[0] - s.1[0]).abs() < 0.01 || (s.0[1] - s.1[1]).abs() < 0.01;
+        let near = |a: [f32; 2], b: [f32; 2]| (a[0] - b[0]).abs() + (a[1] - b[1]).abs() < 0.02;
+        let mut out = vec![];
+        for (i, s) in segs.iter().enumerate() {
+            let me = flat(s);
+            let end = |p: [f32; 2]| {
+                let mut others = segs.iter().enumerate().filter(|(j, o)| *j != i && (near(o.0, p) || near(o.1, p))).peekable();
+                if others.peek().is_none() { true } else { me && others.all(|(_, o)| flat(o)) }
+            };
+            out.push((s.0, s.1, [end(s.0), end(s.1)]));
+        }
+        Pen { segs: out, weight }
+    }
+    /// Distance to the edge of the ink, negative inside.
+    pub fn dist(&self, x: f32, y: f32) -> f32 {
+        let w = self.weight;
+        let mut best = f32::MAX;
+        for (a, b, sq) in &self.segs {
+            let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+            let l = (dx * dx + dy * dy).sqrt();
+            let (ux, uy) = if l > 1e-4 { (dx / l, dy / l) } else { (1.0, 0.0) };
+            let (px, py) = (x - a[0], y - a[1]);
+            let (t, n) = (px * ux + py * uy, (py * ux - px * uy).abs());
+            let round = ((t - t.clamp(0.0, l)).powi(2) + n * n).sqrt() - w;
+            let (lo, hi) = (if sq[0] { -w } else { 0.0 }, if sq[1] { l + w } else { l });
+            let (qx, qy) = ((lo - t).max(t - hi), n - w);
+            let boxed = (qx.max(0.0).powi(2) + qy.max(0.0).powi(2)).sqrt() + qx.max(qy).min(0.0);
+            best = best.min(round.min(boxed));
+        }
+        best
+    }
 }
 
-/// Sets a line of text as an embossed sprite the game can light: `cap` is the
-/// letter height in pixels, `m` the face material, `edge` the bevel material.
-pub fn emboss(text: &str, cap: f32, weight: f32, slant: f32, m: u8, edge: u8, line: u8) -> Sprite {
-    let u = cap / 6.0;
-    let segs = segments(text);
-    let pad = weight * u + 5.0;
-    let w = ((measure(text) + slant * 6.0) * u + pad * 2.0).ceil() as usize;
-    let h = (cap + pad * 2.0).ceil() as usize;
-    // Square-ish pens read better than round ones at this weight.
-    let dist = |x: f32, y: f32| {
-        let gy = (h as f32 - pad - y) / u;
-        let gx = (x - pad) / u - gy * slant;
-        let mut d = f32::MAX;
-        for (a, b) in &segs {
-            if gx < a[0].min(b[0]) - 2.5 || gx > a[0].max(b[0]) + 2.5 {
-                continue;
-            }
-            d = d.min(seg_dist([gx, gy], *a, *b));
+/// A word as solid type: capitals one metre tall, standing on zero, centred.
+/// The face is cut like a chisel's, with a ridge down the middle of every
+/// stroke, and stands on a dark block. `weight` is half a stroke, in metres.
+pub fn solid(s: &str, weight: f32, slant: f32) -> crate::mesh::Mesh {
+    use crate::look::mat;
+    use crate::math::*;
+    use crate::mesh::*;
+    let u = 1.0 / 6.0;
+    let w = measure(s) * u;
+    let mut out = Mesh::default();
+    let mut x = 0.0;
+    for c in s.chars() {
+        let one = c.to_string();
+        let segs: Vec<_> = segments(&one).into_iter().map(|(a, b)| ([a[0] * u, a[1] * u], [b[0] * u, b[1] * u])).collect();
+        let x0 = x * u - w * 0.5;
+        x += width(c) + GAP;
+        if segs.is_empty() {
+            continue;
         }
-        (d - weight) * u
-    };
-    let mut px = vec![[0u8; 4]; w * h];
-    let enc = |v: f32| (clamp(v, -1.0, 1.0) * 127.0 + 128.0) as u8;
-    let bev = (cap * 0.10).max(1.6);
-    for y in 0..h {
-        for x in 0..w {
-            let (fx, fy) = (x as f32 + 0.5, y as f32 + 0.5);
-            let d = dist(fx, fy);
-            if d < 0.0 {
-                let e = 0.6;
-                let g = [dist(fx + e, fy) - dist(fx - e, fy), dist(fx, fy + e) - dist(fx, fy - e)];
-                let l = (g[0] * g[0] + g[1] * g[1]).sqrt().max(1e-5);
-                let (gx, gy) = (g[0] / l, -g[1] / l);
-                let depth = -d;
-                let (k, mm) = if depth < bev { (0.78, edge) } else { (0.06, m) };
-                px[y * w + x] = [mm, enc(gx * k), enc(gy * k + if depth >= bev { 0.12 } else { 0.0 }), 255];
-            } else if d < 1.5 || dist(fx - 1.0, fy - 2.0) < 1.2 {
-                px[y * w + x] = [line | 2 << 5, 128, 128, 255];
+        let pen = Pen::new(&segs, weight);
+        let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+        for (a, b) in &segs {
+            for p in [a, b] {
+                for i in 0..2 {
+                    lo[i] = lo[i].min(p[i]);
+                    hi[i] = hi[i].max(p[i]);
+                }
+            }
+        }
+        // Ink, block, face: each a little smaller and further forward.
+        for (grow, back, front, m, ridge) in [(0.052, -0.34, -0.05, mat::INK, false), (0.0, -0.10, 0.04, mat::TOP, true)] {
+            let cell = if ridge { 0.021 } else { 0.034 };
+            let pad = weight + grow + cell * 1.5;
+            let (nx, ny) = (((hi[0] - lo[0] + pad * 2.0) / cell) as usize + 1, ((hi[1] - lo[1] + pad * 2.0) / cell) as usize + 1);
+            let at = |i: usize, j: usize| [lo[0] - pad + i as f32 * cell, lo[1] - pad + j as f32 * cell];
+            let f = |p: [f32; 2]| pen.dist(p[0], p[1]) - grow;
+            let grad = |p: [f32; 2]| {
+                let e = 0.004;
+                let g = [f([p[0] + e, p[1]]) - f([p[0] - e, p[1]]), f([p[0], p[1] + e]) - f([p[0], p[1] - e])];
+                let l = (g[0] * g[0] + g[1] * g[1]).sqrt().max(1e-6);
+                [g[0] / l, g[1] / l]
+            };
+            let d: Vec<f32> = (0..=ny).flat_map(|j| (0..=nx).map(move |i| (i, j))).map(|(i, j)| f(at(i, j))).collect();
+            let ix = |i: usize, j: usize| j * (nx + 1) + i;
+            let used = |i: usize, j: usize| [ix(i, j), ix(i + 1, j), ix(i, j + 1), ix(i + 1, j + 1)].iter().any(|k| d[*k] < 0.0);
+            // Leaning is the last thing done, so the pen stays upright.
+            let put = |p: [f32; 2], z: f32| [x0 + p[0] + (p[1] - 0.5) * slant, p[1], z];
+            let mut id = vec![u32::MAX; d.len()];
+            let mut rim: Vec<([f32; 2], [f32; 2])> = vec![];
+            let mut vert = |out: &mut Mesh, i: usize, j: usize| -> u32 {
+                let k = ix(i, j);
+                if id[k] != u32::MAX {
+                    return id[k];
+                }
+                let mut p = at(i, j);
+                let mut e = d[k];
+                // Points outside, or a hair inside, are pulled onto the outline.
+                if e > -cell * 0.35 {
+                    for _ in 0..3 {
+                        let (g, v) = (grad(p), f(p));
+                        p = [p[0] - g[0] * v, p[1] - g[1] * v];
+                    }
+                    e = 0.0;
+                }
+                let g = grad(p);
+                let e = -e;
+                let bevel = 0.036;
+                let (z, slope) = if !ridge {
+                    (front, 0.0)
+                } else if e < bevel {
+                    (front + e * 0.9, 0.95)
+                } else {
+                    (front + bevel * 0.9 + (e - bevel) * 0.34, 0.36)
+                };
+                let n = pack_n(v3(g[0] * slope - g[1] * slope * slant * 0.0, g[1] * slope, 1.0).norm());
+                let q = put(p, z);
+                out.v.push(Vtx { p: q, n: [n[0], n[1], n[2], 0], m: [m, 255, 0, 0], w: [255, 0, 0, 0], q: [(q[0] * 16383.0 / 4.0) as i16, (q[1] * 16383.0) as i16, 0, 9000], ..Vtx::default() });
+                id[k] = out.v.len() as u32 - 1;
+                id[k]
+            };
+            for j in 0..ny {
+                for i in 0..nx {
+                    if !used(i, j) {
+                        continue;
+                    }
+                    let v = [vert(&mut out, i, j), vert(&mut out, i + 1, j), vert(&mut out, i + 1, j + 1), vert(&mut out, i, j + 1)];
+                    // Cut along the diagonal that follows the ridge.
+                    let (a, b) = ((d[ix(i, j)] + d[ix(i + 1, j + 1)]).abs(), (d[ix(i + 1, j)] + d[ix(i, j + 1)]).abs());
+                    if a > b { out.quad(v[0], v[1], v[2], v[3]) } else { out.quad(v[1], v[2], v[3], v[0]) }
+                    let edge = [(i > 0 && used(i - 1, j), 3usize, 0usize), (i + 1 < nx && used(i + 1, j), 1, 2), (j > 0 && used(i, j - 1), 0, 1), (j + 1 < ny && used(i, j + 1), 2, 3)];
+                    for (open, a, b) in edge {
+                        if !open {
+                            let q = |k: usize| [out.v[v[k] as usize].p[0], out.v[v[k] as usize].p[1]];
+                            rim.push((q(a), q(b)));
+                        }
+                    }
+                }
+            }
+            // Walls round the outside.
+            for (a, b) in rim {
+                let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+                let l = (dx * dx + dy * dy).sqrt();
+                if l < 1e-5 {
+                    continue;
+                }
+                let n = pack_n(v3(dy / l, -dx / l, 0.0));
+                let base = out.v.len() as u32;
+                for (p, z) in [(a, front), (b, front), (b, back), (a, back)] {
+                    out.v.push(Vtx { p: [p[0], p[1], z], n: [n[0], n[1], n[2], 0], m: [m, 255, 0, 0], w: [255, 0, 0, 0], q: [0, 0, 0, 9000], ..Vtx::default() });
+                }
+                out.quad(base, base + 3, base + 2, base + 1);
             }
         }
     }
-    Sprite { w, h, ox: pad as i32, oy: (h as f32 - pad) as i32, px }
+    out
 }

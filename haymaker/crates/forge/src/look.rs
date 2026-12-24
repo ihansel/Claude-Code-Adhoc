@@ -31,6 +31,8 @@ pub mod mat {
     pub const LEATHER: u8 = 21;
     pub const INK: u8 = 22;
     pub const WOOD: u8 = 23;
+    /// Skin that carries drawn features. Takes its colours from SKIN.
+    pub const FACE: u8 = 24;
     pub const COUNT: usize = 32;
     pub const NAMES: [&str; 24] = [
         "none", "skin", "lip", "hair", "eye", "pupil", "top", "top2", "over", "over2", "legs", "legs2", "shoe",

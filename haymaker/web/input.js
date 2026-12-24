@@ -44,7 +44,7 @@ function makeInput(stage) {
   const ui = document.createElement('div');
   ui.id = 'touch'; ui.hidden = true;
   ui.innerHTML = '<div class="zone"><div class="ring"><div class="nub"></div></div></div>' +
-    ['hit:HIT', 'jump:JUMP', 'special:SPEC', 'dodge:DODGE', 'super:SUPER', 'start:II'].map((b) => { const [k, t] = b.split(':'); return `<button type="button" class="tb ${k}" data-b="${k}" aria-label="${k}">${t}</button>`; }).join('');
+    ['hit:HIT', 'jump:JUMP', 'special:SPECIAL', 'dodge:DODGE', 'super:SUPER', 'start:II'].map((b) => { const [k, t] = b.split(':'); return `<button type="button" class="tb ${k}" data-b="${k}" aria-label="${k}">${t}</button>`; }).join('');
   stage.appendChild(ui);
   const zone = ui.querySelector('.zone'), ring = ui.querySelector('.ring'), nub = ui.querySelector('.nub');
   let stick = null, dir = 0, dash = 0;

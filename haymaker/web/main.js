@@ -184,7 +184,12 @@ const HM = self.HM = { ready: null };
 
   // The buttons step aside while you play.
   let nap = 0;
-  const awake = () => { stage.classList.add('awake'); clearTimeout(nap); nap = setTimeout(() => stage.classList.remove('awake'), 2200); };
+  const awake = (e) => {
+    // Thumbs at work are no reason to put buttons in the picture. Pause is.
+    if (e && e.target.closest && e.target.closest('#touch') && !e.target.closest('.start')) return;
+    stage.classList.add('awake'); clearTimeout(nap); nap = setTimeout(() => stage.classList.remove('awake'), matchMedia('(pointer: coarse)').matches ? 6000 : 2200);
+  };
+  stage.addEventListener('pointerdown', awake);
   stage.addEventListener('pointermove', awake); awake();
 
   $('#full').addEventListener('click', () => {

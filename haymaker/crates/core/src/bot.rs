@@ -44,7 +44,14 @@ impl Bot {
                 m.hits.first().is_some_and(|q| f.t + 7 >= q.at + m.windup && f.t < q.at + m.windup)
             }
         });
-        if danger && a.free() && (roll(100) as f32) < 55.0 * self.skill {
+        // Something low is coming along the floor.
+        let wire = w.run.def.hazards.iter().filter(|h| h.kind == "wire").any(|h| {
+            let p = w.peril(h);
+            p.on >= 0.0 && (18.0..46.0).contains(&(p.x - a.x))
+        });
+        if wire && a.free() && a.y <= 0.0 && (roll(100) as f32) < 30.0 + 60.0 * self.skill {
+            held |= btn::JUMP;
+        } else if danger && a.free() && (roll(100) as f32) < 55.0 * self.skill {
             if roll(2) == 0 {
                 held |= btn::DODGE;
             } else {

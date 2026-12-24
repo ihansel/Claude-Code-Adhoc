@@ -454,31 +454,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         }
     }
 
-    // Hazards.
-    for h in &def.hazards {
-        let (on, soon) = w.hazard_on(h);
-        if !seen(h.x * M, 2.0) {
-            continue;
-        }
-        let at = world(h.x, 0.0, h.z);
-        let (hw, hd) = (h.w * M * 0.5, h.d * DEPTH * 0.5);
-        let cy = hex("#7fe9ff");
-        let a = if on { 0.55 } else if soon { 0.22 + 0.2 * (t * 0.5).sin() } else { 0.05 };
-        v.fx.push(Prim { flat: true, ..glow(Sh::Halo, at, hw * 1.3, hd * 1.5, cy, a) });
-        let n = if on { 10 } else if soon { 3 } else { 1 };
-        if on || soon || (t as i32 / 6) % 9 == 0 {
-            for i in 0..n {
-                let k = t as i32 / 3 + i * 5;
-                let q = at + v3((hash2(k, i, 5) - 0.5) * hw * 2.0, if on { 0.08 + 0.25 * hash2(k, i, 4) } else { 0.02 }, (hash2(k, i, 6) - 0.5) * hd * 1.6);
-                let p = glow(Sh::Zap, q, 0.18 + 0.30 * hash2(k, i, 7), 0.09, cy, 1.0);
-                v.fx.push(Prim { rot: (hash2(k, i, 8) - 0.5) * 1.6, glow: 1.0, seed: hash2(k, i, 9), flat: !on, ..p });
-            }
-        }
-        if on {
-            v.lights.push(Light { at: at + v3(0.0, 0.3, 0.0), r: 2.6, c: mul(linear(cy), 2.4 + 1.4 * noise2(t * 0.6, 1.0, 1)), cone: 0.0 });
-        }
-        v.fx.push(Prim { rot: 0.05, flat: true, ..Prim::on(Sh::Box, at - v3(0.0, 0.0, hd * 0.8), hw, 0.018, [0.03, 0.03, 0.05, 1.0]) });
-    }
+    crate::peril::draw(&mut v, w, t);
     for (i, f) in w.fires.iter().enumerate() {
         let k = (f.ttl as f32 / 24.0).min(1.0);
         let n = (f.r / 3.4) as i32;

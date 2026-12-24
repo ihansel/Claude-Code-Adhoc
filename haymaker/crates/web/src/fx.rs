@@ -282,6 +282,15 @@ impl Fx {
                 self.shout(x, y.max(70.0) + 74.0, z, "KZZAK!", cyan, 0.62);
                 self.light(x, y, z, 170.0, cyan, 2.0, 14.0);
             }
+            "steam" => {
+                self.burst(x, 40.0, z, r * 1.2, hex("#f4efe2"), 7.0);
+                self.shout(x, 150.0, z, "FSSSSH!", hex("#f4efe2"), 0.66);
+            }
+            "wet" => {
+                self.splash(x, z);
+                self.streaks(10, x, y, z, dir, hex("#e6f1f4"), 7.0);
+                self.shout(x + dir * 24.0, 140.0, z, "SPLOOSH!", hex("#bfe3ea"), 0.66);
+            }
             "fire" => {
                 self.embers(x, y, z, 9);
                 self.burst(x, y, z, r, hot, 7.0);

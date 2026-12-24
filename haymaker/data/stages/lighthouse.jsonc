@@ -31,6 +31,11 @@
     {"item":"crate","x":860,"z":10,"holds":"pipe"},{"item":"drum","x":1000,"z":80},{"item":"crate","x":1330,"z":8,"holds":"star"},{"item":"barrel","x":1380,"z":12,"holds":"chips"},
     {"item":"barrel","x":1660,"z":8,"holds":"chips"},{"item":"barrel","x":2230,"z":8,"holds":"chips"},{"item":"crate","x":2190,"z":12,"holds":"star"}
   ],
+  "hazards": [
+    {"kind":"wave","x":470,"w":170,"every":560,"on":58,"dmg":7},
+    {"kind":"wave","x":1010,"w":180,"every":500,"on":58,"dmg":7},
+    {"kind":"wave","x":2010,"w":190,"every":620,"on":58,"dmg":7}
+  ],
   "encounters": [
     {"x":120,"waves":[[{"who":"grit","tint":"brack","from":"sea","x":300},{"who":"gaff","tint":"kelp","from":"sea","x":470,"delay":16},{"who":"slick","tint":"viper","from":"right"}],[{"who":"bulkhead","tint":"abyss","from":"right"},{"who":"wick","tint":"ash","from":"right","delay":40},{"who":"grit","tint":"brack","from":"left"}]],"overlap":1},
     {"x":760,"waves":[[{"who":"siren","tint":"scylla","from":"sea","x":180},{"who":"siren","tint":"scylla","from":"sea","x":460,"delay":14},{"who":"hatch","tint":"scuttle","from":"right"}],[{"who":"gaff","tint":"kelp","from":"left"},{"who":"bulkhead","tint":"abyss","from":"right"},{"who":"slick","tint":"viper","from":"sea","x":320,"delay":60}]],"overlap":1},

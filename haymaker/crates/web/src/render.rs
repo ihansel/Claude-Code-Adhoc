@@ -204,6 +204,8 @@ pub enum Sh {
     Fall = 17,
     /// A wave breaking against something.
     Crest = 18,
+    /// Steam from a vent.
+    Jet = 19,
 }
 /// A flat shape that faces the lens. In the scene, places and sizes are metres;
 /// on the page they are page pixels and depth is ignored.

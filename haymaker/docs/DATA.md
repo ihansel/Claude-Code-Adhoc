@@ -108,7 +108,7 @@ are lines shouted at health marks. `calls` brings friends.
 | `wall` `front` | Scenery behind the fight, and in front of it |
 | `lamps` | Real lights: they light the fighters. `mode`: `steady buzz flame ember pulse` |
 | `props` | Things to break. `holds` is what falls out |
-| `hazards` | `shock steam wave`, on for `on` ticks out of `every` |
+| `hazards` | Trouble that hits both sides, on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it |
 | `encounters` | The fights |
 | `bonus` | A round against the clock instead of fights |
 

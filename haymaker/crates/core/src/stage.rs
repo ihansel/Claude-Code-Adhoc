@@ -18,6 +18,8 @@ pub enum Phase {
 #[derive(Clone, Debug, Default)]
 pub struct Run {
     pub def: Stage,
+    /// How often the wire has been announced.
+    pub told: u32,
     pub enc: usize,
     pub phase: Phase,
     pub wave: usize,
@@ -634,34 +636,93 @@ impl World {
         }
     }
 
-    pub fn hazard_on(&self, h: &Hazard) -> (bool, bool) {
+    /// What a hazard is doing this tick, and where.
+    pub fn peril(&self, h: &Hazard) -> Peril {
         let every = h.every.max(1) as u64;
-        let p = (self.tick + (h.x as u64) * 7) % every;
-        (p < h.on as u64, p + 40 > every)
+        let at = (self.tick + h.x as u64 * 7) % every;
+        let warn = h.warning() as u64;
+        let calm = matches!(self.run.phase, Phase::Clear | Phase::Done);
+        let mut p = Peril { x: h.x, z: h.z, w: h.w * 0.5, d: h.d * 0.5, top: 12.0, warn: 0.0, on: -1.0, first: false };
+        if h.kind == "wire" && !(h.x..h.x + h.w).contains(&(self.cam + 320.0)) || calm {
+            return p;
+        }
+        if at < h.on as u64 {
+            p.on = at as f32 / h.on.max(1) as f32;
+            p.first = at == 0;
+        } else if at + warn >= every {
+            p.warn = 1.0 - (every - at) as f32 / warn as f32;
+            p.first = at + warn == every;
+        }
+        match h.kind.as_str() {
+            "steam" => p.top = 74.0,
+            // Over the wall, and across the street towards us.
+            "wave" => {
+                p.d = 15.0;
+                p.top = 40.0;
+                p.z = -10.0 + (p.on * 1.9).clamp(0.0, 1.0) * (self.depth() + 24.0);
+            }
+            // Dragged down the train from the front, at ankle height.
+            "wire" => {
+                p.w = 8.0;
+                p.d = self.depth();
+                p.top = 9.0;
+                p.x = self.cam + 700.0 - p.on.max(0.0) * 780.0;
+            }
+            _ => {}
+        }
+        p
     }
 
     fn hazards(&mut self) {
         let hz = self.run.def.hazards.clone();
         for h in &hz {
-            let (on, _) = self.hazard_on(h);
-            if !on || (h.x - self.cam - 320.0).abs() > 420.0 {
+            let p = self.peril(h);
+            if h.kind != "wire" && (h.x - self.cam - 320.0).abs() > 320.0 + p.w {
                 continue;
             }
-            if (self.tick + h.x as u64 * 7) % h.every.max(1) as u64 == 0 {
-                self.sfx(if h.kind == "shock" { "zap" } else { "steam" }, h.x);
+            if p.first {
+                let live = p.on >= 0.0;
+                match (h.kind.as_str(), live) {
+                    ("shock", true) => self.sfx("zap", h.x),
+                    ("steam", true) => self.sfx("steam", h.x),
+                    ("wave", false) => self.sfx("swell", h.x),
+                    ("wave", true) => {
+                        self.sfx("breaker", h.x);
+                        self.events.push(Ev::Shake(5.0));
+                    }
+                    ("wire", true) => self.sfx("wire", p.x),
+                    ("wire", false) => {
+                        // Said twice. After that they know.
+                        self.run.told += 1;
+                        self.sfx("tell", self.cam + 560.0);
+                        if self.run.told < 3 {
+                            let heads: Vec<_> = self.actors.iter().filter(|a| a.team == 0 && a.alive()).map(|a| (a.x, self.kits[a.kit].tall + 14.0, a.z)).collect();
+                            self.events.extend(heads.into_iter().map(|(x, y, z)| Ev::Text { x, y, z, text: "LIVE WIRE! JUMP!".into(), kind: 2 }));
+                        }
+                    }
+                    _ => {}
+                }
             }
-            if self.tick % 12 != 0 {
+            // What stays put bites now and then; what moves, as it passes.
+            let moves = matches!(h.kind.as_str(), "wave" | "wire");
+            if p.on < 0.0 || !moves && self.tick % 12 != 0 || h.kind == "wave" && p.on > 0.55 {
                 continue;
             }
             for i in 0..self.actors.len() {
                 let v = &self.actors[i];
-                if v.id == 0 || !v.hittable() || v.y > 12.0 || matches!(v.st, St::Fly | St::Down | St::Enter | St::Held) {
+                if v.id == 0 || !v.hittable() || v.y > p.top || matches!(v.st, St::Fly | St::Down | St::Enter | St::Held) {
                     continue;
                 }
-                if (v.x - h.x).abs() < h.w * 0.5 && (v.z - h.z).abs() < h.d * 0.5 {
+                if (v.x - p.x).abs() < p.w && (v.z - p.z).abs() < p.d {
                     let mut v = std::mem::take(&mut self.actors[i]);
-                    let dir = if v.x >= h.x { 1.0 } else { -1.0 };
-                    let hit = Hit { react: React::Launch, lift: 4.4, push: 2.4, stop: 8, fx: "zap".into(), sfx: "zap".into(), ..Hit::default() };
+                    let away = if v.x >= p.x { 1.0 } else { -1.0 };
+                    let (lift, push, dir, fx, sfx) = match h.kind.as_str() {
+                        "steam" => (6.8, 0.7, away, "steam", "steam"),
+                        "wave" => (3.6, 4.6, away, "wet", "splash"),
+                        "wire" => (3.9, 1.8, -1.0, "zap", "zap"),
+                        _ => (4.4, 2.4, away, "zap", "zap"),
+                    };
+                    let hit = Hit { react: React::Launch, lift, push, stop: 8, fx: fx.into(), sfx: sfx.into(), ..Hit::default() };
                     let by = if v.team == 1 { v.by } else { 0 };
                     let at = (v.x, 30.0, v.z + 1.0);
                     self.wound(&mut v, &hit, h.dmg, dir, by, 9, at);
@@ -670,4 +731,22 @@ impl World {
             }
         }
     }
+}
+
+/// What a hazard is doing this tick.
+#[derive(Clone, Copy, Debug)]
+pub struct Peril {
+    pub x: f32,
+    pub z: f32,
+    /// Half its size.
+    pub w: f32,
+    pub d: f32,
+    /// How high it reaches. Jump over what is low.
+    pub top: f32,
+    /// 0 to 1 while it gives warning.
+    pub warn: f32,
+    /// 0 to 1 while it bites, below 0 when it doesn't.
+    pub on: f32,
+    /// The first tick of a warning or a bite.
+    pub first: bool,
 }

@@ -53,7 +53,10 @@
     {"item":"barrel","x":2110,"z":14,"holds":"knife"},{"item":"drum","x":2300,"z":70},
     {"item":"crate","x":2560,"z":8,"holds":"chips"},{"item":"barrel","x":3180,"z":10,"holds":"dumplings"},{"item":"icebox","x":2600,"z":12,"holds":"star"}
   ],
-  "hazards": [],
+  "hazards": [
+    {"kind":"steam","x":1190,"z":66,"w":46,"d":34,"every":270,"on":64,"dmg":6},
+    {"kind":"steam","x":2300,"z":52,"w":46,"d":34,"every":300,"on":64,"dmg":6}
+  ],
   "encounters": [
     {"x":150,"waves":[[{"who":"grit","from":"right"},{"who":"grit","from":"right","delay":26}],[{"who":"grit","from":"left"},{"who":"grit","tint":"silt","from":"right","delay":20}]],"overlap":1},
     {"x":800,"waves":[[{"who":"grit","tint":"silt","from":"right"},{"who":"slick","from":"right","delay":30},{"who":"grit","from":"left","delay":10}],[{"who":"slick","from":"left"},{"who":"grit","from":"right"},{"who":"mudlark","from":"door","x":226,"delay":30}]],"overlap":1},

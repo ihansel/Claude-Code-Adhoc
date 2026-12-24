@@ -88,6 +88,24 @@ void main() {
     c = mix(uSheet, uWash, edge(noise(vec2(x * 8. - y * 3., seed * 9. + y * 3.)) - .60)); 
     c = mix(c, INKC, max(edge(.030 - e) * step(0., e), edge(.05 - tear) * step(0., tear))); hot = 0.;
   }
+  else if (k == 19) {
+    // Steam under pressure: narrow at the grate, all scallops as it climbs,
+    // each with a wash under it and a pen line where it meets the next.
+    float t = floor(uT * 15.) / 15., y = u.y * .5 + .5, x = u.x, best = 9.; vec2 lit = vec2(0.); float idh = 0.;
+    float w0 = mix(.16, .58, pow(y, .8)) * (1. + .25 * (noise(vec2(y * 4. - t * 5., seed * 9.)) - .5));
+    for (int i = 0; i < 26; i++) {
+      float f = float(i), h1 = hash(vec2(f, floor(seed * 97.))), run = f / 26. + t * 1.15, ph = fract(run), h2 = hash(vec2(f + 3., floor(run) + seed * 31.));
+      float w = mix(.13, .60, pow(ph, .8)), rr = mix(.13, .30, ph) * (.75 + .6 * h1) * (1. - .55 * smoothstep(.72, 1., ph)) * (1. - life * (.35 + .65 * h2));
+      vec2 q = vec2(x - (h2 * 2. - 1.) * w * .85, (y - ph * .93 - .03) * 2.7);
+      float e = length(q) - rr; if (e < best) { best = e; lit = q / rr; idh = h2; }
+    }
+    float core = max(abs(x) - w0 * .8, y - .72) + life * 1.1, d = min(best, core);
+    a = edge(-d);
+    float shade = lit.x * .75 - lit.y * .75;
+    c = mix(uSheet, vec3(1.), .7);
+    if (best < core + .05) { c = mix(c, mix(uWash, uSheet, .45), edge(shade - .42)); c = mix(c, INKC, edge(best + .022) * edge(shade - .10)); }
+    hot = 0.;
+  }
   else if (k == 12) { float e = abs(u.x) + abs(u.y); a = smoothstep(1., 1. - aa * 2., e); }
   else if (k == 13) {
     float y = u.y * .5 + .5, x = u.x / (.55 + .45 * y), n = noise(vec2(x * 6. + seed * 31., seed * 7.));

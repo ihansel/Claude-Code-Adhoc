@@ -31,6 +31,10 @@
     {"item":"crate","x":420,"z":12,"holds":"pipe"},{"item":"barrel","x":700,"z":10,"holds":"dumplings"},{"item":"drum","x":980,"z":64},
     {"item":"crate","x":1120,"z":8,"holds":"chips"},{"item":"crate","x":1160,"z":14,"holds":"star"},{"item":"barrel","x":1500,"z":8,"holds":"chips"}
   ],
+  "hazards": [
+    {"kind":"wire","x":820,"w":420,"every":760,"on":112,"dmg":8},
+    {"kind":"wire","x":1500,"w":400,"every":900,"on":112,"dmg":8}
+  ],
   "encounters": [
     {"x":110,"waves":[[{"who":"grit","tint":"brack","from":"drop","x":400},{"who":"grit","tint":"brack","from":"drop","x":520,"delay":16}],[{"who":"siren","from":"drop","x":150},{"who":"siren","from":"drop","x":500,"delay":20},{"who":"hatch","tint":"scuttle","from":"right"}]],"overlap":1},
     {"x":640,"waves":[[{"who":"wick","from":"right"},{"who":"slick","tint":"viper","from":"drop","x":200},{"who":"grit","tint":"brack","from":"left"}],[{"who":"bulkhead","from":"right"},{"who":"siren","from":"drop","x":120,"delay":30},{"who":"mudlark","from":"drop","x":330,"delay":50}]],"overlap":1},

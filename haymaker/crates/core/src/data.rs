@@ -517,7 +517,9 @@ pub struct PropAt {
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Hazard {
-    /// shock, steam, wave
+    /// `shock`: a live patch of floor. `steam`: a vent, up to head height.
+    /// `wave`: over the sea wall and across the street. `wire`: dragged along
+    /// the train at ankle height while the fight is between `x` and `x + w`.
     pub kind: String,
     pub x: f32,
     pub z: f32,
@@ -526,6 +528,17 @@ pub struct Hazard {
     pub every: u32,
     pub on: u32,
     pub dmg: f32,
+}
+impl Hazard {
+    pub const KINDS: [&'static str; 4] = ["shock", "steam", "wave", "wire"];
+    /// Ticks of warning before it bites.
+    pub fn warning(&self) -> u32 {
+        match self.kind.as_str() {
+            "wave" => 66,
+            "wire" => 34,
+            _ => 44,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -826,6 +839,11 @@ impl GameData {
                 if !self.fighters.contains_key(&c.who) {
                     return Err(format!("scenes/{k}: nobody called \"{}\"", c.who));
                 }
+            }
+        }
+        for (k, s) in &self.stages {
+            if let Some(h) = s.hazards.iter().find(|h| !Hazard::KINDS.contains(&h.kind.as_str())) {
+                return Err(format!("stages/{k}: no hazard called \"{}\"", h.kind));
             }
         }
         let known = |id: &str| id.is_empty() || self.story.nodes.iter().any(|n| n.id == id);

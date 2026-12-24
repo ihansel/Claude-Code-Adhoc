@@ -10,6 +10,7 @@ pub mod fx;
 pub mod gl;
 pub mod hud;
 pub mod lab;
+pub mod peril;
 pub mod render;
 pub mod screens;
 pub mod snd;

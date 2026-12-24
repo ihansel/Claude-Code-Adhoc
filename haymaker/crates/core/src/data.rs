@@ -708,6 +708,21 @@ pub struct Node {
 pub struct Panel {
     pub art: String,
     pub text: String,
+    /// Where it lies on the page: left, top, width, height out of 640 by 360.
+    /// Without one, the panels of a page share it out among themselves.
+    pub pane: [f32; 4],
+    /// How much further right its left and right sides lie at the top, and how
+    /// much higher its top and foot at the right.
+    pub skew: [f32; 4],
+    /// What the camera is on: place along the scene, height, and how near.
+    pub cam: [f32; 3],
+    /// How far people may step out of the panel.
+    pub burst: f32,
+    /// The corner its words are in: tl, tr, bl or br.
+    pub corner: String,
+    /// It is the first of a new page.
+    pub turn: bool,
+    pub sfx: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -720,6 +735,10 @@ pub struct Story {
     pub scenes: BTreeMap<String, Vec<Line>>,
     /// The lead hero's own words where a scene line says `who: "lead"`.
     pub lead_lines: BTreeMap<String, BTreeMap<String, String>>,
+    /// What the narrator says beside the moments kept from a fight, by what
+    /// they were: big, combo, super, blast, boss, down, last. `{who}`, `{foe}`
+    /// and `{n}` are filled in.
+    pub asides: BTreeMap<String, Vec<String>>,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

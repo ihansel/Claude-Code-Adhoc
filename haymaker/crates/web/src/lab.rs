@@ -225,6 +225,8 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             a.heat = v.get("on").and_then(|x| x.as_bool()).map(|x| x as u8 as f32);
             done
         }
+        // Whether a moment waits to be kept, and what the album holds.
+        "album" => json!({"ready": a.album.ready(), "shots": a.album.shots.iter().map(|s| format!("{} {} {} {}", s.tick, s.kind, s.who, s.foe)).collect::<Vec<_>>()}),
         "state" => {
             let w = &a.world;
             let p = w.actors.iter().find(|x| x.player == Some(0));
@@ -264,6 +266,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 a.camp.heroes = vec![Hero { e: haymaker_core::stage::Entry { fighter: a.lead(), lives: 3, ..Default::default() }, ..Hero::default() }];
             }
             a.wipe = None;
+            a.upto = v.get("panel").and_then(|p| p.as_u64()).unwrap_or(0) as usize;
             a.enter(match id.as_str() {
                 "title" => Go::Title,
                 "select" => Go::Select { two: v.get("two").is_some(), train: false },

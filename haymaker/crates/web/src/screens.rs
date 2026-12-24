@@ -3,6 +3,7 @@
 use crate::app::*;
 use crate::gl::{mark, Part};
 use crate::hud::*;
+use crate::leaf::Pane;
 use crate::render::*;
 use crate::text::*;
 use crate::view;
@@ -17,7 +18,8 @@ use haymaker_forge::math::*;
 const OK: u16 = btn::HIT | btn::JUMP | btn::START;
 /// Where the title menu sits.
 const MX: f32 = 510.0;
-const TEAL: Rgb = [0.80, 0.09, 0.10];
+/// Ticks between one picture landing on the page and the next.
+pub const PASTE: f32 = 13.0;
 const TITLE: [&str; 5] = ["1 PLAYER", "2 PLAYERS", "TRAINING", "OPTIONS", "CREDITS"];
 const PAUSE: [&str; 5] = ["RESUME", "MOVE LIST", "OPTIONS", "RESTART STAGE", "QUIT TO TITLE"];
 const OPTIONS: [&str; 7] = ["DIFFICULTY", "MUSIC", "SOUND", "SCREEN SHAKE", "FLASHES", "PICTURE", "BACK"];
@@ -125,6 +127,14 @@ impl App {
             Scr::Panels { i, shown } => {
                 let Some(n) = self.data.story.nodes.iter().find(|n| n.id == self.camp.node).cloned() else { return };
                 let len = n.panels.get(*i).map(|p| p.text.chars().count()).unwrap_or(0) as f32;
+                if let Some((k, w)) = &mut self.ahead {
+                    *w += 1;
+                    if self.dry || *w > 6 {
+                        let k = *k;
+                        self.panel(k);
+                    }
+                    return;
+                }
                 if self.t > 24.0 {
                     *shown = (*shown + 0.62).min(len);
                 }
@@ -135,10 +145,12 @@ impl App {
                         *shown = len;
                     } else if *i + 1 < n.panels.len() {
                         let k = *i + 1;
-                        self.snd.play("page", 0.8, 0.0);
-                        self.picture(&n.panels[k].art);
-                        self.scr = Scr::Panels { i: k, shown: 0.0 };
-                        self.t = 0.0;
+                        if n.panels[k].turn {
+                            self.go(Go::Page(k));
+                        } else {
+                            self.snd.play("page", 0.8, 0.0);
+                            self.ahead = Some((k, 0));
+                        }
                     } else {
                         self.go(Go::Node(n.next.clone()));
                     }
@@ -393,6 +405,9 @@ impl App {
             let a = v.t * sp * 2.0;
             v.beam = [bx - self.world.cam, by, (a.sin() * 0.20).atan2(a.cos()), k * (0.75 + 0.45 * a.sin())];
         }
+        if let Scr::Panels { i, .. } = self.scr {
+            self.v_panel(i, &mut v);
+        }
         let mut pages: Vec<Page> = vec![];
         let vig = |v: &mut View, k: f32| v.tint = [k; 3];
         match &self.scr {
@@ -425,6 +440,16 @@ impl App {
                 let solo = self.camp.heroes.len() < 2;
                 if self.dlg.is_none() {
                     self.hud.draw(&self.world, &v.cam, &mut self.art, &mut self.studio, &self.ty, self.clock, solo, m == Mode::Story, &mut pages, &self.fx);
+                    if let Some((slot, at, kind)) = self.album.due(&self.world, |a| v.cam.project(crate::render::world(a[0], a[1], a[2]))[0] / W) {
+                        if kind == "last" {
+                            // Black, white and one colour, whatever the light was doing.
+                            v.stark = [1.0, 0.0, 1.0];
+                            v.tint = [1.0; 3];
+                            v.grey = 0.0;
+                        }
+                        let p = v.cam.project(crate::render::world(at[0], at[1], at[2]));
+                        pages.insert(1, Page::Keep(slot, [p[0], p[1]]));
+                    }
                     self.d_bonus(&mut pages);
                 }
                 self.d_last(&v, &mut pages);
@@ -460,15 +485,17 @@ impl App {
         if self.menu != Menu::None {
             self.d_menu(&mut pages);
         }
-        if let Some((t, _)) = &self.wipe {
-            let mut u = Ui::new(&self.ty);
-            wipe(&mut u, *t);
-            pages.push(Page::Flat(u.q));
+        if let Some(w) = self.wipe.as_ref().filter(|w| w.to.is_none() && w.have) {
+            pages.push(Page::Sheet(crate::leaf::swing(w.t / crate::app::TURN)));
         }
         mark(Part::Faces);
         self.gfx.film(&self.studio);
         self.gfx.scene(&v);
         self.gfx.page(&pages, v.t);
+        if let Some(w) = self.wipe.as_mut().filter(|w| w.to.is_some() && !w.have) {
+            self.gfx.lift();
+            w.have = true;
+        }
         mark(Part::End);
     }
 
@@ -671,28 +698,81 @@ impl App {
         out.push(Page::Flat(u.q));
     }
 
-    fn d_panels(&mut self, i: usize, shown: f32, out: &mut Vec<Page>) {
+    /// The panels of the page that panel `i` is on: the first of them, and
+    /// where each lies.
+    fn spread(&self, n: &haymaker_core::data::Node, i: usize) -> (usize, Vec<Pane>) {
+        let first = (0..=i.min(n.panels.len().saturating_sub(1))).rev().find(|k| n.panels[*k].turn).unwrap_or(0);
+        let len = n.panels[first..].iter().enumerate().position(|(k, p)| k > 0 && p.turn).unwrap_or(n.panels.len() - first);
+        let auto = crate::leaf::layout(len);
+        let at = |k: usize| {
+            let p = &n.panels[first + k];
+            if p.pane[2] > 0.0 { Pane { at: p.pane, skew: p.skew } } else { auto[k.min(auto.len() - 1)] }
+        };
+        (first, (0..len).map(at).collect())
+    }
+    /// Sets the view up to print the panel that is being drawn.
+    fn v_panel(&mut self, i: usize, v: &mut View) {
         let Some(n) = self.node(&self.camp.node).cloned() else { return };
         let Some(p) = n.panels.get(i) else { return };
+        let (first, at) = self.spread(&n, i);
+        let on = (self.camp.node.clone(), first);
+        let fresh = self.sheet.as_ref() != Some(&on);
+        let lost = self.gfx.paper(fresh, PAPER);
+        self.sheet = Some(on);
+        if lost && i > first {
+            // The screen was turned round: the page is drawn again, at once.
+            self.upto = i;
+            self.panel(first);
+            return;
+        }
+        if p.cam[2] > 0.0 {
+            v.cam.at.y = p.cam[1] * crate::render::M;
+            v.cam.zoom = p.cam[2] * (1.0 + 0.00012 * self.t);
+        }
+        // Inked first, then coloured; and all at once when there is no more time.
+        let t = if self.ahead.is_some() || self.wipe.as_ref().is_some_and(|w| w.to.is_some()) { 99.0 } else { self.t };
+        v.print = Some(crate::render::Print { pane: at[i - first], drawn: ease((t / 16.0).min(1.0)), burst: p.burst * 3.0 });
+        v.turn = clamp((t - 13.0) / 30.0, 0.0, 1.0);
+        self.dry = v.turn >= 1.0;
+        v.were = [INK, PAPER, PAPER, PAPER, PAPER];
+    }
+    fn d_panels(&mut self, i: usize, shown: f32, out: &mut Vec<Page>) {
+        let Some(n) = self.node(&self.camp.node).cloned() else { return };
+        if n.panels.get(i).is_none() {
+            return;
+        }
+        let (first, at) = self.spread(&n, i);
+        out.push(Page::Leaf);
         let mut u = Ui::new(&self.ty);
-        let k = ease((self.t / 26.0).min(1.0));
-        u.rect(0.0, 0.0, W, H, INK, 1.0 - k);
-        // A caption box, as wide as its words.
-        let lines = self.ty.wrap(Face::Small, &p.text, 400.0);
-        let bw = lines.iter().map(|l| self.ty.width(Face::Small, l)).fold(0.0, f32::max) * 1.12 + 32.0;
-        let bh = lines.len() as f32 * 16.0 + 15.0;
-        let (bx, by) = (if i % 2 == 0 { 30.0 } else { W - 30.0 - bw }, H - 30.0 - bh + (1.0 - k) * 30.0);
-        caption(&mut u, bx, by, bw, bh, 0.03);
-        let mut left = shown as usize;
-        for (j, l) in lines.iter().enumerate() {
-            let s: String = l.chars().take(left).collect();
-            left = left.saturating_sub(l.chars().count() + 1);
-            u.scaled(Face::Small, bx + 16.0, by + 18.5 + j as f32 * 16.0, &s, Al::L, ink(INK).bare(), 1.12);
+        for (k, pane) in at.iter().enumerate().take(i - first + 1) {
+            let p = &n.panels[first + k];
+            let now = first + k == i;
+            if now && self.t < 18.0 {
+                break;
+            }
+            let [x, y, w, h] = pane.at;
+            let lines = self.ty.wrap(Face::Small, &p.text, ((w - 30.0) / 1.12).min(230.0));
+            let bw = lines.iter().map(|l| self.ty.width(Face::Small, l)).fold(0.0, f32::max) * 1.12 + 16.0;
+            let bh = lines.len() as f32 * 13.4 + 8.0;
+            let c = if p.corner.is_empty() { if k % 2 == 0 { "bl" } else { "br" } } else { p.corner.as_str() };
+            // On the edge of the panel, a little way out of it.
+            let bx = if c.ends_with('l') { x + 7.0 } else { x + w - bw - 7.0 };
+            let by = if c.starts_with('t') { y + 7.0 } else { y + h - bh - 7.0 };
+            caption(&mut u, bx, by, bw, bh, 0.0);
+            let mut left = if now { shown as usize } else { usize::MAX };
+            for (j, l) in lines.iter().enumerate() {
+                let s: String = l.chars().take(left).collect();
+                left = left.saturating_sub(l.chars().count() + 1);
+                u.scaled(Face::Small, bx + 8.0, by + 13.4 + j as f32 * 13.4, &s, Al::L, ink(INK).bare(), 1.12);
+            }
         }
-        for j in 0..n.panels.len() {
-            u.rect(W / 2.0 - n.panels.len() as f32 * 6.0 + j as f32 * 12.0, H - 14.0, 8.0, 3.0, if j == i { TEAL } else { PAPER }, 1.0);
+        let done = shown >= n.panels[i].text.chars().count() as f32;
+        if done && (self.clock / 22.0) as i32 % 3 != 2 {
+            let q = "PRESS HIT";
+            let qw = self.ty.width(Face::Small, q) + 14.0;
+            u.rect(W - qw - 6.0, H - 15.0, qw, 13.0, INK, 1.0);
+            u.text(Face::Small, W - 13.0, H - 5.0, q, Al::R, WHITE);
         }
-        u.text(Face::Small, W - 14.0, H - 11.0, "START: SKIP", Al::R, DIM.alpha(0.8));
         out.push(Page::Flat(u.q));
     }
 
@@ -894,6 +974,38 @@ impl App {
         out.push(Page::Flat(u.q));
     }
 
+    /// The night so far, as a page: its best moments, and what was said of them.
+    /// Hands back the layer the figures go on.
+    fn d_night<'a>(ty: &'a Type, night: &[(crate::leaf::Shot, String)], t: f32, k: f32, name: &str, out: &mut Vec<Page>) -> Ui<'a> {
+        let mut u = Ui::new(ty);
+        u.rect(0.0, 0.0, W, H, PAPER, 1.0);
+        out.push(Page::Flat(std::mem::take(&mut u.q)));
+        let at = crate::leaf::spread(night.len());
+        // They land one after another, the last with the most weight.
+        let land = |i: usize| ((t - 4.0 - i as f32 * PASTE) / 7.0).clamp(0.0, 1.0);
+        out.push(Page::Cuts(night.iter().zip(&at).enumerate().filter(|(i, _)| land(*i) > 0.0).map(|(i, ((s, _), p))| (*p, s.slot, 1.0 + (1.0 - ease(land(i))) * 0.35)).collect()));
+        for (i, ((_, l), p)) in night.iter().zip(&at).enumerate() {
+            let e = ((t - 14.0 - i as f32 * PASTE) / 8.0).clamp(0.0, 1.0);
+            if e <= 0.0 || l.is_empty() {
+                continue;
+            }
+            let [x, y, w, h] = p.at;
+            let lines = ty.wrap(Face::Small, l, (w - 26.0).min(170.0));
+            let bw = lines.iter().map(|l| ty.width(Face::Small, l)).fold(0.0, f32::max) + 13.0;
+            let bh = lines.len() as f32 * 12.0 + 6.5;
+            // Words at the top left, or at the foot, where the fight is not.
+            let (bx, by) = if i % 2 == 0 { (x + 6.0, y + 6.0) } else { (x + w - bw - 6.0 - p.skew[1].abs() * 0.5, y + h - bh - 6.0) };
+            caption(&mut u, bx, by - (1.0 - ease(e)) * 5.0, bw, bh, 0.0);
+            for (j, l) in lines.iter().enumerate() {
+                u.text(Face::Small, bx + 6.5, by + 11.6 + j as f32 * 12.0 - (1.0 - ease(e)) * 5.0, l, Al::L, ink(INK).bare());
+            }
+        }
+        // The heading of the column beside it.
+        let z = (200.0 / ty.width(Face::Head, name)).min(1.35);
+        u.fill(Fin::Brush, 408.0, 13.0, 236.0 * k, 34.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
+        u.scaled(Face::Head, 418.0, 35.0, name, Al::L, WHITE.alpha(k), z);
+        u
+    }
     fn d_tally(&mut self, done: f32, out: &mut Vec<Page>) {
         let t = self.t;
         let k = ease((t / 18.0).min(1.0));
@@ -911,17 +1023,19 @@ impl App {
         };
         let heroes: Vec<_> = self.world.actors.iter().filter(|a| a.team == 0).cloned().collect();
         let two = heroes.len() > 1;
+        // A page of the fight itself, when there was enough of one.
+        let comic = self.night.len() > 2;
         let r = ((t - 120.0) / 7.0).clamp(0.0, 1.0);
         let marks: Vec<_> = heroes
             .iter()
             .map(|a| {
                 let w = grade(a);
                 let lamps = vec![Light { at: v3((self.clock * 0.045).sin() * 1.2, 0.9, 1.0), r: 2.6, c: [2.4, 2.0, 1.3], cone: 0.0 }];
-                (w, self.word(w, 74.0, [(self.clock * 0.05).sin() * 0.35, 0.0], [1.0, 0.6, 0.2], lamps, 1.0 - r))
+                (w, self.word(w, if comic && two { 40.0 } else if comic { 66.0 } else { 74.0 }, [(self.clock * 0.05).sin() * 0.35, 0.0], [1.0, 0.6, 0.2], lamps, 1.0 - r))
             })
             .collect();
         // Alone, the hero stands beside the page and has an opinion of the mark.
-        let face = (!two && !heroes.is_empty()).then(|| {
+        let face = (!two && !heroes.is_empty() && !comic).then(|| {
             let a = &heroes[0];
             let kit = &self.kits[a.kit];
             let c = trail_color(&kit.def);
@@ -930,11 +1044,15 @@ impl App {
             (self.studio.star(&mut self.art, &self.data, &self.kits, &id, &a.tint, "tally", mood, "idle", false, c, Framing::bust(1.0), 268.0, 268.0), c)
         });
         let mut u = Ui::new(&self.ty);
-        let (pw, ph) = (if two { 292.0 } else { 372.0 }, 232.0);
+        let (pw, ph) = if comic { (208.0, if two { 142.0 } else { 222.0 }) } else { (if two { 292.0 } else { 372.0 }, 232.0) };
         let name = self.world.run.def.name.clone();
+        if comic {
+            u = App::d_night(&self.ty, &self.night, t, k, &name, out);
+        } else {
         let nw = self.ty.width(Face::Head, &name) * 1.3 + 30.0;
         caption(&mut u, 18.0 - (1.0 - k) * (nw + 40.0), 14.0, nw, 27.0, 0.12);
         u.scaled(Face::Head, 18.0 - (1.0 - k) * (nw + 40.0) + nw * 0.5, 33.6, &name, Al::C, ink(INK).bare(), 1.3);
+        }
         if let Some((pic, c)) = face {
             u.fill(Fin::Brush, -30.0, 132.0, 330.0 * k, 190.0, al4(c, 1.0), al4(c, 1.0), 0.0, 0.0);
             u.pic(&pic, -14.0 - (1.0 - k) * 120.0, H - 268.0, 268.0, 268.0, [1.0; 3], 1.0, [0.0; 4]);
@@ -943,8 +1061,8 @@ impl App {
         for (p, a) in heroes.iter().enumerate().take(2) {
             let kit = self.kits[a.kit].clone();
             let c = trail_color(&kit.def);
-            let x = if two { 20.0 + 308.0 * p as f32 } else { W - pw - 26.0 };
-            let y = 74.0 + (1.0 - k) * 300.0;
+            let x = if comic { W - pw - 14.0 } else if two { 20.0 + 308.0 * p as f32 } else { W - pw - 26.0 };
+            let y = if comic { if two { 56.0 + 156.0 * p as f32 } else { 92.0 } } else { 74.0 } + (1.0 - k) * 300.0;
             panel(&mut u, x, y, pw, ph, PAPER, 0.0, 0.0);
             let hw = self.ty.width(Face::Big, &kit.def.name) * 0.9 + 42.0;
             u.fill(Fin::Brush, x - 12.0, y - 12.0, hw * k, 36.0, al4(c, 1.0), al4(c, 1.0), 0.0, 0.0);
@@ -962,38 +1080,50 @@ impl App {
                     ("LIVES LEFT", a.lives.max(0).to_string(), a.lives.max(0) as u32 * 500),
                 ],
             };
-            let gap = if job.is_some() { 32.0 } else { 21.0 };
+            // Two people share the column, so their figures stand closer.
+            let tight = comic && two;
+            let gap = if job.is_some() { 32.0 } else if tight { 13.5 } else { 20.5 };
             let mut total = 0;
             for (i, (n, v, pts)) in rows.iter().enumerate() {
                 let r = ((t - 20.0 - i as f32 * 14.0) / 26.0).clamp(0.0, 1.0);
                 if r <= 0.0 {
                     continue;
                 }
-                let yy = y + 48.0 + i as f32 * gap;
-                u.rect(x + 14.0, yy + 5.5, pw - 28.0, 1.0, INK, 0.22);
-                u.text(Face::Small, x + 16.0, yy, n, Al::L, dark);
-                u.text(Face::Head, x + pw * 0.66, yy + 2.0, v, Al::R, dark);
-                u.text(Face::Small, x + pw - 16.0, yy, &format!("+{}", (*pts as f32 * r) as u32), Al::R, red);
+                let yy = y + if tight { 33.0 } else { 48.0 } + i as f32 * gap;
+                let side = if comic { 9.0 } else { 16.0 };
+                u.rect(x + side - 2.0, yy + if tight { 3.0 } else { 5.5 }, pw - side * 2.0 + 4.0, 0.8, INK, 0.22);
+                u.text(Face::Small, x + side, yy, n, Al::L, dark);
+                u.scaled(Face::Head, x + pw * if comic { 0.70 } else { 0.66 }, yy + if tight { 0.6 } else { 2.0 }, v, Al::R, dark, if tight { 0.74 } else { 1.0 });
+                u.text(Face::Small, x + pw - side, yy, &format!("+{}", (*pts as f32 * r) as u32), Al::R, red);
                 total += (*pts as f32 * r) as u32;
             }
             // The round paid for itself as it ended.
             if job.is_some() {
                 total = 0;
             }
-            u.text(Face::Head, x + 16.0, y + 186.0, "SCORE", Al::L, dark);
-            u.scaled(Face::Big, x + 15.0, y + 214.0, &(a.score + total).to_string(), Al::L, red, 0.9);
+            let foot = y + ph;
+            u.text(if tight { Face::Small } else { Face::Head }, x + if comic { 9.0 } else { 16.0 }, foot - if tight { 24.0 } else { 46.0 }, "SCORE", Al::L, dark);
+            u.scaled(Face::Big, x + if comic { 8.0 } else { 15.0 }, foot - if tight { 7.0 } else { 18.0 }, &(a.score + total).to_string(), Al::L, red, if tight { 0.62 } else { 0.9 });
             if t > 120.0 {
                 let (pic, w, h) = marks[p].1;
                 let z = 1.0 + (1.0 - ease(r)) * 2.0;
-                u.fill(Fin::Brush, x + pw - 150.0, y + 166.0, 146.0 * r, 52.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
-                u.pic(&pic, x + pw - 70.0 - w * z / 2.0, y + 190.0 - h * z / 2.0, w * z, h * z, [1.0; 3], r, [0.0; 4]);
+                if comic {
+                    // Stamped across the corner of the sheet.
+                    let (cx, cy) = (x + pw - if two { 30.0 } else { 40.0 }, foot - if two { 25.0 } else { 27.0 });
+                    let b = if two { 28.0 } else { 46.0 };
+                    u.fill(Fin::Brush, cx - b * 1.15, cy - b * 0.5, b * 2.3 * r, b, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
+                    u.pic(&pic, cx - w * z / 2.0, cy - h * z / 2.0, w * z, h * z, [1.0; 3], r, [0.0; 4]);
+                } else {
+                    u.fill(Fin::Brush, x + pw - 150.0, y + 166.0, 146.0 * r, 52.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
+                    u.pic(&pic, x + pw - 70.0 - w * z / 2.0, y + 190.0 - h * z / 2.0, w * z, h * z, [1.0; 3], r, [0.0; 4]);
+                }
             }
             if done == 0.0 && t == 125.0 {
                 self.camp.heroes.get_mut(p).map(|h| h.e.score = a.score + total);
             }
         }
         if t > 140.0 && (self.clock / 24.0) as i32 % 3 != 2 {
-            u.text(Face::Small, W - 26.0, 330.0, "PRESS HIT TO GO ON", Al::R, WHITE);
+            u.text(Face::Small, W - 16.0, if comic { 351.0 } else { 330.0 }, "PRESS HIT TO GO ON", Al::R, if comic { dark } else { WHITE });
         }
         out.push(Page::Flat(u.q));
     }
@@ -1198,29 +1328,6 @@ fn al4(c: Rgb, a: f32) -> [f32; 4] {
     [c[0], c[1], c[2], a]
 }
 
-/// A tide of slanted planks washes over the screen and drains away.
-pub fn wipe(u: &mut Ui, t: f32) {
-    let n = 14;
-    let ph = H / n as f32;
-    for i in 0..n {
-        let d = i as f32 * 0.7;
-        let span = W + 80.0;
-        let a = ease(((t - d) / 12.0).clamp(0.0, 1.0));
-        let b = ease(((t - 24.0 - d) / 12.0).clamp(0.0, 1.0));
-        let (x0, x1) = (-40.0 + span * b, -40.0 + span * a);
-        if x1 > x0 {
-            let y = (i as f32 * ph).floor();
-            let k = i as f32 / n as f32;
-            let _ = k;
-            u.grad(x0, y, x1 - x0, ph + 1.0, INK, INK, 1.0, 0.4);
-            for x in [x0, x1 - 5.0] {
-                if x > -40.0 && x < W + 30.0 {
-                    u.grad(x, y, 5.0, ph + 1.0, if i % 3 == 1 { BLOOD } else { PAPER }, if i % 3 == 1 { BLOOD } else { PAPER }, 1.0, 0.4);
-                }
-            }
-        }
-    }
-}
 
 impl App {
     /// Films up to 32 people at once over the canvas, eight to a row, for the

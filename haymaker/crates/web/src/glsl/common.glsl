@@ -13,4 +13,12 @@ float noise3(vec3 p) {
 }
 float fbm(vec2 p) { return noise(p) * .5 + noise(p * 2.03 + 7.1) * .27 + noise(p * 4.1 + 3.3) * .15 + noise(p * 8.3) * .08; }
 vec3 lin(vec3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }
+// How many pixels inside a panel a point of the page lies. The panel is a
+// middle and half a size; `skew` is how much further its left and right sides
+// lean at the top, and its top and foot climb at the right.
+float pane(vec2 u, vec4 at, vec4 skew, vec2 px) {
+  vec2 p = (u - at.xy) / px, h = at.zw / px, t = p / (2. * h); vec4 k = skew / px.xxyy, l = k / (2. * h.yyxx);
+  vec4 d = vec4(p.x + h.x - k.x * t.y, h.x - p.x + k.y * t.y, h.y - p.y + k.z * t.x, p.y + h.y - k.w * t.x) / sqrt(1. + l * l);
+  return min(min(d.x, d.y), min(d.z, d.w)) * px.y * 1080.;
+}
 float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }

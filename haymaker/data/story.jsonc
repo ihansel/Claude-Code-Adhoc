@@ -6,10 +6,15 @@
   "start": "intro",
   "nodes": [
     {"kind":"panels","id":"intro","next":"s1","panels":[
-      {"art":"sea","text":"For a hundred years the Calder light brought every ship home."},
-      {"art":"gang","text":"Nine weeks ago the Undertow cut the lamp. Boats that miss the channel hit the reef. What washes up, they sell."},
-      {"art":"ferry","text":"Tonight the night ferry Marigold is coming in with three hundred asleep aboard. She reaches the reef at ten past five."},
-      {"art":"heroes","text":"The harbour police are paid to be elsewhere. That leaves three people, and their fists."}]},
+      {"art":"sea","cam":[322,122,1.0],"corner":"br","text":"For a hundred years the Calder light brought every ship home."},
+      {"art":"gang","cam":[342,128,2.3],"corner":"br","sfx":"thunder","text":"Nine weeks ago Commodore Vane put it out."},
+      {"art":"gang","cam":[206,82,1.12],"corner":"bl","burst":7,"text":"Boats that miss the channel hit the reef. What washes up, the Undertow sells."},
+      {"art":"ferry","cam":[350,80,1.0],"corner":"br","sfx":"thunder","text":"Tonight it is the Marigold, with three hundred asleep aboard. She reaches the reef at ten past five."},
+      // A page for the three of them, and a strip for their eyes.
+      {"turn":true,"art":"rook","pane":[12,12,196,222],"skew":[0,-20,0,-8],"cam":[330,80,1.62],"corner":"bl","burst":10,"sfx":"stamp","text":"Rook was on the first boat that hit."},
+      {"art":"juno","pane":[216,12,198,217],"skew":[-20,20,0,-4],"cam":[330,82,1.5],"corner":"bl","burst":10,"sfx":"stamp","text":"Juno's brother is asleep in cabin nine."},
+      {"art":"bosun","pane":[422,12,206,215],"skew":[20,0,0,6],"cam":[330,84,1.5],"corner":"br","burst":10,"sfx":"stamp","text":"Bosun kept that lamp for thirty-one years."},
+      {"art":"three","pane":[12,238,616,110],"skew":[0,0,-6,0],"cam":[350,124,2.2],"corner":"bl","sfx":"thunder","text":"The harbour police are paid to be elsewhere. That leaves three people, and their fists."}]},
     {"kind":"stage","id":"s1","stage":"fishmarket","next":"p1"},
     {"kind":"perk","id":"p1","next":"c1"},
     {"kind":"choice","id":"c1","title":"TWO WAYS TO THE POINT","choices":[["HIGH ROAD: jump the night freight tram","s2a"],["LOW ROAD: the smugglers' cut under the city","s2b"]]},
@@ -23,9 +28,9 @@
     {"kind":"perk","id":"p3","next":"s3"},
     {"kind":"stage","id":"s3","stage":"lighthouse","next":"end"},
     {"kind":"panels","id":"end","next":"credits","panels":[
-      {"art":"lamp","text":"At nine minutes past five the Calder light came back on."},
-      {"art":"ferry_safe","text":"The Marigold turned eleven degrees to port and slid past the reef with a metre to spare. Nobody aboard woke up."},
-      {"art":"dawn","text":"By morning the Row was selling fish again. Somebody had left the lamp room door open, and the kettle on."}]},
+      {"art":"lamp","corner":"tl","cam":[330,96,1.0],"text":"At nine minutes past five the Calder light came back on."},
+      {"art":"ferry_safe","corner":"bl","cam":[350,80,1.0],"text":"The Marigold turned eleven degrees to port and slid past the reef with a metre to spare. Nobody aboard woke up."},
+      {"art":"dawn","corner":"br","cam":[330,84,1.0],"text":"By morning the Row was selling fish again. Somebody had left the lamp room door open, and the kettle on."}]},
     {"kind":"credits","id":"credits","next":""}
   ],
   "scenes": {
@@ -67,6 +72,16 @@
     "vane_down": [
       {"who":"vane","side":"right","text":"It'll go dark again. It always... goes dark...","mood":"hurt"},
       {"who":"lead","side":"left","text":"@vane_down","mood":"calm"}]
+  },
+  // The narrator's margin: words for the moments kept from each fight.
+  "asides": {
+    "big": ["{foe} had plans for tomorrow.","It sounded like a door closing.","{who} hit {foe} and the rain missed a beat.","Something broke. It wasn't {who}.","{foe} always did lead with the chin.","You could hear it three streets away."],
+    "down": ["{foe} went to look at the stars.","That was {foe}. Nobody sent flowers.","{foe} lay down. It seemed best.","One less on the payroll."],
+    "combo": ["{n} hits. {foe} stopped counting at three.","{n} hits, and none of them sorry.","It went on for a while. {n}, somebody said.","{who} was only getting warm. {n} hits."],
+    "super": ["{who} had been saving that one.","Nobody gets up from that. {foe} didn't.","For a moment the street belonged to {who}.","You only see {who} do that once."],
+    "blast": ["Whoever stacks these drums should be ashamed.","The sun came up early on the Row.","Never stand next to the red ones."],
+    "boss": ["Then {foe} came out of the dark.","{foe} had been told about us.","And there was {foe}, between us and the Point."],
+    "last": ["After that it was quiet.","{foe} went down, and the night let go.","{who} didn't look back. There was a boat to meet.","That was the end of {foe}. It was not the end of the night."]
   },
   "lead_lines": {
     "rook": {

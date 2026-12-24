@@ -126,6 +126,13 @@ function makeGL(canvas, mem) {
       }
     },
     gl_view(x, y, w, h) { gl.viewport(x, y, w, h); },
+    // Copies a window of one target, or of the canvas (0), into another.
+    gl_snap(from, to, x, y, w, h, dx, dy, dw, dh) {
+      const a = targets[from], b = targets[to]; if (!b) return;
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, a ? a.fb : null); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, b.fb);
+      gl.blitFramebuffer(x, y, x + w, y + h, dx, dy, dx + dw, dy + dh, gl.COLOR_BUFFER_BIT, w === dw && h === dh ? gl.NEAREST : gl.LINEAR);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, a ? a.fb : null);
+    },
     // Settle a many-sampled picture into its texture.
     gl_resolve(t, depth) {
       const o = targets[t]; if (!o.ms) return;

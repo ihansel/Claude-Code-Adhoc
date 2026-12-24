@@ -92,10 +92,12 @@ pub enum Menu {
     Moves(usize),
 }
 
-/// Where a wipe leads.
+/// Where a turned page leads.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Go {
     Title,
+    /// The next page of the same story.
+    Page(usize),
     Select { two: bool, train: bool },
     Node(String),
     Stage(String, bool),
@@ -105,6 +107,18 @@ pub enum Go {
     Demo,
     Train(String),
 }
+
+/// A page being turned: first it is lifted, with everything on it, then what
+/// comes next is set up under it, then it goes.
+#[derive(Clone, Debug)]
+pub struct Turn {
+    pub t: f32,
+    pub to: Option<Go>,
+    /// Whether there is a picture of the old page to turn.
+    pub have: bool,
+}
+/// Ticks a page takes to turn.
+pub const TURN: f32 = 27.0;
 
 pub struct App {
     pub gfx: Gfx,
@@ -127,7 +141,18 @@ pub struct App {
     pub studio: Studio,
     pub hud: Hud,
     pub camp: Camp,
-    pub wipe: Option<(f32, Go)>,
+    pub wipe: Option<Turn>,
+    /// The story page on the table: which node, and its first panel.
+    pub sheet: Option<(String, usize)>,
+    /// The panel wanted next, and since when: this one has to dry first.
+    pub ahead: Option<(usize, u32)>,
+    /// Every panel before this one is printed at once.
+    pub upto: usize,
+    pub dry: bool,
+    /// The best moments of this fight, and what is said beside them.
+    pub album: crate::leaf::Album,
+    pub night: Vec<(crate::leaf::Shot, String)>,
+    asides: Vec<String>,
     pub snd: Snd,
     pub dlg: Option<Dialog>,
     pub menu: Menu,
@@ -208,6 +233,13 @@ impl App {
             hud: Hud::default(),
             camp: Camp::default(),
             wipe: None,
+            sheet: None,
+            ahead: None,
+            upto: 0,
+            dry: false,
+            album: Default::default(),
+            night: vec![],
+            asides: vec![],
             snd: Snd::default(),
             dlg: None,
             menu: Menu::None,
@@ -242,8 +274,7 @@ impl App {
 
     pub fn go(&mut self, g: Go) {
         if self.wipe.is_none() {
-            self.sfx("wipe");
-            self.wipe = Some((0.0, g));
+            self.wipe = Some(Turn { t: 0.0, to: Some(g), have: false });
         }
     }
     pub fn sfx(&mut self, n: &str) {
@@ -300,6 +331,8 @@ impl App {
             def.length = def.length.min(1400.0);
         }
         self.world = World::with(data, self.kits.clone(), def, &es, seed);
+        self.album = Default::default();
+        self.night.clear();
         self.world.calm = mode == Mode::Train;
         view::preload(&mut self.art, &self.world);
         self.set = StageArt::load(&mut self.art, &self.world.run.def);
@@ -377,6 +410,7 @@ impl App {
                 self.music("select");
             }
             Go::Node(n) => self.enter_node(&n),
+            Go::Page(i) => self.panel(i),
             Go::Stage(s, fresh) => {
                 let _ = fresh;
                 let m = self.data.stages.get(&s).map(|d| d.music.clone()).unwrap_or_default();
@@ -447,8 +481,9 @@ impl App {
         self.camp.node = id.into();
         match n.kind.as_str() {
             "panels" => {
-                self.picture(&n.panels.first().map(|p| p.art.clone()).unwrap_or_default());
-                self.scr = Scr::Panels { i: 0, shown: 0.0 };
+                self.sheet = None;
+                self.upto = self.upto.min(n.panels.len().saturating_sub(1));
+                self.panel((0..=self.upto).rev().find(|k| n.panels[*k].turn).unwrap_or(0));
                 self.music(if self.camp.stages == 0 { "story" } else { "dawn" });
             }
             "choice" => {
@@ -466,6 +501,23 @@ impl App {
             "stage" => self.enter(Go::Stage(n.stage.clone(), true)),
             "credits" => self.enter(Go::Credits),
             _ => self.enter(Go::Title),
+        }
+    }
+    /// Starts on a panel of the story page.
+    pub fn panel(&mut self, i: usize) {
+        let Some(p) = self.node(&self.camp.node).and_then(|n| n.panels.get(i)).cloned() else { return };
+        let mut def = self.data.scenes.get(&p.art).cloned().unwrap_or_default();
+        if p.cam[2] > 0.0 {
+            // A slow drift, or the picture looks dead.
+            def.pan = [p.cam[0] - 326.0, p.cam[0] - 314.0, 700.0];
+        }
+        self.scene(def);
+        self.scr = Scr::Panels { i, shown: 0.0 };
+        self.t = 0.0;
+        self.ahead = (i < self.upto).then_some((i + 1, 0));
+        self.dry = false;
+        if !p.sfx.is_empty() {
+            self.sfx(&p.sfx);
         }
     }
     /// The highlighted road, seen from above the fight.
@@ -557,16 +609,22 @@ impl App {
         self.was = self.held;
         let any = press[0] | press[1];
         self.snd.tick();
-        if let Some((t, g)) = &mut self.wipe {
-            *t += 1.0;
-            if *t == 22.0 {
-                let g = g.clone();
-                self.enter(g);
-            } else if *t >= 46.0 {
+        let mut next = None;
+        if let Some(w) = &mut self.wipe {
+            w.t += 1.0;
+            // Nobody may be drawing, so do not wait for the picture for ever.
+            if w.to.is_some() && (w.have || w.t >= 6.0) {
+                w.t = 0.0;
+                next = w.to.take();
+            } else if w.to.is_none() && w.t >= TURN {
                 self.wipe = None;
             }
         }
-        let busy = self.wipe.as_ref().is_some_and(|w| w.0 < 30.0);
+        if let Some(g) = next {
+            self.enter(g);
+            self.sfx("turn");
+        }
+        let busy = self.wipe.as_ref().is_some_and(|w| w.to.is_some() || w.t < 9.0);
         let (press, any) = if busy { ([0, 0], 0) } else { (press, any) };
         if self.menu != Menu::None {
             self.menu_tick(any);
@@ -657,16 +715,25 @@ impl App {
     fn after(&mut self, mode: Mode) {
         if self.world.run.phase == Phase::Done && mode == Mode::Story && self.wipe.is_none() {
             self.keep();
-            self.enter(Go::Tally);
+            self.bind();
+            self.go(Go::Tally);
         } else if self.world.run.phase == Phase::Done && mode == Mode::Lab {
             let id = self.stage_id.clone();
             self.start_stage(&id, Mode::Lab, self.clock as u32);
         }
     }
 
+    /// Chooses the moments that make the page of this fight, and words for them.
+    fn bind(&mut self) {
+        let mut used = std::mem::take(&mut self.asides);
+        self.night = self.album.best(4).into_iter().map(|s| (crate::leaf::aside(&self.data, &s, &mut used), s)).map(|(l, s)| (s, l)).collect();
+        self.asides = used;
+    }
+
     /// Runs the world for one displayed tick, at whatever speed it is owed.
     pub fn world_tick(&mut self, i: [Input; 2]) {
         self.hud.tick();
+        self.album.step();
         if let Some(l) = self.hud.last {
             // Two strips land, then the street comes back with a bang.
             if l.t == 5.0 || l.t == 10.0 {
@@ -716,6 +783,7 @@ impl App {
 
     fn events(&mut self) {
         for e in std::mem::take(&mut self.world.events) {
+            self.album.see(&e, &self.world);
             let cam = self.world.cam;
             let pan = |x: f32| ((x - cam) / 320.0 - 1.0).clamp(-1.0, 1.0) * 0.7;
             match e {

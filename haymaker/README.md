@@ -45,7 +45,8 @@ Press **Workshop**, top right, at any moment. The game keeps running next to it.
 - **Fighters**: colours, clothes, build, numbers, temper. Make somebody new from anyone.
 - **Stages**: drag scenery, lamps, crates and fights along the street. Build waves.
   Set the rain, the light, the sky and the five inks.
-- **Story**: pages, forks in the road, conversations.
+- **Story**: comic pages laid out panel by panel, forks in the road, conversations, and
+  what the narrator says about your fight.
 - **Sound**: every effect layer by layer, every song's two halves.
 - **Feel**: hit freeze, gravity, juggling, difficulty, and four presets that turn it
   into a different game.

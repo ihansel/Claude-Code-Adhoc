@@ -22,6 +22,7 @@ extern "C" {
     fn gl_into(t: u32, what: i32, r: f32, g: f32, b: f32, a: f32);
     fn gl_view(x: i32, y: i32, w: i32, h: i32);
     fn gl_resolve(t: u32, depth: i32);
+    fn gl_snap(from: u32, to: u32, x: i32, y: i32, w: i32, h: i32, dx: i32, dy: i32, dw: i32, dh: i32);
     fn gl_state(blend: i32, depth: i32, write: i32, cull: i32, bias: i32);
     fn gl_geo(v: *const u8, vl: usize, i: *const u32, il: usize) -> u32;
     fn gl_geo_draw(g: u32, from: u32, n: u32);
@@ -128,6 +129,16 @@ impl Target {
     }
     pub fn resolve(&self, depth: bool) {
         unsafe { gl_resolve(self.id, depth as i32) }
+    }
+    /// Takes a copy of a window of the canvas: its left, foot, width and height
+    /// there, and the window it goes into here.
+    pub fn snap(&self, from: [usize; 4], to: [usize; 4]) {
+        let ([x, y, w, h], [a, b, c, d]) = (from.map(|v| v as i32), to.map(|v| v as i32));
+        unsafe { gl_snap(0, self.id, x, y, w, h, a, b, c, d) }
+    }
+    /// Copies another picture over this one, stretched to fit.
+    pub fn copy(&self, from: &Target) {
+        unsafe { gl_snap(from.id, self.id, 0, 0, from.w as i32, from.h as i32, 0, 0, self.w as i32, self.h as i32) }
     }
     pub fn free(&self) {
         if self.id != 0 {

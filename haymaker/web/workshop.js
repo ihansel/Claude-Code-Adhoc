@@ -517,18 +517,35 @@
     if (!s.scenes[S.talk]) S.talk = Object.keys(s.scenes)[0] || '';
     const fresh = (kind) => { let i = 1; while (s.nodes.some((x) => x.id === `${kind}${i}`)) i++; return `${kind}${i}`; };
     const heroes = n.fighters.filter((x) => x.hero);
+    // A panel can be laid on the page, and its camera aimed, by hand.
+    const panelBox = (x, q, j, p) => {
+      const at = (k) => p('panels', j, k), look = () => cmd({ do: 'goto', node: x.id, panel: j });
+      let wait = 0; const put = (path, v) => { ed(path, v); clearTimeout(wait); wait = setTimeout(look, 180); };
+      const nums = (k, names, [lo, hi, st]) => names.map((l, i) => slider(l, q[k][i], Array.isArray(lo) ? lo[i] : [lo, hi, st], (v) => { q[k][i] = v; put(at(k), [...q[k]]); }));
+      return fold(`Picture ${j + 1} of ${x.id}: on the page`, false,
+        h('div', { className: 'w-bar' }, tap('Show it', look, 'go'), j > 0 && flip('Starts a new page', q.turn, (v) => put(at('turn'), v))),
+        pick('Words go', q.corner, [{ id: '', name: 'wherever' }, { id: 'tl', name: 'top left' }, { id: 'tr', name: 'top right' }, { id: 'bl', name: 'bottom left' }, { id: 'br', name: 'bottom right' }], (v) => put(at('corner'), v)),
+        slider('People step out', q.burst, [0, 40, 1], (v) => put(at('burst'), v)), pick('Sound', q.sfx, ['', ...n.sounds], (v) => { put(at('sfx'), v); if (v) cmd({ do: 'sound', name: v }); }),
+        q.cam[2] > 0 ? [nums('cam', ['Look along', 'Look up', 'How near'], [[[0, 900, 2], [0, 260, 1], [0.6, 5, 0.05]]]), tap('Use the scene\u2019s own view', () => { put(at('cam'), [0, 0, 0]); show(); })]
+          : tap('Aim the camera', () => { put(at('cam'), [330, 90, 1.2]); show(); }),
+        q.pane[2] > 0 ? [nums('pane', ['Left', 'Top', 'Width', 'Height'], [[[0, 600, 2], [0, 330, 2], [30, 640, 2], [30, 360, 2]]]), nums('skew', ['Left side leans', 'Right side leans', 'Top slopes', 'Foot slopes'], [-60, 60, 1]), tap('Lay it out for me', () => { put(at('pane'), [0, 0, 0, 0]); show(); })]
+          : tap('Place it by hand', () => { put(at('pane'), [12, 12, 300, 200]); show(); }));
+    };
+    const MOMENT = { big: 'A big hit', combo: 'A long combo', super: 'A finisher', blast: 'An explosion', boss: 'A boss comes in', down: 'Somebody goes down', last: 'The last blow' };
     return [
       box(null, word('Title', s.title, (v) => ed([f, 'title'], v.toUpperCase())), word('Tagline', s.subtitle, (v) => ed([f, 'subtitle'], v.toUpperCase())), pick('Opens with', s.start, to, (v) => ed([f, 'start'], v))),
       s.nodes.map((x, i) => { const p = (...a) => [f, 'nodes', i, ...a]; return h('section', { className: 'w-box w-node ' + x.kind },
         h('h3', {}, `${nice(x.kind)}: ${x.id}`, tap('Show', () => cmd({ do: 'goto', node: x.id }))),
         x.kind === 'stage' && pick('Where', x.stage, n.stages, (v) => ed(p('stage'), v)),
         x.kind === 'choice' && word('Question', x.title, (v) => ed(p('title'), v.toUpperCase())),
-        x.panels.map((q, j) => h('div', { className: 'w-panel' }, pick(`Picture ${j + 1}`, q.art, n.pictures, (v) => ed(p('panels', j, 'art'), v)), word('', q.text, (v) => ed(p('panels', j, 'text'), v), true), x.panels.length > 1 && tap('Remove', () => { cut(p('panels', j)); show(); }))),
+        x.panels.map((q, j) => h('div', { className: 'w-panel' }, pick(`Picture ${j + 1}`, q.art, n.pictures, (v) => ed(p('panels', j, 'art'), v)), word('', q.text, (v) => ed(p('panels', j, 'text'), v), true), panelBox(x, q, j, p), x.panels.length > 1 && tap('Remove', () => { cut(p('panels', j)); show(); }))),
         x.kind === 'panels' && tap('Add a picture', () => { ed(p('panels', x.panels.length), { art: n.pictures[0], text: 'And then...' }); show(); }),
         x.choices.map((c, j) => h('div', {}, word(`Option ${j + 1}`, c[0], (v) => ed(p('choices', j, 0), v)), pick('goes to', c[1], to, (v) => ed(p('choices', j, 1), v)))),
         x.kind !== 'choice' && x.kind !== 'credits' && pick('Then', x.next, to, (v) => ed(p('next'), v)),
         sure('Remove', () => { cut(p()); show(); })); }),
       h('div', { className: 'w-bar wrap' }, h('span', { className: 'w-l' }, 'Add a'), [['panels', 'story page', () => ({ panels: [{ art: n.pictures[0], text: 'Meanwhile...' }] })], ['stage', 'stage', () => ({ stage: S.stage })], ['choice', 'fork in the road', () => ({ title: 'WHICH WAY?', choices: [['LEFT: the short way', s.nodes[0].id], ['RIGHT: the long way', s.nodes[0].id]] })], ['perk', 'new trick', () => ({})]].map(([k, l, make]) => tap(l, () => { ed([f, 'nodes', s.nodes.length], { kind: k, id: fresh(k), ...make(), ...(k === 'choice' ? {} : { next: '' }) }); show(); }))),
+      fold('What the narrator says', false, h('p', { className: 'w-note' }, 'The best moments of a fight are kept, and the clear screen lays them out as a comic page. One line for each moment on a row of its own; {who}, {foe} and {n} are filled in.'),
+        Object.entries(MOMENT).map(([k, l]) => word(l, (s.asides[k] || []).join('\n'), (v) => ed([f, 'asides', k], v.split('\n').map((q) => q.trim()).filter(Boolean)), true))),
       box('Conversations', pick('Scene', S.talk, Object.keys(s.scenes), (v) => { S.talk = v; show(); }),
         (s.scenes[S.talk] || []).map((l, i) => { const p = (...a) => [f, 'scenes', S.talk, i, ...a], key = l.who === 'lead' && l.text.startsWith('@') ? l.text.slice(1) : ''; return h('div', { className: 'w-line' }, l.who === 'lead' ? h('span', { className: 'w-face lead' }, '1P') : face(l.who),
           h('div', {}, h('div', { className: 'w-pair' }, pick('', l.who, [{ id: 'lead', name: 'Player one' }, ...n.fighters], (v) => { ed(p('who'), v); show(); }), pick('', l.mood || 'calm', moods, (v) => ed(p('mood'), v)), tap('Remove', () => { cut(p()); show(); })),

@@ -177,6 +177,8 @@ impl Hud {
     pub fn draw(&mut self, w: &World, cam: &Cam, art: &mut Art, st: &mut Studio, ty: &crate::text::Type, t: f32, solo: bool, prompt: bool, out: &mut Vec<Page>, fx: &crate::fx::Fx) {
         let pops = &fx.pops;
         let mut u = Ui::new(ty);
+        // The name of a finisher is wider than any picture of it.
+        let mut loud = vec![];
         let boss = w.actors.iter().find(|a| a.id == self.boss.id && a.boss && !a.gone);
 
         // Night above, so the bars read over any sky.
@@ -202,6 +204,7 @@ impl Hud {
                 }
             }
             let n = s.text.chars().count() as f32;
+            let from = u.q.len();
             // Each letter sits on a tilted, uneven line.
             let mut cx = x - half + 8.0;
             for (i, ch) in s.text.chars().enumerate() {
@@ -212,6 +215,9 @@ impl Hud {
                 u.scaled(Face::Big, cx + cw * 0.5 + 2.4, y + up + 3.0, &q, Al::C, ink(DARK).edge(DARK), big * 1.05);
                 u.scaled(Face::Big, cx + cw * 0.5, y + up, &q, Al::C, duo(lerp3(s.c, WHITE_, 0.35), s.c), big);
                 cx += cw;
+            }
+            if half > 90.0 {
+                loud.extend(u.q.split_off(from));
             }
         }
         // Numbers and shouts in the world.
@@ -411,7 +417,11 @@ impl Hud {
         for q in &mut u.q[first..] {
             q.at[1] += if q.at[1] > H * 0.5 { 70.0 } else { -70.0 } * away + if q.at[1] > H * 0.5 { 0.0 } else { 3.5 };
         }
+        // The lettering belongs to the picture, the gauges do not.
+        let gauges = u.q.split_off(first);
         out.push(Page::Flat(u.q));
+        loud.extend(gauges);
+        out.push(Page::Flat(loud));
         self.cards(w, art, st, ty, t, out);
     }
 

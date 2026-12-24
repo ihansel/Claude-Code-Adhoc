@@ -173,6 +173,25 @@ goes after. `scenes` holds the conversations. A line whose `who` is `lead` is sa
 player one, and if its text starts with `@` it is looked up in `lead_lines` so each hero
 says it their own way.
 
+A `panels` node is drawn as pages of a comic. Each panel is inked, then coloured, and stays on
+the page while the next is drawn beside it. `art` is a scene and `text` its caption. Everything
+else may be left out, and then the panels share the page among themselves:
+
+| Field | What it does |
+|---|---|
+| `turn` | this panel starts a new page |
+| `pane` | left, top, width and height on a page of 640 by 360 |
+| `skew` | how far the left and right sides lean, how much the top and the foot slope |
+| `cam` | what the camera is on: along the scene, up, and how near (`1` is the width of the page) |
+| `burst` | how far people may step out over the border |
+| `corner` | where the words go: `tl tr bl br` |
+| `sfx` | a sound as the pen lands |
+
+`asides` are the narrator's. While a stage is played the engine keeps pictures of its best
+moments, and the clear screen lays them out as a page with a line beside each. The kinds are
+`big combo super blast boss down last`; `{who}`, `{foe}` and `{n}` are filled in. No line is
+used twice until all of its kind have been.
+
 ## `scenes/<id>.jsonc`
 
 The story's panels: a stage file with a `cast` of posed figures, a slow `pan`, a lighthouse

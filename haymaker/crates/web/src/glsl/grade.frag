@@ -12,6 +12,8 @@ uniform vec4 uLens;
 uniform vec4 uBeam;     // a follow-spot: middle and radii
 uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec3 uStark;    // on; the sky is paper; hot colours survive
+uniform vec4 uPane, uSkew; // one panel of a page: middle and half a size, and its slants
+uniform vec2 uDraw;     // how much of the panel the pen has reached, and how far people may leave it
 layout(location=0) out vec4 oC;
 // The plain page is printed by a program of its own, so that an ordinary frame
 // does not pay for what only a cue or a super can do.
@@ -34,14 +36,19 @@ vec3 washes(float t, float warm) {
 }
 void main() {
   vec2 u = vU, d = u - .5, px = gl_FragCoord.xy;
+#ifdef CUE
+  // A panel is a window on the middle of the picture, pixel for pixel.
+  bool cut = uPane.z > 0., dry = false; float along = u.x;
+  if (cut) { u = vU - uPane.xy + .5; along = (vU.x - uPane.x) / uPane.z * .5 + .5; }
+#endif
   float S = 1. / (uPx.y * 1080.);                 // canvas pixels to a pixel at 1080
   if (uLens.z != 0.) { vec2 q = u - uLens.xy; u -= q * uLens.z * exp(-dot(q, q) * 9.); }
 #ifdef CUE
   P = uPage;
   if (uTurn < 1.) {
     // New inks go on with one wide brush, left to right.
-    float e = u.x + (noise(px / S * vec2(.006, .10)) - .5) * .16 + (u.y - .5) * .20;
-    if (e > uTurn * 1.5 - .25) P = uWere;
+    float e = along + (noise(px / S * vec2(.006, .10)) - .5) * .16 + (u.y - .5) * .20;
+    if (e > uTurn * 1.5 - .25) { P = uWere; dry = cut; }
   }
 #endif
   vec4 s = texture(uScene, u);
@@ -97,6 +104,10 @@ void main() {
     c = mix(two, own, keep);
   }
 #endif
+#ifdef CUE
+  // Inked before it is coloured.
+  if (dry) c = mix(c, mix(P[0], P[3], step(.36, val(own * own))), s.a);
+#endif
   float l = lum(c);
   c = mix(vec3(l), c, uSat > 1. ? 1. : uSat);
   c = mix(c, washes(l, 0.), uGrey);
@@ -105,6 +116,17 @@ void main() {
   c += P[3] * (.012 + .05 * smoothstep(.22, .42, tooth)) * (1. - smoothstep(.0, .12, l));
   if (uDanger > 0.) { float e = max(abs(d.x) * 1.02, abs(d.y) * 1.0) + (noise(q * .02) - .5) * .05; c = mix(c, vec3(.72, .05, .07), smoothstep(.455, .46, e) * uDanger); }
   // The panel: paper gutter and a pen line that is not quite straight.
+#ifdef CUE
+  if (cut) {
+    float b = pane(vU, uPane, uSkew, uPx) + (noise(q * .013) - .5) * 1.6, man = step(.5, s.a) * step(.001, uDraw.y);
+    // Rain is as solid as people are, but nowhere near as wide.
+    if (b < 0. && man > .5) man = step(.5, max(texture(uScene, u + vec2(uPx.x * 6. * S, 0.)).a, texture(uScene, u - vec2(uPx.x * 6. * S, 0.)).a));
+    if (b < -uDraw.y * man || along + (noise(px / S * vec2(.008, .12)) - .5) * .14 > uDraw.x * 1.3 - .1) discard;
+    c = mix(c, P[0], smoothstep(4.6, 3.6, b) * (1. - man));
+    oC = vec4(c * uTint, 1.);
+    return;
+  }
+#endif
   vec2 e = min(vU, 1. - vU) / uPx / S; float b = min(e.x, e.y) + (noise(q * .013) - .5) * 1.6;
   c = mix(c, P[0], smoothstep(14.8, 13.8, b)); c = mix(c, P[3] * (1. + tooth * .06), smoothstep(10.5, 9.5, b));
   c += uWhite;

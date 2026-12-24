@@ -5,11 +5,13 @@
 use crate::art::*;
 use crate::fx::Fx;
 use crate::render::*;
+use crate::studio::pant;
 use haymaker_core::data::*;
 use haymaker_core::sim::*;
 use haymaker_core::stage::Phase;
 use haymaker_forge::anim::{Cue, Puppet};
 use haymaker_forge::color::{hex, Rgb};
+use haymaker_forge::look::PANTING;
 use haymaker_forge::math::*;
 use haymaker_forge::skin::Mat;
 use std::collections::HashMap;
@@ -79,6 +81,9 @@ pub struct Act {
     old: V3,
     pub side: f32,
     hp: f32,
+    /// The share of their health they have lost, as it shows: a breather does
+    /// not take a plaster off, a square meal does.
+    hurt: f32,
     grip: [Mat; 2],
     seen: u32,
     /// Ticks a loop has run on while the world held its breath, and which loop.
@@ -155,7 +160,7 @@ impl Crew {
             let grab = self.grab(w, a, at);
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
-                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, grip: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0 });
+                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0 });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
@@ -172,6 +177,8 @@ impl Crew {
                 let turn = if (a.id + self.n) % 2 == 0 { 0.8 } else { -0.8 };
                 act.p.strike(k, name == "hit_high" || name == "hit_turn" || name == "tumble" || name == "blown", turn);
             }
+            let lost = 1.0 - a.hp / a.max_hp.max(1.0);
+            act.hurt = if a.hp > act.hp + a.max_hp * 0.10 { lost } else { act.hurt.max(lost) };
             act.hp = a.hp;
             let v = [(act.at.x - act.old.x) * a.face, act.at.y - act.old.y];
             let about = act.side != a.face;
@@ -683,17 +690,24 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             at = pasted(&mut v, at, a, if a.stop > 0 { a.t as f32 } else { a.t as f32 + alpha - 1.0 });
         }
         let who = art.who(&w.data, &kit.id);
-        let pal = art.fighter_pal(&w.data, &kit.id, &a.tint);
+        // How they have been treated so far: another drawing at half health,
+        // and marks that stay until they have eaten something.
+        let left = 1.0 - act.hurt;
+        let now = art.shape(&kit.def, &kit.id, a.kin, left);
+        if a.player.is_some() || a.boss {
+            // Two players can be the same person in two colours.
+            art.shown.insert(kit.id.clone(), now);
+            art.shown.insert(format!("{}:{}", kit.id, a.tint), now);
+        }
+        let pal = art.fighter_pal(&w.data, &kit.id, &a.tint, now.guise);
         between(&act.p.was, &act.p.now, alpha, &mut ma, &mut mb);
         let row = v.bones.push(&ma, &mb);
         if a.stop > 0 && a.jolt != 0.0 {
             at.x += if a.stop / 2 % 2 == 0 { a.jolt } else { -a.jolt } * M;
         }
-        let mut b = Body::new(who.geo, pal, row, at);
+        let mut b = who.body(now.guise, pal, row, at);
+        b.hurt = now.hurt;
         b.side = act.side;
-        b.head = who.head;
-        b.gaze = who.gaze;
-        b.cast = who.cast;
         b.lead = act.lead;
         b.smear = [if matches!(a.st, St::Fly | St::Thrown | St::Down | St::Dead) { 0.30 } else { 0.85 }, a.id as f32];
         let e = act.p.pose.0;
@@ -704,6 +718,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         };
         // A pose says mouth, eyes, brow; the face is told eyes first.
         b.mood = [e[51].max(blink), e[50], e[52], 0.0];
+        if now.hurt & PANTING != 0 && matches!(a.st, St::Idle | St::Walk | St::Enter) {
+            b.mood[1] = b.mood[1].max(pant(t + a.id as f32 * 13.0));
+        }
         let hue = trail_color(&kit.def);
         if let Some((_, c, _)) = &fx.plate {
             // Whoever is being hit is paper; everybody else is shadow.
@@ -752,6 +769,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             let row = v.bones.push(&ma, &mb);
             let mut q = Body::new(geo, pal, row, at);
             q.side = b.side;
+            q.scale = b.scale;
             q.tint = b.tint;
             q.fade = b.fade;
             q.smear = [0.9, 3.0];

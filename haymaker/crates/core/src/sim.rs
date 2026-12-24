@@ -147,6 +147,8 @@ pub struct Actor {
     pub id: u32,
     pub kit: usize,
     pub tint: String,
+    /// Which of the gang: 0 is the look itself, 1 the first of its `kin`.
+    pub kin: u8,
     pub team: u8,
     pub player: Option<usize>,
     pub boss: bool,

@@ -2,11 +2,10 @@
 
 use crate::app::*;
 use crate::env;
-use crate::art::{detail, shape_key};
+use crate::art::{sculpt, shape_key};
 use haymaker_core::data::*;
 use haymaker_core::kit::Kit;
 use haymaker_forge::mesh::Mesh;
-use haymaker_forge::model::Model;
 use haymaker_synth::song::{perform, Band, Song};
 use serde_json::{json, Value};
 use std::rc::Rc;
@@ -47,11 +46,10 @@ pub fn job(v: &Value) -> Value {
                 let g = GameData::load(&files(v))?;
                 let id = text(v, "id");
                 let f = g.fighters.get(id).ok_or(format!("nobody called \"{id}\""))?;
-                let d = detail(f.hero);
-                let m = Model::new(&f.look, d);
+                let m = sculpt(f);
                 let mut o = vec![72u8, id.len() as u8];
                 o.extend(id.as_bytes());
-                o.extend(shape_key(&f.look, d).to_le_bytes());
+                o.extend(shape_key(f).to_le_bytes());
                 m.mesh.pack(&mut o);
                 env::reply(&o);
                 Ok(json!({"ok":true,"id":id}))
@@ -372,11 +370,20 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             }
             done
         }
+        // {"who","kin","share"}: draws somebody as this one of the gang with
+        // this much of their health, wherever they are; nobody, to stop.
+        "wear" => {
+            let who = text(v, "who").to_string();
+            let share = v.get("share").and_then(|x| x.as_f64()).unwrap_or(1.0) as f32;
+            a.art.trial = (!who.is_empty()).then(|| (who, v.get("kin").and_then(|x| x.as_u64()).unwrap_or(0) as u8, share));
+            done
+        }
         // {"share"}: every enemy standing is down to that much, to see what a
-        // boss does next.
+        // boss does next, and with "all" the heroes as well.
         "wound" => {
             let share = v.get("share").and_then(|x| x.as_f64()).unwrap_or(0.5) as f32;
-            for x in a.world.actors.iter_mut().filter(|x| x.team != 0) {
+            let all = v.get("all").is_some();
+            for x in a.world.actors.iter_mut().filter(|x| all || x.team != 0) {
                 x.hp = x.hp.min(x.max_hp * share.clamp(0.01, 1.0));
             }
             done

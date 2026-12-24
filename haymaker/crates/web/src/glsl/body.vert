@@ -14,6 +14,7 @@ uniform float uSide, uRow, uFlip;
 uniform vec2 uSmear;    // strength, streak seed
 uniform vec4 uGaze;     // as the face reads it: only the first bit matters here
 uniform vec4 uMood;     // eyes shut, mouth open, anger, mirth
+uniform float uBulk;    // metres of flesh more than was sculpted, below the chin
 uniform float uInk;     // outline width in metres; zero for the body itself
 uniform float uLine;    // 1: the light behind them, 2: the ink outside that
 uniform float uBehind;  // pushes the outline back, so that only the silhouette keeps it
@@ -40,10 +41,21 @@ void main() {
   if (uHead.w > 0. && (vT.x == 24 || vT.x == 18)) {
     // The jaw drops.
     float k = smoothstep(-.0575, -.0635, vH.y) * smoothstep(-.03, .035, vH.x) * uMood.y;
+    if (vT.x == 18 && (int(uGaze.w + .5) >> 22 & 1) != 0) {
+      // A moustache says what the mouth under it cannot: it parts and goes up
+      // for a laugh or a roar, and hangs in pain.
+      float out_ = smoothstep(.0, .050, abs(vH.z)), joy = max(uMood.w, 0.), woe = max(-uMood.w, 0.), wide = max(joy, min(1., uMood.y * 1.3) * (1. - woe)), lip = smoothstep(.030, .066, vH.x) * smoothstep(-.180, -.120, vH.y);
+      if (abs(vH.z) > .085 || vH.x > .058) {
+        p.z += sign(vH.z) * wide * (.006 + .026 * smoothstep(-.050, -.110, vH.y)) * smoothstep(.0, .010, abs(vH.z)) * lip * uHead.w;
+        p.y += ((.006 + .034 * out_ * smoothstep(-.044, -.075, vH.y)) * wide - .024 * out_ * woe) * lip * uHead.w;
+      }
+      if (vH.y > -.125) k = 0.;
+    }
     p.y -= k * .026 * uHead.w; p.x -= k * .007 * uHead.w;
     float s = smoothstep(.012, .030, abs(vH.z)) * smoothstep(.02, .0, abs(vH.y + .058)) * step(.05, vH.x);
     p.y += s * uMood.z * -.004 * uHead.w;
   }
+  if (uBulk != 0.) p += n * uBulk * smoothstep(-.16, -.34, vH.y);
   vJ = uHead.w > 0. ? (p.y - aP.y) / uHead.w : 0.;
   // Faces are lit as if they were rounder than they are, which keeps small
   // bumps from breaking up the expression.

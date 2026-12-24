@@ -309,6 +309,21 @@ impl Geo {
         }
         Geo { id: unsafe { gl_geo(b.as_ptr(), b.len(), m.i.as_ptr(), m.i.len()) }, at, levels: m.cuts.len().min(2) as u32 }
     }
+    /// The pieces of a mesh made by `Model::family`: what everybody shares,
+    /// then what each has to himself. They live and are freed as one.
+    pub fn pieces(m: &mesh::Mesh) -> (Geo, Vec<Geo>) {
+        let all = Geo::new(m);
+        if m.cuts.len() < 3 {
+            return (all, vec![]);
+        }
+        let mut from = 0;
+        let mut v = m.cuts.chunks_exact(3).map(|c| {
+            let g = Geo { id: if c[2] > from { all.id } else { 0 }, at: [from, c[0].max(from), c[1].max(from), c[2]], levels: 2 };
+            from = c[2];
+            g
+        });
+        (v.next().unwrap_or(all), v.collect())
+    }
     pub fn draw(&self) {
         self.level(0);
     }

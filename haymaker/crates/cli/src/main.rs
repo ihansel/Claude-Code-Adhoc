@@ -404,12 +404,30 @@ fn main() {
             // Every fighter compiled and sculpted, as the game does it at load.
             let ids: Vec<String> = g.fighters.keys().cloned().collect();
             let t0 = std::time::Instant::now();
-            let looks: Vec<_> = ids.iter().map(|k| (g.fighters[k].look.clone(), if g.fighters[k].hero { 1.25 } else { 1.5 })).collect();
-            let bodies = parallel(&looks, |(l, fine)| {
+            let looks: Vec<_> = ids
+                .iter()
+                .map(|k| {
+                    let f = &g.fighters[k];
+                    let kin: Vec<_> = f.kin.iter().chain(&f.beaten).map(|x| f.look.kin(x)).collect();
+                    (f.look.clone(), kin, if f.hero { 1.28 } else { 1.53 })
+                })
+                .collect();
+            let bodies = parallel(&looks, |(l, kin, fine)| {
                 let t = std::time::Instant::now();
-                let m = Model::new(l, *fine);
-                let c = &m.mesh.cuts;
-                (m.mesh.v.len(), [c[0] / 3, (c[1] - c[0]) / 3, m.mesh.i.len() as u32 / 3 - c[1] / 3], t.elapsed())
+                let m = Model::family(l, kin, *fine);
+                // Every piece of the mesh, coarsest last, in three levels.
+                let mut c = m.mesh.cuts.clone();
+                if c.len() < 3 {
+                    c.push(m.mesh.i.len() as u32);
+                }
+                let (mut n, mut from) = ([0; 3], 0);
+                for p in c.chunks_exact(3) {
+                    for k in 0..3 {
+                        n[k] += (p[k] - from) / 3;
+                        from = p[k];
+                    }
+                }
+                (m.mesh.v.len(), n, t.elapsed())
             });
             for (k, (v, tris, t)) in ids.iter().zip(&bodies) {
                 let kit = Kit::build(k, &g.fighters[k], &g.anims).unwrap_or_else(|e| {

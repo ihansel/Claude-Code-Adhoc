@@ -21,6 +21,8 @@ pub struct Run {
     /// How often the wire has been announced.
     pub told: u32,
     pub enc: usize,
+    /// How far each gang has got through its own.
+    pub turns: Vec<u8>,
     pub phase: Phase,
     pub wave: usize,
     pub queue: Vec<(u32, Spawn)>,
@@ -88,7 +90,8 @@ impl World {
             let id = w.id();
             let clip = w.kits[kit].clip(if c.clip.is_empty() { "relax" } else { &c.clip });
             let item = (!c.item.is_empty()).then(|| Held { item: c.item.clone(), uses: 1 });
-            w.actors.push(Actor { id, kit, tint: c.tint.clone(), team: 2, x: c.x, y: c.y, z: c.z, face: if c.left { -1.0 } else { 1.0 }, st: St::Pose, clip, ct: c.hold.max(id as f32 * 7.0 * (c.hold <= 0.0) as i32 as f32), hp: 1.0, max_hp: 1.0, item, ..Actor::default() });
+            let kin = w.turn(kit);
+            w.actors.push(Actor { id, kit, kin, tint: c.tint.clone(), team: 2, x: c.x, y: c.y, z: c.z, face: if c.left { -1.0 } else { 1.0 }, st: St::Pose, clip, ct: c.hold.max(id as f32 * 7.0 * (c.hold <= 0.0) as i32 as f32), hp: 1.0, max_hp: 1.0, item, ..Actor::default() });
         }
         w
     }
@@ -289,8 +292,19 @@ impl World {
         }
     }
 
+    /// Which of a gang is next: they take turns, so that four of them are four
+    /// different men, and the same four in a replay.
+    fn turn(&mut self, kit: usize) -> u8 {
+        let n = self.kits[kit].def.kin.len() as u8 + 1;
+        let turns = &mut self.run.turns;
+        turns.resize(turns.len().max(kit + 1), 0);
+        turns[kit] = (turns[kit] + 1) % n;
+        (turns[kit] + n - 1) % n
+    }
+
     pub fn spawn(&mut self, s: &Spawn) -> u32 {
         let kit = self.kit_of(&s.who);
+        let kin = if s.kin < 0 { self.turn(kit) } else { (s.kin as usize).min(self.kits[kit].def.kin.len()) as u8 };
         let players = self.heroes().filter(|h| h.lives > 0 || h.alive()).count().max(1) as f32;
         let t = &self.data.tuning;
         let def = &self.kits[kit].def;
@@ -303,6 +317,7 @@ impl World {
         let mut a = Actor {
             id,
             kit,
+            kin,
             tint: s.tint.clone(),
             team: 1,
             boss,

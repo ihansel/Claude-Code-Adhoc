@@ -59,7 +59,9 @@ pub struct Look {
     pub hands: String,
     /// bald, buzz, short, flattop, slick, spiky, mohawk, undercut, ponytail,
     /// topknot, bun, braid, twintails, bob, long, waves, mane, curly, afro, dreads,
-    /// shock (on end; under a hat, what sticks out of it)
+    /// shock (on end; under a hat, what sticks out of it), quiff (a prow of
+    /// grease over shaved sides), whip (a tail as long as its owner, taped in
+    /// the accent colour)
     pub hair: String,
     /// none, beanie, cap, bucket, bandana, durag, captain, hood, souwester,
     /// helmet, diver, hankie (knotted at the corners), topper (a crushed top
@@ -68,7 +70,7 @@ pub struct Look {
     /// in the accent colour)
     pub hat: String,
     /// Any of: stubble, moustache, handlebar, walrus, goatee, chops, beard,
-    /// bigbeard, bolt (a moustache waxed into lightning), lens (a lamp for a
+    /// bigbeard, seabeard (to the belt, and it swings), bolt (a moustache waxed into lightning), lens (a lamp for a
     /// near eye, in `glow`), mask, kerchief, gasmask, shades, goggles, eyepatch, scar,
     /// lipstick, warpaint, stripesface, plaster, wisps (a beard of strings),
     /// cigar, ruddy (drink, or weather), freckles, mole, a set of the mouth: smirk, sour,
@@ -94,13 +96,54 @@ pub struct Look {
     /// the sleeves of a jacket or a coat), toecaps, horns (two loudspeakers
     /// on the back, in `over` and `over2`), headlamp (in a harness on the chest,
     /// in `glow`), jaws (a shark's, worn as a collar: `leather`, teeth `over2`),
-    /// starfish (in the hair, over the near ear)
+    /// starfish (in the hair, over the near ear), mitt (a boxing glove on the
+    /// near hand only, in the accent colour)
     pub gear: Vec<String>,
     /// Printed on the back of what they wear over the rest, small on its
     /// breast, and large on an apron or a bib: none, rook, moon, undertow, bones
     pub mark: String,
+    /// What a beating does to them, in steps: a list of marks for each, from
+    /// `MARKS`. The steps share out the health bar evenly, and marks stay once
+    /// they are there. Left empty it is the usual three; `[[]]` is none at all.
+    pub hurt: Vec<Vec<String>>,
     /// Slot name to `#rrggbb`, optionally `#rrggbb shine glow`.
     pub palette: BTreeMap<String, String>,
+}
+/// Everything a beating can leave on somebody. The shader knows each by the
+/// bit of its place in the list, except the last, which is for whoever moves
+/// the mouth.
+pub const MARKS: [&str; 11] = ["nosebleed", "plaster", "blackeye", "bandage", "knuckles", "torn", "scuffs", "sweat", "cuts", "cracked", "panting"];
+/// The mark by which a face knows that it is out of breath.
+pub const PANTING: u32 = 1 << 10;
+
+/// One man out of a gang: what he wears otherwise than the rest, laid over
+/// their look. What is left out he has in common with them, and it is sculpted
+/// once for all: a change of hat costs a hat.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Kin {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hair: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub hat: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub face: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gear: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blacks: Option<String>,
+    /// Laid over the colours of the look and of the tint.
+    pub palette: BTreeMap<String, String>,
+    /// How big he is beside the rest of them: 1 is as big.
+    pub size: f32,
+    /// Centimetres of him all round, below the chin, more than the rest have
+    /// or, under zero, fewer.
+    pub bulk: f32,
+}
+impl Default for Kin {
+    fn default() -> Self {
+        Kin { hair: None, hat: None, face: None, gear: None, blacks: None, palette: BTreeMap::new(), size: 1.0, bulk: 0.0 }
+    }
 }
 impl Default for Look {
     fn default() -> Self {
@@ -118,6 +161,7 @@ impl Default for Look {
             blacks: "plain".into(),
             gear: vec!["belt".into()],
             mark: "none".into(),
+            hurt: vec![],
             palette: BTreeMap::new(),
         }
     }
@@ -130,6 +174,34 @@ impl Look {
     /// The number the shader knows the blacks of the face by.
     pub fn laid(&self) -> i32 {
         ["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe"].iter().position(|m| *m == self.blacks).unwrap_or(0) as i32
+    }
+    /// Which marks show when this much of their health is left, 1 to 0, one
+    /// bit each.
+    pub fn marks(&self, left: f32) -> u32 {
+        let bit = |m: &str| MARKS.iter().position(|x| *x == m).map_or(0, |i| 1u32 << i);
+        let on = |i: usize, n: usize| left <= 1.0 - (i + 1) as f32 / (n + 1) as f32;
+        if self.hurt.is_empty() {
+            let all: [&[&str]; 3] = [&["nosebleed", "scuffs"], &["plaster", "blackeye", "torn", "knuckles"], &["bandage", "cuts", "sweat", "panting"]];
+            return all.iter().enumerate().filter(|(i, _)| on(*i, 3)).flat_map(|(_, s)| s.iter()).fold(0, |a, m| a | bit(m));
+        }
+        let n = self.hurt.len();
+        self.hurt.iter().enumerate().filter(|(i, _)| on(*i, n)).flat_map(|(_, s)| s.iter()).fold(0, |a, m| a | bit(m))
+    }
+    /// The look of one of the gang.
+    pub fn kin(&self, k: &Kin) -> Look {
+        let mut l = self.clone();
+        let set = |to: &mut String, from: &Option<String>| if let Some(v) = from { *to = v.clone() };
+        set(&mut l.hair, &k.hair);
+        set(&mut l.hat, &k.hat);
+        set(&mut l.blacks, &k.blacks);
+        if let Some(v) = &k.face {
+            l.face = v.clone();
+        }
+        if let Some(v) = &k.gear {
+            l.gear = v.clone();
+        }
+        l.palette.extend(k.palette.clone());
+        l
     }
     pub fn has(&self, g: &str) -> bool {
         self.gear.iter().any(|x| x == g) || self.face.iter().any(|x| x == g)

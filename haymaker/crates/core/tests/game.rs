@@ -399,3 +399,43 @@ fn crates_are_solid_and_no_trap() {
         }
     }
 }
+
+/// A gang takes turns at being its different selves, the same way every time.
+#[test]
+fn four_of_a_gang_are_four_people() {
+    let c = game();
+    let four = |seed| {
+        let mut w = world(&c, "fishmarket", &["rook"], seed);
+        let ids: Vec<u32> = (0..4).map(|_| w.spawn(&Spawn { who: "grit".into(), ..Spawn::default() })).collect();
+        ids.iter().map(|i| w.actors[w.find(*i).unwrap()].kin).collect::<Vec<u8>>()
+    };
+    assert_eq!(four(1), [0, 1, 2, 3]);
+    assert_eq!(four(1), four(9));
+    let mut w = world(&c, "fishmarket", &["rook"], 1);
+    let id = w.spawn(&Spawn { who: "grit".into(), kin: 2, ..Spawn::default() });
+    assert_eq!(w.actors[w.find(id).unwrap()].kin, 2);
+}
+/// What swings on somebody has bones of its own, and a gang shares its bones.
+#[test]
+fn kin_share_a_skeleton() {
+    for (id, f) in &game().0.fighters {
+        let n = haymaker_forge::body::chains(&f.look).len();
+        for k in f.kin.iter().chain(&f.beaten) {
+            assert!(haymaker_forge::body::chains(&f.look.kin(k)).len() <= n, "one of {id}'s kin wears something that swings and the look itself does not");
+        }
+    }
+}
+/// Marks only ever come, never go, as health runs out.
+#[test]
+fn a_beating_adds_up() {
+    for (id, f) in &game().0.fighters {
+        assert_eq!(f.look.marks(1.0), 0, "{id} starts out hurt");
+        for i in 0..100 {
+            let (a, b) = (f.look.marks(1.0 - i as f32 / 100.0), f.look.marks(0.99 - i as f32 / 100.0));
+            assert_eq!(a & b, a, "{id} got better at {i}");
+        }
+        for m in f.look.hurt.iter().flatten() {
+            assert!(haymaker_forge::look::MARKS.contains(&m.as_str()), "{id} has a mark nobody can draw: {m}");
+        }
+    }
+}

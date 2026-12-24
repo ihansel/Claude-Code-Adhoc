@@ -258,6 +258,9 @@ pub enum Bump {
     Scales(f32),
     /// The glass of a lantern, with a flame in it, and a pair of eyes.
     Lamp,
+    /// The seams, creases and shine of a boxing glove: half its size, and
+    /// which hand.
+    Mitt(f32, f32),
 }
 impl Bump {
     /// How the shader is told: a pattern number and one byte of size.
@@ -300,6 +303,7 @@ impl Bump {
             Bump::Waves(a) => [34, b(a * 100.0)],
             Bump::Scales(a) => [35, b(clamp(a * 100.0, 1.0, 127.0))],
             Bump::Lamp => [36, 0],
+            Bump::Mitt(a, sd) => [37, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
             Bump::Banded(a, sd, cuff) => [if cuff { 33 } else { 32 }, b(clamp(a * 200.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
         }
     }

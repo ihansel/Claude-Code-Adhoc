@@ -17,6 +17,8 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | `base` | Copy another fighter first. Then write only what differs |
 | `look` | `build` (proportions, 1 is average), what they wear, `palette` |
 | `tints` | Named sets of palette changes: the classic recoloured tougher version |
+| `kin` | The rest of the gang, so that four of them are four people. See below |
+| `beaten` | Who they turn into at half their health. See below |
 | `stats` | `hp walk run depth jump power weight poise guard grab score`. `poise` is how much they shrug off before flinching. `guard` is a shield: it takes that much from the front, then breaks and drops what they `wields` |
 | `binds` | Which move answers which input |
 | `moves` | See below |
@@ -33,16 +35,16 @@ clothes sculpt the body again.
 
 | Field | Takes |
 |---|---|
-| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock` |
+| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock quiff whip` |
 | `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne` |
 | `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
 | `over` | `none vest jacket coat cloak robe gown lifevest plate`; `sleeve` sets its length, 0 to 1 |
 | `legs` | `jeans cargo baggy camo shorts trunks tights overalls` |
 | `shoes` | `boots ankle sneakers waders heels bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets opera boxing` |
-| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour` |
+| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour` |
 | `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt` |
 | `mark` | `none rook moon undertow bones`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, or in black on the bib of an `apron` or of `overalls` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
@@ -59,11 +61,48 @@ the near forearm, and `legplaid` checks the trousers with `legs2`. `epaulets` ar
 `horns` are two loudspeakers on a mast, worn on the back, in `over` with `over2` mouths.
 A big belly under a `bare` top is drawn as one.
 
+`quiff` is a prow of greased hair over shaved sides, and `whip` a tail nearly as long as its
+owner, taped along its length in `accent`. Dark hair with a shine over `.6` takes a white
+highlight, which is what is left of it on a black page. `seabeard` hangs to the belt and moves
+like surf; a hole opens in it when it speaks. A `mitt` is one boxing glove on the near hand, in
+`accent`, whatever the other hand wears; `boxing` is a pair, in `glove` and `top`. A moustache
+goes up with a laugh and hangs in pain.
+
 `blacks` is what a face is known by across a street, so give no two people the same: `half`
 loses the far side, `jaw` turns the muzzle to slate, `shards` cuts the cheeks out with a
 hatchet, `weathered` is all creases, `soot` runs down from the eyes, `brim` is dark to the
 cheekbones, `night` is dark but for the bones, `fringe` is dark to the eyes and gives them
 the `accent` colour, and `under` lights the face from below in `glow`.
+
+### A beating
+
+`look.hurt` says what losing health does to a drawing. It is a list of steps, and each step a
+list of marks:
+`"hurt":[["scuffs"],["cracked","torn"],["cuts"]]`. The steps share out the health bar, so
+three of them come at three quarters, a half and a quarter; what has come stays, until they eat
+or the stage ends. The marks are `nosebleed plaster blackeye bandage knuckles torn scuffs sweat
+cuts cracked panting`. `torn` goes through trousers, sleeves and coat tails to the skin. `cuts`
+are across the brow, the upper arm and a bare chest. `cracked` stars whatever glass they wear or
+carry a lamp behind: a `lantern`, a `lens`, the window of a `diver`. `knuckles` puts a plaster on
+a boxing glove. Left out, it is a nosebleed and scuffs, then plasters, a black eye, torn cloth
+and knuckles, then a bandage, cuts, sweat and an open mouth. `[[]]` is somebody nothing sticks
+to. It costs nothing until it shows, and never sculpts a body again.
+
+### Kin
+
+`kin` is a list of people laid over the `look`, each with any of `hair hat face gear blacks
+palette`, a `size` (1 is as big as the rest, .85 to 1.12) and a `bulk` (centimetres all round
+below the chin, -1 to 3):
+`"kin":[{"hat":"none","face":["bigbeard"],"palette":{"beard":"#c2401c"},"size":0.97}]`.
+A list replaces the one in the `look`, so repeat what they all keep. Arrivals take turns, the
+look itself first, and the same ones in a replay; `"kin":2` in a wave asks for the second. The
+gang shares one skeleton, one fight and everything they have in common, which is sculpted once:
+a change of hat costs a hat. So whatever swings (`ponytail whip braid twintails waves long
+dreads`, a `seabeard`, a `scarf`) has to be in the `look`, and hair that does stays on everybody:
+a `mohawk` laid over a `braid` keeps the braid. Kin colours go over those of a tint.
+
+`beaten` is one more, for when half their health is gone: `"beaten":{"hat":"none"}` knocks the
+hat off. For a boss it is the cheapest second act there is.
 `lantern` puts a ship's lamp where the head would be: roof and base in `hat`, a flame in
 `glow`, and a pair of eyes on the glass that follow the mood. `bicorne` is laced in `accent`.
 `cloak` is a jacket with a boat cloak from the shoulders, lined with `over2`; `torn` frays it.
@@ -178,6 +217,7 @@ post nets bollards arch ferry reef beacon drape bandstand bar booth foyer palm r
 
 A fight starts when the camera reaches `x`. `waves` is a list of lists of arrivals:
 `{"who":"grit","tint":"brack","from":"drop","x":300,"delay":20,"item":"pipe","hp":1.2}`.
+`kin` picks one of the gang by number, 0 for the look itself; left out, they take turns.
 `from` is `left right drop door sea wait`. The next wave comes when `overlap` are left
 standing. `before` and `after` name conversations. `start` and `end` raise cues: `thunder`,
 `lamp`, `dark` and `light` (the power goes: ink, paper and a follow-spot that hunts for the

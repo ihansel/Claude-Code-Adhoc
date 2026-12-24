@@ -7,6 +7,7 @@ use haymaker_core::data::GameData;
 use haymaker_core::kit::Kit;
 use haymaker_forge::anim::*;
 use haymaker_forge::color::{lerp3, Rgb};
+use haymaker_forge::look::PANTING;
 use haymaker_forge::math::*;
 use std::collections::HashMap;
 
@@ -95,6 +96,11 @@ pub struct Studio {
 /// Page pixels across one strip of film.
 pub const STRIP: f32 = 720.0;
 
+/// A mouth that cannot get enough air: open longer than it is shut.
+pub fn pant(t: f32) -> f32 {
+    0.16 + 0.42 * (0.5 + 0.5 * (t * 0.17).sin()).powf(0.7)
+}
+
 fn tone(c: Rgb, power: f32) -> Tone {
     let c = linear(c);
     let dir = |x: f32, y: f32, z: f32| {
@@ -148,16 +154,32 @@ impl Studio {
     pub fn star(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, slot: &str, mood: Mood, clip: &str, talk: bool, light: Rgb, f: Framing, w: f32, h: f32) -> Pic {
         let Some(kit) = kits.iter().find(|k| k.id == who) else { return Pic::default() };
         let body = art.who(g, who);
-        let pal = art.fighter_pal(g, who, tint);
+        // In the middle of a story they bring their bruises; a still is of
+        // somebody rested.
+        let now = match art.shown.get(&format!("{who}:{tint}")).or(art.shown.get(who)) {
+            Some(s) if !slot.starts_with("still") && art.trial.is_none() => *s,
+            _ => art.shape(&g.fighters[who], who, 0, 1.0),
+        };
+        let pal = art.fighter_pal(g, who, tint, now.guise);
         let key = format!("{who}/{slot}");
         let act = kit.clip(clip);
         let fresh = self.stars.get(&key).is_none_or(|s| s.key != body.key ^ act as u32 || self.clock - s.at > 120.0 || self.clock < s.at);
         if fresh {
             let rest = &kit.tracks[kit.clip(if kit.def.hero { "relax" } else { "idle" })];
+            // A portrait sits stiller than a fighter does, or long hair would
+            // swing in and out of the picture behind them.
+            let mut calm = rest.clone();
+            let n = calm.p.len() as f32;
+            let mut mean = calm.p[0];
+            for (i, m) in mean.0.iter_mut().enumerate() {
+                *m = calm.p.iter().map(|p| p.0[i]).sum::<f32>() / n;
+            }
+            for p in &mut calm.p {
+                p.0.iter_mut().zip(&mean.0).for_each(|(v, m)| *v = m + (*v - m) * 0.35);
+            }
             let with = |head: [f32; 3], face: [f32; 3]| {
-                let mut t = rest.clone();
+                let mut t = calm.clone();
                 for p in &mut t.p {
-                    // A portrait sits stiller than a fighter does.
                     for (i, v) in head.iter().enumerate() {
                         p.0[15 + i] = *v + p.0[15 + i] * 0.15;
                     }
@@ -197,12 +219,16 @@ impl Studio {
         };
         let head = s.p.skel.head;
         let row = self.bones.push(&s.p.now, &s.p.was);
-        let mut b = Body::new(body.geo, pal, row, V3::ZERO);
+        let mut b = body.body(now.guise, pal, row, V3::ZERO);
+        // The camera stands where it stands for all of them.
+        b.scale = 1.0;
+        b.hurt = now.hurt;
         b.side = f.side;
-        b.head = body.head;
-        b.gaze = [f.side * 0.15, 0.0, body.gaze[2], body.gaze[3]];
-        b.cast = body.cast;
+        (b.gaze[0], b.gaze[1]) = (f.side * 0.15, 0.0);
         b.mood = [e[51].max(blink), e[50].max(s.talk), e[52], s.mirth];
+        if now.hurt & PANTING != 0 {
+            b.mood[1] = b.mood[1].max(pant(self.clock));
+        }
         b.ink = 1.35;
         // Whoever talks gets a closer lens than the page asked for: it is the
         // face that is speaking, not the shirt.
@@ -268,7 +294,8 @@ impl Studio {
     pub fn strip(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, clip: &str, from: i32, step: i32, n: usize, light: Rgb, w: f32, h: f32) -> Vec<(Pic, i32)> {
         let Some(kit) = kits.iter().find(|k| k.id == who) else { return vec![] };
         let body = art.who(g, who);
-        let pal = art.fighter_pal(g, who, tint);
+        let now = art.shape(&g.fighters[who], who, 0, 1.0);
+        let pal = art.fighter_pal(g, who, tint, now.guise);
         let (idle, act) = (kit.clip("idle"), kit.clip(clip));
         let info = &kit.clips[act];
         let speed = kit.moves.iter().find(|m| m.clip == clip).map(|m| m.speed).unwrap_or(1.0);
@@ -284,11 +311,9 @@ impl Studio {
                 continue;
             }
             let row = self.bones.push(&p.now, &p.was);
-            let mut b = Body::new(body.geo, pal, row, V3::ZERO);
+            let mut b = body.body(now.guise, pal, row, V3::ZERO);
+            b.hurt = now.hurt;
             let e = p.pose.0;
-            b.head = body.head;
-            b.gaze = body.gaze;
-            b.cast = body.cast;
             b.mood = [e[51], e[50], e[52], 0.0];
             b.smear = [0.8, 1.0];
             let tall = 3.05 * g.fighters[who].look.build.height / 1.82;
@@ -308,7 +333,8 @@ impl Studio {
     pub fn figure(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, clip: &str, t: i32, light: Rgb, f: Framing, close: bool, w: f32, h: f32) -> Pic {
         let Some(kit) = kits.iter().find(|k| k.id == who) else { return Pic::default() };
         let body = art.who(g, who);
-        let pal = art.fighter_pal(g, who, tint);
+        let now = art.shape(&g.fighters[who], who, 0, 1.0);
+        let pal = art.fighter_pal(g, who, tint, now.guise);
         let (idle, act) = (kit.clip("idle"), kit.clip(clip));
         let mut p = Puppet::new(&body.bind);
         for i in -20..=t {
@@ -316,11 +342,9 @@ impl Studio {
             p.step(&body.bind, &kit.tracks, &Cue { clip: if on { act } else { idle }, t: if on { i as f32 } else { (i + 20) as f32 }, join: 3.0, face: 1.0, ground: true, ..Cue::default() });
         }
         let row = self.bones.push(&p.now, &p.now);
-        let mut b = Body::new(body.geo, pal, row, V3::ZERO);
+        let mut b = body.body(now.guise, pal, row, V3::ZERO);
+        b.hurt = now.hurt;
         let e = p.pose.0;
-        b.head = body.head;
-        b.gaze = body.gaze;
-        b.cast = body.cast;
         b.mood = [e[51], e[50], e[52], 0.0];
         b.side = f.side;
         let mut at = if close { p.skel.head } else { v3(0.0, g.fighters[who].look.build.height * 0.5, 0.0) } + v3(f.across, f.up, 0.0);

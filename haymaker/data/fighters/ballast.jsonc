@@ -6,6 +6,10 @@
     "top":"bare","legs":"cargo","shoes":"waders","hands":"bare","hair":"bald","hat":"hankie","face":["bulbnose","ruddy","sour"],"gear":["suspenders","belt","loadline"],
     "palette": {"top":"#e9e1cf","legs":"#2f7d5a .45","legs2":"#255f46","shoe":"#2f7d5a .5","sole":"#1a1a1c","glove":"#e9e1cf","leather":"#c8372d .3","skin":"#e2a582 .2","beard":"#3a241c","metal":"#c9b27a .9","hair":"#3a241c","hat":"#f1ead8","accent":"#2f7d5a .4","belt":"#1b1a1f .4","ink":"#27384f"}
   },
+  "kin": [
+    {"hat":"helmet","face":["bulbnose","ruddy","walrus"],"bulk":1.2,"palette":{"hat":"#e0a92e .5","accent":"#e9e1cf","beard":"#b9622c"}},
+    {"hat":"none","face":["bulbnose","chops","cigar","sour"],"size":1.05,"bulk":-0.8,"palette":{"skin":"#8b573b .4","beard":"#efe8d8","legs":"#8a5a2e .4","legs2":"#6b4522","shoe":"#8a5a2e .5"}}
+  ],
   "tints": {"tar": {"leather":"#e0a92e .3","hat":"#d2452b","legs":"#3a3f55 .5","legs2":"#2c3044","shoe":"#3a3f55 .6","skin":"#8b573b .4","beard":"#1f1a1a"}},
   "stats": {"hp":92,"walk":0.95,"run":2.9,"depth":0.6,"weight":2.0,"poise":13,"power":1.1,"score":500},
   "moves": {

@@ -2,10 +2,10 @@
 
 use crate::gl::{Geo, Tex};
 use crate::render::*;
-use haymaker_core::data::{GameData, Stage};
+use haymaker_core::data::{Fighter, GameData, Stage};
 use haymaker_forge::body::chains;
 use haymaker_forge::color::{hex, ramp, Palette};
-use haymaker_forge::look::Look;
+use haymaker_forge::look::{Kin, Look};
 use haymaker_forge::math::*;
 use haymaker_forge::mesh::Mesh;
 use haymaker_forge::model::Model;
@@ -17,31 +17,71 @@ use haymaker_forge::{letter, props};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-/// Somebody's body.
+/// Somebody's body, and those of the rest of the gang.
 pub struct Who {
     pub bind: Bind,
     pub head: [f32; 4],
     pub geo: Geo,
-    pub gaze: [f32; 4],
-    /// Eyes, slant, brows, mouth.
-    pub cast: [f32; 4],
     pub key: u32,
+    /// Eyes, slant, brows, mouth.
+    cast: [f32; 4],
+    /// The look itself, then each of its kin, then as they are when beaten.
+    guise: Vec<Guise>,
+}
+struct Guise {
+    wear: Geo,
+    gaze: [f32; 4],
+    size: f32,
+    bulk: f32,
+}
+impl Who {
+    /// One of them, ready to be filmed.
+    pub fn body(&self, guise: usize, pal: f32, row: usize, at: V3) -> Body {
+        let g = &self.guise[guise.min(self.guise.len() - 1)];
+        let mut b = Body::new(self.geo, pal, row, at);
+        (b.wear, b.gaze, b.scale, b.bulk) = (g.wear, g.gaze, g.size, g.bulk);
+        (b.head, b.cast) = (self.head, self.cast);
+        b
+    }
+}
+/// How somebody looks just now, for whoever films them elsewhere.
+#[derive(Clone, Copy, Default)]
+pub struct Shape {
+    pub guise: usize,
+    pub hurt: u32,
+}
+/// The place among the guises of somebody of this kin who has this share of
+/// their health.
+pub fn guise(f: &Fighter, kin: u8, left: f32) -> usize {
+    if f.beaten.is_some() && left <= 0.5 { f.kin.len() + 1 } else { kin as usize }
+}
+/// Everything they can turn up in, but for the look itself.
+fn others(f: &Fighter) -> Vec<&Kin> {
+    f.kin.iter().chain(&f.beaten).collect()
+}
+/// Sculpts a fighter, with the gang.
+pub fn sculpt(f: &Fighter) -> Model {
+    let kin: Vec<Look> = others(f).iter().map(|k| f.look.kin(k)).collect();
+    Model::family(&f.look, &kin, detail(f.hero))
 }
 
 /// Grid size for a sculpt: finer for heroes.
 pub fn detail(hero: bool) -> f32 {
-    if hero { 1.25 } else { 1.5 }
+    if hero { 1.28 } else { 1.53 }
 }
-/// Everything about a look that changes its shape.
-pub fn shape_key(l: &Look, detail: f32) -> u32 {
-    let mut l = l.clone();
+/// Everything about a fighter that changes their shape.
+pub fn shape_key(f: &Fighter) -> u32 {
+    let mut l = f.look.clone();
     l.palette.clear();
-    stamp(&serde_json::to_string(&l).unwrap_or_default()) ^ detail.to_bits()
+    l.hurt.clear();
+    let mut kin: Vec<Kin> = others(f).into_iter().cloned().collect();
+    kin.iter_mut().for_each(|k| k.palette.clear());
+    stamp(&serde_json::to_string(&(l, kin)).unwrap_or_default()) ^ detail(f.hero).to_bits()
 }
 fn features(l: &Look) -> [f32; 4] {
     // White brows over black sockets, for those with white hair.
     let pale = l.palette.get("beard").or(l.palette.get("hair")).is_some_and(|c| [1, 3, 5].iter().all(|i| c.get(*i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok()).unwrap_or(0) > 170));
-    let bits = [(l.build.bust > 0.0, 1), (l.has("lipstick"), 2), (l.has("scar"), 4), (l.has("warpaint"), 8), (l.has("stripesface"), 16), (l.build.gaunt > 0.8, 32), (pale, 128), (l.build.belly > 0.7, 256), (l.has("plaster"), 512), (l.has("ruddy"), 1024), (l.has("heavylids"), 2048), (l.has("freckles"), 4096), (l.has("mole"), 8192), (l.has("stare"), 16384), (l.has("smirk"), 32768), (l.has("sour"), 65536), (l.has("fulllips"), 1 << 21)];
+    let bits = [(l.build.bust > 0.0, 1), (l.has("lipstick"), 2), (l.has("scar"), 4), (l.has("warpaint"), 8), (l.has("stripesface"), 16), (l.build.gaunt > 0.8, 32), (pale, 128), (l.build.belly > 0.7, 256), (l.has("plaster"), 512), (l.has("ruddy"), 1024), (l.has("heavylids"), 2048), (l.has("freckles"), 4096), (l.has("mole"), 8192), (l.has("stare"), 16384), (l.has("smirk"), 32768), (l.has("sour"), 65536), (l.has("fulllips"), 1 << 21), (["walrus", "handlebar", "moustache", "seabeard"].iter().any(|m| l.has(m)), 1 << 22), (l.has("seabeard"), 1 << 23)];
     [0.0, 0.0, if l.has("stubble") { 1.0 } else { 0.0 }, bits.iter().filter(|b| b.0).map(|b| b.1).sum::<i32>() as f32 + (l.laid() << 17) as f32]
 }
 
@@ -53,6 +93,12 @@ pub struct Art {
     pal_old: HashSet<String>,
     pal_next: usize,
     who: HashMap<String, Rc<Who>>,
+    /// How the players and the boss looked when last seen, so that whoever
+    /// films them for a panel shows the same black eye.
+    pub shown: HashMap<String, Shape>,
+    /// Somebody being tried on in the Workshop: which of the gang, and the
+    /// share of health to draw them with, whatever they have.
+    pub trial: Option<(String, u8, f32)>,
     geo: HashMap<String, Geo>,
     /// Shapes the helpers are asked to sculpt.
     pub wanted: Vec<String>,
@@ -61,10 +107,11 @@ pub struct Art {
 
 impl Art {
     pub fn new(pals: Tex) -> Art {
-        Art { pals, pal_ix: HashMap::new(), pal_free: vec![], pal_old: HashSet::new(), pal_next: 0, who: HashMap::new(), geo: HashMap::new(), wanted: vec![], tris: 0 }
+        Art { pals, pal_ix: HashMap::new(), pal_free: vec![], pal_old: HashSet::new(), pal_next: 0, who: HashMap::new(), shown: HashMap::new(), trial: None, geo: HashMap::new(), wanted: vec![], tris: 0 }
     }
     /// Lets go of scenery; people and things stay.
     pub fn reset(&mut self) {
+        self.shown.clear();
         self.geo.retain(|k, g| {
             let keep = !k.starts_with("s/");
             if !keep {
@@ -84,8 +131,15 @@ impl Art {
 
     // ---- people -------------------------------------------------------------
 
-    fn admit(&mut self, id: &str, l: &Look, m: Model, key: u32) -> Rc<Who> {
-        let w = Rc::new(Who { geo: Geo::new(&m.mesh), bind: m.bind, head: m.head, gaze: features(l), cast: [l.build.eyes, l.build.slant, l.build.brows, l.build.mouth], key });
+    fn admit(&mut self, id: &str, f: &Fighter, m: Model, key: u32) -> Rc<Who> {
+        let l = &f.look;
+        let (geo, wear) = Geo::pieces(&m.mesh);
+        let mut guise = vec![Guise { wear: Geo::default(), gaze: features(l), size: 1.0, bulk: 0.0 }];
+        guise.extend(others(f).iter().map(|k| Guise { wear: Geo::default(), gaze: features(&l.kin(k)), size: k.size.clamp(0.85, 1.12), bulk: k.bulk.clamp(-1.0, 3.0) * 0.01 }));
+        for (g, w) in guise.iter_mut().zip(wear) {
+            g.wear = w;
+        }
+        let w = Rc::new(Who { geo, guise, bind: m.bind, head: m.head, cast: [l.build.eyes, l.build.slant, l.build.brows, l.build.mouth], key });
         if let Some(old) = self.who.insert(id.into(), w.clone()) {
             old.geo.free();
         }
@@ -97,26 +151,33 @@ impl Art {
             return w.clone();
         }
         let f = &g.fighters[id];
-        let d = detail(f.hero);
-        let m = Model::new(&f.look, d);
-        self.admit(id, &f.look, m, shape_key(&f.look, d))
+        self.admit(id, f, sculpt(f), shape_key(f))
     }
     pub fn has(&self, id: &str) -> bool {
         self.who.contains_key(id)
     }
     /// Who is missing, or no longer looks like their design.
     pub fn stale(&self, g: &GameData) -> Vec<String> {
-        g.fighters.iter().filter(|(k, f)| self.who.get(*k).is_none_or(|w| w.key != shape_key(&f.look, detail(f.hero)))).map(|(k, _)| k.clone()).collect()
+        g.fighters.iter().filter(|(k, f)| self.who.get(*k).is_none_or(|w| w.key != shape_key(f))).map(|(k, _)| k.clone()).collect()
     }
     /// A helper has finished a sculpt.
     pub fn receive(&mut self, g: &GameData, id: &str, key: u32, mesh: Mesh) -> bool {
         let Some(f) = g.fighters.get(id) else { return false };
-        if shape_key(&f.look, detail(f.hero)) != key || self.who.get(id).is_some_and(|w| w.key == key) {
+        if shape_key(f) != key || self.who.get(id).is_some_and(|w| w.key == key) {
             return false;
         }
         let bind = Bind::new(&f.look.build, chains(&f.look));
-        self.admit(id, &f.look, Model::wrap(mesh, bind, &f.look), key);
+        self.admit(id, f, Model::wrap(mesh, bind, &f.look), key);
         true
+    }
+
+    /// How to draw one of these who has this share of their health.
+    pub fn shape(&self, f: &Fighter, id: &str, kin: u8, left: f32) -> Shape {
+        let (kin, left) = match &self.trial {
+            Some((who, k, share)) if who == id => (*k, *share),
+            _ => (kin, left),
+        };
+        Shape { guise: guise(f, kin, left), hurt: f.look.marks(left) }
     }
 
     // ---- things ---------------------------------------------------------------
@@ -163,13 +224,16 @@ impl Art {
     pub fn repaint(&mut self) {
         self.pal_old = self.pal_ix.keys().filter(|k| !k.starts_with("s/")).cloned().collect();
     }
-    pub fn fighter_pal(&mut self, g: &GameData, id: &str, tint: &str) -> f32 {
-        let key = format!("f/{id}:{tint}");
+    pub fn fighter_pal(&mut self, g: &GameData, id: &str, tint: &str, guise: usize) -> f32 {
+        let key = format!("f/{id}:{tint}:{guise}");
         self.pal(&key, || {
             let d = &g.fighters[id];
             let mut p = d.look.palette.clone();
             if let Some(t) = d.tints.get(tint) {
                 p.extend(t.clone());
+            }
+            if let Some(k) = guise.checked_sub(1).and_then(|i| others(d).get(i).copied()) {
+                p.extend(k.palette.clone());
             }
             Palette::build(|n| p.get(n).cloned())
         })

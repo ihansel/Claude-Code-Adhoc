@@ -2,7 +2,7 @@
 //! in `data/*.jsonc`; the simulation never hard-codes a character or a stage.
 
 use haymaker_forge::clip::{parse_jsonc, Library};
-use haymaker_forge::Look;
+use haymaker_forge::look::{Kin, Look};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
@@ -416,6 +416,12 @@ pub struct Fighter {
     pub look: Look,
     /// Alternative palettes by name.
     pub tints: BTreeMap<String, BTreeMap<String, String>>,
+    /// The rest of the gang: each a few things laid over `look`. Arrivals take
+    /// turns at being the look itself and each of these.
+    pub kin: Vec<Kin>,
+    /// Laid over `look` in the same way once half their health is gone: the hat
+    /// knocked off, the hair come down.
+    pub beaten: Option<Kin>,
     pub stats: Stats,
     pub binds: Binds,
     pub moves: BTreeMap<String, Move>,
@@ -533,10 +539,12 @@ pub struct Spawn {
     pub delay: u32,
     pub item: String,
     pub hp: f32,
+    /// Which of the gang, from 0; below zero, whoever's turn it is.
+    pub kin: i32,
 }
 impl Default for Spawn {
     fn default() -> Self {
-        Spawn { who: String::new(), tint: String::new(), from: "right".into(), x: 320.0, z: -1.0, delay: 0, item: String::new(), hp: 1.0 }
+        Spawn { who: String::new(), tint: String::new(), from: "right".into(), x: 320.0, z: -1.0, delay: 0, item: String::new(), hp: 1.0, kin: -1 }
     }
 }
 

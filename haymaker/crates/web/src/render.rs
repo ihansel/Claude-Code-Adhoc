@@ -133,6 +133,8 @@ pub struct Light {
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
     pub geo: Geo,
+    /// What only this one of a gang has on.
+    pub wear: Geo,
     pub pal: f32,
     /// First bone row: now at 2r, a moment ago at 2r+1.
     pub row: usize,
@@ -143,6 +145,10 @@ pub struct Body {
     pub mood: [f32; 4],
     pub gaze: [f32; 4],
     pub cast: [f32; 4],
+    /// What a beating has left on them, one bit for each of `look::MARKS`.
+    pub hurt: u32,
+    /// Metres of flesh more than the sculpt has, below the chin.
+    pub bulk: f32,
     pub tint: [f32; 4],
     pub glow: [f32; 4],
     pub fade: f32,
@@ -155,8 +161,12 @@ pub struct Body {
     pub lead: f32,
 }
 impl Body {
+    fn level(&self, k: u32) {
+        self.geo.level(k);
+        self.wear.level(k);
+    }
     pub fn new(geo: Geo, pal: f32, row: usize, at: V3) -> Body {
-        Body { geo, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0 }
+        Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0 }
     }
 }
 /// Bone rows for one frame.
@@ -733,6 +743,7 @@ impl Gfx {
         p.f("uRow", b.row as f32);
         p.f2("uSmear", b.smear);
         p.f4("uMood", b.mood);
+        p.f("uBulk", b.bulk);
     }
 
     /// Draws a body nearer and smaller by the same share, so that only what is
@@ -789,7 +800,7 @@ impl Gfx {
         for b in v.bodies.iter().filter(|b| b.shadow && b.fade > 0.4) {
             solid(if b.side < 0.0 { Cull::Front } else { Cull::Back }, 1.5);
             self.place(p, b);
-            b.geo.level(2);
+            b.level(2);
         }
         solid(Cull::Back, 1.5);
         let p = &self.p_set_d;
@@ -1005,10 +1016,11 @@ impl Gfx {
             p.f("uFade", b.fade);
             p.f4("uGaze", b.gaze);
             p.f4("uCast", b.cast);
+            p.f("uHurt", b.hurt as f32);
             p.f4("uTint", b.tint);
             p.f4("uGlow", b.glow);
             Gfx::lamps(p, &v.lights, b.at + v3(0.0, 1.0, 0.0), 0.3, if mirror { 3 } else { 8 });
-            b.geo.level(if mirror { 2 } else { l.level(b) });
+            b.level(if mirror { 2 } else { l.level(b) });
             if ahead {
                 p.m("uShadowM", &l.shadow);
             }
@@ -1036,16 +1048,16 @@ impl Gfx {
             p.f("uInk", w * 0.62);
             p.f("uBehind", 0.0);
             p.f("uLine", 0.0);
-            b.geo.level(l.level(b));
+            b.level(l.level(b));
             // Then the light behind them, a line between two lines.
             p.f("uInk", w * 1.15);
             p.f("uBehind", 0.40);
             p.f("uLine", 1.0);
-            b.geo.level(l.level(b) + 1);
+            b.level(l.level(b) + 1);
             p.f("uInk", w * 1.75);
             p.f("uBehind", 0.46);
             p.f("uLine", 2.0);
-            b.geo.level(l.level(b) + 1);
+            b.level(l.level(b) + 1);
         }
     }
 
@@ -1185,7 +1197,7 @@ impl Gfx {
             for b in &t.v.bodies {
                 solid(if b.side < 0.0 { Cull::Front } else { Cull::Back }, 1.5);
                 self.place(p, b);
-                b.geo.level(1);
+                b.level(1);
             }
             // The same, seen from the whole sheet.
             let mut q = m;

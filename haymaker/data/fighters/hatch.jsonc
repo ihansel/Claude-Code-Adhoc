@@ -4,8 +4,13 @@
   "look": {
     "build": {"height":1.93,"shoulders":1.42,"chest":1.38,"waist":1.36,"hips":1.04,"arms":1.5,"forearms":1.75,"hands":1.6,"thighs":1.14,"calves":1.10,"feet":1.14,"neck":1.6,"head":0.94,"jaw":1.34,"nose":1.25,"brow":1.35,"gaunt":0.5,"muscle":0.95,"leg_len":0.9},
     "top":"tank","legs":"overalls","shoes":"boots","hands":"gloves","hair":"bald","hat":"welder","gear":["tattoo","toecaps"],"mark":"undertow",
+    "hurt":[["scuffs"],["torn","cracked"],["cuts","sweat"]],
     "palette": {"top":"#efe6cf","legs":"#c4502c .1","legs2":"#93381d","hat":"#3f4754 .5","lip":"#d0202a","skin":"#c98a62 .2","glove":"#e9dcc0","shoe":"#33262a .4","sole":"#c4502c","leather":"#2a2226 .4","metal":"#8d97a3 .8","accent":"#efe6cf","beard":"#4a3630","glow":"#ffb52e .4 1","ink":"#23303f"}
   },
+  "kin": [
+    {"hat":"hood","face":["gasmask"],"size":0.97,"palette":{"hat":"#7a2f1a .1"}},
+    {"hat":"helmet","face":["goggles","kerchief"],"size":1.03,"bulk":1.2,"palette":{"hat":"#d9a52c .5","accent":"#23303f","skin":"#8a573a .3"}}
+  ],
   "tints": {"scuttle": {"legs":"#33566e","legs2":"#24405a","hat":"#33566e .5","sole":"#33566e","skin":"#8a5a42 .3"}},
   "stats": {"hp":74,"walk":1.15,"run":2.8,"depth":0.72,"weight":1.6,"poise":0,"guard":46,"power":1.05,"score":600},
   "moves": {

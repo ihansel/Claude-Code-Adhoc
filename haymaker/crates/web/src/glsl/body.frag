@@ -8,6 +8,7 @@ uniform vec4 uTint;     // hit flash or status: colour, amount
 uniform vec4 uGlow;     // aura: colour, amount
 uniform vec4 uMood;     // eyes shut, mouth open, anger, and mirth (below zero: pain)
 uniform vec4 uGaze;     // look z, look y, stubble, features (bits)
+uniform float uHurt;    // what a beating has left: a bit for each of look::MARKS
 uniform vec4 uCast;     // how wide the eyes open, their slant, weight of brow, width of mouth
 layout(location=0) out vec4 oC;
 
@@ -17,6 +18,9 @@ float seg(vec2 p, vec2 a, vec2 b, float r0, float r1) {
   vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0., 1.);
   return length(p - a - d * t) - mix(r0, r1, t);
 }
+// Marks of a beating go on last, over cloth, skin and ink alike.
+#define LAY(c, k) { float kk = clamp(k, 0., 1.); mk = vec4(mk.a > 0. ? mix(mk.rgb, c, kk) : c, max(mk.a, kk)); }
+#define STRIP(p, w, h) (length(max(abs(p) - vec2(w, h) + .0022, 0.)) - .0022)
 #define PUT(c, k) { float kk = clamp(k, 0., 1.); over = mix(over * (1. - kk), c, kk); ink = max(ink, kk); }
 void main() {
   if (uFade < 1.) {
@@ -34,6 +38,7 @@ void main() {
   float shift = pt.y * .55;
   vec3 over = vec3(0.); float ink = 0.;    // drawn features: colour, how much
   float gloss = 0., calm = 0.;             // calm: where only the pen may put black
+  int hurt = int(uHurt + .5); vec4 mk = vec4(0.);
   if (m == FACE) {
     // ---- the face, drawn on the head's own map ----
     float aa = max(.0009, fwidth(vH.y) * .8), front = step(.040, vH.x);
@@ -43,6 +48,7 @@ void main() {
     float mirth = max(uMood.w, 0.), pain = max(-uMood.w, shut * opn * (1. - mad) * step(mirth, .05));
     shut = max(shut, smoothstep(.3, .8, mirth));
     shut = mix(shut, sd < 0. ? .0 : 1., smoothstep(.3, .7, pain));   // one eye keeps looking
+    if ((hurt & 4) != 0 && sd > 0.) shut = max(shut, .52);
     bool fem = has(1);
     int laid = (int(uGaze.w + .5) >> 17) & 15; // how the blacks lie: see Look::blacks
     vec3 line = vec3(.010, .008, .013), pale_ = vec3(.90, .90, .88);
@@ -108,6 +114,11 @@ void main() {
       bk_ = .0068 - y;
     }
     if (laid > 0) PUT(line, smoothstep(aa, -aa, bk_));
+    // A black eye: the near one, where it can be seen, swollen half shut.
+    if ((hurt & 4) != 0) {
+      float e = length((vec2(vH.z, y) - vec2(.0350, -.0050)) * vec2(.78, 1.)) - .0215 - .0035 * dry - .0020 * far_;
+      PUT(line, smoothstep(aa, -aa, e) * front); PUT(vec3(.115, .018, .085), smoothstep(aa, -aa, e + .0050) * front * (1. - far_));
+    }
     // The hollow of the cheek: one slash under the bone, and strokes off it.
     if (has(256)) {
       // Round cheeks: a jowl that hangs beside the mouth, and a fold under it.
@@ -263,11 +274,10 @@ void main() {
         PUT(line, smoothstep(aa, -aa, st));
       }
       if (has(8)) { PUT(ramp(row, 17., 2.6), smoothstep(aa, -aa, abs(y + .003 + .1 * z) - .0135) * smoothstep(.074, .066, z) * (1. - inside)); }
-      if (has(512)) {
+      if (has(512) || (hurt & 2) != 0) {
         // Sticking plaster: a strip across the nose, and two crossed on the near cheek.
         vec2 s0 = vec2(vH.z, y + .0165 + .12 * vH.z); vec2 a1 = vec2((vH.z - vH.x) * .707 + .0110, y + .0400) + step(vH.z, .0) * 9.;
         vec2 u1 = vec2(a1.x * .80 + a1.y * .60, a1.y * .80 - a1.x * .60), u2 = vec2(a1.x * .60 - a1.y * .80, a1.y * .60 + a1.x * .80);
-        #define STRIP(p, w, h) (length(max(abs(p) - vec2(w, h) + .0022, 0.)) - .0022)
         float e = min(STRIP(s0, .0230, .0056), min(STRIP(u1, .0190, .0050), STRIP(u2, .0190, .0050)));
         PUT(line, smoothstep(aa, -aa, e - .0016 - far_ * .0010));
         PUT(vec3(.90, .87, .78), smoothstep(aa, -aa, e));
@@ -346,6 +356,25 @@ void main() {
       PUT(k, smoothstep(w, -w, e - px * .25 / sz) * bk * smoothstep(.0170, .0110, px));
       // Bandages: wound on the slant, each turn lying on the last.
       if (vT.y == 31) PUT(k, smoothstep(w, -w, abs(fract((h.y + h.x * .45) / .0190) - .5) * .0190 - .0006) * step(h.y, .074) * .8 * smoothstep(.0060, .0030, px));
+    } else if (vT.y == 37) {
+      // A boxing glove: the seam where back meets palm, the leather pulled
+      // together at the wrist and at the root of the thumb, and laces.
+      vec3 h = vQ / sz; float w = max(.0007, px * .5 / sz), g = 1. + px * 40. / sz, bz = h.z * side;
+      e = abs(bz - .0290 + 1.6 * (h.y - .070) * (h.y - .070)) - .0008 * g;
+      float back = smoothstep(.030, .024, bz);
+      for (int i = 0; i < 4; i++) { float x = -.0420 + .0230 * float(i); e = min(e, max(seg(h.xy, vec2(x * .82, .0180), vec2(x, .0400 + .0100 * hash(vec2(float(i), 2.))), .0030 * g, .0002), bz - .026)); }
+      e = min(e, max(seg(h.xy, vec2(.0400, .0640), vec2(.0080, .0760), .0050 * g, .0002), bz - .026));
+      e = min(e, max(seg(h.xy, vec2(.0380, .0860), vec2(.0180, .1000), .0034 * g, .0002), bz - .026));
+      e = min(e, max(seg(h.xy, vec2(-.0700, .0660), vec2(-.0340, .0720), .0040 * g, .0002), bz - .026));
+      PUT(k, smoothstep(w, -w, e));
+      // Laced on the outside of the wrist, where it can be seen.
+      if (h.y < .0120) {
+        float u = h.y / .0190, s0 = fract(u) - .5, x = h.x;
+        float la = min(abs(x - s0 * .0420), abs(x + s0 * .0420)) * .90 - .0036;
+        la = max(la, abs(x) - .0230);
+        PUT(k, smoothstep(w, -w, la - .0022 * g) * back);
+        PUT(ramp(row, 14., 3.2), smoothstep(w, -w, la) * back);
+      }
     } else if (vT.y == 23) {
       // Breastbone, collarbones, the slab of the chest, and a ladder of belly.
       vec3 h = vQ / sz; float w = max(.0007, px * .5 / sz), more = px * .30 / sz; vec2 q = vec2(abs(h.z), h.y);
@@ -515,6 +544,117 @@ void main() {
       }
     }
   }
+  if (m == BEARD && has(1 << 23) && vH.x > .045) {
+    // A beard with nobody's lips to be seen: when it speaks, a hole opens in it.
+    float aa = max(.0009, fwidth(vH.y) * .8), joy = clamp(uMood.w, 0., 1.), woe = clamp(-uMood.w, 0., 1.), o_ = uMood.y;
+    float hw = mix(mix(.0240, .0300, uMood.z), .0400, joy), hh = .0300 * smoothstep(.06, .9, o_) + .0040 * joy, z = vH.z, y = vH.y + .0900 - joy * 2.2 * z * z + woe * 5. * z * z;
+    float e = max(length(vec2(z / hw, (y + hh * .5 * joy) / max(hh, .0010))) - 1., joy > .5 ? (y - .0060) / .0200 : -1.) * min(hw, hh);
+    float on = step(.06, o_ + joy);
+    LAY(vec3(.010, .008, .013), smoothstep(aa, -aa, e - .0016) * on);
+    LAY(vec3(.93, .90, .80), smoothstep(aa, -aa, max(e + .0016, (hh * mix(.42, .10, joy) - y))) * on * max(joy, uMood.z));
+    LAY(vec3(.46, .03, .05), smoothstep(aa, -aa, max(e + .0016, length(vec2(z, (y + hh * 1.35) * 1.1)) - hw * .62)) * on);
+  }
+  // ---- what a beating leaves ----
+  if (hurt != 0) {
+    vec3 k0 = vec3(.010, .008, .013), red = vec3(.58, .006, .012), lint = vec3(.90, .87, .78);
+    if (m == FACE || m == HAIR || m == BEARD) {
+      float aa = max(.0009, fwidth(vH.y) * .8), far_ = smoothstep(.0012, .0040, aa), y = vH.y, fat = .0016 * far_;
+      vec2 zy = vH.zy, sp = vH.xy; float near_ = step(.028, vH.z), front = step(.040, vH.x);
+      if ((hurt & 1) != 0 && m != HAIR) {
+        // From the near nostril, round the mouth and off the chin.
+        float e = min(seg(zy, vec2(.0075, -.0370), vec2(.0125, -.0570), .0030, .0040), seg(zy, vec2(.0125, -.0570), vec2(.0095, -.0930), .0040, .0022));
+        e = min(e, seg(zy, vec2(-.0070, -.0370), vec2(-.0085, -.0500), .0024, .0028)) - fat;
+        LAY(k0, smoothstep(aa, -aa, e - .0012) * front); LAY(red, smoothstep(aa, -aa, e) * front);
+      }
+      if ((hurt & 256) != 0 && m == FACE) {
+        float e = min(seg(sp, vec2(.0500, -.0180), vec2(.0120, -.0420), .0036, .0004) + (1. - near_), seg(zy, vec2(.0270, .0330), vec2(.0440, .0060), .0028, .0004) + (1. - front)) - fat * .6;
+        LAY(k0, smoothstep(aa, -aa, e - .0013)); LAY(red, smoothstep(aa, -aa, e));
+      }
+      if ((hurt & 64) != 0 && m == FACE) {
+        for (int i = 0; i < 3; i++) { float x = .0085 * float(i); LAY(k0, smoothstep(aa, -aa, seg(sp, vec2(.0100 + x, -.0480), vec2(.0220 + x, -.0680), .0017 + fat * .5, .0004)) * near_); }
+      }
+      if ((hurt & 128) != 0 && m == FACE) {
+        float e = 1.;
+        for (int i = 0; i < 4; i++) {
+          vec2 q = sp - (i == 0 ? vec2(.0330, .0330) : i == 1 ? vec2(.0040, .0100) : i == 2 ? vec2(-.0040, -.0440) : vec2(.0380, -.0800));
+          e = min(e, length(vec2(q.x, q.y * (q.y > 0. ? .45 : 1.))) - .0040);
+        }
+        e -= fat * .8;
+        LAY(k0, smoothstep(aa, -aa, e - .0014) * near_); LAY(vec3(1.), smoothstep(aa, -aa, e) * near_);
+      }
+      if ((hurt & 8) != 0 && m != BEARD) {
+        // A turn of bandage, pulled down over the near brow, and what has come through.
+        float b = y - .0560 + .20 * vH.z, on = step(length(vH.xz), .150), e = abs(b) - .0155;
+        LAY(k0, smoothstep(aa, -aa, e - .0022 - fat) * on); LAY(lint, smoothstep(aa, -aa, e) * on);
+        LAY(k0, smoothstep(aa, -aa, abs(b + .16 * vH.x - .0010) - .0006) * on * step(e, 0.) * (1. - far_));
+        LAY(k0, smoothstep(aa, -aa, abs(b - .10 * vH.x - .0040) - .0006) * on * step(e, 0.) * (1. - far_));
+        LAY(red, smoothstep(aa, -aa, max(length(vec2((atan(vH.z, vH.x) - .72) * .080, b + .0020)) - .0120 - .0030 * noise(vH.xy * 190.), e + .0010)) * on);
+      }
+    }
+    if (vT.y == 20 && (hurt & 32) != 0 && (m == 8 || m == 9)) {
+      // The skirts of a coat, in ribbons.
+      float w = max(.0010, px * .6), c = (vQ.z + vQ.x * .35) / .150, id = floor(c), f0 = (fract(c) - .5) * .150 + .012 * sin(vQ.y * 34. + id * 2.);
+      float top_ = -.20 - .22 * hash(vec2(id, 4.)), d = abs(f0) - .030 * smoothstep(top_, top_ - .34, vQ.y);
+      LAY(k0, smoothstep(w, -w, d) * step(vQ.y, top_ - .02));
+    } else if (vT.y > 20 && vT.y < 34 || vT.y == 37) {
+      float sz = float(vT.z), side = sz < 127.5 ? 1. : -1.; sz = (sz - (side < 0. ? 128. : 0.)) / 50.;
+      if ((hurt & 16) != 0 && (vT.y == 21 || vT.y == 31)) {
+        // Knuckles, his own and other people's.
+        vec3 h = vQ / (sz * 1.14); float w = max(.0007, px * .5 / sz);
+        float kx = (h.x + .0465) / .0235, ki = clamp(floor(kx), 0., 3.); vec2 q = h.xy - vec2(ki * .0235 - .0348, .0860);
+        float e = min(length(q * vec2(1., .62)) - .0090 - .0030 * hash(vec2(ki, 3.)), seg(q, vec2(.0), vec2(.0030, -.0260 - .0160 * hash(vec2(ki, 8.))), .0050, .0006));
+        LAY(red, smoothstep(w, -w, e - px * .3 / sz) * smoothstep(.006, .0, h.z * side));
+      } else if ((hurt & 16) != 0 && vT.y == 37) {
+        // Even the glove has had to be patched.
+        vec3 h = vQ / sz; float w = max(.0007, px * .5 / sz), g = px * .8 / sz; vec2 a = h.xy - vec2(-.0120, .0800), u = vec2(a.x * .80 + a.y * .60, a.y * .80 - a.x * .60);
+        float e = min(STRIP(u, .0300, .0088), STRIP(u.yx, .0300, .0088)), on = smoothstep(.026, .020, h.z * side);
+        LAY(k0, smoothstep(w, -w, e - .0016 - g) * on); LAY(lint, smoothstep(w, -w, e) * on);
+      }
+      if (vT.y == 28) {
+        float lu = (float(vT.z) - (side < 0. ? 128. : 0.)) / 200., a = atan(-vQ.z * side, vQ.x) * .085, w = max(.0008, px * .5), g = 1. + px * 70.; vec2 q = vec2(a, vQ.y * .40 / lu);
+        if ((hurt & 32) != 0 && side > 0.) {
+          // Through at the knee, with the threads still across it.
+          vec2 u = q - vec2(.0600, .3950); float th = atan(u.y, u.x), e = length(u * vec2(1., .70)) - .0330 - .0070 * sin(th * 5. + 1.) - .0040 * sin(th * 11.);
+          LAY(k0, smoothstep(w, -w, e - .0030 * g)); LAY(ramp(row, 1., 3.), smoothstep(w, -w, e));
+          LAY(ramp(row, mat, 4.6), smoothstep(w, -w, max(abs(fract((u.y + u.x * .12) / .0200) - .5) * .0200 - .0016 * g, e)));
+          e = seg(q, vec2(.0950, .1700), vec2(.0300, .2150), .0080 * g, .0004);
+          LAY(k0, smoothstep(w, -w, e - .0030 * g)); LAY(ramp(row, 1., 3.), smoothstep(w, -w, e));
+        }
+        if ((hurt & 64) != 0) for (int i = 0; i < 3; i++) { float x = .0180 * float(i); LAY(k0, smoothstep(w, -w, seg(q, vec2(.0400 + x, .4900), vec2(.0750 + x, .5450), .0042 * g, .0004))); }
+      } else if (vT.y == 30 && m != 21) {
+        int id = vT.z / 32; float s0 = float(vT.z - id * 32) / 10.;
+        vec3 h = vQ / s0; float w = max(.0008, px * .5 / s0), g = 1. + px * 80. / s0; vec2 q = vec2(h.z, h.y);
+        if ((hurt & 32) != 0) {
+          float r = .0040 * sin(q.x * 260. + q.y * 90.), e = min(seg(q, vec2(.1500, .0700), vec2(.0600, -.0060), .0002, .0150), seg(q, vec2(.0600, -.0060), vec2(.0280, -.0420), .0150, .0004));
+          e = min(e, seg(q, vec2(-.0500, .1000), vec2(-.0900, .0300), .0110, .0004)) + r;
+          LAY(k0, smoothstep(w, -w, e - .0034 * g)); LAY(ramp(row, 1., 3.), smoothstep(w, -w, e));
+        }
+        if ((hurt & 64) != 0) for (int i = 0; i < 3; i++) { float x = .0200 * float(i); LAY(k0, smoothstep(w, -w, seg(q, vec2(.0550 + x, -.1100), vec2(.0900 + x, -.0700), .0048 * g, .0004))); }
+      } else if ((hurt & 256) != 0 && (vT.y == 23 || vT.y == 25)) {
+        // Three across the chest: a hook, a bottle, somebody's rings.
+        vec3 h = vQ / sz; float w = max(.0007, px * .5 / sz), g = px * .8 / sz, on = smoothstep(-.01, .02, h.x), e = 1.;
+        for (int i = 0; i < 3; i++) { vec2 o = vec2(.0060, -.0280) * float(i), a = vec2(.1050, .0900) + o, b = vec2(.0150, .0360) + o, c = mix(a, b, .45); e = min(e, min(seg(h.zy, c, a, .0062, .0003), seg(h.zy, c, b, .0062, .0003))); }
+        LAY(k0, smoothstep(w, -w, e - .0022 - g) * on); LAY(red, smoothstep(w, -w, e - g * .4) * on);
+      } else if ((vT.y == 22 || vT.y == 27) && m == SKIN) {
+        vec3 h = vQ / sz; float w = max(.0008, px * .5 / sz), g = 1. + px * 120. / sz; vec2 q = vec2(atan(-h.z * side, h.x) * .045, h.y);
+        if ((hurt & 256) != 0 && side > 0.) {
+          float e = min(seg(q, vec2(.0560, .0880), vec2(.0250, .0620), .0044 * g, .0003), seg(q, vec2(.0560, .0880), vec2(.0960, .1240), .0044 * g, .0003));
+          LAY(k0, smoothstep(w, -w, e - .0022 * g)); LAY(red, smoothstep(w, -w, e));
+        }
+        if ((hurt & 64) != 0) for (int i = 0; i < 3; i++) { float x = .0110 * float(i); LAY(k0, smoothstep(w, -w, seg(q, vec2(.0400 + x, .2300), vec2(.0560 + x, .2720), .0030 * g, .0003))); }
+      }
+    }
+    if ((hurt & 512) != 0 && m == GLOWM) {
+      // Glass, starred by a boot, with a piece out of it.
+      // A lantern, a porthole or an eyeglass.
+      bool lamp = vT.y == 36, port = vH.x > .106;
+      vec2 q = lamp ? vec2(atan(vH.z, vH.x) * .098 - .0220, vH.y - .0240) : port ? vec2(vH.z - .0140, vH.y - .0120) : vec2(vH.z - .0400, vH.y - .0030); float s1 = lamp ? 1. : port ? .72 : .36; q /= s1;
+      float w = max(.0006, fwidth(vH.y) * .7) / s1, r = length(q), a = atan(q.y, q.x) / 6.2832 * 7. + .10 * sin(r * 260.), id = floor(a + .5);
+      float e = abs(a - id) * r * .90 - .0020 * smoothstep(.110 + .03 * hash(vec2(mod(id, 7.), 2.)), .0, r) - w * .4;
+      LAY(k0, smoothstep(w, -w, e) * step(r, .100 + .04 * hash(vec2(mod(id, 7.), 5.))));
+      LAY(k0, smoothstep(w, -w, max(max(dot(q, vec2(.80, .60)) - .0190, dot(q, vec2(-.95, .31)) - .0130), dot(q, vec2(.15, -.99)) - .0170)));
+    }
+  }
   if (m == SKIN && pt.z < 0.) { PUT(ramp(row, 22., 2.4), -pt.z * .82); }
 
   // ---- ink and wash ----
@@ -544,20 +684,27 @@ void main() {
   bool girl = m == FACE && has(1);
   float L = mix(base, dot(n, kd), girl ? .14 : m == FACE ? .75 : flesh ? .26 : hard ? .8 : .18);
   if (girl) sh = max(sh, calm * smoothstep(.0, .2, base));  // the nose throws no smudge under the eye
-  if (lay == 8) L = dot(n, normalize(vec3(uFront * .60, .62, .50))) - .88;
+  // By night only what looks up is seen, whichever way he turns.
+  if (lay == 8) L = dot(n, normalize(vec3(uFront * .22, .90, .30))) - .66;
   // Pale hair is drawn in line; only dark hair is spotted black.
   float pale = smoothstep(.18, .45, lum(local));
-  L += (mane ? mix(-.26, .10, pale) : m == FACE ? (girl ? .22 : .12) : flesh ? -.10 : hard ? .05 : mix(-.13, .02, dark));
-  L -= (1. - smoothstep(.05, .50, open)) * (m == FACE ? .40 : .52);
+  L += (mane ? mix(-.26, .10, pale) : m == FACE ? (girl ? .22 : .12) : flesh ? (has(1) ? .02 : -.10) : hard ? .05 : mix(-.13, .02, dark));
+  L -= (1. - smoothstep(.05, .50, open)) * (m == FACE ? .40 : mane ? mix(.52, .12, pale) : .52);
   L += edge * .10 - fold * .50;
   L -= (1. - sh) * (m == FACE ? .0 : .30);
   // The skirts of a coat hang behind the light; they stay in colour, and the
   // black goes to the pleats.
   float skirt = float(vT.y == 20 || vT.y == 35);
-  L += .24 * skirt + (m == 19 ? .12 : 0.);
+  L += .24 * skirt + (m == 19 ? mix(.12, .30, pale) : m == BEARD ? .16 * pale : 0.);
+  // What a tail is tied with is seen from anywhere: two flats and no black, or
+  // the tail is one dark shape whenever it swings out of the light.
+  if (m == 17 && vH.x < -.11 && vH.x > -20. && vH.y > -.12) { L = max(L, mix(.10, .60, smoothstep(-.34, -.26, base))); sh = 1.; }
+  // White hair is paper with lines on it, in any light.
+  if (mane) L = mix(L, max(L, .16 + .30 * base), pale);
   // The far arm and the far leg go into the dark: one big shape, and the near
-  // side reads.
-  L -= .50 * smoothstep(-.01, -.17, vW.z - uAt.z) * smoothstep(-.10, -.22, vH.y);
+  // side reads. A bare shoulder is one shape with the chest: it goes dark from
+  // where the arm begins.
+  L -= .50 * smoothstep(-.01, -.17, vW.z - uAt.z) * (flesh ? .16 + .84 * smoothstep(-.38, -.54, vH.y) : 1.) * smoothstep(-.10, -.22, vH.y);
 
   // The brush. Strokes follow the hair, or run round the limb; they keep their
   // width on the page at any distance, and end like needles.
@@ -624,8 +771,13 @@ void main() {
     float band = 1. - abs(dot(f, normalize(v + vec3(0., .85, .15))) - .90) / .13;
     // Light on hair runs with the comb: a row of strokes, not a patch.
     float comb_ = noise(vec2(ang / .0042, vQ.y * 6.)) * .65 + noise(vec2(ang / .0110, vQ.y * 4. + 7.)) * .35;
+    float grease = smoothstep(.6, .9, shine) * (1. - pale);
+    // On grease only the top of the ring shows, as one stroke or two.
+    if (grease > .5) { comb_ = .36 + .5 * smoothstep(.35, .60, comb_); band = clamp(band, 0., 1.) * smoothstep(.42, .62, f.y); }
     band = smoothstep(.46, .54, clamp(band, 0., 1.) * (.25 + 1.15 * comb_)) * (m == BEARD ? pale : 1.);
-    c = mix(c, ramp(row, mat, 4.4) * lightc, band * .85);
+    // Greased, it throws the lamp back white: that is what is left of a black
+    // head on a black page.
+    c = mix(c, mix(ramp(row, mat, 4.4), vec3(.70, .76, .86), grease) * lightc, band * .85);
     black = min(black, 1. - band * step(-.45, L));
   } else if (hard) {
     vec3 np = normalize(mix(n, f, .95)), r = reflect(-v, np);   // plate, not foil
@@ -670,6 +822,7 @@ void main() {
     if (vT.y == 36) c = mix(c, over * (1. + glow * step(.05, lum(over))), ink);
     else c += vec3(.9) * smoothstep(.80, .90, dot(n, h));
   } else if (glow > 0.) c += ramp(row, mat, 4.) * glow * 2.2;
+  if (mk.a > 0.) c = mix(c, mk.rgb * lightc * mix(.74, 1.04, lit), mk.a);
   c += uFlash * alb * vec3(.7, .8, 1.) * .8;
   c = fog(c, vW);
   c = mix(c, uTint.rgb * mix(.012, 1., 1. - black), uTint.a);

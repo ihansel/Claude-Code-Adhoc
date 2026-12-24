@@ -176,9 +176,65 @@ impl Bind {
     }
 }
 
+/// The shortest turn that takes one direction to another.
+fn swing(u: V3, v: V3) -> M3 {
+    let (u, v) = (u.norm(), v.norm());
+    let (w, c) = (u.cross(v), u.dot(v));
+    if c < -0.999 {
+        return M3::ID;
+    }
+    let k = 1.0 / (1.0 + c);
+    M3 {
+        x: v3(c + k * w.x * w.x, w.z + k * w.x * w.y, k * w.x * w.z - w.y),
+        y: v3(k * w.x * w.y - w.z, c + k * w.y * w.y, w.x + k * w.y * w.z),
+        z: v3(w.y + k * w.x * w.z, k * w.y * w.z - w.x, c + k * w.z * w.z),
+    }
+}
+
+/// Keeps a limb out of the floor. Whoever is knocked flat lies in a pose made
+/// for somebody else's build, and an elbow under the boards leaves a hand
+/// lying about by itself: so each joint that has sunk is turned up about the
+/// one before it. `r` is how thick the limb is at its middle, its end and at
+/// `tip`, which sits in the frame of the hand or foot.
+fn lie(l: &Limb, r: [f32; 3], tip: V3) -> Limb {
+    let up = |o: V3, p: V3, r: f32| {
+        if p.y >= r {
+            return M3::ID;
+        }
+        let d = p - o;
+        let (len, flat) = (d.len(), v3(d.x, 0.0, d.z));
+        let y = clamp(r - o.y, -len, len);
+        let flat = if flat.len() < 0.02 { v3(1.0, 0.0, 0.0) } else { flat.norm() };
+        swing(d, flat * (len * len - y * y).max(0.0).sqrt() + v3(0.0, y, 0.0))
+    };
+    let mut l = *l;
+    let q = up(l.a, l.b, r[0]);
+    (l.b, l.c) = (l.a + q.apply(l.b - l.a), l.a + q.apply(l.c - l.a));
+    (l.end, l.n) = (q.mul(&l.end), q.apply(l.n));
+    let q = up(l.b, l.c, r[1]);
+    l.c = l.b + q.apply(l.c - l.b);
+    l.end = q.mul(&l.end);
+    l.end = up(l.c, l.c + l.end.apply(tip), r[2]).mul(&l.end);
+    l
+}
+
 /// Matrices that carry the bind pose to `k`. `extra` holds chain links.
 pub fn skin(bind: &Bind, k: &Skel, chains: &[Vec<V3>], out: &mut Vec<Mat>) {
-    let mut fr = frames(&bind.build, k);
+    let (mut k, b) = (*k, &bind.build);
+    let s = k.s;
+    let r = [0.052 * s * b.forearms, 0.042 * s * b.forearms, 0.034 * s * b.hands];
+    for l in [&mut k.arm_r, &mut k.arm_l] {
+        *l = lie(l, r, v3(0.0, 0.095 * s * b.hands, 0.0));
+    }
+    // Legs only of those who are down: a jump tucks and points its feet.
+    if k.pelvis.y < 0.34 * s {
+        let r = [0.062 * s * b.calves, 0.050 * s * b.calves, 0.030 * s];
+        for l in [&mut k.leg_r, &mut k.leg_l] {
+            *l = lie(l, r, v3(0.10 * s * b.feet, -0.030 * s * b.feet, 0.0));
+        }
+    }
+    let k = &k;
+    let mut fr = frames(b, k);
     for ((c, _), p) in bind.chains.iter().zip(chains) {
         chain_frames(&c.frame(k), p, &mut fr);
     }

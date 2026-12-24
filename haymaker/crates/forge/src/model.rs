@@ -44,12 +44,13 @@ impl Around {
         Around { list }
     }
     /// Distance to the nearest part, if any is within `far`. With `own`, what
-    /// runs on from that part does not count.
+    /// runs on from that part does not count. What hangs loose shuts out no
+    /// light: it is somewhere else by the time it is looked at.
     fn near(&self, parts: &[Part], own: Option<usize>, p: V3, far: f32) -> f32 {
         let mut d = far;
         for (i, v) in &self.list {
             let q = &parts[*i as usize];
-            if own.is_some_and(|o| o != *i as usize && kin(q, &parts[o])) {
+            if own.is_some_and(|o| o != *i as usize && kin(q, &parts[o])) || q.free && own != Some(*i as usize) {
                 continue;
             }
             if (p - q.bound.0).len() - q.bound.1 < d {
@@ -276,9 +277,55 @@ impl Model {
             mesh.join(&part_mesh(&parts, i, &bind, detail));
         }
         mesh.join(&crate::cloth::sheets(l, &bind));
-        let s = bind.skel.s;
-        levels(&mut mesh, &[Limits { drift: 0.0013 * s, edge: 0.080 * s, turn: 0.76, fuss: 0.4 }, Limits { drift: 0.0036 * s, edge: 0.130 * s, turn: 0.30, fuss: 0.0 }]);
+        Model::coarsen(&mut mesh, bind.skel.s);
         Model::wrap(mesh, bind, l)
+    }
+    /// A whole gang in one mesh: first what all of them have in common, then
+    /// for each, the first being `l` itself, what only he has. Every piece has
+    /// its own levels of detail, and `Mesh::cuts` says where each begins.
+    pub fn family(l: &Look, kin: &[Look], detail: f32) -> Model {
+        if kin.is_empty() {
+            return Model::new(l, detail);
+        }
+        let bind = Bind::new(&l.build, chains(l));
+        // Nobody's hair may add a bone: they share the skeleton as well.
+        let all: Vec<Vec<Part>> = std::iter::once(l).chain(kin).map(|l| sculpt(l, &bind.skel, &bind.chains)).collect();
+        let names: Vec<Vec<String>> = all.iter().map(|v| v.iter().map(|p| format!("{p:?}")).collect()).collect();
+        let shared = |n: &String| names.iter().all(|v| v.contains(n));
+        let common: Vec<Part> = all[0].iter().zip(&names[0]).filter(|(_, n)| shared(n)).map(|(p, _)| p.clone()).collect();
+        let mut mesh = Mesh::default();
+        let mut piece = Mesh::default();
+        for i in 0..common.len() {
+            piece.join(&part_mesh(&common, i, &bind, detail));
+        }
+        piece.join(&crate::cloth::sheets(l, &bind));
+        let mut add = |mut piece: Mesh| {
+            Model::coarsen(&mut piece, bind.skel.s);
+            let (v0, i0) = (mesh.v.len() as u32, mesh.i.len() as u32);
+            let end = piece.i.len() as u32;
+            mesh.v.extend(piece.v);
+            mesh.i.extend(piece.i.iter().map(|i| i + v0));
+            mesh.cuts.extend(piece.cuts.iter().chain([&end]).map(|c| c + i0));
+        };
+        add(piece);
+        for (k, (parts, names)) in all.iter().zip(&names).enumerate() {
+            let mut piece = Mesh::default();
+            // The look itself is what portraits are made of. The others are met
+            // in the street, and need not be cut as fine.
+            let detail = if k == 0 { detail } else { detail * 1.5 };
+            for i in (0..parts.len()).filter(|i| !shared(&names[*i])) {
+                piece.join(&part_mesh(parts, i, &bind, detail));
+            }
+            add(piece);
+        }
+        Model::wrap(mesh, bind, l)
+    }
+    fn coarsen(mesh: &mut Mesh, s: f32) {
+        if mesh.v.is_empty() {
+            mesh.cuts = vec![0, 0];
+            return;
+        }
+        levels(mesh, &[Limits { drift: 0.0013 * s, edge: 0.080 * s, turn: 0.76, fuss: 0.4 }, Limits { drift: 0.0036 * s, edge: 0.130 * s, turn: 0.30, fuss: 0.0 }]);
     }
     pub fn wrap(mesh: Mesh, bind: Bind, l: &Look) -> Model {
         let h = bind.skel.head;

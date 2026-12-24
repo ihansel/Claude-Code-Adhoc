@@ -1077,15 +1077,19 @@ pub fn wipe(u: &mut Ui, t: f32) {
 }
 
 impl App {
-    /// Films one fighter over the whole canvas, for the Workshop's buttons.
-    pub fn still(&mut self, who: &str, tint: &str) -> bool {
-        let Some(f) = self.data.fighters.get(who) else { return false };
-        let c = trail_color(f);
+    /// Films up to 32 people at once over the canvas, eight to a row, for the
+    /// Workshop's buttons to copy.
+    pub fn stills(&mut self, who: &[(String, String)]) -> bool {
         self.studio.begin(self.clock, self.gfx.out[0] / W);
         let mut u = Ui::new(&self.ty);
-        u.grad(0.0, 0.0, W, H, lerp3(c, NIGHT, 0.55), NIGHT, 1.0, 0.0);
-        let pic = self.studio.star(&mut self.art, &self.data, &self.kits, who, tint, "still", Mood::Grim, "idle", false, c, Framing { tall: 0.42, ..Framing::face(1.0) }, H, H);
-        u.pic(&pic, (W - H) / 2.0, 0.0, H, H, [1.0; 3], 1.0, [0.0; 4]);
+        for (i, (id, tint)) in who.iter().take(32).enumerate() {
+            let Some(f) = self.data.fighters.get(id) else { continue };
+            let (c, k) = (trail_color(f), W / 8.0);
+            let (x, y) = ((i % 8) as f32 * k, (i / 8) as f32 * k);
+            u.grad(x, y, k, k, lerp3(c, NIGHT, 0.55), NIGHT, 1.0, 0.0);
+            let pic = self.studio.star(&mut self.art, &self.data, &self.kits, id, tint, &format!("still{tint}"), Mood::Grim, "idle", false, c, Framing { tall: 0.42, ..Framing::face(1.0) }, k, k);
+            u.pic(&pic, x, y, k, k, [1.0; 3], 1.0, [0.0; 4]);
+        }
         let pages = [Page::Flat(u.q)];
         self.gfx.film(&self.studio);
         self.gfx.page(&pages, 0.0);
@@ -1137,17 +1141,21 @@ impl App {
         self.gfx.page(&pages, 0.0);
         true
     }
-    pub fn still_piece(&mut self, p: &Piece) -> bool {
-        let mut def = Stage { wall: vec![Piece { x: 0.0, ..p.clone() }], ..Stage::default() };
-        def.mood = self.data.stages.values().next().map(|s| s.mood.clone()).unwrap_or_default();
+    /// The whole wall of a stage from far away, so nothing leans. Its foot is
+    /// the bottom edge. Returns the metres the picture is wide.
+    pub fn still_wall(&mut self, id: &str) -> f32 {
+        let Some(mut def) = self.data.stages.get(id).cloned() else { return 0.0 };
         def.mood.rain = 0.0;
         def.mood.haze_amount = 0.0;
+        def.lamps.clear();
         let set = crate::art::StageArt::load(&mut self.art, &def);
-        let mut v = View { tone: Tone::of(&def.mood), sets: set.walls, far: set.far, sky_kind: 2, ..View::default() };
-        let w = (p.w * M).max(1.0);
-        v.cam = Cam::new(v3(w * 0.5, 1.5, WALL_Z), 16.0);
-        v.cam.zoom = (4.4 / w).min(1.15);
+        let mut v = View { tone: Tone::of(&def.mood), sets: set.walls, sky_kind: 2, ..View::default() };
+        let wide = def.length * M;
+        let tall = wide * H / W;
+        v.cam = Cam::new(v3(wide * 0.5, tall * 0.5, WALL_Z), 16.0 * wide / 8.0);
+        v.cam.slope = 0.0;
+        v.cam.zoom = 2.0 * v.cam.dist / (crate::render::FOCAL * tall);
         self.gfx.scene(&v);
-        true
+        wide
     }
 }

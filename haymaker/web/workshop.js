@@ -95,7 +95,7 @@
   // ---------------------------------------------------------------------------
   // The files, what has changed in them, and the way back.
   // ---------------------------------------------------------------------------
-  let shipped = {}, files = {}, past = [], ahead = [], names = null, drawn = 0;
+  let shipped = {}, files = {}, past = [], ahead = [], names = null;
   const S = { tab: 'play', who: '', move: '', hit: 0, stage: '', sel: null, wave: 0, talk: '', sound: '', song: '', file: 'tuning.jsonc', item: '', dummy: '', loop: false, ring: [], from: 0 };
   const cmd = (o) => HM.cmd(o);
   const N = () => names || (names = cmd({ do: 'names' }));
@@ -160,17 +160,16 @@
     busy = true;
     try {
       while (queue.length) {
-        const mine = gen, rank = (k) => (k === 'fighter/' + S.who ? 0 : k.startsWith('fighter/') ? 1 : k.startsWith('mini/') ? 2 : k.startsWith('faces/') ? 3 : 4);
-        const t0 = performance.now();
-        const ok = await HM.bake([...queue].sort((a, b) => rank(a) - rank(b)), (k, i, n) => { progress(k, i, n); if (!k || k.startsWith('faces')) freshFaces(); }, () => gen !== mine);
-        const r = cmd({ do: 'write', files: {} });
-        if (gen === mine || !r.stale.length) queue = r.stale || [];
-        if (ok && gen === mine) { drawn = performance.now() - t0; say(`Redrawn in ${(drawn / 1000).toFixed(1)} seconds.`); if (r.stale.length) break; }
+        const mine = gen, t0 = performance.now(), ids = [...queue].sort((a, b) => (b === S.who) - (a === S.who));
+        progress(ids[0], 0, ids.length);
+        await HM.sculpt(ids, (id, i, n) => { progress(ids[i] || id, i, n); freshFaces(id); });
+        const left = cmd({ do: 'stale' }), still = [...left.first, ...left.rest];
+        if (gen === mine) { queue = []; if (!still.length) say(`Sculpted in ${((performance.now() - t0) / 1000).toFixed(1)} seconds.`); } else queue = still;
       }
-    } catch (e) { say('Could not redraw: ' + e.message, true); }
-    busy = false; progress(null); freshFaces();
+    } catch (e) { say('Could not sculpt them: ' + e.message, true); }
+    busy = false; progress(null);
   };
-  const progress = (k, i, n) => { const b = $('#w-prog'); if (!b) return; b.hidden = !k; if (!k) return; const [kind, id] = k.split('/'); b.firstChild.textContent = { fighter: `Drawing ${(F(id) || { name: id }).name}, every frame`, faces: `Drawing ${id}'s faces`, mini: `Drawing ${id}'s badge`, big: `Drawing ${id}'s poster`, set: 'Painting scenery', item: `Drawing the ${id}` }[kind] || 'Drawing'; b.lastChild.style.width = `${Math.round(((i + 0.5) / n) * 100)}%`; };
+  const progress = (id, i, n) => { const b = $('#w-prog'); if (!b) return; b.hidden = !id; if (!id) return; b.firstChild.textContent = `Sculpting ${(F(id) || { name: id }).name}`; b.lastChild.style.width = `${Math.round(((i + 0.5) / n) * 100)}%`; };
 
   // ---------------------------------------------------------------------------
   // Controls
@@ -205,12 +204,25 @@
   const folds = {};
   const namer = (label, hint, on) => { const i = h('input', { placeholder: hint, 'aria-label': label }); const go = () => { const id = i.value.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); if (id) on(id, i.value.trim().toUpperCase()); }; i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); return h('div', { className: 'w-row' }, i, tap(label, go, 'go')); };
 
-  // Faces, straight out of the sprite sheet.
-  const faces = new Map(); let faceAge = 0;
-  const paint = (c, r) => { c.width = r.w; c.height = r.h; const x = c.getContext('2d'), d = x.createImageData(r.w, r.h); for (let i = 0; i < d.data.length; i++) d.data[i] = parseInt(r.px.substr(i * 2, 2), 16); x.putImageData(d, 0, 0); };
-  const portrait = (who, tint) => { const k = `${who}:${tint || ''}`; if (!faces.has(k)) faces.set(k, cmd({ do: 'portrait', who, tint: tint || '' })); return faces.get(k); };
-  const face = (who, tint) => { const c = h('canvas', { className: 'w-face', width: 34, height: 33, 'aria-hidden': 'true' }), r = portrait(who, tint); c.dataset.who = who; c.dataset.tint = tint || ''; if (!r.err) paint(c, r); return c; };
-  const freshFaces = () => { faces.clear(); faceAge++; for (const c of lab.querySelectorAll('.w-face')) { const r = portrait(c.dataset.who, c.dataset.tint); if (!r.err) paint(c, r); } };
+  // Faces and scenery, filmed over the big canvas and copied before anybody
+  // sees: the game paints over it on its next frame.
+  const copy = (c, w, h, x, y, sw, sh) => {
+    const k = Math.min(self.devicePixelRatio || 1, 2);
+    c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+    const g = c.getContext('2d'); g.imageSmoothingQuality = 'high';
+    g.drawImage(canvas, x, y, sw, sh, 0, 0, c.width, c.height);
+  };
+  let film = [], wall = null;
+  const later = () => { if (!later.on) { later.on = true; requestAnimationFrame(develop); } };
+  const develop = () => {
+    later.on = false;
+    if (wall) { const f = wall; wall = null; f(); }
+    const set = film.splice(0, 32), k = canvas.width / 8;
+    if (set.length && cmd({ do: 'portraits', who: set.map((c) => [c.dataset.who, c.dataset.tint]) }).ok) set.forEach((c, i) => copy(c, 51, 49, (i % 8) * k, (i >> 3) * k + k * 0.02, k, k * 0.96));
+    if (film.length) later();
+  };
+  const face = (who, tint) => { const c = h('canvas', { className: 'w-face', 'aria-hidden': 'true' }); c.dataset.who = who; c.dataset.tint = tint || ''; film.push(c); later(); return c; };
+  const freshFaces = (id) => { for (const c of lab.querySelectorAll('.w-face')) if ((!id || c.dataset.who === id) && !film.includes(c)) film.push(c); later(); };
   const people = (cur, on, filter) => h('div', { className: 'w-people' }, N().fighters.filter(filter || (() => true)).map((f) => h('button', { type: 'button', className: f.id === cur ? 'on' : '', title: f.name, onclick: () => on(f.id) }, face(f.id), h('span', {}, f.name))));
 
   // ---------------------------------------------------------------------------
@@ -332,10 +344,13 @@
 
   // ---- fighters ---------------------------------------------------------------
   const WEAR = {
-    hair: ['bald', 'short', 'flattop', 'slick', 'mohawk', 'ponytail', 'bob', 'braid', 'curly', 'long', 'undercut'], hat: ['none', 'beanie', 'cap', 'bandana', 'captain', 'hood', 'souwester', 'helmet'],
-    top: ['bare', 'tank', 'tee', 'longsleeve', 'crop'], over: ['none', 'vest', 'jacket', 'coat', 'lifevest'], legs: ['jeans', 'cargo', 'shorts', 'tights', 'overalls'], shoes: ['boots', 'sneakers', 'waders', 'bare'], hands: ['bare', 'wraps', 'gloves', 'fingerless'],
+    hair: ['bald', 'buzz', 'short', 'flattop', 'slick', 'spiky', 'mohawk', 'undercut', 'ponytail', 'topknot', 'bun', 'braid', 'twintails', 'bob', 'long', 'mane', 'curly', 'afro', 'dreads'],
+    hat: ['none', 'beanie', 'cap', 'bucket', 'bandana', 'durag', 'captain', 'hood', 'souwester', 'helmet', 'diver'],
+    top: ['bare', 'tank', 'singlet', 'crop', 'tee', 'shirt', 'longsleeve', 'hoodie'], over: ['none', 'vest', 'jacket', 'coat', 'robe', 'lifevest', 'plate'],
+    legs: ['jeans', 'cargo', 'baggy', 'camo', 'shorts', 'trunks', 'tights', 'overalls'], shoes: ['boots', 'ankle', 'sneakers', 'waders', 'bare'], hands: ['bare', 'wraps', 'gloves', 'fingerless', 'gauntlets', 'boxing'],
   };
-  const FACE = ['beard', 'bigbeard', 'moustache', 'stubble', 'mask', 'gasmask', 'shades', 'goggles', 'eyepatch', 'scar', 'lipstick', 'warpaint'], GEAR = ['belt', 'kneepads', 'padr', 'padl', 'suspenders', 'satchel', 'scarf', 'chain', 'tattoo', 'bracers', 'apron', 'tank', 'stripe', 'stripes'];
+  const FACE = ['stubble', 'moustache', 'handlebar', 'walrus', 'goatee', 'chops', 'beard', 'bigbeard', 'mask', 'kerchief', 'gasmask', 'shades', 'goggles', 'eyepatch', 'scar', 'lipstick', 'warpaint', 'stripesface'];
+  const GEAR = ['belt', 'sash', 'rope', 'chain', 'scarf', 'suspenders', 'bandolier', 'satchel', 'pouches', 'pockets', 'backpack', 'tank', 'apron', 'padr', 'padl', 'epaulets', 'armband', 'bracers', 'kneepads', 'longwraps', 'rings', 'earrings', 'badge', 'tattoo', 'stripe', 'stripes', 'plaid', 'floral', 'legcamo', 'highcollar', 'turtle', 'tight', 'long', 'torn', 'nofringe'];
   const PAINT = { skin: 'Skin', hair: 'Hair', beard: 'Beard', lip: 'Lips', hat: 'Hat', top: 'Top', top2: 'Top trim', over: 'Coat', over2: 'Coat trim', legs: 'Legs', legs2: 'Leg trim', shoe: 'Shoes', sole: 'Soles', glove: 'Gloves', belt: 'Belt', leather: 'Leather', metal: 'Metal', accent: 'Accent', glow: 'Glow' };
   const BODY = { height: [1.4, 2.4], shoulders: [0.6, 1.6], chest: [0.6, 1.6], waist: [0.6, 1.6], belly: [0, 1.2], hips: [0.6, 1.6], bust: [0, 1.4], arms: [0.6, 1.8], forearms: [0.6, 1.8], hands: [0.6, 1.8], thighs: [0.6, 1.8], calves: [0.6, 1.8], feet: [0.6, 1.6], arm_len: [0.8, 1.3], leg_len: [0.8, 1.3], torso_len: [0.8, 1.3], muscle: [0, 1.4], head: [0.7, 1.4], neck: [0.6, 1.6], jaw: [0.6, 1.6], nose: [0.4, 1.8] };
   const STATS = { hp: ['Health', 10, 900, 5], walk: ['Walk', 0.4, 4, 0.05], run: ['Run', 1, 8, 0.1], depth: ['Walk in depth', 0.3, 3, 0.05], jump: ['Jump', 3, 11, 0.1], power: ['Strength', 0.2, 3, 0.02], weight: ['Weight', 0.4, 3, 0.05], poise: ['Poise', 0, 80, 1], score: ['Worth', 0, 20000, 50] };
@@ -347,15 +362,15 @@
       people(S.who, (id) => { S.who = id; S.ring = [id]; start(); show(); }),
       box(null, word('Name', d.name, (v) => { put(['name'], v.toUpperCase()); show(); }), word('Known as', d.title, (v) => put(['title'], v.toUpperCase())), d.hero && word('Story', d.bio, (v) => put(['bio'], v), true), h('div', { className: 'w-flips' }, flip('Can be picked by players', d.hero, (v) => { put(['hero'], v); show(); }))),
       box('Colours', h('div', { className: 'w-swatches' }, Object.entries(PAINT).map(([k, l]) => colour(l, L.palette[k], (v) => { put(['look', 'palette', k], v); clearTimeout(freshFaces.t); freshFaces.t = setTimeout(freshFaces, 250); })), d.hero && colour('Signature', d.color, (v) => put(['color'], v)))),
-      box('Wardrobe', h('p', { className: 'w-note' }, 'A change here redraws every frame of the character, in the ring, in a few seconds.'), Object.entries(WEAR).map(([k, l]) => pick(nice(k), L[k], l, (v) => put(['look', k], v))), chips('Face', L.face, FACE, (v) => put(['look', 'face'], v)), chips('Gear', L.gear, GEAR, (v) => put(['look', 'gear'], v))),
+      box('Wardrobe', h('p', { className: 'w-note' }, 'A change here sculpts the body again, in the ring, in a second or two.'), Object.entries(WEAR).map(([k, l]) => pick(nice(k), L[k], l, (v) => put(['look', k], v))), chips('Face', L.face, FACE, (v) => put(['look', 'face'], v)), chips('Gear', L.gear, GEAR, (v) => put(['look', 'gear'], v))),
       fold('Body', true, Object.entries(BODY).map(([k, r]) => slider(nice(k), B[k], [...r, 0.02], (v) => put(['look', 'build', k], v)))),
       fold('Numbers', true, Object.entries(STATS).map(([k, [l, ...r]]) => slider(l, d.stats[k], r, (v) => put(['stats', k], v))), h('div', { className: 'w-flips' }, flip('Can be grabbed', d.stats.grab, (v) => put(['stats', 'grab'], v)))),
       !d.hero && fold('Temper', true, Object.entries(MIND).map(([k, [l, ...r]]) => slider(l, d.brain[k], r, (v) => put(['brain', k], v))), h('div', { className: 'w-flips' }, flip('Runs at you', d.brain.runs, (v) => put(['brain', 'runs'], v)), flip('Is a boss', d.brain.boss, (v) => put(['brain', 'boss'], v))),
         d.brain.tactics.map((t, i) => box(`${nice(t.move)}`, slider('How often', t.weight, [0, 6, 0.1], (v) => put(['brain', 'tactics', i, 'weight'], v)), slider('From', t.min, [0, 300, 2], (v) => put(['brain', 'tactics', i, 'min'], v)), slider('Up to', t.max, [10, 400, 2], (v) => put(['brain', 'tactics', i, 'max'], v)), slider('Rest after', t.cool, [0, 300, 5], (v) => put(['brain', 'tactics', i, 'cool'], v))))),
-      box('Somebody new', h('p', { className: 'w-note' }, `Starts as a copy of ${d.name}: same moves, own looks and numbers. They get their own sprites.`), namer(`New from ${d.name}`, 'Name them', (id, name) => {
+      box('Somebody new', h('p', { className: 'w-note' }, `Starts as a copy of ${d.name}: same moves, own looks and numbers. They get a body of their own.`), namer(`New from ${d.name}`, 'Name them', (id, name) => {
         if (files[file.fighter(id)]) { say(`There is already a ${id}.`, true); return; }
         const t = `// Based on ${d.name}. Only what differs is written here.\n{\n  "base": "${S.who}",\n  "name": ${JSON.stringify(name)}, "title": "NEW IN TOWN", "order": ${20 + N().fighters.length},\n  "look": {"palette": {}}\n}\n`;
-        if (commit({ [file.fighter(id)]: t })) { S.who = id; S.ring = [id]; show(); say(`${name} is being drawn. They step in when they are ready.`); const w = setInterval(() => { if (!busy && !queue.length) { clearInterval(w); start(); show(); } }, 300); }
+        if (commit({ [file.fighter(id)]: t })) { S.who = id; S.ring = [id]; show(); say(`${name} is being sculpted. They step in when they are ready.`); const w = setInterval(() => { if (!busy && !queue.length) { clearInterval(w); start(); show(); } }, 300); }
       }), !shipped[f] && sure(`Remove ${d.name}`, () => { const gone = S.who; const h = N().fighters.find((x) => x.hero && x.id !== gone).id; S.who = h; S.ring = [h]; start(); commit({ [file.fighter(gone)]: null }); show(); })),
     ];
   }];
@@ -366,7 +381,7 @@
   const Z = 1 / 3;
   let view = null;
   const strip = (s, f) => {
-    const wide = Math.round(s.length * Z), top = 86, floor = Math.round(s.depth * Z) + 6;
+    const wide = Math.round(s.length * Z), top = 96, floor = Math.round(s.depth * Z) + 6;
     const m = h('div', { className: 'w-map', style: { width: wide + 'px', height: top + floor + 26 + 'px' } });
     const on = (k, i) => S.sel && S.sel[0] === k && S.sel[1] === i;
     const drag = (e, k, i, at, ax, ay) => {
@@ -380,10 +395,13 @@
       });
       m.append(e);
     };
+    const views = [];
+    wall = () => { const { wide } = cmd({ do: 'wall', stage: S.stage }), k = canvas.width / (wide * 80); if (wide) for (const [c, x, w] of views) copy(c, w * Z, top, x * k, canvas.height - (top / Z) * k, w * k, (top / Z) * k); };
+    later();
     for (const k of ['wall', 'front']) s[k].forEach((p, i) => {
-      const c = h('canvas', { className: 'w-piece ' + k, title: p.kit }), r = cmd({ do: 'scenery', piece: p, step: 3 });
-      if (!r.err) paint(c, r);
-      Object.assign(c.style, { left: p.x * Z - (r.ox || 0) + 'px', top: (k === 'front' ? top + floor : top) - (r.oy || 60) + 'px' });
+      const c = h('canvas', { className: 'w-piece ' + k, title: p.kit }), w = Math.max(1, p.w);
+      if (k === 'wall') views.push([c, p.x, w]);
+      Object.assign(c.style, { left: p.x * Z + 'px', width: w * Z + 'px', height: (k === 'front' ? 24 : top) + 'px', top: (k === 'front' ? top + floor - 24 : 0) + 'px' });
       drag(c, k, i, p, 'x');
     });
     s.hazards.forEach((p, i) => drag(h('div', { className: 'w-haz', title: p.kind, style: { left: (p.x - p.w / 2) * Z + 'px', width: p.w * Z + 'px', top: top + (p.z - p.d / 2) * Z + 'px', height: p.d * Z + 'px' } }), 'hazards', i, p, 'x', 'z'));
@@ -428,6 +446,7 @@
       strip(s, f),
       h('div', { className: 'w-bar wrap' }, tap('+ Scenery', () => add('wall', { kit: 'shop', x: mid() - 120, w: 240, color: '#6a5a4e', sign: 'NEW', neon: '#3fe0c8' })), tap('+ Lamp', () => add('lamps', { x: mid(), y: 126, z: 0, color: '#ffc27a', r: 200, power: 1, mode: 'steady' })), tap('+ Thing', () => add('props', { item: 'crate', x: mid(), z: 12, holds: 'apple' })), tap('+ Hazard', () => add('hazards', { kind: 'steam', x: mid(), z: 60, w: 60, d: 50, every: 200, on: 60, dmg: 8 })), tap('+ Fight', () => { add('encounters', { x: mid() - 320, waves: [[{ who: S.dummy, from: 'right' }, { who: S.dummy, from: 'left', delay: 20 }]], overlap: 1 }); })),
       inspect(s, f),
+      box('Inks', h('p', { className: 'w-note' }, 'Scenery is printed in five colours. People keep their own.'), h('div', { className: 'w-swatches' }, ['Ink', 'Cool wash', 'Warm wash', 'Paper', 'Spot colour'].map((l, i) => colour(l, M.page[i] || M.key, (v) => { const p = [0, 1, 2, 3, 4].map((k) => M.page[k] || ['#0c0b12', M.ambient, M.key, '#f0e6d2', M.rim][k]); p[i] = v; mood('page', p); }))), flip('Ink and paper only', s.stark, (v) => ed([f, 'stark'], v), 'Two tones, and only the hot colours kept')),
       box('Weather and light', h('div', { className: 'w-swatches' }, colour('Key light', M.key, (v) => mood('key', v)), colour('Shade', M.ambient, (v) => mood('ambient', v)), colour('Edge light', M.rim, (v) => mood('rim', v)), colour('Haze', M.haze, (v) => mood('haze', v)), M.sky.map((c, i) => colour(['Sky top', 'Sky', 'Sky low', 'Horizon'][i] || 'Sky', c, (v) => mood(['sky', i], v)))),
         [['rain', 'Rain', 0, 2], ['wind', 'Wind', -1, 1.5], ['wet', 'Wet floor', 0, 1], ['haze_amount', 'Haze', 0, 1.5], ['saturation', 'Colour', 0, 1.8], ['contrast', 'Contrast', 0.6, 1.6], ['drift', 'Rolling by', 0, 8]].map(([k, l, a, b]) => slider(l, M[k], [a, b, 0.05], (v) => mood(k, v))), flip('Thunderstorm', M.storm, (v) => mood('storm', v))),
       fold('The stage', false, word('Name', s.name, (v) => ed([f, 'name'], v.toUpperCase())), word('Place', s.place, (v) => ed([f, 'place'], v.toUpperCase())), word('Clock', s.clock, (v) => ed([f, 'clock'], v.toUpperCase())), slider('Length', s.length, [640, 6000, 20], (v) => { clearTimeout(S.lt); S.lt = setTimeout(() => { ed([f, 'length'], v); show(); }, 250); }), pick('Floor', s.floor.kit, SKY.floor, (v) => ed([f, 'floor', 'kit'], v)), pick('Sky', s.sky.kit, SKY.sky, (v) => ed([f, 'sky', 'kit'], v)), pick('Music', s.music, N().songs, (v) => ed([f, 'music'], v)), pick('Boss music', s.boss_music, N().songs, (v) => ed([f, 'boss_music'], v))),

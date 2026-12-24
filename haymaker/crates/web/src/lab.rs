@@ -177,9 +177,13 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             };
             r.unwrap_or_else(|| json!({"err":format!("nothing called \"{id}\"")}))
         }
-        // Films somebody, or a piece of scenery, over the whole canvas for the
-        // page to copy.
-        "portrait" => json!({"ok":a.still(text(v, "who"), text(v, "tint"))}),
+        // {"who":[[fighter,tint],...]}: faces over the whole canvas, eight to a
+        // row, for the page to copy.
+        "portraits" => {
+            let of = |x: &Value, i: usize| x.get(i).and_then(|s| s.as_str()).unwrap_or("").to_string();
+            let who: Vec<_> = v.get("who").and_then(|w| w.as_array()).into_iter().flatten().map(|x| (of(x, 0), of(x, 1))).collect();
+            json!({"ok":a.stills(&who)})
+        }
         // {"who","clip","from","step","n","cols"}: a clip, frame by frame.
         "strip" => {
             let num = |k: &str, d: i64| v.get(k).and_then(|x| x.as_i64()).unwrap_or(d) as i32;
@@ -190,10 +194,8 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             let acts: Vec<(String, i32)> = v.get("acts").and_then(|a| a.as_array()).into_iter().flatten().map(|x| (x[0].as_str().unwrap_or("jab").to_string(), x[1].as_i64().unwrap_or(4) as i32)).collect();
             json!({"ok":a.sheet(text(v, "who"), text(v, "tint"), &acts)})
         }
-        "scenery" => {
-            let Ok(p) = serde_json::from_value::<Piece>(v.get("piece").cloned().unwrap_or_default()) else { return json!({"err":"not a piece"}) };
-            json!({"ok":a.still_piece(&p)})
-        }
+        // {"stage"}: the whole wall of a stage over the canvas.
+        "wall" => json!({"ok":true,"wide":a.still_wall(text(v, "stage"))}),
         // Who still has to be sculpted: those on the first screen, then the rest.
         "stale" => {
             let all = a.art.stale(&a.data);

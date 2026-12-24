@@ -44,27 +44,34 @@ pub mod mat {
 #[serde(default, deny_unknown_fields)]
 pub struct Look {
     pub build: Build,
-    /// bare, tank, tee, longsleeve, crop
+    /// bare, tank, singlet, crop, tee, shirt, longsleeve, hoodie
     pub top: String,
-    /// none, vest, jacket, coat, lifevest
+    /// none, vest, jacket, coat, robe, lifevest, plate
     pub over: String,
     /// Sleeve length of the outer layer, 0 none .. 1 wrist.
     pub sleeve: f32,
-    /// jeans, cargo, shorts, tights, overalls
+    /// jeans, cargo, baggy, camo, shorts, trunks, tights, overalls
     pub legs: String,
-    /// boots, sneakers, waders, bare
+    /// boots, ankle, sneakers, waders, bare
     pub shoes: String,
-    /// bare, wraps, gloves, fingerless
+    /// bare, wraps, gloves, fingerless, gauntlets, boxing
     pub hands: String,
-    /// bald, short, flattop, slick, mohawk, ponytail, bob, braid, curly, long, undercut
+    /// bald, buzz, short, flattop, slick, spiky, mohawk, undercut, ponytail,
+    /// topknot, bun, braid, twintails, bob, long, mane, curly, afro, dreads
     pub hair: String,
-    /// none, beanie, cap, bandana, captain, hood, souwester, helmet
+    /// none, beanie, cap, bucket, bandana, durag, captain, hood, souwester,
+    /// helmet, diver
     pub hat: String,
-    /// Any of: beard, bigbeard, moustache, stubble, mask, gasmask, shades,
-    /// goggles, eyepatch, scar, lipstick, warpaint
+    /// Any of: stubble, moustache, handlebar, walrus, goatee, chops, beard,
+    /// bigbeard, mask, kerchief, gasmask, shades, goggles, eyepatch, scar,
+    /// lipstick, warpaint, stripesface
     pub face: Vec<String>,
-    /// Any of: belt, kneepads, padr (near pauldron), padl, suspenders,
-    /// satchel, scarf, chain, tattoo, bracers, apron, tank (air bottle)
+    /// Any of: belt, sash, rope, chain, scarf, suspenders, bandolier,
+    /// satchel, pouches, pockets, backpack, tank (air bottle), apron, padr
+    /// (near pauldron), padl, epaulets, armband, bracers, kneepads,
+    /// longwraps, rings, earrings, badge, tattoo, stripe, stripes, plaid,
+    /// floral, legcamo, highcollar, turtle, tight, long (coat tails), torn,
+    /// nofringe
     pub gear: Vec<String>,
     /// Slot name to `#rrggbb`, optionally `#rrggbb shine glow`.
     pub palette: BTreeMap<String, String>,

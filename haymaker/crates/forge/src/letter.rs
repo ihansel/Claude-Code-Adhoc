@@ -214,7 +214,7 @@ pub fn solid(s: &str, weight: f32, slant: f32) -> crate::mesh::Mesh {
                 };
                 let n = pack_n(v3(g[0] * slope - g[1] * slope * slant * 0.0, g[1] * slope, 1.0).norm());
                 let q = put(p, z);
-                out.v.push(Vtx { p: q, n: [n[0], n[1], n[2], 0], m: [m, 255, 0, 0], w: [255, 0, 0, 0], q: [(q[0] * 16383.0 / 4.0) as i16, (q[1] * 16383.0) as i16, 0, 9000], ..Vtx::default() });
+                out.v.push(Vtx { p: q, n: [n[0], n[1], n[2], 0], f: [n[0], n[1], n[2], 127], m: [m, 255, 0, 0], w: [255, 0, 0, 0], q: [(q[0] * 16383.0 / 4.0) as i16, (q[1] * 16383.0) as i16, 0, 9000], ..Vtx::default() });
                 id[k] = out.v.len() as u32 - 1;
                 id[k]
             };
@@ -246,7 +246,7 @@ pub fn solid(s: &str, weight: f32, slant: f32) -> crate::mesh::Mesh {
                 let n = pack_n(v3(dy / l, -dx / l, 0.0));
                 let base = out.v.len() as u32;
                 for (p, z) in [(a, front), (b, front), (b, back), (a, back)] {
-                    out.v.push(Vtx { p: [p[0], p[1], z], n: [n[0], n[1], n[2], 0], m: [m, 255, 0, 0], w: [255, 0, 0, 0], q: [0, 0, 0, 9000], ..Vtx::default() });
+                    out.v.push(Vtx { p: [p[0], p[1], z], n: [n[0], n[1], n[2], 0], f: [n[0], n[1], n[2], 127], m: [m, 255, 0, 0], w: [255, 0, 0, 0], q: [0, 0, 0, 9000], ..Vtx::default() });
                 }
                 out.quad(base, base + 3, base + 2, base + 1);
             }

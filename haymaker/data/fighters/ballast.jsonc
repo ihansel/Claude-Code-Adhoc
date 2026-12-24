@@ -2,9 +2,9 @@
 {
   "name": "BALLAST", "title": "UNDERTOW PORTER", "order": 7, "voice": 0.72,
   "look": {
-    "build": {"height":1.90,"shoulders":1.12,"chest":1.26,"waist":1.7,"belly":1.4,"hips":1.35,"arms":1.35,"forearms":1.30,"hands":1.15,"thighs":1.42,"calves":1.32,"neck":1.4,"jaw":1.35,"muscle":0.3,"head":1.0,"leg_len":0.9},
-    "top":"tee","legs":"cargo","shoes":"waders","hands":"gloves","hair":"bald","face":["moustache"],"gear":["apron"],
-    "palette": {"top":"#e6dfd0","leather":"#e8ecec .5","legs":"#4b5f74","legs2":"#3b4c5e","shoe":"#3c6b5a .6","sole":"#e2d9b8","glove":"#e2643a .6","skin":"#dd9f7c .4","beard":"#b05a2a"}
+    "build": {"height":1.92,"shoulders":1.24,"chest":1.32,"waist":1.7,"belly":1.4,"hips":1.32,"arms":1.4,"forearms":1.62,"hands":1.4,"thighs":1.4,"calves":1.3,"neck":1.6,"jaw":1.45,"muscle":0.3,"head":0.90,"leg_len":0.88,"feet":1.2,"brow":1.3,"gaunt":0.1},
+    "top":"tee","legs":"overalls","shoes":"waders","hands":"bare","hair":"bald","face":["moustache"],"gear":["suspenders"],
+    "palette": {"top":"#e9e1cf","legs":"#2f7d5a .45","legs2":"#255f46","shoe":"#2f7d5a .5","sole":"#1a1a1c","glove":"#e9e1cf","leather":"#1b1a1f .4","skin":"#e2a582 .2","beard":"#3a241c","metal":"#c9b27a .9","hair":"#3a241c"}
   },
   "tints": {"tar": {"leather":"#3a3a44 .5","top":"#b0452f","shoe":"#2c2a30 .6","glove":"#d8b13a .6","skin":"#8b573b .4","beard":"#1f1a1a"}},
   "stats": {"hp":92,"walk":0.95,"run":2.9,"depth":0.6,"weight":2.0,"poise":13,"power":1.1,"score":500},

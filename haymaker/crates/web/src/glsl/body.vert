@@ -5,6 +5,7 @@ layout(location=2) in vec4 aM;
 layout(location=3) in vec4 aB;
 layout(location=4) in vec4 aW;
 layout(location=5) in vec4 aQ;
+layout(location=6) in vec4 aF;
 uniform mat4 uVP;
 uniform sampler2D uBones;
 uniform vec4 uAt;       // place, size
@@ -13,8 +14,10 @@ uniform float uSide, uRow, uFlip;
 uniform vec2 uSmear;    // strength, streak seed
 uniform vec4 uMood;     // shut, open, anger, talk
 uniform float uInk;     // outline width in metres; zero for the body itself
-out vec3 vW, vN, vQ, vH;
-out vec3 vM;            // crease, openness, line weight
+uniform float uBehind;  // pushes the outline back, so that only the silhouette keeps it
+uniform vec3 uKeyDir, uEye;
+out vec3 vW, vN, vQ, vH, vF;
+out vec3 vM;            // crease, openness, metres to the nearest seam
 flat out ivec3 vT;      // material, pattern, size
 mat3x4 bone(float i, float r) {
   int x = int(i + .5) * 3, y = int(r + .5);
@@ -40,10 +43,11 @@ void main() {
   }
   // Faces are lit as if they were rounder than they are, which keeps small
   // bumps from breaking up the expression.
-  if (vT.x == 24) nf = normalize(mix(n, normalize(vH * vec3(1., .8, 1.1) + vec3(.02, .01, 0.)), .55));
+  vec3 ff = length(aF.xyz) > .1 ? normalize(aF.xyz) : n;
+  if (vT.x == 24) nf = normalize(mix(n, normalize(vH * vec3(1., .8, 1.1) + vec3(.02, .01, 0.)), .30));
   mat3x4 m = pose(uRow * 2.);
   vec3 q = vec4(p, 1.) * m;
-  n = normalize(vec4(n, 0.) * m); nf = normalize(vec4(nf, 0.) * m);
+  n = normalize(vec4(n, 0.) * m); nf = normalize(vec4(nf, 0.) * m); ff = normalize(vec4(ff, 0.) * m);
 #ifndef DEPTH
   if (uSmear.x > 0.) {
     // Whatever trails a fast limb is dragged out behind it.
@@ -59,10 +63,14 @@ void main() {
   }
 #endif
   float line = aQ.w * 4.;
-  q += n * uInk * line * (.72 + .5 * aM.y / 255.);
+  // A brush, not a pen: heavy underneath and away from the light, thin where
+  // the light bites, never quite even.
+  float press = .62 + .62 * (1. - smoothstep(-.6, .5, dot(vec3(n.x * uSide, n.yz), uKeyDir))) + .30 * sin(aP.y * 23. + aP.x * 31. + aP.z * 17.);
+  q += n * uInk * line * press;
   vec3 w = vec3(q.x * uSide, q.y, q.z) * uAt.w + uAt.xyz;
-  vN = vec3(nf.x * uSide, nf.y, nf.z);
-  vW = w; vQ = aQ.xyz * 2.; vM = vec3(aN.w, aM.y / 255., line);
+  vN = vec3(nf.x * uSide, nf.y, nf.z); vF = vec3(ff.x * uSide, ff.y, ff.z);
+  vW = w; vQ = aQ.xyz * 2.; vM = vec3(aN.w, aM.y / 255., aF.w * .03 * uAt.w);
   w.y *= uFlip;
+  if (uBehind > 0.) w += normalize(w - uEye) * uBehind;
   gl_Position = uVP * vec4(w, 1.);
 }

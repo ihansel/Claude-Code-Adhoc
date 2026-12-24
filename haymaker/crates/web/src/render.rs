@@ -410,6 +410,8 @@ struct Lit {
     vp: [f32; 16],
     eye: V3,
     aspect: f32,
+    /// Metres to a pixel, a metre away.
+    px: f32,
 }
 
 pub struct Gfx {
@@ -544,6 +546,7 @@ impl Gfx {
         p.tex("uPal", 0, self.pals);
         p.tex("uShadow", 2, self.shadow.depth);
         p.f3("uEye", [l.eye.x, l.eye.y, l.eye.z]);
+        p.f("uPx", l.px);
         p.f3("uKey", t.key);
         p.f3("uKeyDir", t.key_dir);
         p.f3("uSky", t.sky_light);
@@ -600,7 +603,7 @@ impl Gfx {
         let half = 4.6 * v.cam.dist / 16.0 / v.cam.zoom.min(1.0) * 1.15;
         let mid = v3(v.cam.at.x, 1.4, 1.2);
         let shadow = ortho(kd, mid, half + 1.4, 4.4, 14.0, SHADOW as f32);
-        let l = Lit { shadow, vp, eye: v.cam.eye(), aspect };
+        let l = Lit { shadow, vp, eye: v.cam.eye(), aspect, px: 2.0 / (h * FOCAL * v.cam.zoom) };
         if v.bones.n > 0 {
             self.bones.put_f(BONES * 3, v.bones.n * 2, &v.bones.px);
         }
@@ -823,12 +826,18 @@ impl Gfx {
         for b in v.bodies.iter().filter(|b| b.ink > 0.0) {
             solid(if flip(b) { Cull::Back } else { Cull::Front }, 0.0);
             self.place(p, b);
-            p.f("uInk", 0.0105 * b.ink * (l.eye - b.at).len().max(1.0) * 0.945 / 16.0 / b.scale / v.cam.zoom);
+            let w = 0.0105 * b.ink * (l.eye - b.at).len().max(1.0) * 0.945 / 16.0 / b.scale / v.cam.zoom;
             p.f("uPalRow", b.pal);
             p.f("uFront", b.side);
             p.f("uFade", b.fade);
             p.f4("uTint", b.tint);
             p.f4("uGlow", b.glow);
+            // Thin inside the figure, heavy around it.
+            p.f("uInk", w * 0.62);
+            p.f("uBehind", 0.0);
+            b.geo.draw();
+            p.f("uInk", w * 1.75);
+            p.f("uBehind", 0.40);
             b.geo.draw();
         }
     }
@@ -922,7 +931,7 @@ impl Gfx {
                 q[k * 4] = m[k * 4] * gk + m[k * 4 + 3] * ((tx as f32 * 2.0 + 1.0) * gk - 1.0);
                 q[k * 4 + 1] = m[k * 4 + 1] * gk + m[k * 4 + 3] * ((ty as f32 * 2.0 + 1.0) * gk - 1.0);
             }
-            lit.push(Lit { shadow: q, vp: c.matrix(aspect), eye: c.eye(), aspect });
+            lit.push(Lit { shadow: q, vp: c.matrix(aspect), eye: c.eye(), aspect, px: 2.0 / (t.win[3] as f32 * FOCAL * c.zoom) });
         }
         self.film.begin(Some([0.0; 4]), true);
         for (t, l) in s.takes.iter().zip(&lit) {

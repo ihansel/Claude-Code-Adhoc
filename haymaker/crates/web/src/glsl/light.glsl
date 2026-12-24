@@ -28,6 +28,18 @@ float shadowAt(vec3 w, vec3 n) {
   k += texture(uShadow, vec3(s.xy - e * vec2(-r.y, r.x) * .8, s.z));
   return k * .25;
 }
+// The same with a steady kernel, for shading that is cut to a hard edge.
+float shadowFlat(vec3 w, vec3 n) {
+  vec4 q = uShadowM * vec4(w + n * .024, 1.);
+  vec3 s = q.xyz * .5 + .5;
+  if (s.x < .002 || s.x > .998 || s.y < .002 || s.y > .998 || s.z > .999) return 1.;
+  s.z -= .0016;
+  vec2 e = 1.3 / vec2(textureSize(uShadow, 0));
+  float k = texture(uShadow, s) * 2.;
+  k += texture(uShadow, vec3(s.xy + e, s.z)) + texture(uShadow, vec3(s.xy - e, s.z));
+  k += texture(uShadow, vec3(s.xy + vec2(e.x, -e.y), s.z)) + texture(uShadow, vec3(s.xy - vec2(e.x, -e.y), s.z));
+  return k / 6.;
+}
 vec3 fog(vec3 c, vec3 w) {
   float d = (uFog.x - w.z) / uFog.y;
   float k = (1. - exp(-max(0., d))) * uFog.z;

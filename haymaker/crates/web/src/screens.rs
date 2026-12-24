@@ -1076,6 +1076,31 @@ impl App {
         self.gfx.page(&pages, 0.0);
         true
     }
+    /// A model sheet: the whole figure, two moves, and the head from two sides.
+    pub fn sheet(&mut self, who: &str, tint: &str, acts: &[(String, i32)]) -> bool {
+        let Some(f) = self.data.fighters.get(who) else { return false };
+        let (c, name, high) = (trail_color(f), f.name.clone(), f.look.build.height);
+        self.studio.begin(self.clock, self.gfx.out[0] / W);
+        let mut u = Ui::new(&self.ty);
+        u.grad(0.0, 0.0, W, H, [0.62, 0.58, 0.50], [0.48, 0.44, 0.38], 1.0, 0.0);
+        let full = |yaw: f32| Framing { tall: high * 1.24, up: 0.0, across: 0.10, yaw, side: 1.0 };
+        let head = |yaw: f32| Framing { tall: 0.50, up: -0.03, across: 0.0, yaw, side: 1.0 };
+        let put = |u: &mut Ui, st: &mut crate::studio::Studio, art: &mut crate::art::Art, clip: &str, t: i32, fr: Framing, close: bool, r: [f32; 4]| {
+            let p = st.figure(art, &self.data, &self.kits, who, tint, clip, t, c, fr, close, r[2], r[3]);
+            u.pic(&p, r[0], r[1], r[2], r[3], [1.0; 3], 1.0, [0.0; 4]);
+        };
+        put(&mut u, &mut self.studio, &mut self.art, "idle", 0, full(0.0), false, [0.0, 0.0, 250.0, 360.0]);
+        for (i, (clip, t)) in acts.iter().take(2).enumerate() {
+            put(&mut u, &mut self.studio, &mut self.art, clip, *t, Framing { across: 0.35, tall: high * 1.35, ..full(0.0) }, false, [250.0, 180.0 * i as f32, 210.0, 180.0]);
+        }
+        put(&mut u, &mut self.studio, &mut self.art, "idle", 0, head(0.0), true, [460.0, 0.0, 180.0, 180.0]);
+        put(&mut u, &mut self.studio, &mut self.art, "idle", 0, head(0.75), true, [460.0, 180.0, 180.0, 180.0]);
+        u.text(Face::Head, 8.0, 24.0, &name, Al::L, WHITE);
+        let pages = [Page::Flat(u.q)];
+        self.gfx.film(&self.studio);
+        self.gfx.page(&pages, 0.0);
+        true
+    }
     pub fn still_piece(&mut self, p: &Piece) -> bool {
         let mut def = Stage { wall: vec![Piece { x: 0.0, ..p.clone() }], ..Stage::default() };
         def.mood = self.data.stages.values().next().map(|s| s.mood.clone()).unwrap_or_default();

@@ -140,6 +140,9 @@ pub struct Build {
     pub muscle: f32,
     pub jaw: f32,
     pub nose: f32,
+    /// How far the brow juts, and how hollow the cheeks are.
+    pub brow: f32,
+    pub gaunt: f32,
 }
 impl Default for Build {
     fn default() -> Self {
@@ -165,6 +168,8 @@ impl Default for Build {
             muscle: 1.0,
             jaw: 1.0,
             nose: 1.0,
+            brow: 1.0,
+            gaunt: 0.5,
         }
     }
 }
@@ -240,8 +245,8 @@ pub fn solve(b: &Build, p: &Pose) -> Skel {
     let waist = pelvis + rp.y * (t * 0.26);
     let chest = waist + rc.y * (t * 0.40);
     let neck = chest + rc.y * (t * 0.34);
-    let head = neck + (rc.y * 0.4 + rh.y * 0.6).norm() * ((0.105 + 0.092 * b.head) * s * (0.55 + 0.45 * b.neck.min(1.1)))
-        + rh.x * (0.022 * s);
+    let head = neck + (rc.y * 0.4 + rh.y * 0.6).norm() * ((0.105 + 0.092 * b.head) * s * clamp(1.25 - 0.28 * b.neck, 0.72, 1.0))
+        + rh.x * (0.040 * s);
     let sw = 0.205 * s * b.shoulders;
     let limb = |h: V3, pole: V3, side: f32| {
         let tgt = neck + h * arm;

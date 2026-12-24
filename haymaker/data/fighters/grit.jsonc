@@ -2,9 +2,9 @@
 {
   "name": "GRIT", "title": "UNDERTOW DECKHAND", "order": 4,
   "look": {
-    "build": {"height":1.80,"shoulders":1.02,"chest":1.02,"arms":1.05,"waist":1.0,"muscle":0.7},
-    "top":"longsleeve","legs":"cargo","shoes":"boots","hands":"bare","hair":"short","hat":"beanie","face":["stubble"],"gear":["stripes","belt"],
-    "palette": {"top":"#d9d6c8","top2":"#2f4a7a","legs":"#5a5648","legs2":"#4a463b","hat":"#c2452f","skin":"#c98c64 .3","beard":"#8a6650","hair":"#4a2e22","shoe":"#33292a .3"}
+    "build": {"height":1.8,"shoulders":1.2,"chest":1.06,"arms":1.12,"forearms":1.24,"hands":1.22,"waist":0.94,"muscle":0.85,"neck":1.1,"head":0.95,"jaw":1.12,"feet":1.08,"thighs":1.0,"nose":1.05,"gaunt":0.6},
+    "top":"tank","legs":"cargo","shoes":"boots","hands":"bare","hair":"bald","hat":"beanie","face":["stubble"],"gear":["stripes","belt"],
+    "palette": {"top":"#e9e1cf","top2":"#17141c","legs":"#3d3a3c","legs2":"#302d30","hat":"#d2452b","skin":"#cf9069 .2","beard":"#8a6650","hair":"#2a1c1a","shoe":"#1f1a1e .4","sole":"#141216","belt":"#4a2f26 .4","leather":"#4a2f26 .4"}
   },
   "tints": {
     "silt": {"top":"#c9b48a","top2":"#7c3b2a","legs":"#3f4a4c","legs2":"#333c3e","hat":"#3a5a4e","skin":"#8f5a3c .3","beard":"#5f3c2a"},

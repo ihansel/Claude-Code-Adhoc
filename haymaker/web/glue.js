@@ -145,15 +145,15 @@ function makeGL(canvas, mem) {
       if (cull !== s[3]) { s[3] = cull; if (cull) { gl.enable(gl.CULL_FACE); gl.cullFace(cull === 1 ? gl.BACK : gl.FRONT); } else gl.disable(gl.CULL_FACE); }
       if (bias !== s[4]) { s[4] = bias; if (bias) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(bias, bias * 2); } else gl.disable(gl.POLYGON_OFFSET_FILL); }
     },
-    // Solid things: vertices of 36 bytes and 32-bit indices, sent once.
+    // Solid things: vertices of 40 bytes and 32-bit indices, sent once.
     gl_geo(v, vl, i, il) {
       const va = gl.createVertexArray(), vb = gl.createBuffer(), ib = gl.createBuffer();
       on(va);
       gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(mem().buffer, v, vl), gl.STATIC_DRAW);
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(mem().buffer, i, il), gl.STATIC_DRAW);
-      const at = (k, n, ty, norm, off) => { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, ty, norm, 36, off); };
+      const at = (k, n, ty, norm, off) => { gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, n, ty, norm, 40, off); };
       at(0, 3, gl.FLOAT, false, 0); at(1, 4, gl.BYTE, true, 12); at(2, 4, gl.UNSIGNED_BYTE, false, 16);
-      at(3, 4, gl.UNSIGNED_BYTE, false, 20); at(4, 4, gl.UNSIGNED_BYTE, true, 24); at(5, 4, gl.SHORT, true, 28);
+      at(3, 4, gl.UNSIGNED_BYTE, false, 20); at(4, 4, gl.UNSIGNED_BYTE, true, 24); at(5, 4, gl.SHORT, true, 28); at(6, 4, gl.BYTE, true, 36);
       on(null);
       return slot(geos, { va, vb, ib, n: il });
     },

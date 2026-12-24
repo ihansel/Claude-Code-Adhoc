@@ -185,6 +185,11 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             let num = |k: &str, d: i64| v.get(k).and_then(|x| x.as_i64()).unwrap_or(d) as i32;
             json!({"ok":a.strip(text(v, "who"), text(v, "tint"), text(v, "clip"), num("from", 0), num("step", 2), num("n", 16) as usize, num("cols", 8) as usize)})
         }
+        // {"who","acts":[["cross",4],...]}: a model sheet.
+        "sheet" => {
+            let acts: Vec<(String, i32)> = v.get("acts").and_then(|a| a.as_array()).into_iter().flatten().map(|x| (x[0].as_str().unwrap_or("jab").to_string(), x[1].as_i64().unwrap_or(4) as i32)).collect();
+            json!({"ok":a.sheet(text(v, "who"), text(v, "tint"), &acts)})
+        }
         "scenery" => {
             let Ok(p) = serde_json::from_value::<Piece>(v.get("piece").cloned().unwrap_or_default()) else { return json!({"err":"not a piece"}) };
             json!({"ok":a.still_piece(&p)})

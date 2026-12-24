@@ -45,6 +45,21 @@ impl Around {
         }
         d
     }
+    /// How far to the nearest piece of something else.
+    fn seam(&self, parts: &[Part], own: usize, p: V3, s: f32) -> i8 {
+        let far = 0.03 * s;
+        let mut d = far;
+        for (i, v) in &self.list {
+            let (q, o) = (&parts[*i as usize], &parts[own]);
+            if *i as usize == own || (q.mat == o.mat && q.line_group == o.line_group) {
+                continue;
+            }
+            if (p - q.bound.0).len() - q.bound.1 < d {
+                d = d.min(q.dist_of(v, p).max(0.0));
+            }
+        }
+        (d / far * 127.0) as i8
+    }
     /// Openness and crease for a point on the surface of part `own`.
     fn shade(&self, parts: &[Part], own: usize, p: V3, n: V3, s: f32) -> (u8, i8) {
         let mut open = 0.0;
@@ -69,10 +84,15 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
     let part = &parts[i];
     let s = bind.skel.s;
     let (pos, nor, idx, lumps, reach) = net(part, part.cell * detail);
+    // Ink wants the big shape: smooth over about three centimetres of cloth
+    // or muscle, but keep the planes of a face.
+    let reach_f = if part.mat == mat::FACE { 0.007 } else { 0.026 } * s;
+    let form = broad(&nor, &idx, ((reach_f / (part.cell * detail)).powi(2) * 1.5).round().clamp(1.0, 40.0) as usize);
     // What lies well under another part can never be seen.
     let deep = if part.mat == mat::SKIN || part.mat == mat::FACE { -0.0035 } else { -0.007 } * s;
     let mut hidden = vec![false; pos.len()];
     let mut tone = vec![(0u8, 0i8); pos.len()];
+    let mut seams = vec![127i8; pos.len()];
     for l in &lumps {
         let a = Around::new(parts, l.centre, reach + 0.115 * s);
         for k in l.from..l.to {
@@ -83,6 +103,7 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
             });
             if !hidden[k] {
                 tone[k] = a.shade(parts, i, p, nor[k], s);
+                seams[k] = a.seam(parts, i, p, s);
             }
         }
     }
@@ -127,6 +148,7 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
                 let (open, crease) = tone[k];
                 let q = part.frame.unapply(p - part.origin) * (32767.0 / 2.0);
                 let nn = pack_n(n);
+                let ff = pack_n(form[k]);
                 m.v.push(Vtx {
                     p: [p.x, p.y, p.z],
                     n: [nn[0], nn[1], nn[2], crease],
@@ -134,6 +156,7 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
                     b,
                     w,
                     q: [q.x as i16, q.y as i16, q.z as i16, (part.line * 8192.0) as i16],
+                    f: [ff[0], ff[1], ff[2], seams[k]],
                 });
             }
         }

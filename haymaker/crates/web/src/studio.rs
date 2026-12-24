@@ -269,4 +269,35 @@ impl Studio {
         }
         out
     }
+
+    /// One frame of one clip, filmed from wherever `f` says. `up` counts from
+    /// the ground in body heights when `f.tall` shows the whole figure.
+    #[allow(clippy::too_many_arguments)]
+    pub fn figure(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, clip: &str, t: i32, light: Rgb, f: Framing, close: bool, w: f32, h: f32) -> Pic {
+        let Some(kit) = kits.iter().find(|k| k.id == who) else { return Pic::default() };
+        let body = art.who(g, who);
+        let pal = art.fighter_pal(g, who, tint);
+        let (idle, act) = (kit.clip("idle"), kit.clip(clip));
+        let mut p = Puppet::new(&body.bind);
+        for i in -20..=t {
+            let on = i >= 0;
+            p.step(&body.bind, &kit.tracks, &Cue { clip: if on { act } else { idle }, t: if on { i as f32 } else { (i + 20) as f32 }, join: 3.0, face: 1.0, ground: true, ..Cue::default() });
+        }
+        let row = self.bones.push(&p.now, &p.now);
+        let mut b = Body::new(body.geo, pal, row, V3::ZERO);
+        let e = p.pose.0;
+        b.head = body.head;
+        b.gaze = body.gaze;
+        b.mood = [e[50], e[51], e[52], 0.0];
+        b.side = f.side;
+        let mut at = if close { p.skel.head } else { v3(0.0, g.fighters[who].look.build.height * 0.5, 0.0) } + v3(f.across, f.up, 0.0);
+        at.x *= f.side;
+        let mut cam = Cam::new(at, 7.0);
+        cam.slope = 0.0;
+        cam.yaw = f.yaw;
+        cam.zoom = 2.0 * 7.0 / (crate::render::FOCAL * f.tall);
+        let (win, pic) = self.window(w, h);
+        self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies: vec![b], ..View::default() } });
+        pic
+    }
 }

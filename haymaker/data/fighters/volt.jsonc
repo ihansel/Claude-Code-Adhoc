@@ -2,9 +2,9 @@
 {
   "name": "THE CONDUCTOR", "title": "HIS LINE, HIS RULES", "order": 11,
   "look": {
-    "build": {"height":1.98,"shoulders":1.02,"chest":0.98,"waist":0.84,"arms":0.98,"forearms":1.05,"hands":1.05,"thighs":0.95,"calves":0.98,"neck":0.95,"jaw":1.05,"nose":1.35,"leg_len":1.06,"muscle":0.8},
-    "top":"longsleeve","over":"coat","sleeve":1.0,"legs":"tights","shoes":"boots","hands":"gloves","hair":"slick","hat":"captain","face":["moustache","goggles"],"gear":["belt","padr","padl"],
-    "palette": {"over":"#2c3560 .3","over2":"#d6b04a .6","top":"#e6e2d8","legs":"#23253a .2","shoe":"#1f1d28 .7","glove":"#efe9dc","hat":"#2c3560 .3","ink":"#181824 .5","metal":"#e2bd52 .9","leather":"#8a2f38 .4","hair":"#c9ccd6 .4","beard":"#c9ccd6","skin":"#e3b498 .3","glow":"#7fe9ff .5 1","belt":"#8a2f38 .4","accent":"#d6b04a"}
+    "build": {"height":2.06,"shoulders":1.1,"chest":0.94,"waist":0.72,"hips":0.9,"arms":0.92,"forearms":1.0,"hands":1.18,"thighs":0.86,"calves":0.92,"neck":0.86,"jaw":0.98,"nose":1.5,"leg_len":1.16,"muscle":0.8,"head":0.92,"gaunt":1.2,"brow":1.2,"feet":1.05},
+    "top":"longsleeve","over":"coat","sleeve":1.0,"legs":"tights","shoes":"boots","hands":"gloves","hair":"slick","hat":"captain","face":["goggles","handlebar"],"gear":["belt","highcollar"],
+    "palette": {"over":"#23253a .3","over2":"#343859 .4","top":"#e9e1cf","legs":"#1b1c28 .2","shoe":"#17151d .7","glove":"#e9e1cf","hat":"#23253a .3","ink":"#121118 .5","metal":"#c9ccd6 .9","leather":"#343859 .4","hair":"#dfe2ea .4","beard":"#dfe2ea","skin":"#e6bfa4 .2","glow":"#5fe9ff .5 1","belt":"#5fe9ff .4","accent":"#5fe9ff","sole":"#121014"}
   },
   "stats": {"hp":460,"walk":1.7,"run":4.6,"depth":1.1,"weight":1.8,"poise":44,"grab":false,"score":7000},
   "wields": "baton",

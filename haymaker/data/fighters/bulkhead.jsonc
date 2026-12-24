@@ -2,9 +2,9 @@
 {
   "name": "BULKHEAD", "title": "UNDERTOW DIVER", "order": 9, "voice": 0.72,
   "look": {
-    "build": {"height":2.08,"shoulders":1.30,"chest":1.28,"waist":1.22,"hips":1.18,"arms":1.42,"forearms":1.52,"hands":1.35,"thighs":1.32,"calves":1.35,"feet":1.25,"neck":1.4,"jaw":1.3,"muscle":1.1,"head":0.98},
-    "top":"tank","over":"vest","legs":"cargo","shoes":"boots","hands":"gloves","hair":"bald","hat":"helmet","face":["beard"],"gear":["belt","padr","padl","bracers","kneepads"],
-    "palette": {"top":"#5a3a34","over":"#8a5a34 .3","over2":"#5f3c22","legs":"#4f4a44","legs2":"#3e3a35","hat":"#c08a3a .9","accent":"#8a5a24 .8","metal":"#c79a4a .9","glove":"#5b3b2a .4","skin":"#b97c58 .4","beard":"#2c1f1c","shoe":"#6b7078 .8","leather":"#4a3024 .4"}
+    "build": {"height":2.14,"shoulders":1.44,"chest":1.34,"waist":1.18,"hips":1.16,"arms":1.52,"forearms":1.86,"hands":1.62,"thighs":1.34,"calves":1.42,"feet":1.36,"neck":1.7,"jaw":1.3,"muscle":1.1,"head":0.9},
+    "top":"longsleeve","over":"plate","legs":"cargo","shoes":"boots","hands":"gauntlets","hair":"bald","hat":"diver","gear":["belt","padr","padl","kneepads"],
+    "palette": {"top":"#3a3a44","over":"#d29a2e .9","legs":"#3a3a44","legs2":"#2c2c34","hat":"#d29a2e .9","accent":"#b07c20 .8","metal":"#d29a2e .9","glove":"#2a2328 .4","skin":"#b97c58 .3","shoe":"#55565e .7","sole":"#1a181c","leather":"#3a2620 .4","glow":"#e9f7ff .3 1","belt":"#3a2620 .4"}
   },
   "tints": {"abyss": {"hat":"#5f7f8c .9","metal":"#7fa0ac .9","accent":"#3c5a66 .8","over":"#2f3f4a .3","legs":"#2f3338","glove":"#24282e .4","skin":"#d9a383 .4","beard":"#b8b0a4"}},
   "stats": {"hp":130,"walk":1.05,"run":2.6,"depth":0.62,"weight":2.4,"poise":24,"power":1.15,"grab":false,"score":800},

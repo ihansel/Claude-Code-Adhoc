@@ -36,7 +36,9 @@ pub fn shape_key(l: &Look, detail: f32) -> u32 {
     stamp(&serde_json::to_string(&l).unwrap_or_default()) ^ detail.to_bits()
 }
 fn features(l: &Look) -> [f32; 4] {
-    let bits = [(l.build.bust > 0.0, 1), (l.has("lipstick"), 2), (l.has("scar"), 4), (l.has("warpaint"), 8), (l.has("stripesface"), 16)];
+    // White brows over black sockets, for those with white hair.
+    let pale = l.palette.get("beard").or(l.palette.get("hair")).is_some_and(|c| c.get(1..3).and_then(|h| u8::from_str_radix(h, 16).ok()).unwrap_or(0) > 170);
+    let bits = [(l.build.bust > 0.0, 1), (l.has("lipstick"), 2), (l.has("scar"), 4), (l.has("warpaint"), 8), (l.has("stripesface"), 16), (l.build.gaunt > 0.8, 32), (pale, 128)];
     [0.0, 0.0, if l.has("stubble") { 1.0 } else { 0.0 }, bits.iter().filter(|b| b.0).map(|b| b.1).sum::<i32>() as f32]
 }
 

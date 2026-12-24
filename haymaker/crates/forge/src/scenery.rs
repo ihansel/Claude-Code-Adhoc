@@ -261,7 +261,7 @@ pub fn mesh(parts: &[Part], way: Way) -> Mesh {
             for (p, n) in pos.iter().zip(&nor) {
                 let q = pack_n(*n);
                 let m = part.decals.iter().rev().find(|d| d.vol.dist(*p) < 0.0).map(|d| d.mat).unwrap_or(part.mat);
-                out.v.push(Vtx { p: [p.x, p.y, p.z], n: [q[0], q[1], q[2], 0], m: [m, 255, pat, size], ..like });
+                out.v.push(Vtx { p: [p.x, p.y, p.z], n: [q[0], q[1], q[2], 0], f: [q[0], q[1], q[2], 127], m: [m, 255, pat, size], ..like });
             }
             out.i.extend(idx.iter().map(|i| i + base));
         } else {

@@ -181,6 +181,8 @@ pub enum Cut {
     Plane(V3, f32),
     Inside(Prim),
     Outside(Prim),
+    /// Scoops a volume out with a rounded lip this wide.
+    Carve(Prim, f32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -373,6 +375,7 @@ impl Part {
                 Cut::Plane(n, k) => n.dot(p) - k,
                 Cut::Inside(q) => q.dist(p),
                 Cut::Outside(q) => -q.dist(p),
+                Cut::Carve(q, k) => -smin(-d, q.dist(p), *k),
             });
         }
         d
@@ -402,6 +405,14 @@ impl Part {
             d = m;
         }
         for c in &self.cuts {
+            if let Cut::Carve(q, k) = c {
+                let (e, f) = q.grad(p);
+                let (e, f) = (-e, -f);
+                let h = (*k - (d - e).abs()).max(0.0) / *k;
+                g = if d > e { g * (1.0 - h * 0.5) + f * (h * 0.5) } else { f * (1.0 - h * 0.5) + g * (h * 0.5) };
+                d = d.max(e) + h * h * *k * 0.25;
+                continue;
+            }
             let (e, f) = match c {
                 Cut::Plane(n, k) => (n.dot(p) - k, *n),
                 Cut::Inside(q) => q.grad(p),
@@ -409,6 +420,7 @@ impl Part {
                     let (e, f) = q.grad(p);
                     (-e, -f)
                 }
+                Cut::Carve(..) => continue,
             };
             if e > d {
                 (d, g) = (e, f);

@@ -2,9 +2,9 @@
 {
   "name": "WICK", "title": "UNDERTOW FIREBUG", "order": 8,
   "look": {
-    "build": {"height":1.78,"shoulders":1.0,"chest":1.0,"arms":1.0,"waist":0.98,"muscle":0.5},
+    "build": {"height":1.82,"shoulders":1.1,"chest":1.0,"arms":1.0,"forearms":1.1,"hands":1.25,"waist":0.95,"muscle":0.6,"head":0.96,"neck":0.9,"feet":1.15},
     "top":"tee","over":"coat","sleeve":1.0,"legs":"cargo","shoes":"boots","hands":"gloves","hair":"bald","hat":"hood","face":["gasmask"],"gear":["belt","tank"],
-    "palette": {"over":"#d9a92e .5","over2":"#9c7420","top":"#3a3a40","legs":"#4a4438","legs2":"#3a362d","shoe":"#2b2628 .4","glove":"#2b2628 .4","leather":"#34302f .4","glow":"#ff7a2a .4 1","metal":"#8a5a3a .8","accent":"#c93a2c"}
+    "palette": {"over":"#26242c .55","over2":"#34313c .5","top":"#26242c","legs":"#26242c","legs2":"#1d1b22","shoe":"#1a181e .5","glove":"#4a3328 .4","leather":"#3a3740 .4","glow":"#ff5a1f .4 1","metal":"#8a8790 .8","accent":"#ff5a1f","belt":"#4a3328 .4","sole":"#121014"}
   },
   "tints": {"ash": {"over":"#5c6470 .5","over2":"#434a54","glow":"#7fe36a .4 1","accent":"#4c8a3e","metal":"#8d949c .8"}},
   "stats": {"hp":42,"walk":1.2,"run":2.8,"depth":0.9,"score":400},

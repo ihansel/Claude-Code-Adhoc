@@ -8,7 +8,7 @@
 use crate::math::*;
 use crate::sdf::*;
 
-/// One vertex, 36 bytes, the same layout for people, things and streets.
+/// One vertex, 40 bytes, the same layout for people, things and streets.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Vtx {
@@ -23,6 +23,9 @@ pub struct Vtx {
     pub w: [u8; 4],
     /// Position in the part's own frame, for prints and folds; 32767 is 2 m.
     pub q: [i16; 4],
+    /// Normal of the big form under the detail, which is what ink shadows
+    /// follow, then the way to the nearest seam: 127 is three centimetres.
+    pub f: [i8; 4],
 }
 #[derive(Clone, Debug, Default)]
 pub struct Mesh {
@@ -128,10 +131,31 @@ pub fn part_box(p: &Part) -> (V3, V3) {
                 a = high(a, l);
                 b = low(b, h);
             }
-            Cut::Outside(_) => {}
+            Cut::Outside(_) | Cut::Carve(..) => {}
         }
     }
     (a, b)
+}
+
+/// Normals of the form beneath the folds: each vertex repeatedly takes the
+/// average of its neighbours, which reaches about `sqrt(rounds)` edges out.
+pub fn broad(n: &[V3], idx: &[u32], rounds: usize) -> Vec<V3> {
+    let mut a = n.to_vec();
+    let mut b = vec![V3::ZERO; n.len()];
+    for _ in 0..rounds {
+        b.copy_from_slice(&a);
+        for t in idx.chunks_exact(3) {
+            let (i, j, k) = (t[0] as usize, t[1] as usize, t[2] as usize);
+            let s = (a[i] + a[j] + a[k]) * 0.5;
+            b[i] += s;
+            b[j] += s;
+            b[k] += s;
+        }
+        for (x, y) in a.iter_mut().zip(&b) {
+            *x = y.norm();
+        }
+    }
+    a
 }
 
 const NONE: u32 = u32::MAX;
@@ -274,7 +298,7 @@ pub struct Poly<'a> {
 impl Poly<'_> {
     pub fn vert(&mut self, p: V3, n: V3) -> u32 {
         let q = pack_n(n);
-        self.m.v.push(Vtx { p: [p.x, p.y, p.z], n: [q[0], q[1], q[2], self.like.n[3]], ..self.like });
+        self.m.v.push(Vtx { p: [p.x, p.y, p.z], n: [q[0], q[1], q[2], self.like.n[3]], f: [q[0], q[1], q[2], 127], ..self.like });
         self.m.v.len() as u32 - 1
     }
     /// A box with chamfered edges. `skip` leaves out faces nobody can see:
@@ -378,6 +402,7 @@ impl Poly<'_> {
                     let e = pack_n(p.rot.apply(v3(u.x / r.x, u.y / r.y, u.z / r.z)).norm());
                     q.p = [w.x, w.y, w.z];
                     q.n = [e[0], e[1], e[2], q.n[3]];
+                    q.f = [e[0], e[1], e[2], 127];
                 }
             }
             Shape::Torus(a, b) => {

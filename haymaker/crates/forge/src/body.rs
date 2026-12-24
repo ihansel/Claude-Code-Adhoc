@@ -56,8 +56,9 @@ impl ChainSpec {
     }
 }
 
-/// Heads are drawn a touch large so faces read across a room.
-pub const HEAD: f32 = 1.14;
+/// Small heads on big shoulders make giants; this is as small as a face can be
+/// and still read across a street.
+pub const HEAD: f32 = 1.02;
 
 pub fn chains(l: &Look) -> Vec<ChainSpec> {
     let mut v = vec![];
@@ -106,8 +107,11 @@ pub fn chains(l: &Look) -> Vec<ChainSpec> {
         }
     }
     if l.over == "coat" || l.over == "robe" {
-        for (x, z) in [(-0.115, 0.100), (-0.135, 0.0), (-0.115, -0.100), (0.050, 0.165), (0.050, -0.165)] {
-            add(ChainKind::Coat, Anchor::Pelvis, v3(x, 0.020, z), v3(x * 1.4, -1.0, z), 5, 0.110, 0.16, 0.040);
+        // Hung clear of the hips, so that nothing pokes through.
+        let q = l.build.hips.max(1.0) * (1.0 + 0.10 * l.build.belly);
+        let len = if l.has("long") { 0.162 } else if l.over == "robe" { 0.112 } else { 0.128 };
+        for (x, z) in [(-0.122, 0.108), (-0.140, 0.0), (-0.122, -0.108), (0.050, 0.168), (0.050, -0.168)] {
+            add(ChainKind::Coat, Anchor::Pelvis, v3(x, 0.055, z * q), v3(x * 2.6 - 0.05, -1.0, z * 2.2), 5, len, 0.16, 0.040);
         }
     }
     v
@@ -136,17 +140,34 @@ fn lock(p: &mut Part, pts: &[V3], r0: f32, r1: f32, k: f32) {
         p.prims.push(cone(pts[i], pts[i + 1], t(i), t(i + 1), if i == 0 { k } else { r1.max(0.004) }));
     }
 }
-/// Rolls of cloth pushed up a limb.
+/// Cloth pushed up a limb, falling in the zigzag a pen would give it: each fold
+/// leans the other way from the last and ends in a point against it.
 #[allow(clippy::too_many_arguments)]
 fn rucks(v: &mut Vec<Prim>, a: V3, b: V3, r: (f32, f32), t: (f32, f32), n: usize, amp: f32, seed: u32, z: u8) {
     let d = (b - a).norm();
     let mut q = Rng::new(seed);
     for i in 0..n {
-        let u = mix(t.0, t.1, (i as f32 + 0.5) / n as f32) + q.range(-0.02, 0.02);
-        let tilt = v3(q.range(-0.42, 0.42), 0.0, q.range(-0.42, 0.42));
-        let m = amp * q.range(0.7, 1.25);
-        v.push(ring(a.lerp(b, u), (d + tilt).norm(), mix(r.0, r.1, u) - m * 0.35, m, amp * 1.7).of(z));
+        let u = mix(t.0, t.1, (i as f32 + 0.5) / n as f32) + q.range(-0.015, 0.015);
+        let lean = if (i + seed as usize) & 1 == 0 { 1.0 } else { -1.0 };
+        let tilt = v3(lean * q.range(0.38, 0.62), 0.0, lean * q.range(0.10, 0.40));
+        let m = amp * q.range(0.85, 1.30);
+        v.push(ring(a.lerp(b, u), (d + tilt).norm(), mix(r.0, r.1, u) - m * 0.30, m * 0.92, amp * 1.15).of(z));
     }
+}
+/// A fold pulled straight between two points of strain.
+fn strain(v: &mut Vec<Prim>, a: V3, b: V3, r: f32, z: u8) {
+    v.push(cone(a, a.lerp(b, 0.45), r * 0.55, r, r * 1.1).of(z));
+    v.push(cone(a.lerp(b, 0.45), b, r, r * 0.25, r * 1.1).of(z));
+}
+
+/// A flat tapering blade of hair from `a` to `b`: `w` across, `t` through,
+/// its broad side facing `up`.
+fn blade(v: &mut Vec<Prim>, a: V3, b: V3, up: V3, w: f32, t: f32, k: f32) {
+    let d = b - a;
+    let m = M3::along(d, up);
+    // A long body that carries the width, and a point.
+    v.push(er(a.lerp(b, 0.34), v3(t, d.len() * 0.46, w), m, k));
+    v.push(er(a.lerp(b, 0.66), v3(t * 0.72, d.len() * 0.40, w * 0.52), m, k * 0.6));
 }
 
 struct Tailor<'a> {
@@ -206,51 +227,62 @@ impl Tailor<'_> {
         let fem = b.bust > 0.0;
         let mut t = vec![
             // Rib cage, shoulder girdle, waist, pelvis.
-            e(self.ch(-0.004, 0.020, 0.0), self.v(0.124 * cw, 0.168 * tl, 0.160 * cw), 0.0),
-            e(self.ch(-0.020, 0.112 * tl, 0.0), self.v(0.084 * cw, 0.070, 0.196 * b.shoulders), 0.060 * s),
-            er(self.k.pelvis.lerp(self.k.chest, 0.42), self.v(0.098 * ww, 0.150, 0.122 * ww), M3::ID, 0.075 * s),
-            e(self.pe(-0.004, 0.002, 0.0), self.v(0.108, 0.088, 0.142 * hw), 0.070 * s),
+            e(self.ch(-0.006, 0.026, 0.0), self.v(0.128 * cw, 0.160 * tl, 0.156 * cw), 0.0),
+            e(self.ch(-0.024, 0.112 * tl, 0.0), self.v(0.088 * cw, 0.066, 0.200 * b.shoulders), 0.050 * s),
+            er(self.k.pelvis.lerp(self.k.chest, 0.42), self.v(0.094 * ww, 0.150, 0.114 * ww), M3::ID, 0.070 * s),
+            e(self.pe(-0.004, 0.002, 0.0), self.v(0.104, 0.088, 0.136 * hw), 0.060 * s),
         ];
         for sd in [1.0f32, -1.0] {
-            t.push(e(self.ch(-0.040, -0.005, 0.122 * cw * (0.8 + 0.2 * mu) * sd), self.v(0.058, 0.130, 0.050), 0.055 * s));
+            // Lats, flaring up into the armpit.
+            t.push(er(self.ch(-0.040, 0.000, 0.126 * cw * (0.8 + 0.2 * mu) * sd), self.v(0.062, 0.142, 0.046), M3::rot_x(-0.20 * sd), 0.040 * s));
             if fem {
-                let r = 0.060 * (0.7 + 0.5 * b.bust);
-                t.push(e(self.ch(0.078 * cw + 0.012, 0.022, 0.068 * sd), self.v(r, r * 0.98, r * 1.06), 0.030 * s));
+                let r = 0.058 * (0.7 + 0.5 * b.bust);
+                t.push(e(self.ch(0.076 * cw + 0.012, 0.020, 0.066 * sd), self.v(r, r * 0.96, r * 1.04), 0.026 * s));
             } else {
-                t.push(er(self.ch(0.074 * cw, 0.064, 0.078 * cw * sd), self.v(0.052, 0.062, 0.088 * cw), M3::rot_y(0.30 * sd), 0.026 * s / (0.5 + 0.5 * mu)));
+                // Pectorals are slabs: flat in front, square underneath.
+                let f = M3::rot_y(-0.36 * sd).mul(&M3::rot_z(0.10)).mul(&M3::rot_x(0.12 * sd));
+                t.push(block(self.ch(0.080 * cw, 0.066, 0.078 * cw * sd), self.v(0.034, 0.056, 0.082 * cw), 0.026 * s, f, 0.017 * s / (0.45 + 0.55 * mu)));
             }
             // Glutes, trapezius.
             t.push(e(self.pe(-0.050, -0.050, 0.068 * hw * sd), self.v(0.078, 0.090, 0.076), 0.045 * s));
             let sh = if sd > 0.0 { self.k.arm_r.a } else { self.k.arm_l.a };
-            t.push(cone(self.k.neck + self.v(-0.030, 0.052, 0.020 * sd), sh + self.v(-0.010, 0.030, -0.020 * sd), 0.044 * s * (0.6 + 0.4 * mu), 0.034 * s, 0.050 * s));
+            let m = 0.55 + 0.45 * mu;
+            t.push(cone(self.k.neck + self.v(-0.034, 0.058 + 0.016 * m, 0.024 * sd), sh + self.v(-0.014, 0.036, -0.024 * sd), 0.052 * s * m * if fem { 0.8 } else { 1.0 }, 0.040 * s, 0.040 * s));
         }
         if b.belly > 0.0 {
             let q = b.belly;
             t.push(e(self.k.pelvis.lerp(self.k.chest, 0.46) + self.v(0.028 + 0.048 * q, -0.010 * q, 0.0), self.v(0.115 + 0.068 * q, 0.140 + 0.035 * q, 0.140 + 0.050 * q), 0.090 * s));
         }
-        self.torso = t.clone();
-        let mut p = Part::new(mat::SKIN).all(&t).cell(0.0115 * s);
         // Detail that would only push through cloth is left off under cloth.
-        let bare = matches!(self.l.top.as_str(), "bare" | "crop" | "none");
-        if mu > 0.4 && b.belly < 0.4 && bare {
+        let tight = matches!(self.l.top.as_str(), "bare" | "crop" | "none" | "tank" | "singlet") || self.l.has("tight");
+        let mut p = Part::new(mat::SKIN).cell(0.0110 * s);
+        if mu > 0.4 && b.belly < 0.4 && tight {
             // Abdominals in three rows, obliques, serratus, the line of the back.
             for sd in [1.0f32, -1.0] {
                 for (i, y) in [0.26, 0.45, 0.64].iter().enumerate() {
                     let c = self.k.pelvis.lerp(self.k.chest, *y) + self.v(0.082 * ww + 0.008 * i as f32, 0.0, 0.034 * sd);
-                    p.prims.push(e(c, self.v(0.027 * mu.min(1.1), 0.032, 0.033), 0.010 * s));
+                    p.prims.push(block(c, self.v(0.020 * mu.min(1.2), 0.029, 0.029), 0.013 * s, M3::rot_y(-0.30 * sd), 0.008 * s));
                 }
-                p.prims.push(cone(self.pe(0.050, 0.060, 0.098 * ww * sd), self.ch(0.050, -0.090, 0.110 * cw * sd), 0.040 * s, 0.034 * s, 0.020 * s));
+                p.prims.push(cone(self.pe(0.044, 0.060, 0.092 * ww * sd), self.ch(0.044, -0.090, 0.106 * cw * sd), 0.038 * s, 0.030 * s, 0.012 * s));
+                // Serratus: three teeth under the arm.
+                for i in 0..3 {
+                    let q = i as f32;
+                    p.prims.push(er(self.ch(0.066 * cw - 0.006 * q, -0.014 - 0.036 * q, 0.132 * cw * sd - 0.005 * q * sd), self.v(0.032, 0.013, 0.016), M3::rot_y(-0.5 * sd).mul(&M3::rot_z(-0.45)), 0.007 * s));
+                }
                 p.prims.push(cone(self.pe(-0.078, 0.070, 0.030 * sd), self.ch(-0.095, 0.040, 0.040 * sd), 0.030 * s, 0.036 * s, 0.020 * s));
                 p.prims.push(er(self.ch(-0.092, 0.060, 0.088 * cw * sd), self.v(0.040, 0.075, 0.055), M3::rot_x(0.3 * sd), 0.022 * s));
                 p.prims.push(cone(self.ch(0.075, 0.128, 0.020 * sd), if sd > 0.0 { self.k.arm_r.a } else { self.k.arm_l.a } + self.v(0.02, 0.020, -0.040 * sd), 0.012 * s, 0.013 * s, 0.014 * s));
             }
         }
+        t.extend(std::mem::take(&mut p.prims));
+        self.torso = t.clone();
+        p.prims = t;
         // Neck, with the two straps that run to the breastbone.
-        let r = 0.053 * s * b.neck;
+        let r = if fem { 0.050 } else { 0.061 } * s * b.neck;
         let top = self.k.head + self.v(-0.028, -0.050, 0.0);
         p.prims.push(cone(self.k.neck + self.v(-0.022, -0.030, 0.0), top, r * 1.14, r * 0.96, 0.028 * s));
         for sd in [1.0f32, -1.0] {
-            p.prims.push(cone(self.k.neck + self.v(0.046, -0.012, 0.014 * sd), self.k.head + self.v(-0.020, -0.030, 0.060 * sd * b.neck.min(1.2)), 0.013 * s, 0.017 * s, 0.018 * s));
+            p.prims.push(cone(self.k.neck + self.v(0.046, -0.012, 0.014 * sd), self.k.head + self.v(-0.020, -0.030, 0.060 * sd * b.neck.min(1.2)), 0.013 * s, 0.018 * s, 0.012 * s));
         }
         self.put(p.group(1));
     }
@@ -276,20 +308,21 @@ impl Tailor<'_> {
             };
             let upper = vec![
                 // Deltoid cap in three heads, humerus, biceps, triceps.
-                el(on(0.06, 0.0, 0.010), v3(0.068 * ar, 0.088 * ar, 0.062 * ar), 0.0),
-                el(on(0.10, 0.030 * ar, 0.004), v3(0.040 * ar, 0.076 * ar, 0.044 * ar), 0.016 * s),
-                el(on(0.10, -0.032 * ar, 0.004), v3(0.040 * ar, 0.074 * ar, 0.044 * ar), 0.018 * s),
-                cone(a.a, a.b, 0.050 * ar * s, 0.041 * ar * s, 0.030 * s),
-                el(on(0.60, 0.024 * ar * q, -0.004), v3(0.042 * ar * q, 0.082, 0.043 * ar * q), 0.016 * s),
-                el(on(0.52, -0.026 * ar * q, 0.010), v3(0.038 * ar * q, 0.094, 0.036 * ar * q), 0.016 * s),
-                el(on(0.54, -0.020 * ar * q, -0.016), v3(0.034 * ar * q, 0.086, 0.030 * ar * q), 0.016 * s),
+                el(on(0.06, 0.0, 0.014), v3(0.072 * ar, 0.090 * ar, 0.066 * ar), 0.0),
+                el(on(0.12, 0.032 * ar, 0.006), v3(0.040 * ar, 0.078 * ar, 0.046 * ar), 0.012 * s),
+                el(on(0.12, -0.034 * ar, 0.006), v3(0.042 * ar, 0.076 * ar, 0.046 * ar), 0.014 * s),
+                cone(a.a, a.b, 0.048 * ar * s, 0.036 * ar * s, 0.022 * s),
+                el(on(0.62, 0.026 * ar * q, -0.004), v3(0.044 * ar * q, 0.076, 0.042 * ar * q), 0.011 * s),
+                el(on(0.53, -0.028 * ar * q, 0.012), v3(0.040 * ar * q, 0.090, 0.036 * ar * q), 0.012 * s),
+                el(on(0.56, -0.022 * ar * q, -0.018), v3(0.035 * ar * q, 0.084, 0.030 * ar * q), 0.012 * s),
             ];
             let fore = vec![
-                cone(a.b, a.c, 0.041 * fr * s, 0.029 * fr * s, 0.020 * s),
-                er(fo(0.26, 0.012, 0.014), v3(0.040 * fr, 0.100, 0.038 * fr) * s, M3::along(lo, front), 0.018 * s),
-                er(fo(0.32, 0.002, -0.014), v3(0.038 * fr, 0.092, 0.036 * fr) * s, M3::along(lo, front), 0.018 * s),
-                er(fo(0.0, -0.030, 0.0), v3(0.020, 0.028, 0.022) * s, M3::along(lo, front), 0.018 * s),
-                er(fo(0.97, 0.0, 0.0), v3(0.031, 0.030, 0.024) * (s * fr), M3::along(lo, front), 0.016 * s),
+                cone(a.b, a.c, 0.038 * fr * s, 0.026 * fr * s, 0.016 * s),
+                // The meat of the forearm sits high and drops away to the wrist.
+                er(fo(0.20, 0.016, 0.016), v3(0.041 * fr, 0.092, 0.040 * fr) * s, M3::along(lo, front), 0.013 * s),
+                er(fo(0.28, -0.002, -0.016), v3(0.040 * fr, 0.086, 0.036 * fr) * s, M3::along(lo, front), 0.014 * s),
+                er(fo(0.0, -0.030, 0.0), v3(0.020, 0.028, 0.022) * s, M3::along(lo, front), 0.014 * s),
+                er(fo(0.97, 0.0, 0.0), v3(0.030, 0.030, 0.023) * (s * fr), M3::along(lo, front), 0.016 * s),
             ];
             let g = 2 + i as u8;
             let mut p = Part::new(mat::SKIN).all(&upper).all(&fore).zone(z).group(g).cell(0.0095 * s);
@@ -301,7 +334,7 @@ impl Tailor<'_> {
 
             let cuff = |m: u8, from: f32, to: f32, grow: f32| Part::new(m).shell(&fore, grow * s).slab(a.b, lo, lf * from, lf * to).zone(z).group(g + 20).cell(0.009 * s);
             match l.hands.as_str() {
-                "wraps" => self.put(cuff(mat::GLOVE, 0.50, 1.06, 0.006).bump(Bump::Wrap(0.026), M3::along(lo, front), a.b)),
+                "wraps" => self.put(cuff(mat::GLOVE, if l.has("longwraps") { 0.12 } else { 0.50 }, 1.06, 0.006).bump(Bump::Wrap(0.026), M3::along(lo, front), a.b)),
                 "gloves" => {
                     self.put(cuff(mat::GLOVE, 0.72, 1.05, 0.010));
                     self.put(cuff(mat::GLOVE, 0.66, 0.76, 0.016));
@@ -318,7 +351,7 @@ impl Tailor<'_> {
                 }
                 _ => {}
             }
-            if l.has("bracers") {
+            if l.has("bracers") && l.hands != "gauntlets" {
                 self.put(cuff(mat::METAL, 0.30, 0.92, 0.014));
                 self.put(cuff(mat::LEATHER, 0.44, 0.52, 0.018));
                 self.put(cuff(mat::LEATHER, 0.72, 0.80, 0.018));
@@ -389,7 +422,7 @@ impl Tailor<'_> {
 
     fn hand(&mut self, a: &Limb, sd: f32, i: u8, g: u8) {
         let l = self.l;
-        let hs = self.b.hands * self.s;
+        let hs = self.b.hands * self.s * if self.b.bust > 0.0 { 1.06 } else { 1.20 };
         let f = &a.end;
         let at = |p: V3| a.c + f.apply(p * hs);
         let z = zone::HAND + i;
@@ -417,10 +450,10 @@ impl Tailor<'_> {
         for q in &mut p.prims {
             q.zone = z;
         }
-        let r = [0.0, 0.0115, 0.0120, 0.0115, 0.0100];
+        let r = [0.0, 0.0122, 0.0128, 0.0122, 0.0108];
         for fi in 1..5 {
             let (j, _) = finger(fi, sd, 0.0);
-            p.prims.push(er(at(j[0] - v3(0.0, 0.004, 0.004 * sd)), v3(0.0125, 0.014, 0.0135) * hs, *f, 0.008 * hs).of(z));
+            p.prims.push(block(at(j[0] - v3(0.0, 0.005, 0.003 * sd)), v3(0.0118, 0.0150, 0.0165) * hs, 0.0070 * hs, *f, 0.005 * hs).of(z));
         }
         for q in &mut p.prims {
             q.grow = grow;
@@ -432,10 +465,16 @@ impl Tailor<'_> {
         for fi in 0..5usize {
             let (j, _) = finger(fi, sd, 0.0);
             let zf = zone::FINGER + i * 10 + fi as u8 * 2;
-            let (r0, r1) = if fi == 0 { (0.0150, 0.0120) } else { (r[fi], r[fi] * 0.86) };
-            let mut q = Part::new(if l.hands == "wraps" { mat::SKIN } else { m }).group(g).cell(0.0058 * hs);
-            q.prims.push(Prim { grow, ..cone(at(j[0]), at(j[1]), r0 * hs, r0 * 0.96 * hs, 0.0).of(zf) });
-            q.prims.push(Prim { grow, ..cone(at(j[1]), at(j[2]), r0 * 0.96 * hs, r1 * hs, 0.004 * hs).of(zf + 1) });
+            let (r0, r1) = if fi == 0 { (0.0162, 0.0132) } else { (r[fi], r[fi] * 0.90) };
+            let mut q = Part::new(if l.hands == "wraps" { mat::SKIN } else { m }).group(g).cell(0.0056 * hs);
+            // Fingers are square in section, like a carpenter would cut them.
+            for (n, w) in j.windows(2).enumerate() {
+                let (a, b) = (w[0], w[1]);
+                let d = b - a;
+                let m3 = f.mul(&M3::along(d, v3(1.0, 0.0, 0.0)));
+                let w = if n == 0 { r0 } else { r1 };
+                q.prims.push(Prim { grow, ..block(at(a.lerp(b, 0.5)), v3(w * 1.02, d.len() * 0.5 + w * 0.75, w * 1.10) * hs, w * 0.62 * hs, m3, 0.003 * hs).of(zf + n as u8) });
+            }
             self.put(q);
             if l.hands == "fingerless" {
                 let d = (j[1] - j[0]).norm();
@@ -551,7 +590,7 @@ impl Tailor<'_> {
                     }
                 } else if l.top == "shirt" {
                     for sd in [1.0f32, -1.0] {
-                        let r = M3::rot_y(0.5 * sd).mul(&M3::rot_z(0.5)).mul(&M3::rot_x(0.5 * sd));
+                        let r = M3::rot_y(-0.5 * sd).mul(&M3::rot_z(0.5)).mul(&M3::rot_x(0.5 * sd));
                         self.put(Part::new(mat::TOP).add(block(nc + self.v(0.056, 0.010, 0.052 * sd), self.v(0.012, 0.042, 0.034), 0.008 * s, r, 0.0)).group(42).zone(zone::CHEST).cell(0.008 * s));
                     }
                 } else {
@@ -593,7 +632,7 @@ impl Tailor<'_> {
         let base = self.cloth(mat::OVER, grow);
         let base = if kind == "vest" || puffy || l.sleeve <= 0.0 { base } else { self.yoke(base, grow) };
         let mut p = self.neckline(base, -0.012).cut(gap);
-        if kind == "vest" || puffy {
+        if kind == "vest" || puffy || l.sleeve <= 0.0 {
             p = p.cut(self.armhole(1.0, 0.058)).cut(self.armhole(-1.0, 0.058));
         }
         let pat = if puffy { Bump::Quilt(0.10) } else { Bump::Folds(0.9, 11.0) };
@@ -613,7 +652,7 @@ impl Tailor<'_> {
             let h = self.cloth(mat::OVER2, grow + 0.006).cut(Cut::Outside(e(self.ch(0.165, -0.13, 0.0), self.v(0.14, 0.42, w), 0.0)));
             self.put(h.slab(self.pe(0.0, hem + 0.012, 0.0), v3(0.0, 1.0, 0.0), -0.022 * s, 0.026 * s).bump(Bump::Ribs(0.4, 150.0), id, c).group(46));
         }
-        if kind == "vest" {
+        if kind == "vest" || l.sleeve <= 0.0 {
             for sd in [1.0f32, -1.0] {
                 let a = if sd > 0.0 { &self.k.arm_r } else { &self.k.arm_l };
                 let r = 0.058f32;
@@ -622,25 +661,45 @@ impl Tailor<'_> {
                 self.put(q.group(47).cell(0.009 * s));
             }
         }
-        // Collar: a stand at the back and two points in front.
+        // Collar: stiff boards standing round the neck, open in front.
         let nc = self.k.neck + self.v(-0.014, 0.020, 0.0);
-        let r = 0.082 * s * b.neck.max(0.9);
-        let up = kind != "robe";
-        let col = Prim::new(Shape::Torus(r, 0.023 * s), M3::rot_z(-0.30), nc, 0.0);
-        let mut q = Part::new(mat::OVER2).add(col);
-        if up {
-            q.prims.push(e(nc + self.v(-0.052, 0.022, 0.0), self.v(0.034, 0.042, 0.070), 0.030 * s));
+        let nk = b.neck.max(0.9);
+        let tall = if l.has("highcollar") { 0.074 } else if kind == "vest" { 0.026 } else if kind == "robe" { 0.030 } else { 0.044 };
+        if kind == "robe" {
+            // A soft shawl, rolled over at the nape and running into the lapels.
+            let q = Part::new(mat::OVER2).group(49).cell(0.0085 * s).add(Prim::new(Shape::Torus(0.092 * s * nk, 0.020 * s), M3::rot_z(-0.42), nc + self.v(0.004, -0.004, 0.0), 0.0));
+            self.put(q.cut(Cut::Plane(v3(1.0, 0.0, 0.0), nc.x + 0.040 * s)).zone(zone::CHEST));
+        } else {
+            let mut q = Part::new(mat::OVER2).group(48).cell(0.0070 * s);
+            q.prims.push(block(nc + self.v(-0.080 * nk, tall * 0.55, 0.0), self.v(0.008, tall, 0.060 * nk), 0.005 * s, M3::rot_z(0.24), 0.0));
+            for sd in [1.0f32, -1.0] {
+                // One board a side, turned to wrap the throat, its corner sharp.
+                let f = M3::rot_y(0.20 * sd).mul(&M3::rot_x(0.24 * sd)).mul(&M3::rot_z(-0.10));
+                q.prims.push(block(nc + self.v(-0.020, tall * 0.50, 0.080 * nk * sd), self.v(0.072, tall, 0.0075), 0.005 * s, f, 0.010 * s));
+            }
+            self.put(q.zone(zone::CHEST));
         }
-        self.put(q.cut(Cut::Plane(v3(1.0, 0.0, 0.0), nc.x + 0.030 * s)).cut(Cut::Outside(e(self.k.head + self.v(-0.022, -0.080, 0.0), self.v(0.062, 0.13, 0.062) * b.neck.max(0.9), 0.0))).zone(zone::CHEST).group(48).cell(0.009 * s));
         for sd in [1.0f32, -1.0] {
-            // Lapels lie on the chest: a second layer cut to a leaf shape.
-            let long = if kind == "vest" { 0.080 } else { 0.115 };
-            let leaf = er(self.ch(0.080, 0.150 - long * 0.62, 0.088 * sd), self.v(0.120, long, 0.036), M3::rot_x(-0.42 * sd), 0.0);
-            let q = self.neckline(self.cloth(mat::OVER2, grow + 0.011), -0.020).cut(Cut::Inside(leaf)).cut(Cut::Plane(v3(-1.0, 0.0, 0.0), -(self.k.chest.x + 0.02 * s)));
-            self.put(q.zone(zone::CHEST).group(49).cell(0.0085 * s));
+            // Lapels: a second layer of the coat trimmed to a long triangle.
+            let low = if kind == "vest" { -0.02 } else { -0.17 };
+            let (p1, p2) = (self.ch(0.0, 0.150, 0.132 * sd), self.ch(0.0, low, 0.046 * sd));
+            let n = v3(0.0, -(p2.z - p1.z) * sd, (p2.y - p1.y) * sd * sd).norm() * -1.0;
+            let n = v3(0.0, n.y, n.z.abs() * sd);
+            let notch = self.ch(0.0, 0.118, 0.122 * sd);
+            let nn = v3(0.0, 0.86, 0.50 * sd).norm();
+            let q = self.neckline(self.cloth(mat::OVER2, grow + 0.011), -0.020)
+                .cut(Cut::Plane(n, p1.dot(n)))
+                .cut(Cut::Plane(nn, notch.dot(nn)))
+                .cut(Cut::Outside(e(self.ch(0.165, -0.13, 0.0), self.v(0.14, 0.42, w), 0.0)))
+                .cut(Cut::Plane(v3(0.0, 0.0, -sd), -(self.k.chest.z + 0.010 * s * sd) * sd))
+                .cut(Cut::Plane(v3(-1.0, 0.0, 0.0), -(self.k.chest.x + 0.02 * s)));
+            self.put(q.zone(zone::CHEST).group(49).cell(0.0080 * s));
+            if kind == "robe" {
+                continue;
+            }
             // Pocket flaps.
             let (px, py, pz) = if kind == "vest" { (0.118, -0.050, 0.092) } else { (0.100, -0.150, 0.100) };
-            self.put(Part::new(mat::OVER).add(block(self.ch(px * b.chest + grow, py, pz * sd * b.chest), self.v(0.012, 0.017, 0.040), 0.006 * s, M3::rot_y(0.55 * sd), 0.0)).group(50).cell(0.008 * s));
+            self.put(Part::new(mat::OVER).add(block(self.ch(px * b.chest + grow, py, pz * sd * b.chest), self.v(0.012, 0.017, 0.040), 0.006 * s, M3::rot_y(-0.55 * sd), 0.0)).group(50).cell(0.008 * s));
         }
         if l.has("badge") {
             self.put(Part::new(mat::METAL).add(e(self.ch(0.128 * b.chest + grow, 0.060, -0.075), self.v(0.010, 0.020, 0.018), 0.0)).zone(zone::CHEST).group(51).cell(0.006 * s));
@@ -676,7 +735,7 @@ impl Tailor<'_> {
         };
         let short = matches!(kind, "shorts" | "trunks");
         let tuck: f32 = match l.shoes.as_str() {
-            "boots" => 0.62,
+            "boots" => 0.50,
             "waders" => 0.12,
             _ => 0.94,
         };
@@ -702,15 +761,15 @@ impl Tailor<'_> {
             let sh = |u: f32, x: f32, o: f32| g.b + lo * (lf * u) + v3(x, 0.0, o * sd) * s;
             let thigh = vec![
                 cone(g.a, g.b, 0.082 * t * s, 0.052 * t * s, 0.0),
-                e(on(0.46, 0.036 * t, 0.012), self.v(0.048 * t * mu, 0.150, 0.054 * t), 0.024 * s),
-                e(on(0.70, 0.026 * t, -0.022), self.v(0.036 * t * mu, 0.070, 0.034 * t), 0.018 * s),
+                e(on(0.44, 0.040 * t, 0.012), self.v(0.050 * t * mu, 0.150, 0.054 * t), 0.018 * s),
+                e(on(0.74, 0.030 * t, -0.024), self.v(0.036 * t * mu, 0.066, 0.034 * t), 0.014 * s),
                 e(on(0.52, 0.010, 0.040 * t), self.v(0.050 * t, 0.140, 0.036 * t * mu), 0.024 * s),
                 e(on(0.44, -0.040 * t, 0.0), self.v(0.048 * t, 0.135, 0.056 * t), 0.026 * s),
             ];
             let calf = vec![
-                cone(g.b, g.c, 0.049 * c * s, 0.032 * c * s, 0.020 * s),
-                e(sh(0.30, -0.026 * c, 0.013), self.v(0.040 * c * mu, 0.095, 0.034 * c * mu), 0.016 * s),
-                e(sh(0.34, -0.024 * c, -0.014), self.v(0.040 * c * mu, 0.088, 0.032 * c * mu), 0.016 * s),
+                cone(g.b, g.c, 0.046 * c * s, 0.031 * c * s, 0.018 * s),
+                e(sh(0.27, -0.030 * c, 0.015), self.v(0.042 * c * mu, 0.092, 0.036 * c * mu), 0.012 * s),
+                e(sh(0.32, -0.027 * c, -0.015), self.v(0.041 * c * mu, 0.086, 0.033 * c * mu), 0.012 * s),
                 e(sh(0.0, 0.024, 0.0), self.v(0.030 * t, 0.040, 0.034 * t), 0.018 * s),
                 e(sh(0.97, 0.0, 0.0), self.v(0.034, 0.028, 0.038), 0.014 * s),
             ];
@@ -730,9 +789,14 @@ impl Tailor<'_> {
                     let mut r = vec![];
                     let w = loose + 0.004;
                     // Behind the knee, over the shin, stacked on the boot.
-                    rucks(&mut r, g.a, g.b, ((0.080 * t + w) * s, (0.056 * t + w) * s), (0.66, 0.98), 3, 0.009 * s, 31 + i as u32, z);
-                    rucks(&mut r, g.b, g.c, ((0.056 * c + w) * s, (0.048 * c + w) * s), (0.04, 0.22), 2, 0.008 * s, 37 + i as u32, z);
-                    rucks(&mut r, g.b, g.c, ((0.060 * c + w) * s, (0.052 * c + w) * s), ((tuck - 0.30).max(0.0), tuck - 0.02), 4, 0.012 * s, 43 + i as u32, z);
+                    // and pulled in long folds from the crotch and off the kneecap.
+                    rucks(&mut r, g.a, g.b, ((0.080 * t + w) * s, (0.056 * t + w) * s), (0.80, 0.99), 2, 0.009 * s, 31 + i as u32, z);
+                    rucks(&mut r, g.b, g.c, ((0.060 * c + w) * s, (0.052 * c + w) * s), ((tuck - 0.34).max(0.0), tuck - 0.02), 3, 0.014 * s, 43 + i as u32, z);
+                    let f = 0.010 + loose * 0.30;
+                    strain(&mut r, on(0.02, 0.050 * t + loose, -0.050), on(0.66, 0.030 * t + loose, 0.050 * t), f * s, z);
+                    strain(&mut r, on(0.10, 0.030 * t + loose, 0.070 * t), on(0.86, 0.052 * t + loose * 0.8, 0.020), f * 0.8 * s, z);
+                    strain(&mut r, sh(0.02, 0.046 * t + loose, 0.020), sh(0.50, 0.012 + loose, 0.040 * c), f * 0.8 * s, z);
+                    strain(&mut r, sh(0.06, -0.030 * c - loose, 0.030), sh(0.62, -0.044 * c - loose, -0.010), f * 0.8 * s, z);
                     if kind == "baggy" {
                         r.push(e(sh(tuck - 0.20, -0.004, 0.006), self.v(0.082, 0.100, 0.080), 0.030 * s));
                     }
@@ -799,7 +863,7 @@ impl Tailor<'_> {
         let kind = l.shoes.as_str();
         let foot = [
             cone(at(-0.034, -0.034, 0.0), at(0.086, -0.044, 0.0), 0.038 * fs, 0.031 * fs, 0.0),
-            er(at(0.112, -0.046, 0.002), v3(0.064, 0.026, 0.047) * fs, *f, 0.026 * fs),
+            er(at(0.108, -0.046, 0.002), v3(0.060, 0.024, 0.042) * fs, *f, 0.020 * fs),
             cone(at(-0.004, 0.02, 0.0), at(0.060, -0.022, 0.0), 0.039 * fs, 0.034 * fs, 0.028 * fs),
         ];
         if kind == "bare" {
@@ -813,28 +877,28 @@ impl Tailor<'_> {
             return;
         }
         let top = match kind {
-            "boots" => 0.40,
+            "boots" => 0.56,
             "waders" => 0.92,
             "ankle" => 0.24,
             _ => 0.10,
         };
         let soft = kind == "sneakers";
-        let g0 = if soft { 0.011 } else { 0.016 };
+        let g0 = if soft { 0.011 } else { 0.010 };
         let shaft = g0 + if kind == "waders" { 0.016 } else { 0.007 };
         let mut p = Part::new(mat::SHOE).shell(&foot, g0 * fs).shell(calf, shaft * s);
         if !soft {
             // A bulled toe and a folded ankle.
-            p.prims.push(Prim { k: 0.014 * fs, ..er(at(0.122, -0.036, 0.002), v3(0.056, 0.034, 0.050) * fs, *f, 0.0) });
+            p.prims.push(block(at(0.106, -0.040, 0.002), v3(0.056, 0.026, 0.047) * fs, 0.013 * fs, f.mul(&M3::rot_z(-0.20)), 0.008 * fs));
+            p.prims.push(block(at(0.142, -0.038, 0.002), v3(0.034, 0.024, 0.045) * fs, 0.011 * fs, *f, 0.003 * fs));
             let mut r = vec![];
-            rucks(&mut r, g.b, g.c, (0.062 * s, 0.056 * s), (0.80, 1.02), 3, 0.008 * s, 51 + i as u32, z);
+            rucks(&mut r, g.b, g.c, (0.062 * s, 0.056 * s), (0.82, 1.00), 2, 0.010 * s, 51 + i as u32, z);
             p = p.all(&r);
         }
         p = p.cut(Cut::Plane(-lo, -(g.c.dot(lo) - lf * top)));
         self.put(p.zone(z).bump(if soft { Bump::None } else { Bump::Folds(0.4, 22.0) }, M3::ID, g.c).group(67 + i).cell(0.0095 * fs));
         // Sole with a heel.
-        let mut q = Part::new(mat::SOLE).add(block(at(0.100, -0.0640, 0.002), v3(0.078, 0.0105, 0.053) * fs, 0.011 * fs, *f, 0.0));
-        q.prims.push(er(at(0.160, -0.0630, 0.002), v3(0.030, 0.0115, 0.046) * fs, *f, 0.006 * fs));
-        q.prims.push(block(at(-0.018, -0.057, 0.0), v3(0.044, 0.0175, 0.046) * fs, 0.010 * fs, *f, 0.010 * fs));
+        let mut q = Part::new(mat::SOLE).add(block(at(0.112, -0.0630, 0.002), v3(0.078, 0.0140, 0.055) * fs, 0.007 * fs, *f, 0.0));
+        q.prims.push(block(at(-0.022, -0.054, 0.0), v3(0.044, 0.0230, 0.048) * fs, 0.006 * fs, *f, 0.004 * fs));
         if soft {
             q.prims.push(block(at(0.050, -0.063, 0.0), v3(0.060, 0.014, 0.048) * fs, 0.010 * fs, *f, 0.008 * fs));
         }
@@ -851,14 +915,14 @@ impl Tailor<'_> {
             let t = j as f32 / 4.0;
             let c = if j < 3 { at(0.088 - 0.028 * j as f32, -0.004 + 0.016 * j as f32 + g0 - 0.010, 0.0) } else { g.c - lo * (lf * (0.10 + 0.09 * (j - 3) as f32)) + v3((0.046 + shaft) * s, 0.0, 0.0) };
             let _ = t;
-            self.put(Part::new(if soft { mat::SOLE } else { mat::LEATHER }).add(block(c, v3(0.0055, 0.0055, 0.022) * fs, 0.004 * fs, f.mul(&M3::rot_z(0.6)), 0.0)).zone(z).group(72 + (j as u8 & 1)).cell(0.0052 * fs));
+            self.put(Part::new(if soft { mat::SOLE } else { mat::BELT }).add(block(c, v3(0.0055, 0.0055, 0.022) * fs, 0.004 * fs, f.mul(&M3::rot_z(0.6)), 0.0)).zone(z).group(72 + (j as u8 & 1)).cell(0.0052 * fs));
         }
         if !soft {
             let c0 = g.c - lo * (lf * (top - 0.03));
-            self.put(Part::new(if kind == "waders" { mat::SOLE } else { mat::LEATHER }).shell(calf, (shaft + 0.007) * s).slab(c0, lo, -0.020 * s, 0.016 * s).zone(z).group(70).cell(0.0095 * s));
+            self.put(Part::new(if kind == "waders" { mat::SOLE } else { mat::SHOE }).shell(calf, (shaft + 0.013) * s).slab(c0, lo, -0.034 * s, 0.022 * s).zone(z).group(70).cell(0.0095 * s));
             if kind == "boots" {
                 let c1 = g.c - lo * (lf * 0.16);
-                self.put(Part::new(mat::LEATHER).shell(calf, (shaft + 0.010) * s).slab(c1, (lo + v3(0.25, 0.0, 0.0)).norm(), -0.011 * s, 0.011 * s).zone(z).group(71).cell(0.008 * s));
+                self.put(Part::new(mat::BELT).shell(calf, (shaft + 0.010) * s).slab(c1, (lo + v3(0.25, 0.0, 0.0)).norm(), -0.011 * s, 0.011 * s).zone(z).group(71).cell(0.008 * s));
                 self.put(Part::new(mat::METAL).add(block(c1 + v3(0.012, 0.0, if z & 1 == 0 { 0.050 } else { -0.050 }) * s, self.v(0.016, 0.013, 0.012), 0.004 * s, M3::ID, 0.0)).zone(z).group(73).cell(0.0055 * s));
             }
         }
@@ -979,29 +1043,65 @@ impl Tailor<'_> {
         // ---- skull and face ---------------------------------------------------
         let mut p = Part::new(mat::FACE).group(1).cell(cell);
         p.origin = o;
+        let br = b.brow * if fem { 0.45 } else { 1.0 };
+        let gn = b.gaunt * if fem { 0.6 } else { 1.0 };
+        let masked = l.has("mask") || l.has("kerchief") || l.has("gasmask") || l.hat == "diver";
         p.prims.extend([
-            e(h(-0.014, 0.036, 0.0), r(0.090, 0.096, 0.078), 0.0),
-            e(h(0.026, 0.044, 0.0), r(0.058, 0.052, 0.064), 0.030 * s),
-            e(h(0.024, -0.030, 0.0), r(0.060, 0.064, 0.055), 0.036 * s),
-            e(h(0.010, -0.066, 0.0), r(0.058, 0.034, 0.046 * j), 0.028 * s),
-            e(h(0.071, -0.099, 0.0), r(0.020, 0.018, if fem { 0.017 } else { 0.026 * j }), 0.022 * s),
-            // Nose: bridge and tip.
-            cone(h(0.081, 0.012, 0.0), h(0.101 + 0.007 * n, -0.024, 0.0), 0.0068 * s, 0.0108 * s * n, 0.011 * s),
-            // Lips.
-            e(h(0.0865, -0.0555, 0.0), r(0.0090, if fem { 0.0068 } else { 0.0050 }, 0.0205), 0.005 * s),
-            e(h(0.0850, -0.0665, 0.0), r(0.0105, if fem { 0.0085 } else { 0.0070 }, 0.0175), 0.005 * s),
+            // Cranium, and a forehead that leans back in one plane.
+            e(h(-0.016, 0.036, 0.0), r(0.088, 0.094, 0.076), 0.0),
+            block(h(0.040, 0.056, 0.0), r(0.030, 0.036, 0.047), 0.022 * s, M3::rot_z(0.20), 0.026 * s),
+            // The muzzle, and the block of the chin.
+            e(h(0.028, -0.034, 0.0), r(0.056, 0.058, 0.050), 0.030 * s),
+            e(h(0.046, -0.056, 0.0), r(0.038, 0.028, 0.031), 0.020 * s),
+            block(h(0.060, -0.098, 0.0), if fem { r(0.018, 0.015, 0.0165 * j) } else { r(0.022, 0.020, 0.030 * j) }, if fem { 0.012 } else { 0.010 } * s, M3::rot_z(-0.10), 0.016 * s),
         ]);
+        if !masked {
+          p.prims.extend([
+            // Nose: a flat bridge with an edge each side, then the tip.
+            cone(h(0.074, 0.018, 0.0), h(0.100 + 0.008 * n, -0.022, 0.0), 0.0080 * s, 0.0098 * s * n, 0.007 * s),
+            block(h(0.092 + 0.004 * n, -0.004, 0.0), r(0.0085, 0.0230, 0.0058 * n), 0.0025 * s, M3::rot_z(0.44), 0.004 * s),
+            e(h(0.102 + 0.008 * n, -0.0245, 0.0), r(0.0120 * n, 0.0095 * n, 0.0098 * n), 0.004 * s),
+            // Lips.
+            e(h(0.0835, -0.0560, 0.0), r(0.0090, if fem { 0.0072 } else { 0.0050 }, 0.0205), 0.005 * s),
+            e(h(0.0815, -0.0680, 0.0), r(0.0105, if fem { 0.0088 } else { 0.0068 }, 0.0175), 0.005 * s),
+          ]);
+        }
         for sd in [1.0f32, -1.0] {
             p.prims.extend([
-                cone(h(-0.018, -0.040, 0.066 * (0.5 + 0.5 * j) * sd), h(0.060, -0.098, 0.020 * j * sd), 0.0175 * s, 0.0165 * s, 0.024 * s),
-                e(h(0.060, -0.016, 0.045 * sd), r(0.024, 0.017, 0.021), 0.020 * s),
-                e(h(0.066, 0.002, 0.034 * sd), r(0.020, 0.0135, 0.018), 0.008 * s),
-                cone(h(0.079, 0.021, 0.008 * sd), h(0.062, 0.027, 0.058 * sd), if fem { 0.0075 } else { 0.0118 } * s, 0.0095 * s, 0.010 * s),
-                e(h(0.0925, -0.0300, 0.0115 * n * sd), r(0.0120, 0.0082, 0.0082 * n), 0.005 * s),
-                er(h(-0.018, -0.002, 0.082 * sd), r(0.0165, 0.0300, 0.0085), M3::rot_z(0.20).mul(&M3::rot_y(0.35 * sd)), 0.004 * s),
+                // The jaw: down from the ear to a corner, then forward to the chin.
+                cone(h(-0.012, -0.012, 0.066 * sd), h(-0.004, -0.062, (0.034 + 0.026 * j) * sd), 0.0140 * s, 0.0165 * s, 0.018 * s),
+                cone(h(-0.004, -0.064, (0.034 + 0.026 * j) * sd), h(0.058, -0.102, 0.017 * j * sd), 0.0165 * s, 0.0150 * s, 0.014 * s),
+                // Cheekbone, running back to the ear as a ridge.
+                cone(h(0.066, -0.014, 0.036 * sd), h(0.030, -0.008, 0.062 * sd), 0.0150 * s, 0.0125 * s, 0.012 * s),
+                cone(h(0.030, -0.008, 0.062 * sd), h(-0.012, 0.000, 0.071 * sd), 0.0125 * s, 0.0080 * s, 0.010 * s),
+                er(h(-0.020, -0.004, 0.082 * sd), r(0.0175, 0.0310, 0.0085), M3::rot_z(0.20).mul(&M3::rot_y(0.38 * sd)), 0.004 * s),
             ]);
-            p.cuts.push(Cut::Outside(er(h(-0.012, 0.002, 0.0935 * sd), r(0.0090, 0.0185, 0.0065), M3::rot_z(0.20), 0.0)));
+            if !masked {
+                p.prims.push(e(h(0.0920, -0.0285, 0.0125 * n * sd), r(0.0120, 0.0082, 0.0076 * n), 0.004 * s));
+            }
+            if b.gaunt > 0.8 {
+                // Temples fall in on the old and the hungry.
+                p.cuts.push(Cut::Carve(e(h(0.034, 0.040, 0.082 * sd), r(0.026, 0.026, 0.016), 0.0), 0.014 * s));
+            }
+            // Hollow cheek, then the socket, then the brow that roofs it.
+            p.cuts.push(Cut::Carve(er(h(0.044, -0.048, (0.066 - 0.007 * gn) * sd), r(0.030, 0.024, 0.0165 + 0.006 * gn), M3::rot_y(0.45 * sd), 0.0), 0.016 * s));
+            p.cuts.push(Cut::Carve(e(h(0.103 - 0.004 * br, 0.000, 0.037 * sd), r(0.0290, 0.0150, 0.0250), 0.0), 0.007 * s));
+            p.cuts.push(Cut::Outside(er(h(-0.013, 0.000, 0.0935 * sd), r(0.0090, 0.0190, 0.0065), M3::rot_z(0.20), 0.0)));
         }
+        // A dent under the lower lip keeps the chin apart.
+        p.cuts.push(Cut::Carve(e(h(0.094, -0.0800, 0.0), r(0.0160, 0.0065, 0.0230), 0.0), 0.006 * s));
+        self.put(p.zone(z));
+        // The brow is its own ridge, laid on after the sockets are cut.
+        let mut p = Part::new(mat::FACE).group(1).cell(cell);
+        p.origin = o;
+        for sd in [1.0f32, -1.0] {
+            let (a, q) = (0.0085 + 0.0045 * br, 0.0070 + 0.0035 * br);
+            p.prims.extend([
+                cone(h(0.074 + 0.004 * br, 0.022, 0.006 * sd), h(0.070 + 0.004 * br, 0.026, 0.032 * sd), a * s, a * s, 0.006 * s),
+                cone(h(0.070 + 0.004 * br, 0.026, 0.032 * sd), h(0.044, 0.022, 0.058 * sd), a * s, q * s, 0.006 * s),
+            ]);
+        }
+        p.prims.push(block(h(0.048, 0.044, 0.0), r(0.022, 0.024, 0.044), 0.018 * s, M3::rot_z(0.20), 0.014 * s));
         self.put(p.zone(z));
 
         // ---- hair ---------------------------------------------------------------
@@ -1038,7 +1138,6 @@ impl Tailor<'_> {
                 self.put(q.add(block(h(-0.012, 0.100, 0.0), r(0.078, 0.030, 0.076), 0.020 * s, id, 0.010 * s)).zone(z));
             }
             "mohawk" => {
-                self.put(line(Part::new(mat::HAIR).add(cap(0.0025)).group(99).cell(0.0065 * s), 0.066, 0.058).zone(z));
                 let mut q = hp();
                 // A fin first, then blades that break its edge.
                 for i in 0..9 {
@@ -1068,20 +1167,26 @@ impl Tailor<'_> {
                 } else {
                     self.put(q.zone(z));
                 }
+                // Combed back in a few flat blades, each with its own edge.
                 let mut q = hp();
-                for i in 0..13 {
-                    let a = (i as f32 - 6.0) / 6.0;
-                    let d = v3(0.62 - 0.30 * a * a, 0.86, a * 0.92);
-                    let to = if tied { v3(-1.0, 0.25, -a * 0.5) } else { v3(-1.0, 0.0, 0.0) };
-                    comb(&mut q, d, to, 0.150, 0.0165, 0.010 + if tied { 0.0 } else { 0.012 * (1.0 - a * a) });
+                for i in 0..7 {
+                    let a = (i as f32 - 3.0) / 3.0;
+                    let lift = if tied { 0.004 } else { 0.012 * (1.0 - a * a) };
+                    let p0 = h(0.062 - 0.030 * a * a, 0.098 - 0.036 * a * a, 0.052 * a);
+                    let p1 = h(0.000, 0.138 + lift - 0.040 * a * a, 0.070 * a);
+                    let p2 = h(-0.100, 0.086 - 0.050 * a.abs() * if tied { 0.2 } else { 1.0 }, 0.060 * a * if tied { 0.5 } else { 1.0 });
+                    let up = v3(0.1, 1.0, a * 1.3).norm();
+                    blade(&mut q.prims, p0 - (p1 - p0) * 0.15, p1 + (p2 - p1) * 0.30, up, 0.0190 * s, 0.0095 * s, 0.004 * s);
+                    blade(&mut q.prims, p1 - (p2 - p1) * 0.18, p2, (up + v3(-0.8, 0.0, 0.0)).norm(), 0.0200 * s, 0.0095 * s, 0.004 * s);
                 }
                 self.put(q.zone(z));
-                if tied && l.hair != "topknot" {
-                    // Loose strands by the face.
+                if tied && l.hair != "topknot" && !l.has("nofringe") {
+                    // Two loose blades that frame the face.
                     let mut q = hp();
                     for sd in [1.0f32, -1.0] {
-                        lock(&mut q, &[h(0.050, 0.098, 0.018 * sd), h(0.084, 0.078, 0.042 * sd), h(0.086, 0.030, 0.064 * sd), h(0.070, -0.012, 0.074 * sd)], 0.0135 * s, 0.0030 * s, 0.006 * s);
-                        lock(&mut q, &[h(0.040, 0.080, 0.062 * sd), h(0.052, 0.030, 0.080 * sd), h(0.044, -0.035, 0.080 * sd), h(0.052, -0.070, 0.070 * sd)], 0.0110 * s, 0.0025 * s, 0.006 * s);
+                        let long = if sd > 0.0 { 1.0 } else { 0.7 };
+                        blade(&mut q.prims, h(0.056, 0.100, 0.020 * sd), h(0.090, 0.040, 0.060 * sd), v3(1.0, 0.4, 0.4 * sd), 0.0120 * s, 0.0060 * s, 0.003 * s);
+                        blade(&mut q.prims, h(0.086, 0.052, 0.054 * sd), h(0.074, 0.040 - 0.090 * long, 0.076 * sd), v3(1.0, 0.0, 0.8 * sd), 0.0100 * s, 0.0050 * s, 0.003 * s);
                     }
                     self.put(q.zone(z));
                 }
@@ -1095,6 +1200,24 @@ impl Tailor<'_> {
                     self.put(q.zone(z));
                     self.put(Part::new(mat::ACCENT).add(ring(c.lerp(o, 0.24), c - o, 0.026 * s, 0.008 * s, 0.0)).zone(z).group(103).cell(0.006 * s));
                 }
+            }
+            "mane" => {
+                // Swept straight back off the skull in long torn wedges.
+                self.put(line(hp().add(cap(0.006)), 0.066, 0.070).zone(z));
+                let mut q = hp();
+                let mut g = Rng::new(31);
+                for row in 0..4 {
+                    for i in 0..7 {
+                        let a = (i as f32 - 3.0) / 3.0;
+                        let t = [0.95, 0.35, -0.35, -1.05][row] + g.range(-0.08, 0.08);
+                        let d = v3(t.sin(), t.cos() * (1.0 - 0.55 * a * a), a * 1.05).norm();
+                        let c = h(-0.016, 0.036, 0.0) + d.mul_el(r(0.086, 0.092, 0.076));
+                        let to = v3(-1.0, 0.10 - 0.22 * row as f32, a * 0.42).norm();
+                        let l = [0.105, 0.120, 0.130, 0.120][row] * g.range(0.80, 1.20);
+                        blade(&mut q.prims, c - to * (0.020 * s), c + to * (l * s) + d * (0.022 * s), d, 0.0230 * s, 0.0105 * s, 0.004 * s);
+                    }
+                }
+                self.put(q.zone(z));
             }
             "bob" | "long" => {
                 let q = line(hp().add(cap(0.007)), 0.076, 0.052);
@@ -1165,20 +1288,18 @@ impl Tailor<'_> {
                 self.put(line(hp().add(cap(0.0045)), 0.070, 0.054).zone(z));
                 if !covered {
                     let mut q = hp();
-                    let mut g = Rng::new(5);
-                    for row in 0..4 {
-                        for i in 0..6 {
-                            let a = (i as f32 - 2.5) / 2.5;
-                            let t = 0.88 - row as f32 * 0.50 + g.range(-0.06, 0.06);
-                            let d = v3(t.sin(), t.cos(), a * 0.80);
-                            let to = v3(if row == 0 { 0.25 } else { -0.8 }, 0.9, -0.35 + a * 0.35);
-                            let len = [0.062, 0.070, 0.064, 0.052][row] * g.range(0.85, 1.15);
-                            comb(&mut q, d, if row < 2 { to } else { v3(-1.0, -0.25, a * 0.3) }, len, 0.0185, [0.022, 0.020, 0.012, 0.006][row]);
+                    // Three rows of blades, brushed up off the brow and back.
+                    for (row, (x, y, dx, dy, w)) in [(0.066, 0.092, -0.030, 0.062, 0.018), (0.022, 0.124, -0.060, 0.034, 0.020), (-0.034, 0.126, -0.066, -0.010, 0.021)].into_iter().enumerate() {
+                        for i in 0..5 {
+                            let a = (i as f32 - 2.0) / 2.0 + if row & 1 == 0 { 0.0 } else { 0.18 };
+                            let j = if i & 1 == 0 { 1.0 } else { 0.72 };
+                            let p0 = h(x - 0.022 * a * a, y - 0.030 * a * a, 0.050 * a);
+                            blade(&mut q.prims, p0, p0 + r(dx, dy * j, 0.016 * a), v3(if row == 0 { 1.0 } else { -0.2 }, 1.0, a).norm(), w * s, 0.0100 * s, 0.004 * s);
                         }
                     }
                     for sd in [1.0f32, -1.0] {
                         // Sideburns.
-                        q.prims.push(cone(h(0.010, 0.020, 0.080 * sd), h(0.018, -0.026, 0.078 * sd), 0.010 * s, 0.006 * s, 0.006 * s));
+                        blade(&mut q.prims, h(0.008, 0.040, 0.078 * sd), h(0.016, -0.034, 0.077 * sd), v3(0.0, 0.0, sd), 0.0120 * s, 0.0055 * s, 0.003 * s);
                     }
                     self.put(q.zone(z));
                 }
@@ -1193,15 +1314,16 @@ impl Tailor<'_> {
         ];
         let clear = |q: Part| {
             let q = q.cut(Cut::Outside(e(h(0.092, -0.024, 0.0), r(0.060, 0.026, 0.050), 0.0)));
-            q.cut(Cut::Outside(e(h(0.100, -0.061, 0.0), r(0.030, 0.0125, 0.023), 0.0))).cut(self.below(h(0.0, -0.014, 0.0).y))
+            q.cut(Cut::Outside(e(h(0.104, -0.0665, 0.0), r(0.024, 0.0070, 0.024), 0.0))).cut(self.below(h(0.0, -0.014, 0.0).y))
         };
         let bp = || Part::new(mat::BEARD).group(105).cell(0.0060 * s).bump(strand, id, o);
         let mut add: Vec<Part> = vec![];
         if l.has("beard") || l.has("goatee") {
             let mut q = clear(bp().shell(&jawline, 0.010 * s));
-            for i in 0..9 {
-                let a = (i as f32 - 4.0) / 4.0 * 1.25;
-                q.prims.push(cone(h(0.020 + 0.044 * a.cos(), -0.088, 0.052 * a.sin()), h(0.030 + 0.050 * a.cos(), -0.128, 0.040 * a.sin()), 0.0165 * s, 0.004 * s, 0.008 * s));
+            for i in 0..7 {
+                let a = (i as f32 - 3.0) / 3.0 * 1.30;
+                let l = if i & 1 == 0 { 0.152 } else { 0.134 };
+                blade(&mut q.prims, h(0.018 + 0.050 * a.cos(), -0.070, 0.054 * a.sin()), h(0.038 + 0.046 * a.cos(), -l, 0.034 * a.sin()), v3(a.cos(), 0.0, a.sin()), 0.0200 * s, 0.0110 * s, 0.004 * s);
             }
             if l.has("goatee") {
                 q = q.cut(Cut::Inside(e(h(0.085, -0.085, 0.0), r(0.055, 0.060, 0.032), 0.0)));
@@ -1210,18 +1332,33 @@ impl Tailor<'_> {
         }
         if l.has("bigbeard") {
             let mut q = clear(bp().shell(&jawline, 0.017 * s));
-            for i in 0..13 {
-                let a = (i as f32 - 6.0) / 6.0;
-                let y = -0.215 + 0.075 * a * a;
-                lock(&mut q, &[h(0.050 - 0.030 * a * a, -0.080, 0.056 * a), h(0.074 - 0.030 * a * a, -0.130, 0.052 * a), h(0.066 - 0.020 * a * a, y, 0.026 * a)], 0.0240 * s, 0.0045 * s, 0.010 * s);
+            // Slabs like a thatch, parting into a fork at the bottom.
+            for (i, (a, y)) in [(-1.0f32, -0.150), (-0.66, -0.205), (-0.30, -0.262), (0.0, -0.190), (0.30, -0.250), (0.66, -0.212), (1.0, -0.146)].into_iter().enumerate() {
+                let x = 0.070 - 0.046 * a * a;
+                let top = h(x, -0.058, 0.060 * a);
+                let end = h(x + 0.062 + 0.012 * (i & 1) as f32, y, 0.066 * a + 0.012 * a.signum() * (a.abs() < 0.5) as i32 as f32);
+                blade(&mut q.prims, top, end, v3(1.0, 0.0, a * 0.9).norm(), 0.0330 * s, 0.0220 * s, 0.005 * s);
             }
             add.push(q);
         }
-        if l.has("moustache") || l.has("bigbeard") || l.has("handlebar") {
+        if l.has("chops") {
+            // Mutton chops, joined to whatever is under the nose.
+            let mut q = bp();
+            for sd in [1.0f32, -1.0] {
+                blade(&mut q.prims, h(-0.002, 0.026, 0.080 * sd), h(0.034, -0.110, 0.068 * j * sd), v3(0.2, 0.0, sd), 0.0260 * s, 0.0110 * s, 0.004 * s);
+                blade(&mut q.prims, h(0.024, -0.056, 0.070 * sd), h(0.092, -0.066, 0.026 * sd), v3(0.6, 0.0, sd), 0.0180 * s, 0.0095 * s, 0.004 * s);
+            }
+            add.push(q);
+        }
+        if l.has("moustache") || l.has("bigbeard") || l.has("handlebar") || l.has("walrus") {
             let mut q = bp();
             q.line_group = 106;
             for sd in [1.0f32, -1.0] {
                 let drop = if l.has("handlebar") { 0.010 } else { -0.020 };
+                if l.has("walrus") {
+                    blade(&mut q.prims, h(0.102, -0.0400, 0.002 * sd), h(0.074, -0.0900, 0.050 * sd), v3(1.0, 0.3, 0.6 * sd), 0.0200 * s, 0.0120 * s, 0.004 * s);
+                    continue;
+                }
                 lock(&mut q, &[h(0.098, -0.0465, 0.003 * sd), h(0.094, -0.0520, 0.024 * sd), h(0.078, -0.0600, 0.044 * sd), h(0.072, -0.0600 + drop, 0.060 * sd)], 0.0125 * s, 0.0035 * s, 0.006 * s);
             }
             add.push(q);
@@ -1231,7 +1368,7 @@ impl Tailor<'_> {
         if l.has("shades") {
             let mut q = Part::new(mat::INK).group(107).cell(0.0048 * s);
             for sd in [1.0f32, -1.0] {
-                q.prims.push(block(h(0.092, 0.003, 0.034 * sd), r(0.0075, 0.0175, 0.0265), 0.007 * s, M3::rot_y(0.30 * sd).mul(&M3::rot_z(-0.10)), 0.0));
+                q.prims.push(block(h(0.092, 0.003, 0.034 * sd), r(0.0075, 0.0175, 0.0265), 0.007 * s, M3::rot_y(-0.30 * sd).mul(&M3::rot_z(-0.10)), 0.0));
                 q.prims.push(cone(h(0.080, 0.012, 0.060 * sd), h(-0.012, 0.010, 0.082 * sd), 0.0042 * s, 0.0042 * s, 0.0));
             }
             q.prims.push(cone(h(0.097, 0.010, -0.010), h(0.097, 0.010, 0.010), 0.0042 * s, 0.0042 * s, 0.0));
@@ -1243,14 +1380,14 @@ impl Tailor<'_> {
             let ax = v3(if worn { 0.0 } else { -0.24 }, 1.0, 0.0).norm();
             add.push(Part::new(mat::LEATHER).add(cap(0.013)).slab(h(0.0, y, 0.0), ax, -0.012 * s, 0.012 * s).group(107).cell(0.0062 * s));
             for sd in [1.0f32, -1.0] {
-                let f = M3::rot_y(0.36 * sd).mul(&M3::rot_z(-1.5708 + if worn { 0.0 } else { 0.42 }));
+                let f = M3::rot_y(-0.36 * sd).mul(&M3::rot_z(-1.5708 + if worn { 0.0 } else { 0.42 }));
                 let c = h(if worn { 0.090 } else { 0.072 }, y + 0.006, 0.034 * sd);
                 add.push(Part::new(mat::METAL).add(Prim::new(Shape::Cyl(0.0150 * s, 0.0300 * s, 0.005 * s), f, c, 0.0)).group(108).cell(0.0055 * s));
                 add.push(Part::new(mat::GLOW).add(er(c + f.y * (0.010 * s), r(0.0235, 0.0090, 0.0235), f, 0.0)).group(109).cell(0.0055 * s));
             }
         }
         if l.has("eyepatch") {
-            add.push(Part::new(mat::INK).add(er(h(0.082, 0.001, 0.036), r(0.0150, 0.0215, 0.0235), M3::rot_y(0.30), 0.0)).group(107).cell(0.005 * s));
+            add.push(Part::new(mat::INK).add(er(h(0.082, 0.001, 0.036), r(0.0150, 0.0215, 0.0235), M3::rot_y(-0.30), 0.0)).group(107).cell(0.005 * s));
             let ax = v3(-0.05, 0.9, -0.34).norm();
             add.push(Part::new(mat::INK).add(cap(0.0095)).slab(h(0.080, 0.014, 0.034), ax, -0.0055 * s, 0.0055 * s).group(107).cell(0.005 * s));
         }
@@ -1259,6 +1396,7 @@ impl Tailor<'_> {
                 e(h(0.026, -0.044, 0.0), r(0.064, 0.056, 0.062), 0.0),
                 e(h(0.078, -0.046, 0.0), r(0.034, 0.034, 0.036), 0.028 * s),
                 e(h(0.022, -0.090, 0.0), r(0.056, 0.036, 0.054), 0.028 * s),
+                e(h(0.066, -0.098, 0.0), r(0.032, 0.028, 0.036), 0.014 * s),
             ];
             let mut q = Part::new(mat::ACCENT).shell(&jp, 0.009 * s).cut(self.below(h(0.0, -0.016, 0.0).y)).group(110).cell(0.0065 * s);
             if l.has("kerchief") {
@@ -1271,11 +1409,11 @@ impl Tailor<'_> {
             add.push(q.cut(Cut::Plane(v3(-1.0, 0.0, 0.0), -h(0.002, 0.0, 0.0).x)).group(107).cell(0.0065 * s));
             add.push(Part::new(mat::BELT).add(cap(0.012)).slab(h(0.0, 0.010, 0.0), v3(0.0, 1.0, 0.0), -0.010 * s, 0.010 * s).group(112).cell(0.0065 * s));
             for sd in [1.0f32, -1.0] {
-                let f = M3::rot_y(0.50 * sd).mul(&M3::rot_z(-1.5708));
+                let f = M3::rot_y(-0.50 * sd).mul(&M3::rot_z(-1.5708));
                 let c = h(0.094, 0.010, 0.039 * sd);
                 add.push(Part::new(mat::METAL).add(Prim::new(Shape::Cyl(0.0100 * s, 0.0310 * s, 0.004 * s), f, c, 0.0)).group(108).cell(0.0055 * s));
                 add.push(Part::new(mat::GLOW).add(er(c + f.y * (0.006 * s), r(0.0240, 0.0110, 0.0240), f, 0.0)).group(109).cell(0.0055 * s));
-                let f = M3::rot_y(0.9 * sd).mul(&M3::rot_z(-1.95));
+                let f = M3::rot_y(-0.9 * sd).mul(&M3::rot_z(-1.95));
                 let c = h(0.092, -0.070, 0.040 * sd);
                 add.push(Part::new(mat::METAL).add(Prim::new(Shape::Cyl(0.0260 * s, 0.0290 * s, 0.006 * s), f, c, 0.0)).group(111).cell(0.006 * s));
                 add.push(Part::new(mat::INK).add(Prim::new(Shape::Cyl(0.0050 * s, 0.0205 * s, 0.003 * s), f, c + f.y * (0.0265 * s), 0.0)).group(112).cell(0.005 * s));
@@ -1459,8 +1597,21 @@ impl Tailor<'_> {
                         let (p0, p1) = (a[i].lerp(b[i], t), a[i + 1].lerp(b[i + 1], t));
                         let side = (b[i] - a[i]).norm();
                         let d = p1 - p0;
-                        let wid = (b[i + 1] - a[i + 1]).len() * 0.26;
+                        let last = i + 2 == a.len();
                         let nrm = side.cross(d).norm();
+                        if last && m == mat::OVER {
+                            // The hem hangs in tatters, no two alike.
+                            let mut g = Rng::new(17 + j as u32 * 7 + (a[0].x * 900.0).abs() as u32);
+                            for h in 0..3 {
+                                let tt = (j as f32 + (h as f32 - 1.0) * 0.33) / 3.0;
+                                let (q0, q1) = (a[i].lerp(b[i], tt), a[i + 1].lerp(b[i + 1], tt));
+                                let l = g.range(0.45, 1.25);
+                                let wid = (b[i + 1] - a[i + 1]).len() * 0.085;
+                                p.prims.push(er(q0.lerp(q1, 0.10 + l * 0.35), v3(0.010 * s, d.len() * (0.22 + 0.55 * l), wid), M3::along(d, nrm), 0.008 * s));
+                            }
+                            continue;
+                        }
+                        let wid = (b[i + 1] - a[i + 1]).len() * 0.26;
                         p.prims.push(er(p0.lerp(p1, 0.5), v3(0.011 * s, d.len() * 0.75, wid), M3::along(d, nrm), 0.020 * s));
                     }
                 }

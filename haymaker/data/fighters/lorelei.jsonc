@@ -2,9 +2,9 @@
 {
   "name": "LORELEI", "title": "THE LAST THING THEY HEAR", "order": 12, "voice": 1.35,
   "look": {
-    "build": {"height":1.86,"bust":0.9,"shoulders":0.85,"chest":0.82,"waist":0.66,"hips":1.08,"arms":0.74,"forearms":0.82,"hands":0.95,"muscle":0.35,"neck":0.88,"jaw":0.74,"nose":0.70,"thighs":1.06,"calves":1.0,"feet":0.92,"leg_len":1.13,"head":1.0,"eyes":0.85,"slant":0.16,"brows":0.75},
+    "build": {"height":1.86,"bust":0.9,"shoulders":0.85,"chest":0.82,"waist":0.66,"hips":1.08,"arms":0.74,"forearms":0.82,"hands":0.95,"muscle":0.35,"neck":0.88,"jaw":0.74,"nose":0.70,"thighs":1.06,"calves":1.0,"feet":0.92,"heel":27,"leg_len":1.13,"head":1.0,"eyes":0.85,"slant":0.16,"brows":0.75},
     "top":"bare","over":"gown","sleeve":0,"legs":"tights","shoes":"heels","hands":"opera","hair":"waves","face":["lipstick"],"gear":["earrings"],
-    "palette": {"over":"#d3122c .6","over2":"#7d0a1e .5","legs":"#17131c .5","shoe":"#17131c .9","glove":"#17131c .6","leather":"#17131c .6","hair":"#f6e6b8 .4","skin":"#f3cdb2 .2","lip":"#c00f26","metal":"#f3e9d2 .9","accent":"#d3122c","sole":"#d3122c .5","belt":"#17131c"}
+    "palette": {"over":"#d3122c .6","over2":"#7d0a1e .5","legs":"#17131c .5","shoe":"#d3122c .9","glove":"#17131c .6","leather":"#17131c .6","hair":"#f6e6b8 .4","skin":"#f3cdb2 .2","lip":"#c00f26","metal":"#f3e9d2 .9","accent":"#d3122c","sole":"#17131c .5","belt":"#17131c"}
   },
   "stats": {"hp":470,"walk":1.6,"run":4.4,"depth":1.1,"weight":1.5,"poise":40,"grab":false,"score":8000},
   "wields": "mic",

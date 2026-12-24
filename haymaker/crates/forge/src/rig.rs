@@ -134,6 +134,8 @@ pub struct Build {
     pub thighs: f32,
     pub calves: f32,
     pub feet: f32,
+    /// Degrees that a shoe tips the foot, for those who fight in heels.
+    pub heel: f32,
     pub arm_len: f32,
     pub leg_len: f32,
     pub torso_len: f32,
@@ -174,6 +176,7 @@ impl Default for Build {
             thighs: 1.0,
             calves: 1.0,
             feet: 1.0,
+            heel: 0.0,
             arm_len: 1.0,
             leg_len: 1.0,
             torso_len: 1.0,
@@ -256,7 +259,9 @@ pub fn solve(b: &Build, p: &Pose) -> Skel {
     let off = p.v(0) * leg;
     let place = |v: V3| root.apply(v - pivot) + pivot + off;
 
-    let pelvis = p.v(6).mul_el(v3(leg, leg, leg));
+    // High heels lift all of her, not only her ankles.
+    let tip = b.heel.to_radians().sin() * s * b.feet;
+    let pelvis = p.v(6).mul_el(v3(leg, leg, leg)) + v3(0.0, tip * 0.095, 0.0);
     let rp = M3::body(p.0[9], p.0[10], p.0[11]);
     let rc = M3::body(p.0[12], p.0[13], p.0[14]);
     let rh = M3::body(p.0[15], p.0[16], p.0[17]);
@@ -285,10 +290,11 @@ pub fn solve(b: &Build, p: &Pose) -> Skel {
     let hw = 0.092 * s * b.hips;
     let legf = |f: V3, pole: V3, side: f32, tp: f32, ty: f32| {
         let hip = pelvis + rp.apply(v3(0.0, -0.02 * s, side * hw));
+        let tp = tp + b.heel;
         let toe = M3::body(ty, tp, 0.0);
         // The target is the sole under the ankle; the heel lifts with pitch.
         let ground = v3(f.x * leg, f.y * leg, f.z * leg);
-        let lift = tp.max(0.0).to_radians().sin() * 0.13 * s * b.feet;
+        let lift = (tp.max(0.0).to_radians().sin() * 0.13 * s * b.feet - tip * 0.035).max(0.0);
         let an = ground + v3(0.0, ankle + lift, 0.0);
         let (k, a, n) = ik(hip, an, th, sh, pole);
         (hip, k, a, toe, n)

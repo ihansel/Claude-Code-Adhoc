@@ -877,7 +877,7 @@ impl App {
         }
         u.grad(tx - 6.0, by - 13.0, nw, 20.0, INK, INK, 1.0, 0.3);
         u.scaled(Face::Head, tx + 8.0, by + 2.4, &name, Al::L, ink(lerp3(c, [1.0; 3], 0.25)).bare(), 1.05);
-        let lines = self.ty.wrap(Face::Small, &l.text, 350.0);
+        let lines = self.ty.wrap(Face::Small, &l.text, (bw - 36.0) / 1.12);
         let mut n = shown as usize;
         for (j, s) in lines.iter().enumerate() {
             let q: String = s.chars().take(n).collect();

@@ -11,6 +11,7 @@ pub mod look;
 pub mod math;
 pub mod mesh;
 pub mod model;
+pub mod planes;
 pub mod props;
 pub mod rig;
 pub mod scenery;

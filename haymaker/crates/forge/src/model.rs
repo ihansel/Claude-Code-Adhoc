@@ -5,6 +5,7 @@ use crate::body::{chains, sculpt, HEAD};
 use crate::look::{mat, Look};
 use crate::math::*;
 use crate::mesh::*;
+use crate::planes::facing;
 use crate::sdf::*;
 use crate::thin::{levels, thin, Limits};
 use crate::skin::{mingle, seal, Bind};
@@ -169,7 +170,8 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
     // Ink wants the big shape: smooth over about three centimetres of cloth
     // or muscle, but keep the planes of a face.
     let reach_f = if part.mat == mat::FACE { 0.007 } else { 0.026 } * s;
-    let form = broad(&nor, &idx, ((reach_f / (part.cell * detail)).powi(2) * 1.5).round().clamp(1.0, if part.mat == mat::METAL { 2.0 } else { 40.0 }) as usize);
+    let mut form = broad(&nor, &idx, ((reach_f / (part.cell * detail)).powi(2) * 1.5).round().clamp(1.0, if part.mat == mat::METAL { 2.0 } else { 40.0 }) as usize);
+    let block = if part.mat == mat::METAL || part.mat == mat::FACE { 0.0 } else { 0.80 };
     // What lies well under another part can never be seen.
     let deep = if part.mat == mat::SKIN || part.mat == mat::FACE { -0.0035 } else { -0.007 } * s;
     let mut hidden = vec![false; pos.len()];
@@ -215,7 +217,9 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
                 map[k] = m.v.len() as u32;
                 let (p, n) = (pos[k], nor[k]);
                 let mut w = vec![];
+                let mut share: Vec<(u8, f32)> = vec![];
                 if zones.len() == 1 {
+                    share.push((zones[0], 1.0));
                     mingle(&mut w, &bind.weigh(p, zones[0]), 1.0);
                 } else {
                     let mut d: Vec<f32> = vec![f32::MAX; zones.len()];
@@ -227,9 +231,17 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
                     for (z, d) in zones.iter().zip(&d) {
                         let k = (1.0 - (d - lo) / (0.034 * s)).max(0.0);
                         if k > 0.0 {
+                            share.push((*z, k * k));
                             mingle(&mut w, &bind.weigh(p, *z), k * k);
                         }
                     }
+                }
+                if block > 0.0 {
+                    let mut f = V3::ZERO;
+                    for (z, q) in &share {
+                        f += facing(bind, p, form[k], *z).unwrap_or(form[k]) * *q;
+                    }
+                    form[k] = form[k].lerp(f.norm(), block).norm();
                 }
                 let (b, w) = seal(w);
                 let (open, crease) = tone[k];

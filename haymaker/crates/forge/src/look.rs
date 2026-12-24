@@ -76,8 +76,13 @@ pub struct Look {
     /// nofringe, spikes (shoulder caps), fur (a ruff on a vest or a coat),
     /// knives (a belt of them across the chest), loot (a sack with a ship's
     /// horn in it), candle (on the brim of a hat), anchor (on the near
-    /// forearm), legplaid
+    /// forearm), legplaid, loadline (a ship's load mark on a bare belly), bands (round
+    /// the sleeves of a jacket or a coat), toecaps, horns (two loudspeakers
+    /// on the back, in `over` and `over2`)
     pub gear: Vec<String>,
+    /// Printed on the back of what they wear over the rest, small on its
+    /// breast, and large on an apron or a bib: none, rook, moon, undertow, bones
+    pub mark: String,
     /// Slot name to `#rrggbb`, optionally `#rrggbb shine glow`.
     pub palette: BTreeMap<String, String>,
 }
@@ -95,11 +100,16 @@ impl Default for Look {
             hat: "none".into(),
             face: vec![],
             gear: vec!["belt".into()],
+            mark: "none".into(),
             palette: BTreeMap::new(),
         }
     }
 }
 impl Look {
+    /// The number the shader knows the mark by.
+    pub fn printed(&self) -> u8 {
+        ["none", "rook", "moon", "undertow", "bones"].iter().position(|m| *m == self.mark).unwrap_or(0) as u8
+    }
     pub fn has(&self, g: &str) -> bool {
         self.gear.iter().any(|x| x == g) || self.face.iter().any(|x| x == g)
     }

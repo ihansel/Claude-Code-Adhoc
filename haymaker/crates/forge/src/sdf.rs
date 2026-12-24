@@ -233,12 +233,25 @@ pub enum Bump {
     /// Folds that burst from the crook of a sleeve: metres down to the elbow,
     /// and which arm.
     Crook(f32, f32),
-    /// A bare belly in pen: half its size.
-    Gut(f32),
+    /// A bare belly in pen: half its size, and whether a load line is
+    /// tattooed on it.
+    Gut(f32, bool),
     /// Teeth painted on a welder's mask: half its size.
     Maw(f32),
     /// `Sinew`, with an anchor on the forearm.
     Anchor(f32, f32),
+    /// A trouser leg in pen: metres from hip to knee, and which leg.
+    Trews(f32, f32),
+    /// A boot in pen: half its size, and which foot.
+    Boot(f32, f32),
+    /// The body of a garment in pen: half its size, and a mark printed on it
+    /// (0 none, 1 rook, 2 moon, 3 undertow, 4 fishbone).
+    Cloth(f32, u8),
+    /// `Fist`, in bandages.
+    Taped(f32, f32),
+    /// `Crook`, with bands of the partner colour round the sleeve: two on the
+    /// upper arm, or three at the cuff.
+    Banded(f32, f32, bool),
 }
 impl Bump {
     /// How the shader is told: a pattern number and one byte of size.
@@ -271,9 +284,14 @@ impl Bump {
             Bump::Sinew(a, sd) => [22, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
             Bump::Chest(a, sd) => [23, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
             Bump::Crook(a, sd) => [24, b(clamp(a * 200.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
-            Bump::Gut(a) => [25, b(clamp(a * 100.0, 1.0, 127.0))],
+            Bump::Gut(a, mark) => [25, b(clamp(a * 100.0, 1.0, 127.0)) + if mark { 128 } else { 0 }],
             Bump::Maw(a) => [26, b(clamp(a * 100.0, 1.0, 127.0))],
             Bump::Anchor(a, sd) => [27, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Trews(a, sd) => [28, b(clamp(a * 200.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Boot(a, sd) => [29, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Cloth(a, m) => [30, b(clamp(a * 20.0, 1.0, 31.0)) + m * 32],
+            Bump::Taped(a, sd) => [31, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Banded(a, sd, cuff) => [if cuff { 33 } else { 32 }, b(clamp(a * 200.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
         }
     }
 }

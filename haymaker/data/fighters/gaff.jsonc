@@ -2,7 +2,7 @@
 {
   "name": "GAFF", "title": "UNDERTOW HARPOONER", "order": 11, "voice": 1.12, "wields": "harpoon",
   "look": {
-    "build": {"height":1.84,"shoulders":1.0,"chest":0.94,"waist":0.8,"hips":1.06,"arms":1.02,"forearms":1.10,"hands":1.02,"thighs":1.02,"calves":0.98,"feet":1.02,"neck":0.88,"head":0.96,"jaw":0.82,"nose":0.8,"bust":0.8,"muscle":0.95,"eyes":0.95,"slant":0.06,"brows":1.35,"mouth":1.1},
+    "build": {"height":1.84,"shoulders":1.04,"chest":0.94,"waist":0.66,"hips":1.1,"arms":1.02,"forearms":1.2,"hands":1.3,"thighs":1.34,"calves":1.1,"feet":1.2,"neck":0.88,"head":0.96,"jaw":0.82,"nose":0.8,"bust":0.8,"muscle":0.95,"eyes":0.95,"slant":0.06,"brows":1.35,"mouth":1.1},
     "top":"tank","over":"vest","legs":"baggy","shoes":"boots","hands":"fingerless","hair":"braid","face":["warpaint"],"gear":["sash","fur","rope","kneepads"],
     "palette": {"top":"#2b2a33","over":"#a9683a .1","over2":"#f0e6d0","legs":"#4d5f3a","legs2":"#3c4c2c","hair":"#e0521c .4","skin":"#eab892 .2","accent":"#e0521c","shoe":"#4a2f26 .4","sole":"#b89a6a","leather":"#4a2f26 .4","glove":"#2b2a33 .3","metal":"#cfd6de .8","belt":"#4a2f26"}
   },

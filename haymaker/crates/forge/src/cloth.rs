@@ -254,12 +254,65 @@ impl Cutting<'_> {
 /// Pattern number by which the shader knows woven cloth.
 pub const SHEET: u8 = 20;
 
+/// A tail of cloth on a single chain: broad side to the reader, a ripple down
+/// its length, and a fork cut into the end.
+fn ribbon(m: &mut Mesh, base: u8, pts: &[V3], w: f32, s: f32, seed: f32) {
+    let n = pts.len() - 1;
+    let (rows, cols) = (n * 2 + 1, 4usize);
+    let at = |t: f32, u: f32| {
+        // The fork: the middle of the end is cut back.
+        let t = t * (1.0 - 0.16 * (1.0 - u.abs()) * smoothstep(0.45, 1.0, t));
+        let x = t * n as f32;
+        let i = (x as usize).min(n - 1);
+        let d = (pts[i + 1] - pts[i]).norm();
+        let side = v3(0.25, 0.80, 0.55) - d * v3(0.25, 0.80, 0.55).dot(d);
+        let side = if side.len() < 0.3 { v3(0.5, 0.0, 0.9) - d * v3(0.5, 0.0, 0.9).dot(d) } else { side }.norm();
+        let out = d.cross(side).norm();
+        let wide = w * (0.55 + 0.75 * smoothstep(0.0, 0.5, t));
+        let wave = (t * 11.0 + seed * 1.7 + u * 0.9).sin();
+        (pts[i].lerp(pts[i + 1], x - i as f32) + side * (wide * u) + out * (0.016 * s * wave * t.sqrt()), out, wave, t)
+    };
+    for back in [false, true] {
+        let first = m.v.len() as u32;
+        for r in 0..rows {
+            for c in 0..=cols {
+                let (t, u) = (r as f32 / (rows - 1) as f32, c as f32 / cols as f32 * 2.0 - 1.0);
+                let (p, _, wave, tt) = at(t, u);
+                let (du, dt) = ((at(t, (u + 0.1).min(1.0)).0 - at(t, (u - 0.1).max(-1.0)).0), at((t + 0.03).min(1.0), u).0 - at((t - 0.03).max(0.0), u).0);
+                let n3 = dt.cross(du).norm();
+                let (n3, p) = if back { (n3 * -1.0, p - n3 * (0.006 * s)) } else { (n3, p) };
+                let y = clamp(tt * n as f32 - 0.5, 0.0, n as f32 - 1.0);
+                let j = y as usize;
+                let mut wt = vec![];
+                mingle(&mut wt, &[(base + j as u8, 1.0 - (y - j as f32)), (base + (j + 1).min(n - 1) as u8, y - j as f32), (0, 0.0), (0, 0.0)], 1.0);
+                let (b, wt) = seal(wt);
+                let nn = pack_n(n3);
+                let q = (p - pts[0]) * (32767.0 / 2.0);
+                m.v.push(Vtx { p: [p.x, p.y, p.z], n: [nn[0], nn[1], nn[2], (clamp(wave * if back { -0.5 } else { 0.5 }, -0.45, 0.4) * 127.0) as i8], m: [mat::ACCENT, 255, SHEET, 0], b, w: wt, q: [q.x as i16, q.y as i16, q.z as i16, 8192], f: [nn[0], nn[1], nn[2], 127] });
+            }
+        }
+        let k = cols as u32 + 1;
+        for r in 0..rows as u32 - 1 {
+            for c in 0..cols as u32 {
+                let q = [first + r * k + c, first + r * k + c + 1, first + (r + 1) * k + c + 1, first + (r + 1) * k + c];
+                if back { m.quad(q[0], q[1], q[2], q[3]) } else { m.quad(q[3], q[2], q[1], q[0]) }
+            }
+        }
+    }
+}
+
 /// Everything somebody wears that hangs.
 pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
     let s = bind.skel.s;
     let mut m = Mesh::default();
     let mut base = CHAIN;
     let (mut coat, mut apron) = (vec![], vec![]);
+    for (i, (c, pts)) in bind.chains.iter().enumerate() {
+        if c.kind == ChainKind::Cloth {
+            let base = CHAIN + bind.chains[..i].iter().map(|c| c.0.segs as u8).sum::<u8>();
+            ribbon(&mut m, base, pts, c.r * s, s, i as f32);
+        }
+    }
     for (c, pts) in &bind.chains {
         let run = Run { base, pts };
         match c.kind {

@@ -67,9 +67,9 @@ pub fn finger(f: usize, side: f32, curl: f32) -> ([V3; 3], [M3; 2]) {
         return ([base, mid, mid + e * 0.036], [a, b]);
     }
     let i = f - 1;
-    let x = [0.0335, 0.0115, -0.0105, -0.0315][i];
-    let y = [0.092, 0.098, 0.094, 0.084][i];
-    let l = [0.044, 0.049, 0.046, 0.037][i];
+    let x = [0.0355, 0.0120, -0.0115, -0.0345][i];
+    let y = [0.084, 0.090, 0.086, 0.076][i];
+    let l = [0.047, 0.053, 0.050, 0.041][i];
     let splay = [0.10, 0.02, -0.07, -0.16][i] * (1.0 - curl);
     let fold = |a: f32| M3::rot_z(-splay).mul(&M3::rot_x(a * palm));
     let (c1, c2) = (0.14 + curl * 1.42, 0.26 + curl * 3.0);
@@ -269,12 +269,14 @@ impl Bind {
                     stops(x, &[(-0.07 * s, o + 1), (0.0, o + 2), (0.07 * s, o + 3)])
                 } else {
                     let fs = self.build.feet * s;
-                    let w = stops(tf, &[(lf * 0.86, o + 3), (lf * 1.0, o + 4)]);
+                    // What lies ahead of the ankle is foot, however high it stands.
+                    let ahead = (p - l.c).dot(l.end.x);
+                    let w = stops(tf + (ahead - 0.040 * fs).max(0.0), &[(lf * 0.86, o + 3), (lf * 1.0, o + 4)]);
                     if w[1].1 > 0.0 {
                         return w;
                     }
                     if w[0].0 == o + 4 {
-                        return stops((p - l.c).dot(l.end.x), &[(0.060 * fs, o + 4), (0.105 * fs, o + 5)]);
+                        return stops(ahead, &[(0.060 * fs, o + 4), (0.105 * fs, o + 5)]);
                     }
                     w
                 }

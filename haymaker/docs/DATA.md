@@ -41,7 +41,8 @@ clothes sculpt the body again.
 | `shoes` | `boots ankle sneakers waders heels bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets opera boxing` |
 | `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns` |
+| `mark` | `none rook moon undertow bones`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, or in black on the bib of an `apron` or of `overalls` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
 shoulder plates. `highcollar`, `long` and `torn` shape a coat, `turtle` and
@@ -52,11 +53,20 @@ of the grin painted on it are `lip`, and what shines behind the glass is `glow`,
 tip of a `cigar` and the flame of a `candle`. `fur` replaces the collar of a vest or a coat
 (`over2`), `knives` have handles in the colour of the soles, `anchor` is a tattoo in `ink` on
 the near forearm, and `legplaid` checks the trousers with `legs2`. `epaulets` are `accent`.
+`bands` go round a jacket's upper arms, or the cuffs if the sleeves are long, in `over2`.
+`loadline` is a ship's load mark tattooed on a bare belly, in `ink`. `toecaps` are `metal`.
+`horns` are two loudspeakers on a mast, worn on the back, in `over` with `over2` mouths.
 A big belly under a `bare` top is drawn as one.
 
 In `build`, `crown`, `chin` and `jowls` give a head its outline: how tall the skull is, how
 far the chin juts (below 1 it recedes), and how much fat hangs under the jaw. A villain
 should be known by his shadow, so set these before anything else on the face.
+
+The rest of `build` is for the same purpose, and small differences do not survive at the
+size people have in play. Give each fighter one thing that is far too big (Haddock's arms,
+Ballast's belly, Mudlark's feet) and one that is too small beside it (a head, a waist, a
+pair of legs). `heel` is how many degrees a shoe tips the foot, for `heels` or for anyone who
+fights on their toes. `arm_len`, `leg_len` and `height` also move the blows that hang on a joint.
 
 `build` also holds the drawn face. `eyes` is how wide they open, `slant` how far the
 outer corners lift (below zero they droop), `brows` the weight of the brows and

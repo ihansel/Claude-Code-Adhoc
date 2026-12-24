@@ -4,8 +4,8 @@
   "bio": "Dock-league champion until the night the lamp went dark. He was on the boat that hit the reef.",
   "power": 3, "speed": 3, "reach": 3,
   "look": {
-    "build": {"height":1.88,"shoulders":1.32,"chest":1.18,"arms":1.36,"forearms":1.42,"hands":1.26,"waist":0.94,"hips":0.98,"thighs":1.1,"calves":1.08,"feet":1.12,"neck":1.38,"head":0.99,"jaw":1.14,"nose":1.2,"brow":1.2,"gaunt":0.25,"muscle":1.12,"brows":1.15,"mouth":1.05},
-    "top":"bare","over":"robe","sleeve":0.0,"legs":"jeans","shoes":"boots","hands":"wraps","hair":"short","face":["stubble"],"gear":["belt","title","longwraps"],
+    "build": {"height":1.88,"shoulders":1.66,"chest":1.3,"arms":1.56,"forearms":2.1,"hands":1.84,"waist":0.78,"hips":0.9,"thighs":1.1,"calves":0.98,"feet":1.16,"neck":1.7,"head":0.86,"jaw":1.32,"nose":1.2,"brow":1.2,"gaunt":0.25,"muscle":1.12,"brows":1.15,"mouth":1.05,"chin":1.3,"crown":0.94},
+    "top":"bare","over":"robe","sleeve":0.0,"legs":"jeans","shoes":"boots","hands":"wraps","hair":"short","face":["stubble"],"gear":["belt","title","longwraps"],"mark":"rook",
     "palette": {"skin":"#dc9a68 .2","over":"#c8102e .2","over2":"#e9e1cf .1","top":"#e9e1cf","legs":"#56698c .1","hair":"#1d171b .3","beard":"#8f6a55","glove":"#e9e1cf","shoe":"#4a2f26 .4","belt":"#3a2620 .4","leather":"#2a1f20 .4","sole":"#b89a6a","metal":"#f2b531 .9","legs2":"#44547a"}
   },
   "tints": {"p2": {"over":"#2f6d5e .15","legs":"#54505e","hair":"#b98343 .3","glove":"#d8503c","beard":"#a9764a"}},
@@ -72,7 +72,7 @@
     "lastround": {"name":"THE LAST ROUND","clip":"lastround","trail":"hand_r","ink":true,"cost_meter":100,"invuln":[0,140],"land":124,"glide":[{"at":36,"to":71,"vx":1.7},{"at":90,"to":104,"vx":1.8,"vy":5.4}],
               "cues":[{"at":1,"shot":[1.50,-2,0.30]}, {"at":7,"sfx":"hit_light"}, {"at":36,"sfx":"whoosh_s","say":"1","loud":1.0,"shot":[1.24,3,0.02]}, {"at":41,"sfx":"whoosh_s","say":"2","loud":1.08},
                       {"at":46,"sfx":"whoosh_s","say":"3","loud":1.16,"shot":[1.34,-4,-0.02]}, {"at":50,"sfx":"whoosh_s","say":"4","loud":1.24}, {"at":54,"sfx":"whoosh_s","say":"5","loud":1.32,"shot":[1.42,4,0.02]}, {"at":58,"sfx":"whoosh_s","say":"6","loud":1.4},
-                      {"at":61,"sfx":"whoosh_s","say":"7","loud":1.48,"shot":[1.52,-5,0.04]}, {"at":64,"sfx":"whoosh_s","say":"8","loud":1.56}, {"at":67,"sfx":"whoosh_s","say":"9","loud":1.6400000000000001,"shot":[1.62,6,0.02]}, {"at":74,"hold":17,"shot":[1.86,-3,-0.16]},
+                      {"at":61,"sfx":"whoosh_s","say":"7","loud":1.48,"shot":[1.52,-5,0.04]}, {"at":64,"sfx":"whoosh_s","say":"8","loud":1.56}, {"at":67,"sfx":"whoosh_s","say":"9","loud":1.64,"shot":[1.62,6,0.02]}, {"at":74,"hold":17,"shot":[1.86,-3,-0.16]},
                       {"at":89,"sfx":"whoosh","shot":[1.22,7,0.20]}, {"at":91,"sfx":"bell","say":"TEN!","loud":2.1}, {"at":132,"sfx":"bell","say":"DING!","loud":0.9,"shot":[1.30,-2,0.06]}, {"at":138,"sfx":"bell","say":"DING!","loud":0.9}],
               "hits":[{"at":37,"to":39,"joint":"hand_l","r":46,"z":34,"dmg":5,"stun":34,"push":0.6,"stop":5,"fx":"spark","sfx":"hit_mid"}, {"at":42,"to":44,"joint":"hand_r","r":46,"z":34,"dmg":5,"stun":34,"push":0.6,"stop":4,"fx":"spark","sfx":"hit_mid"}, {"at":47,"to":49,"joint":"hand_l","r":46,"z":34,"dmg":5,"stun":34,"push":0.6,"stop":4,"react":"low","fx":"spark","sfx":"hit_mid"},
                       {"at":51,"to":53,"joint":"hand_r","r":46,"z":34,"dmg":5,"stun":34,"push":0.6,"stop":3,"react":"low","fx":"spark","sfx":"hit_mid"}, {"at":55,"to":57,"joint":"hand_l","r":46,"z":34,"dmg":5,"stun":34,"push":0.6,"stop":3,"fx":"spark","sfx":"hit_mid"}, {"at":59,"to":61,"joint":"hand_r","r":46,"z":34,"dmg":5,"stun":34,"push":0.6,"stop":2,"fx":"spark","sfx":"hit_mid"},

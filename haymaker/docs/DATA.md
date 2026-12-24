@@ -231,7 +231,7 @@ washes from cool to warm. The spot colour is for neon, graffiti and lifebuoys. P
 keep their own colours, which is why they stand out. Leave `page` out and it is mixed from the light.
 
 Scenery kits: `shop alley warehouse icehouse cannery chains tramcab boxcar rail tunnel parapet hut lighthouse
-post nets bollards arch ferry reef beacon drape bandstand bar booth foyer palm ropes shaft hoist lamproom lens`. Each takes `x`, `w` and a `color`. Many take a
+post nets bollards arch ferry lifeboat reef beacon drape bandstand bar booth foyer palm ropes shaft hoist lamproom lens`. Each takes `x`, `w` and a `color`. Many take a
 `sign`, a `neon` colour, and more: look at how the shipped stages use them.
 
 A fight starts when the camera reaches `x`. `waves` is a list of lists of arrivals:

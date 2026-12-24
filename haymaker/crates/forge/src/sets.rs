@@ -356,6 +356,7 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
         "beacon" => beacon(&mut b),
         "ferry" => ferry(&mut b, p),
         "reef" => reef(&mut b),
+        "lifeboat" => lifeboat(&mut b),
         "drape" => club::drape(&mut b, p),
         "bandstand" => club::bandstand(&mut b, p),
         "bar" => club::bar(&mut b, p),
@@ -379,7 +380,7 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
 /// Kits the Workshop can offer.
 /// Arguments that only touch the palette.
 pub const COLOURS: [&str; 3] = ["color", "neon", "paint"];
-pub const KITS: [&str; 31] = ["cannery", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
+pub const KITS: [&str; 32] = ["lifeboat", "cannery", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
 
 fn shop(b: &mut B, p: &Piece) {
     let w = b.w;
@@ -1211,6 +1212,47 @@ fn reef(b: &mut B) {
         let r = 0.10 + h * 0.28;
         b.push(Part::new(STONE).add(Prim::bone(v(x, -0.1, 0.0), v(x + l * h, h, 0.0), r, 0.03, 0.0))).bump = Bump::Rough(0.08, 8.0);
     }
+}
+
+/// Six people in blankets, one lamp, and no light to row for.
+fn lifeboat(b: &mut B) {
+    let (c, up) = (b.w * 0.5, v(0.0, 1.0, 0.0));
+    let half = (b.w * 0.5 - 0.2).clamp(0.9, 1.7);
+    let hull = Prim::new(Shape::Ellipsoid(v(half, 0.52, 0.46)), M3::ID, v(c, 0.46, 0.0), 0.0);
+    // Both ends stand up out of the water.
+    let ends = [-1.0f32, 1.0].map(|s| Prim::bone(v(c + s * half * 0.62, 0.30, 0.0), v(c + s * half * 1.02, 0.80, 0.0), 0.24, 0.05, 0.10));
+    b.push(Part::new(PAPER).add(hull).add(ends[0]).add(ends[1]).slab(v(0.0, 0.0, 0.0), up, -0.3, 0.47)).bump = Bump::Slat(0.09, 0.5);
+    for e in ends {
+        b.push(Part::new(PAPER).add(e)).bump = Bump::Slat(0.09, 0.5);
+    }
+    b.push(Part::new(RED).shell(&[hull], 0.03).slab(v(0.0, 0.0, 0.0), up, 0.40, 0.49));
+    b.push(Part::new(INK).add(hull).slab(v(0.0, 0.0, 0.0), up, 0.44, 0.475));
+    // A rope to hold on to.
+    let mut x = -half * 0.7;
+    while x < half * 0.65 {
+        b.cable(ROPE, v(c + x, 0.40, 0.44), v(c + x + 0.34, 0.40, 0.44), 0.09, 0.014);
+        x += 0.34;
+    }
+    // Everybody leans on somebody. The small one leans most.
+    for (i, (x, h, lean)) in [(-0.62f32, 0.98f32, 0.10f32), (-0.36, 1.05, 0.04), (-0.14, 0.82, -0.06), (0.12, 1.08, 0.03), (0.40, 0.96, -0.08)].into_iter().enumerate() {
+        let (x, z) = (c + x * half, if i % 2 == 0 { 0.08 } else { -0.10 });
+        let top = v(x + lean, h, z);
+        b.push(Part::new([CLOTH, CLOTH2, RED, CLOTH, CLOTH2][i]).add(Prim::bone(v(x, 0.42, z), top, 0.21, 0.13, 0.0)).add(Prim::new(Shape::Ellipsoid(v(0.15, 0.13, 0.13)), M3::ID, top, 0.08)));
+        let m = [INK, CLOTH, WOOD2, INK, RUST][i];
+        b.ball(CLOTH2, v(top.x + lean * 0.5 + 0.02, h + 0.17, z + 0.02), v(0.085, 0.10, 0.09));
+        b.ball(m, v(top.x + lean * 0.5 - 0.01, h + 0.21, z - 0.01), v(0.10, 0.085, 0.10));
+    }
+    // One on their feet at the stern, holding the lamp up.
+    let x = c - half * 0.86;
+    b.push(Part::new(INK).add(Prim::bone(v(x, 0.62, -0.04), v(x + 0.05, 1.28, -0.04), 0.13, 0.15, 0.0)));
+    b.push(Part::new(INK).add(Prim::bone(v(x + 0.12, 1.30, 0.0), v(x + 0.34, 1.62, 0.05), 0.055, 0.045, 0.0)));
+    b.ball(CLOTH2, v(x + 0.09, 1.52, -0.02), v(0.085, 0.10, 0.09));
+    b.ball(FRUIT, v(x + 0.07, 1.575, -0.03), v(0.125, 0.06, 0.125));
+    b.rod(IRON, v(x + 0.34, 1.64, 0.05), v(x + 0.34, 1.52, 0.05), 0.012);
+    b.lantern(x + 0.34, 1.44, 0.05, LAMP);
+    // Oars, shipped.
+    b.rod(WOOD, v(c + half * 0.1, 0.52, 0.30), v(c + half * 1.05, 0.98, 0.38), 0.022);
+    b.rod(WOOD, v(c - half * 0.25, 0.50, 0.42), v(c - half * 0.72, 0.02, 0.86), 0.022);
 }
 
 // ---- things that pass in front of the camera ----------------------------------

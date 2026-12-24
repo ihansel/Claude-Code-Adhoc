@@ -1,9 +1,9 @@
-// Three people and their fists.
+// Four pairs of eyes.
 {
   "length": 900, "depth": 118, "pan": [0, 40, 600],
   "mood": {"key":"#b9c6ff","ambient":"#575c94","rim":"#5fd0e8","key_dir":[-0.35,0.75,0.56],"rim_dir":[0.86,0.34,-0.38],"haze":"#2b4a78","haze_amount":0.5,
     "sky":["#0b1024","#1b2450","#3f3f7a","#8a4a78"],
-    "page":["#0e0b14","#56708a","#b8783c","#ece0c4","#ff3f7c"],"rain":1.0,"wind":0.35,"wet":1.0,"saturation":1.15,"contrast":1.08},
+    "page":["#12070a","#7c2030","#c8442e","#f0dcc4","#ffd23a"],"rain":1.0,"wind":0.35,"wet":1.0,"saturation":1.15,"contrast":1.08},
   "sky": {"kit":"night","stars":0.4},
   "floor": {"kit":"asphalt","color":"#4a4d62","seed":4},
   "wall": [{"kit":"shop","x":0,"w":250,"color":"#7a4238","sign":"NOODLES","neon":"#ff5a4a","awning":["#c8382e","#efe2c4"],"goods":"noodle","floors":2},
@@ -11,5 +11,5 @@
     {"kit":"shop","x":360,"w":290,"color":"#4f6470","sign":"EEL KING","neon":"#3fe0c8","awning":["#1f6d78","#e6e2d0"],"goods":"fish","floors":2,"vert":"EELS"},
     {"kit":"warehouse","x":650,"w":250,"color":"#5a6a62","number":"7"}],
   "lamps": [{"x":126,"y":128,"z":-4,"color":"#ff6a4a","r":220,"power":1.2,"mode":"buzz"},{"x":505,"y":126,"z":-4,"color":"#3fe0c8","r":240,"power":1.2,"mode":"steady"},{"x":310,"y":120,"z":0,"color":"#ffc27a","r":180,"power":1.0,"mode":"steady","cone":true}],
-  "cast": [{"who":"juno","clip":"idle","x":210,"z":38},{"who":"bosun","clip":"idle","x":440,"z":36,"left":true},{"who":"rook","clip":"idle","x":330,"z":56}]
+  "cast": [{"who":"juno","clip":"relax","x":356,"z":42},{"who":"rook","clip":"relax","x":398,"z":56},{"who":"bosun","clip":"relax","x":444,"z":40,"left":true},{"who":"marlowe","clip":"relax","x":492,"z":52,"left":true}]
 }

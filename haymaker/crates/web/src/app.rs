@@ -30,10 +30,12 @@ pub struct Opts {
     pub flash: bool,
     pub hi: u32,
     pub cleared: u32,
+    /// How many fights the longest night had in it.
+    pub night: u32,
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { sfx: 8, music: 7, level: 1, quality: 0, shake: 10, flash: true, hi: 50000, cleared: 0 }
+        Opts { sfx: 8, music: 7, level: 1, quality: 0, shake: 10, flash: true, hi: 50000, cleared: 0, night: 0 }
     }
 }
 pub const LEVELS: [&str; 3] = ["EASY", "NORMAL", "HARD"];
@@ -53,6 +55,8 @@ pub struct Camp {
     pub credits: u32,
     pub stages: u32,
     pub time: u32,
+    /// In the long night: which one, and how many fights of it are won.
+    pub long: Option<(u32, u32)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -100,6 +104,9 @@ pub enum Go {
     Page(usize),
     Select { two: bool, train: bool },
     Node(String),
+    /// The next fight of the long night, and a trick between two of them.
+    Night,
+    Trick,
     Stage(String, bool),
     Tally,
     Over,
@@ -134,6 +141,8 @@ pub struct App {
     pub clock: f32,
     held: [u16; 2],
     was: [u16; 2],
+    /// The heroes being picked are for the long night.
+    pub long: bool,
     pub world: World,
     pub set: StageArt,
     pub fx: Fx,
@@ -215,6 +224,7 @@ impl App {
         let opts: Opts = serde_json::from_str(saved).unwrap_or_default();
         let world = World::picture(data.clone(), kits.clone(), Stage::default());
         let mut a = App {
+            long: false,
             gfx,
             art,
             ty,
@@ -323,18 +333,28 @@ impl App {
     }
 
     pub fn start_stage(&mut self, id: &str, mode: Mode, seed: u32) {
-        self.art.reset();
-        let level = if matches!(mode, Mode::Demo) { 1 } else { self.opts.level };
-        let data = Rc::new(tuned(&self.data, level));
-        let es: Vec<Entry> = self.camp.heroes.iter().map(|h| h.e.clone()).collect();
-        let mut def = data.stages.get(id).cloned().unwrap_or_default();
+        let mut def = self.data.stages.get(id).cloned().unwrap_or_default();
         if mode == Mode::Train {
             def.encounters.clear();
             def.props.clear();
             def.length = def.length.min(1400.0);
         }
+        self.begin(id, def, 0.0, mode, seed);
+    }
+    /// Starts any stage at all, written down or not, `at` some way along it.
+    pub fn begin(&mut self, id: &str, def: Stage, at: f32, mode: Mode, seed: u32) {
+        self.art.reset();
+        let level = if matches!(mode, Mode::Demo) { 1 } else { self.opts.level };
+        let data = Rc::new(tuned(&self.data, level));
+        let es: Vec<Entry> = self.camp.heroes.iter().map(|h| h.e.clone()).collect();
         self.world = World::with(data, self.kits.clone(), def, &es, seed);
-        self.album = Default::default();
+        if at > 0.0 {
+            self.world.open(at);
+        }
+        // The long night fills one page an hour.
+        if self.camp.long.is_none_or(|(_, n)| n == 0 || self.data.night.strikes(n - 1)) {
+            self.album = Default::default();
+        }
         self.night.clear();
         self.world.calm = mode == Mode::Train;
         view::preload(&mut self.art, &self.world);
@@ -362,6 +382,20 @@ impl App {
         };
         if matches!(self.scr, Scr::Title { .. }) {
             add("select");
+        }
+        if let Some((seed, n)) = self.camp.long {
+            for k in n..(n + 3).min(self.data.night.fights()) {
+                let (_, d) = self.data.night.fight(&self.data, seed, k, self.camp.heroes.len());
+                add(&d.music);
+                if self.data.night.strikes(k) {
+                    add(&d.boss_music);
+                    add("clear");
+                }
+            }
+            add("select");
+            out.truncate(6);
+            env::songs_ahead(&out.join(" "));
+            return;
         }
         let start = if self.camp.node.is_empty() { self.data.story.start.clone() } else { self.camp.node.clone() };
         let mut road = std::collections::VecDeque::from([start]);
@@ -413,6 +447,8 @@ impl App {
                 self.music("select");
             }
             Go::Node(n) => self.enter_node(&n),
+            Go::Night => self.next_fight(),
+            Go::Trick => self.trick(),
             Go::Page(i) => self.panel(i),
             Go::Stage(s, fresh) => {
                 let _ = fresh;
@@ -421,19 +457,26 @@ impl App {
                 let d = &self.world.run.def;
                 self.camp.stages += d.bonus.is_none() as u32;
                 self.hud.card(CardKind::Stage(if d.bonus.is_some() { "BONUS ROUND".into() } else { format!("STAGE {}", self.camp.stages) }, if d.bonus.is_some() { d.name.clone() } else { String::new() }, d.place.clone(), d.clock.clone()));
-                // Clear of whoever stands at the left, waiting to begin.
-                let (mid, wide) = if d.brink[1] > d.brink[0] { ((d.brink[0] + d.brink[1]) * 0.5 + 30.0, d.brink[1] - d.brink[0] - 60.0) } else { (376.0, 416.0) };
-                self.fx.bill = d.bonus.is_none().then(|| crate::bill::Bill::new(&d.name, (self.world.cam + mid) * crate::render::M, wide * crate::render::M));
+                let (name, brink) = (d.name.clone(), d.brink);
+                if d.bonus.is_none() {
+                    self.letters(&name, brink);
+                }
                 self.music(&m);
             }
             Go::Tally => {
                 self.scr = Scr::Tally { done: 0.0 };
             }
             Go::Over => {
-                self.picture("ferry");
-                self.world.run.def.lamps.clear();
+                let dawn = match self.camp.long {
+                    Some((seed, n)) => self.last_page(seed, n),
+                    None => {
+                        self.picture("ferry");
+                        self.world.run.def.lamps.clear();
+                        false
+                    }
+                };
                 self.scr = Scr::Over;
-                self.music("over");
+                self.music(if dawn { "dawn" } else { "over" });
             }
             Go::Credits => {
                 self.picture("dawn");
@@ -498,18 +541,97 @@ impl App {
                 self.choice_view(0);
                 self.music("select");
             }
-            "perk" => {
-                self.picture("select");
-                self.world.actors.clear();
-                self.world.run.def.cast.clear();
-                self.offer(0);
-                self.music("select");
-            }
+            "perk" => self.trick(),
             "stage" => self.enter(Go::Stage(n.stage.clone(), true)),
             "credits" => self.enter(Go::Credits),
             _ => self.enter(Go::Title),
         }
     }
+    fn trick(&mut self) {
+        self.picture("select");
+        self.world.actors.clear();
+        self.world.run.def.cast.clear();
+        self.offer(0);
+        self.music("select");
+    }
+
+    // ---- the long night --------------------------------------------------------
+
+    /// Midnight, with whoever is here.
+    pub fn midnight(&mut self, seed: u32) {
+        let lives = self.data.night.lives;
+        for h in &mut self.camp.heroes {
+            *h = Hero { e: Entry { fighter: h.e.fighter.clone(), tint: h.e.tint.clone(), lives, meter: 30.0, ..Entry::default() }, ..Hero::default() };
+        }
+        self.camp = Camp { heroes: std::mem::take(&mut self.camp.heroes), long: Some((seed, 0)), ..Camp::default() };
+    }
+    fn next_fight(&mut self) {
+        let Some((seed, n)) = self.camp.long else { return self.enter(Go::Title) };
+        let night = self.data.night.clone();
+        if n >= night.fights() {
+            return self.enter(Go::Over);
+        }
+        let (id, def) = night.fight(&self.data, seed, n, self.camp.heroes.len());
+        let (x, twist, place, name) = (def.encounters[0].x, def.clock.clone(), def.place.clone(), def.name.clone());
+        let brink = def.brink;
+        let song = def.music.clone();
+        self.begin(&id, def, x, Mode::Story, seed.wrapping_add(n * 7919));
+        self.camp.stages = n + 1;
+        self.hud.card(CardKind::Stage(if twist.is_empty() { night.name.clone() } else { twist }, String::new(), place, format!("FIGHT {}", n + 1)));
+        self.letters(&name, brink);
+        self.music(&song);
+    }
+    /// How a night ends: whoever is left at dawn, or the street they fell in,
+    /// and the hour over them. Says whether it was dawn.
+    fn last_page(&mut self, seed: u32, n: u32) -> bool {
+        let night = self.data.night.clone();
+        let dawn = n >= night.fights();
+        let mut def = if dawn { self.data.scenes.get("dawn").cloned().unwrap_or_default() } else { night.fight(&self.data, seed, n, 1).1 };
+        let x = if dawn { def.pan[0].max(0.0) } else { def.encounters[0].x };
+        def.pan = [x, x, 0.0];
+        def.front.clear();
+        def.props.clear();
+        let many = self.camp.heroes.len();
+        def.cast = self.camp.heroes.iter().enumerate().map(|(i, h)| {
+            let side = if many > 1 { 110.0 * (i as f32 * 2.0 - 1.0) } else { 0.0 };
+            Cast { who: h.e.fighter.clone(), tint: h.e.tint.clone(), clip: if dawn { "victory" } else { "down" }.into(), hold: if dawn { 0.0 } else { 60.0 }, x: x + if dawn { 150.0 + i as f32 * 340.0 } else { 330.0 + side }, z: 74.0, left: i > 0, ..Cast::default() }
+        }).collect();
+        if let Some(spot) = def.mood.page.get_mut(4).filter(|_| !dawn) {
+            *spot = "#d3151c".into();
+        }
+        self.scene(def);
+        let hour = night.clock(n.min(night.fights().max(1) - 1));
+        self.fx.bill = Some(crate::bill::Bill::new(&hour, (x + 320.0) * crate::render::M, if dawn { 3.4 } else { 5.6 }));
+        dawn
+    }
+    /// Sets a name in the street, clear of whoever stands at the left.
+    fn letters(&mut self, name: &str, brink: [f32; 2]) {
+        let (mid, wide) = if brink[1] > brink[0] { ((brink[0] + brink[1]) * 0.5 + 30.0, brink[1] - brink[0] - 60.0) } else { (376.0, 416.0) };
+        self.fx.bill = Some(crate::bill::Bill::new(name, (self.world.cam + mid) * crate::render::M, wide * crate::render::M));
+    }
+    /// Where the page goes when this one is done with: after a fight, after the
+    /// page about it, or after a trick.
+    pub fn onward(&mut self, from: &Go) -> Go {
+        let Some((seed, n)) = self.camp.long else {
+            return match from {
+                Go::Stage(..) => Go::Tally,
+                _ => Go::Node(self.node(&self.camp.node).map(|n| n.next.clone()).unwrap_or_default()),
+            };
+        };
+        let night = &self.data.night;
+        let last = n + 1 >= night.fights();
+        if matches!(from, Go::Stage(..)) && night.strikes(n) {
+            return Go::Tally;
+        }
+        if !matches!(from, Go::Trick) && !last && (n + 1) % night.trick.max(1) == 0 {
+            return Go::Trick;
+        }
+        self.camp.long = Some((seed, n + 1));
+        self.opts.night = self.opts.night.max(n + 1);
+        self.save();
+        if last { Go::Over } else { Go::Night }
+    }
+
     /// Starts on a panel of the story page.
     pub fn panel(&mut self, i: usize) {
         let Some(p) = self.node(&self.camp.node).and_then(|n| n.panels.get(i)).cloned() else { return };
@@ -730,8 +852,11 @@ impl App {
     fn after(&mut self, mode: Mode) {
         if self.world.run.phase == Phase::Done && mode == Mode::Story && self.wipe.is_none() {
             self.keep();
-            self.bind();
-            self.go(Go::Tally);
+            let to = self.onward(&Go::Stage(String::new(), false));
+            if to == Go::Tally {
+                self.bind();
+            }
+            self.go(to);
         } else if self.world.run.phase == Phase::Done && mode == Mode::Lab {
             let id = self.stage_id.clone();
             self.start_stage(&id, Mode::Lab, self.clock as u32);
@@ -936,7 +1061,11 @@ impl App {
                     env::song("clear", 0.05);
                 }
                 Ev::Over => {
-                    if matches!(self.scr, Scr::Play(Mode::Story)) {
+                    if matches!(self.scr, Scr::Play(Mode::Story)) && self.camp.long.is_some() {
+                        // Nobody gets a second go at a night.
+                        self.keep();
+                        self.go(Go::Over);
+                    } else if matches!(self.scr, Scr::Play(Mode::Story)) {
                         self.scr = Scr::Continue { t: 0.0 };
                         self.t = 0.0;
                         env::music_level(0.0, 1.0);
@@ -1024,9 +1153,14 @@ impl App {
                 h.e.lives = a.lives.max(1);
                 h.e.meter = a.meter;
                 h.e.hp = 0.0;
+                if let Some((_, n)) = self.camp.long {
+                    self.data.night.carry(&mut h.e, a, n);
+                }
                 h.kos = a.kos;
                 h.best = h.best.max(a.best);
-                self.opts.hi = self.opts.hi.max(a.score);
+                if self.camp.long.is_none() {
+                    self.opts.hi = self.opts.hi.max(a.score);
+                }
             }
         }
         self.camp.time += self.world.run.time;
@@ -1047,9 +1181,9 @@ impl App {
                 self.t = 125.0;
             } else if *done == 0.0 {
                 *done = 1.0;
-                let next = self.node(&self.camp.node).map(|n| n.next.clone()).unwrap_or_default();
+                let to = self.onward(&Go::Tally);
                 self.sfx("start");
-                self.go(Go::Node(next));
+                self.go(to);
             }
         }
     }

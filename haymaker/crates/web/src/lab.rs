@@ -172,6 +172,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "tuning" => Some(json!(g.tuning)),
                 "items" => Some(json!(g.items)),
                 "perks" => Some(json!(g.perks)),
+                "night" => Some(json!(g.night)),
                 "story" => Some(json!(g.story)),
                 "sound" => g.sfx.get(id).cloned(),
                 "song" => g.songs.get(id).cloned(),
@@ -277,7 +278,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             }
             a.wipe = None;
             a.upto = v.get("panel").and_then(|p| p.as_u64()).unwrap_or(0) as usize;
-            a.enter(match id.as_str() {
+            let to = match id.as_str() {
                 "title" => Go::Title,
                 "select" => Go::Select { two: v.get("two").is_some(), train: false },
                 "demo" => Go::Demo,
@@ -288,8 +289,16 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                     a.t = 0.0;
                     return done;
                 }
+                // {"node":"night","seed":7,"n":3}
+                "night" => {
+                    let num = |k: &str| v.get(k).and_then(|p| p.as_u64());
+                    a.midnight(num("seed").unwrap_or(1) as u32);
+                    a.camp.long = a.camp.long.map(|(s, _)| (s, num("n").unwrap_or(0) as u32));
+                    Go::Night
+                }
                 _ => Go::Node(id),
-            });
+            };
+            a.enter(to);
             // One road looked down, or one trick held up.
             if let (Scr::Choice { sel }, Some(j)) = (&mut a.scr, v.get("sel").and_then(|p| p.as_u64())) {
                 *sel = j.min(1) as usize;

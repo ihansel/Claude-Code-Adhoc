@@ -696,6 +696,8 @@ pub struct Stage {
     pub lift: [f32; 2],
     /// No fight, only something to break and a clock.
     pub bonus: Option<Bonus>,
+    /// Once it is won it is over: nobody takes a bow.
+    pub brief: bool,
     /// For story pictures: who stands where.
     pub cast: Vec<Cast>,
     /// Lighthouse beam: x, y, sweep speed, strength.
@@ -822,6 +824,7 @@ pub struct GameData {
     /// Pictures: stages nobody fights in.
     pub scenes: BTreeMap<String, Stage>,
     pub perks: BTreeMap<String, Perk>,
+    pub night: crate::night::Night,
     pub story: Story,
     pub sfx: Value,
     pub band: Value,
@@ -872,6 +875,8 @@ impl GameData {
                 g.items = typed(name, v)?;
             } else if name.starts_with("perks") {
                 g.perks = typed(name, v)?;
+            } else if name.starts_with("night") {
+                g.night = typed(name, v)?;
             } else if name.starts_with("story") {
                 g.story = typed(name, v)?;
             } else if name.starts_with("sounds") {
@@ -947,6 +952,7 @@ impl GameData {
                 return Err(format!("stages/{k}: no hazard called \"{}\"", h.kind));
             }
         }
+        self.night.check(self)?;
         let known = |id: &str| id.is_empty() || self.story.nodes.iter().any(|n| n.id == id);
         if !known(&self.story.start) {
             return Err(format!("story: it starts at \"{}\", which does not exist", self.story.start));

@@ -5,6 +5,7 @@ pub mod ai;
 pub mod bot;
 pub mod data;
 pub mod kit;
+pub mod night;
 pub mod sim;
 pub mod pace;
 pub mod practice;

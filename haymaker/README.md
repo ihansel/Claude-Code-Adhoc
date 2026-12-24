@@ -46,7 +46,8 @@ Press **Workshop**, top right, at any moment. The game keeps running next to it.
 - **Stages**: drag scenery, lamps, crates and fights along the street. Build waves.
   Set the rain, the light, the sky and the five inks.
 - **Story**: comic pages laid out panel by panel, forks in the road, conversations, and
-  what the narrator says about your fight.
+  what the narrator says about your fight. The Long Night: who comes, how fast it gets
+  worse, and the twists.
 - **Sound**: every effect layer by layer, every song's two halves.
 - **Feel**: hit freeze, gravity, juggling, difficulty, and four presets that turn it
   into a different game.
@@ -79,6 +80,7 @@ in the Files tab, save the text, and run:
     $H check                     # is the data sound? sculpts everybody and counts triangles
     $H play 12 0.7               # bots play every stage with every hero, 12 times each
     $H play 12 0.7 light         # only stages whose name contains "light"
+    $H night 12 0.85             # how late does each hero last in the long night?
     $H crowd 40 0.6              # how readable is a fight with five in it? and how fair?
     $H songs read                # look for notes that clash with their chord
     $H songs folder              # render the music to WAV

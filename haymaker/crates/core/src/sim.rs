@@ -488,6 +488,13 @@ impl World {
         let kit = &kits[a.kit];
         let clip = &kit.clips[a.clip];
         let g = self.data.tuning.gravity;
+        if a.team == 1 && a.hp <= 0.0 && a.y <= 0.0 && matches!(a.st, St::Idle | St::Walk | St::Run | St::Land | St::Attack | St::GetUp | St::Stun) {
+            // Something that was not a blow finished them. They go down all the same.
+            a.hp = 0.1;
+            let (by, dir) = (a.by, -a.face);
+            self.wound(a, &Hit { react: React::Launch, push: 3.2, stop: 6, fx: "hit".into(), sfx: "hit_heavy".into(), ..Hit::default() }, 1.0, dir, by, 0, (a.x, 60.0, a.z));
+            return;
+        }
         match a.st {
             St::Idle | St::Walk | St::Run => {
                 a.ct += 1.0;
@@ -1847,8 +1854,10 @@ impl World {
             self.bank_combo(v);
             if v.mods.has("thorns") && team == 1 {
                 if let Some(i) = self.find(by) {
-                    self.actors[i].hp -= dmg * 0.4;
-                    self.actors[i].flash = 5;
+                    let f = &mut self.actors[i];
+                    f.hp -= dmg * 0.4;
+                    f.flash = 5;
+                    f.by = v.id;
                 }
             }
         }

@@ -20,7 +20,9 @@ const OK: u16 = btn::HIT | btn::JUMP | btn::START;
 const MX: f32 = 510.0;
 /// Ticks between one picture landing on the page and the next.
 pub const PASTE: f32 = 13.0;
-const TITLE: [&str; 5] = ["1 PLAYER", "2 PLAYERS", "TRAINING", "OPTIONS", "CREDITS"];
+const TITLE: [&str; 6] = ["1 PLAYER", "2 PLAYERS", "THE LONG NIGHT", "TRAINING", "OPTIONS", "CREDITS"];
+/// Which of them is played until morning.
+const LONG: usize = 2;
 const PAUSE: [&str; 5] = ["RESUME", "MOVE LIST", "OPTIONS", "RESTART STAGE", "QUIT TO TITLE"];
 const OPTIONS: [&str; 7] = ["DIFFICULTY", "MUSIC", "SOUND", "SCREEN SHAKE", "FLASHES", "PICTURE", "BACK"];
 
@@ -63,11 +65,12 @@ impl App {
                 let s = *sel;
                 if any & (btn::HIT | btn::START | btn::JUMP) != 0 {
                     self.sfx("start");
+                    self.long = s == LONG;
                     match s {
-                        0 => self.go(Go::Select { two: false, train: false }),
+                        0 | LONG => self.go(Go::Select { two: false, train: false }),
                         1 => self.go(Go::Select { two: true, train: false }),
-                        2 => self.go(Go::Select { two: false, train: true }),
-                        3 => self.menu = Menu::Options(0, false),
+                        3 => self.go(Go::Select { two: false, train: true }),
+                        4 => self.menu = Menu::Options(0, false),
                         _ => self.go(Go::Credits),
                     }
                 } else if any & (btn::SPECIAL | btn::DODGE) != 0 {
@@ -120,6 +123,12 @@ impl App {
                         self.camp.heroes.push(h(cur[1], if cur[1] == cur[0] { "p2" } else { "" }));
                     }
                     let start = self.data.story.start.clone();
+                    if self.long && !train {
+                        self.midnight(self.clock as u32);
+                        self.go(Go::Night);
+                        self.select_cast(cur, lock, two);
+                        return;
+                    }
                     self.go(if train { Go::Train(self.data.story.nodes.iter().find(|n| n.kind == "stage").map(|n| n.stage.clone()).unwrap_or_default()) } else { Go::Node(start) });
                 }
                 self.select_cast(cur, lock, two);
@@ -180,8 +189,8 @@ impl App {
                         if w < self.camp.heroes.len() {
                             self.offer(w);
                         } else {
-                            let next = self.node(&self.camp.node).map(|n| n.next.clone()).unwrap_or_default();
-                            self.go(Go::Node(next));
+                            let to = self.onward(&Go::Trick);
+                            self.go(to);
                         }
                     }
                     return;
@@ -200,8 +209,15 @@ impl App {
                 }
             }
             Scr::Over => {
+                if let Some(mut b) = self.fx.bill.take() {
+                    for (s, k, _) in b.step(&self.world, &mut self.fx) {
+                        self.snd.play(s, k, 0.0);
+                    }
+                    self.fx.bill = Some(b);
+                }
                 if any & OK != 0 && self.t > 50.0 || self.t > 900.0 {
-                    self.go(Go::Title);
+                    let dawn = self.camp.long.is_some_and(|(_, n)| n >= self.data.night.fights());
+                    self.go(if dawn { Go::Credits } else { Go::Title });
                 }
             }
             Scr::Cast { i } => {
@@ -326,6 +342,10 @@ impl App {
                             self.menu = Menu::None;
                             let id = self.stage_id.clone();
                             match self.scr {
+                                Scr::Play(Mode::Story) if self.camp.long.is_some() => {
+                                    self.midnight(self.clock as u32);
+                                    self.go(Go::Night);
+                                }
                                 Scr::Play(Mode::Story) => {
                                     self.camp.stages = self.camp.stages.saturating_sub(self.world.run.def.bonus.is_none() as u32);
                                     self.go(Go::Stage(id, false));
@@ -431,8 +451,10 @@ impl App {
             }
             Scr::Tally { .. } => vig(&mut v, 0.45),
             Scr::Over => {
-                v.stark = [1.0, 0.0, 1.0];
-                vig(&mut v, 1.0);
+                if self.camp.long.is_none_or(|(_, n)| n < self.data.night.fights()) {
+                    v.stark = [1.0, 0.0, 1.0];
+                    vig(&mut v, 1.0);
+                }
             }
             _ => {}
         }
@@ -492,6 +514,7 @@ impl App {
                 }
             }
             Scr::Continue { t } => self.d_continue(*t, &mut pages),
+            Scr::Over if self.camp.long.is_some() => self.d_long(&mut pages),
             Scr::Over => {
                 let mut u = Ui::new(&self.ty);
                 let k = ease((self.t / 40.0).min(1.0));
@@ -633,11 +656,11 @@ impl App {
         if menu {
             // Night behind the list, in two strokes with ragged ends.
             let w = ease((self.t / 10.0).min(1.0)).max((self.t > 90.0) as i32 as f32);
-            for (y, h, x) in [(178.0, 74.0, 0.0), (240.0, 78.0, 14.0)] {
+            for (y, h, x) in [(170.0, 82.0, 0.0), (240.0, 90.0, 14.0)] {
                 u.fill(Fin::Brush, MX - 150.0 + x, y, 300.0 * w, h, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
             }
             for (i, t) in TITLE.iter().enumerate() {
-                let y = 206.0 + i as f32 * 24.0;
+                let y = 198.0 + i as f32 * 24.0;
                 let q = ease(((self.t - 60.0 - i as f32 * 2.0) / 9.0).clamp(0.0, 1.0)).max((self.t > 90.0) as i32 as f32);
                 if i == sel {
                     let p = 1.0 + 0.03 * (self.clock * 0.13).sin();
@@ -654,8 +677,46 @@ impl App {
                 u.scaled(Face::Big, W - 26.0, 238.0, "PRESS START", Al::R, GOLD, 0.95);
             }
         }
-        u.text(Face::Small, 12.0, H - 9.0, &format!("BEST {:06}", self.opts.hi), Al::L, DIM);
+        let long = menu && sel == LONG;
+        let best = if long {
+            let n = &self.data.night;
+            if self.opts.night == 0 { n.line.clone() } else { format!("{}   LONGEST {}", n.line, if self.opts.night >= n.fights() { "DAWN".into() } else { n.clock(self.opts.night) }) }
+        } else {
+            format!("BEST {:06}", self.opts.hi)
+        };
+        if long {
+            caption(&mut u, 10.0, H - 34.0, self.ty.width(Face::Small, &best) + 22.0, 24.0, 0.0);
+            u.text(Face::Small, 21.0, H - 18.0, &best, Al::L, ink(INK).bare());
+        } else {
+            u.text(Face::Small, 12.0, H - 9.0, &best, Al::L, DIM);
+        }
         u.text(Face::Small, W - 12.0, H - 9.0, "HAYMAKER ENGINE 2", Al::R, DIM);
+        out.push(Page::Flat(u.q));
+    }
+
+    /// How long the night was. The hour itself stands in the picture.
+    fn d_long(&mut self, out: &mut Vec<Page>) {
+        let night = self.data.night.clone();
+        let n = self.camp.long.map_or(0, |l| l.1);
+        let dawn = n >= night.fights();
+        let mut u = Ui::new(&self.ty);
+        let dark = ink(INK).bare();
+        let a = ((self.t - 40.0) / 14.0).clamp(0.0, 1.0);
+        let head = if dawn { "YOU SAW THE SUN COME UP" } else { "YOU LASTED UNTIL" };
+        let w = self.ty.width(Face::Head, head) * 1.3 + 30.0;
+        caption(&mut u, 18.0 - (1.0 - ease(a)) * (w + 40.0), 16.0, w, 28.0, 0.12);
+        u.scaled(Face::Head, 18.0 - (1.0 - ease(a)) * (w + 40.0) + w * 0.5, 36.4, head, Al::C, dark, 1.3);
+        if self.t > 90.0 {
+            let say = if dawn { &night.won } else { &night.lost };
+            caption(&mut u, 18.0, 312.0, self.ty.width(Face::Small, say) + 20.0, 30.0, 0.0);
+            u.text(Face::Small, 28.0, 331.0, say, Al::L, dark);
+            let s = self.camp.heroes.iter().map(|h| h.e.score).max().unwrap_or(0);
+            let best = if self.opts.night >= night.fights() { "DAWN".into() } else { night.clock(self.opts.night) };
+            let say = if self.opts.night <= n && n > 0 { format!("SCORE {s}   YOUR LONGEST YET") } else { format!("SCORE {s}   LONGEST {best}") };
+            let w = self.ty.width(Face::Head, &say) + 24.0;
+            caption(&mut u, W - w - 20.0, 312.0, w, 30.0, 0.0);
+            u.text(Face::Head, W - 20.0 - w * 0.5, 332.0, &say, Al::C, dark);
+        }
         out.push(Page::Flat(u.q));
     }
 
@@ -942,7 +1003,15 @@ impl App {
         let aw = self.ty.width(Face::Big, ask) * 1.1;
         u.fill(Fin::Brush, 4.0, 10.0, aw + 40.0, 36.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
         u.scaled(Face::Big, 20.0, 38.0, ask, Al::L, WHITE, 1.1);
-        u.text(Face::Small, aw + 58.0, 34.0, &format!("{} picks one. It lasts all night.", hero.name), Al::L, ink(INK).bare());
+        // What is known already goes under it, in as many lines as there is room for.
+        let known: Vec<&str> = h.perks.iter().filter(|p| done == 0.0 || !picks.contains(p)).filter_map(|p| self.data.perks.get(p)).map(|p| p.name.as_str()).collect();
+        let mut lines = if known.is_empty() { vec![] } else { self.ty.wrap(Face::Small, &format!("Knows {}.", known.join(", ")), W - aw - 70.0) };
+        lines.truncate(2);
+        let top = if lines.is_empty() { 34.0 } else { 20.0 };
+        u.text(Face::Small, aw + 58.0, top, &format!("{} picks one. It lasts all night.", hero.name), Al::L, ink(INK).bare());
+        for (i, l) in lines.iter().enumerate() {
+            u.text(Face::Small, aw + 58.0, top + 12.5 + 11.5 * i as f32, l, Al::L, ink(INK).bare().alpha(0.72));
+        }
         let (cw, ch, foot, lean) = (196.0, 284.0, 62.0, 0.09);
         let mut halos = vec![];
         let mut charms = vec![];
@@ -1026,14 +1095,6 @@ impl App {
             u.inked(k);
         }
         out.push(Page::Flat(u.q));
-        if !h.perks.is_empty() {
-            let mut u = Ui::new(&self.ty);
-            let l: Vec<&str> = h.perks.iter().filter(|p| done == 0.0 || !picks.contains(p)).filter_map(|p| self.data.perks.get(p)).map(|p| p.name.as_str()).collect();
-            if !l.is_empty() {
-                u.text(Face::Small, W / 2.0, H - 12.0, &format!("Already learned: {}", l.join(", ")), Al::C, ink(INK).bare());
-            }
-            out.push(Page::Flat(u.q));
-        }
     }
 
     /// What can hurt and what can be hurt.
@@ -1156,7 +1217,7 @@ impl App {
         let k = ease((t / 18.0).min(1.0));
         let run = self.world.run.time;
         let sec = run / 60;
-        let par = 150 + 30 * self.camp.stages;
+        let par = if self.camp.long.is_some() { 70 } else { 150 + 30 * self.camp.stages };
         // A bonus round is marked on the job, not on the fighting.
         let job = self.world.run.def.bonus.clone().map(|b| (self.world.run.won, self.world.run.clock / 60, b));
         let grade = |a: &haymaker_core::sim::Actor| {

@@ -96,7 +96,7 @@
   // The files, what has changed in them, and the way back.
   // ---------------------------------------------------------------------------
   let shipped = {}, files = {}, past = [], ahead = [], names = null;
-  const S = { tab: 'play', who: '', move: '', hit: 0, stage: '', sel: null, wave: 0, talk: '', sound: '', song: '', file: 'tuning.jsonc', item: '', perk: '', dummy: '', loop: false, ring: [], from: 0 };
+  const S = { tab: 'play', who: '', move: '', hit: 0, stage: '', sel: null, wave: 0, talk: '', sound: '', song: '', file: 'tuning.jsonc', item: '', perk: '', night: 7, fight: 1, dummy: '', loop: false, ring: [], from: 0 };
   const cmd = (o) => HM.cmd(o);
   const N = () => names || (names = cmd({ do: 'names' }));
   const F = (id) => N().fighters.find((f) => f.id === id);
@@ -105,7 +105,7 @@
   const get = (what, id) => { const k = what + '/' + (id || ''); if (!memo.has(k)) memo.set(k, cmd({ do: 'get', what, id: id || '' })); return memo.get(k); };
   const whole = (name) => {
     const [dir, base] = name.replace('.jsonc', '').split('/');
-    const what = { fighters: 'fighter', stages: 'stage', scenes: 'picture', tuning: 'tuning', items: 'items', perks: 'perks', story: 'story' }[dir];
+    const what = { fighters: 'fighter', stages: 'stage', scenes: 'picture', tuning: 'tuning', items: 'items', perks: 'perks', story: 'story', night: 'night' }[dir];
     return what ? get(what, base) : Doc.read(files[name]);
   };
 
@@ -516,6 +516,29 @@
   }];
 
   // ---- story ----------------------------------------------------------------------
+  // Fights nobody wrote: how fast they get worse, and what they are made of.
+  const longNight = () => {
+    const f = 'night.jsonc', q = get('night'), n = N(), at = (...k) => [f, ...k], put = (k, v) => ed(at(...[].concat(k)), v);
+    const words = (l, k, v) => word(l, v.join(', '), (t) => put(k, t.split(',').map((x) => x.trim()).filter(Boolean)));
+    const fights = Math.floor((q.to - q.from) / Math.max(1, q.step)) + 1; S.fight = Math.min(S.fight, fights);
+    return box(nice(q.name.toLowerCase()), h('p', { className: 'w-note' }, 'Every fight of it is made up from what is here, and the same night can be played again by its number.'),
+      h('div', { className: 'w-pair' }, slider('Night', S.night, [1, 99, 1], (v) => { S.night = v; }), slider('Fight', S.fight, [1, fights, 1], (v) => { S.fight = v; })),
+      h('div', { className: 'w-bar' }, tap('Play it from there', () => cmd({ do: 'goto', node: 'night', seed: S.night, n: S.fight - 1 }), 'go')),
+      word('Under its name', q.line, (v) => put('line', v)), word('When it is lost', q.lost, (v) => put('lost', v)), word('When it gets light', q.won, (v) => put('won', v)),
+      slider('First gang may cost', q.purse, [1, 20, .25], (v) => put('purse', v)), slider('More with each fight', q.grow, [0, 3, .05], (v) => put('grow', v)),
+      slider('At once, first', q.crowd[0], [1, 8, 1], (v) => put(['crowd', 0], v)), slider('At once, last', q.crowd[1], [1, 8, 1], (v) => put(['crowd', 1], v)), slider('Tougher with each', q.harder, [0, .2, .005], (v) => put('harder', v)),
+      slider('Health back after each', q.rest, [0, 1, .01], (v) => put('rest', v)), slider('Health back on the hour', q.supper, [0, 1, .05], (v) => put('supper', v)), slider('Lives', q.lives, [1, 9, 1], (v) => put('lives', v)), slider('Lives on the hour', q.spare, [0, 3, 1], (v) => put('spare', v)),
+      slider('A trick every', q.trick, [1, 12, 1], (v) => put('trick', v)), slider('How often a twist', q.odds, [0, 1, .05], (v) => put('odds', v)), slider('Minutes a fight', q.step, [5, 60, 5], (v) => { put('step', v); show(); }),
+      fold('Who comes', false, q.gang.map((g, i) => h('div', { className: 'w-panel' }, h('div', { className: 'w-pair' }, pick('', g.who, n.fighters.filter((x) => !x.hero), (v) => { ed(at('gang', i), { ...g, who: v, tints: [] }); show(); }), tap('Remove', () => { cut(at('gang', i)); show(); })),
+        slider('Costs', g.cost, [.25, 12, .05], (v) => put(['gang', i, 'cost'], v)), slider('How often', g.weight, [0, 8, .1], (v) => put(['gang', i, 'weight'], v)), slider('From fight', g.from, [0, fights, 1], (v) => put(['gang', i, 'from'], v)), words('May carry', ['gang', i, 'items'], g.items.filter(Boolean)))),
+        tap('Add somebody', () => { ed(at('gang', q.gang.length), { who: S.dummy, cost: 2 }); show(); })),
+      fold('Who comes on the hour', false, h('p', { className: 'w-note' }, 'One of these, by chance. A + brings two together.'), q.hours.map((l, i) => words(`${i + 1} o\u2019clock`, ['hours', i], l))),
+      fold('Twists', false, q.twists.map((t, i) => h('div', { className: 'w-panel' }, h('div', { className: 'w-pair' }, word('', t.name, (v) => put(['twists', i, 'name'], v.toUpperCase())), tap('Remove', () => { cut(at('twists', i)); show(); })),
+        slider('How often', t.weight, [0, 5, .1], (v) => put(['twists', i, 'weight'], v)), slider('From fight', t.from, [0, fights, 1], (v) => put(['twists', i, 'from'], v)), slider('Gang costs times', t.purse, [.5, 3, .05], (v) => put(['twists', i, 'purse'], v)),
+        words('Only', ['twists', i, 'only'], t.only), words('Carrying', ['twists', i, 'items'], t.items), words('Standing about', ['twists', i, 'props'], t.props), flip('Ink and paper', t.stark, (v) => put(['twists', i, 'stark'], v)), slider('Rain', t.rain, [0, 1, .05], (v) => put(['twists', i, 'rain'], v)))),
+        tap('Add a twist', () => { ed(at('twists', q.twists.length), { name: 'NO MERCY', purse: 1.5 }); show(); })));
+  };
+
   TABS.story = ['Story', () => {
     const f = 'story.jsonc', s = get('story'), n = N(), to = [{ id: '', name: 'the end' }, ...s.nodes.map((x) => ({ id: x.id, name: `${nice(x.kind)}: ${x.id}` }))];
     const moods = ['calm', 'angry', 'hurt', 'laugh'];
@@ -562,6 +585,7 @@
       h('div', { className: 'w-bar wrap' }, h('span', { className: 'w-l' }, 'Add a'), [['panels', 'story page', () => ({ panels: [{ art: n.pictures[0], text: 'Meanwhile...' }] })], ['stage', 'stage', () => ({ stage: S.stage })], ['choice', 'fork in the road', () => ({ title: 'WHICH WAY?', choices: [['LEFT: the short way', s.nodes[0].id], ['RIGHT: the long way', s.nodes[0].id]] })], ['perk', 'new trick', () => ({})]].map(([k, l, make]) => tap(l, () => { ed([f, 'nodes', s.nodes.length], { kind: k, id: fresh(k), ...make(), ...(k === 'choice' ? {} : { next: '' }) }); show(); }))),
       fold('What the narrator says', false, h('p', { className: 'w-note' }, 'The best moments of a fight are kept, and the clear screen lays them out as a comic page. One line for each moment on a row of its own; {who}, {foe} and {n} are filled in.'),
         Object.entries(MOMENT).map(([k, l]) => word(l, (s.asides[k] || []).join('\n'), (v) => ed([f, 'asides', k], v.split('\n').map((q) => q.trim()).filter(Boolean)), true))),
+      longNight(),
       box('Conversations', pick('Scene', S.talk, Object.keys(s.scenes), (v) => { S.talk = v; show(); }),
         (s.scenes[S.talk] || []).map((l, i) => { const p = (...a) => [f, 'scenes', S.talk, i, ...a], key = l.who === 'lead' && l.text.startsWith('@') ? l.text.slice(1) : ''; return h('div', { className: 'w-line' }, l.who === 'lead' ? h('span', { className: 'w-face lead' }, '1P') : face(l.who),
           h('div', {}, h('div', { className: 'w-pair' }, pick('', l.who, [{ id: 'lead', name: 'Player one' }, ...n.fighters], (v) => { ed(p('who'), v); show(); }), pick('', l.mood || 'calm', moods, (v) => ed(p('mood'), v)), tap('Remove', () => { cut(p()); show(); })),

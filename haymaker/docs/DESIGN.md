@@ -19,6 +19,7 @@
 | Frank Miller's comics | The great lamp comes round, and whoever it passes is black ink on bare paper | `stages/tower.jsonc`, the `glare` hazard |
 | Will Eisner's The Spirit | The name of the stage stands in the street in letters as tall as you are. Punch them to pieces, or let the gang do it | `bill.rs`, a stage's `name` |
 | Absolum | Pick one trick of three between stages, and choose your road | `perks.jsonc`, `choice` nodes |
+| Absolum | The Long Night: twenty-four fights nobody wrote, no second go, and a trick every half an hour | `night.jsonc`, `night.rs` |
 
 ## Rules the engine keeps
 

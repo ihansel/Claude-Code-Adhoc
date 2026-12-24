@@ -486,6 +486,11 @@ impl World {
                     }
                 }
             }
+            Phase::Clear if self.run.def.brief => {
+                if self.run.t > 84 {
+                    self.run.phase = Phase::Done;
+                }
+            }
             Phase::Clear => {
                 if self.run.t == 40 {
                     let kits = self.kits.clone();
@@ -530,6 +535,17 @@ impl World {
                 self.respawn(&mut a);
                 self.actors[i] = a;
             }
+        }
+    }
+
+    /// Begins part of the way along a stage: everybody walks in there.
+    pub fn open(&mut self, x: f32) {
+        let x = x.clamp(0.0, (self.run.def.length - VIEW_W).max(0.0));
+        self.cam += x;
+        (self.run.left, self.run.right) = (self.cam, self.cam + VIEW_W);
+        for a in self.actors.iter_mut().filter(|a| a.team == 0) {
+            a.x += x;
+            a.mind.gx += x;
         }
     }
 

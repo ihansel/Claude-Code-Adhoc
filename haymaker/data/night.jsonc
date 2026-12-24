@@ -1,0 +1,56 @@
+// The Long Night: fights nobody wrote, from midnight until it gets light.
+// Every fight is a quarter of an hour, and somebody comes on every hour.
+{
+  "name": "THE LONG NIGHT",
+  "line": "Midnight to dawn. A fight every quarter of an hour.",
+  "lost": "The night went on without you.",
+  "won": "Nobody has seen this from here before.",
+  "from": 15, "to": 360, "step": 15,
+  "purse": 4.0, "grow": 0.75, "crowd": [3, 6], "harder": 0.035,
+  "rest": 0.08, "supper": 0.45, "trick": 2, "odds": 0.45, "lives": 3, "spare": 0,
+  "places": [
+    {"stage":"fishmarket","at":[150,800,1400,2010,2600]},
+    {"stage":"fishmarket","at":[480,1130,1720,2350],"start":["page:neon"],"end":["page:"]},
+    {"stage":"tram","at":[110,640,1240]},
+    {"stage":"undercroft","at":[140,1120,1460]},
+    {"stage":"undercroft","at":[460,780],"start":["page:rust"],"end":["page:"]},
+    {"stage":"parking","at":[110]},
+    {"stage":"mermaid","at":[60,560,1420]},
+    {"stage":"lighthouse","at":[120,760,1600]},
+    {"stage":"tower","at":[0],"start":["rise"]}
+  ],
+  "gang": [
+    {"who":"grit","tints":["","silt","brack"],"cost":1.0,"weight":4,"items":["","","","bottle","pipe"]},
+    {"who":"slick","tints":["","viper"],"cost":1.2,"weight":3,"items":["","","knife"]},
+    {"who":"mudlark","cost":0.8,"weight":0.6,"from":1},
+    {"who":"siren","tints":["","scylla"],"cost":1.6,"weight":2,"from":1},
+    {"who":"wick","tints":["","ash"],"cost":1.8,"weight":1.4,"from":2},
+    {"who":"hatch","tints":["","scuttle"],"cost":2.0,"weight":1.4,"from":2},
+    {"who":"gaff","tints":["","kelp"],"cost":2.2,"weight":1.4,"from":4},
+    {"who":"ballast","tints":["","tar"],"cost":2.4,"weight":1.4,"from":5},
+    {"who":"bulkhead","tints":["","abyss"],"cost":4.0,"weight":0.8,"from":9}
+  ],
+  "hours": [
+    ["haddock"],
+    ["volt", "lorelei"],
+    ["lorelei", "volt", "bulkhead+bulkhead"],
+    ["haddock+gaff", "bulkhead+wick+bulkhead"],
+    ["haddock+volt", "volt+lorelei"],
+    ["vane"]
+  ],
+  "twists": [
+    {"name":"LIGHTS OUT","start":["dark"],"end":["light"],"from":2},
+    {"name":"KNIVES OUT","items":["knife"],"only":["grit","slick"],"purse":1.15},
+    {"name":"POWDER STORE","props":["drum","drum","drum","drum","drum"]},
+    {"name":"IN BLACK AND WHITE","stark":true,"from":1},
+    {"name":"CLOSING TIME","items":["bottle","bottle","pipe"],"only":["grit"],"purse":1.25},
+    {"name":"HOOKS AND HIGH NOTES","only":["siren","gaff"],"from":4},
+    {"name":"HEAVY WEATHER","only":["ballast","hatch"],"rain":1.0,"purse":1.2,"from":5},
+    {"name":"LIVE WIRES","from":3,"hazards":[
+      {"kind":"shock","x":170,"z":34,"w":90,"d":40,"every":250,"on":80,"dmg":8},
+      {"kind":"shock","x":390,"z":70,"w":90,"d":40,"every":310,"on":80,"dmg":8}]},
+    {"name":"ON FIRE","only":["wick","slick"],"props":["drum","drum"],"from":6},
+    {"name":"DIVING BELL","only":["bulkhead"],"purse":1.3,"from":12}
+  ],
+  "finds": ["apple","dumplings","chips","purse","star","pipe","knife","oar","flare"]
+}

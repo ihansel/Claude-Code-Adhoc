@@ -225,6 +225,25 @@ moments, and the clear screen lays them out as a page with a line beside each. T
 `big combo super blast splat over boss down last`; `{who}`, `{foe}` and `{n}` are filled in. No line is
 used twice until all of its kind have been.
 
+## `night.jsonc`
+
+The Long Night, a game that is made up as it goes. One number makes the whole night, and the
+same number makes the same night again. The clock runs from `from` to `to` (minutes past midnight)
+in steps of `step`, one fight to a step.
+
+| Field | What it does |
+|---|---|
+| `purse`, `grow` | what the first gang may cost, and how much more each one after it |
+| `crowd` | how many may stand at once in the first fight and in the last |
+| `harder` | how much tougher everybody gets with each fight |
+| `rest`, `supper` | the share of lost health that comes back after a fight, and after one on the hour |
+| `lives`, `spare` | lives to start with, and how many more on the hour |
+| `trick` | a trick is offered every so many fights |
+| `places` | streets to fight in: a `stage`, the spots along it, and cues for the start and the end |
+| `gang` | who may come: `cost`, how often (`weight`), not before fight number `from`, and what they may carry |
+| `hours` | who comes on each hour, one of a list. `a+b` brings two together |
+| `odds`, `twists` | how often a fight has a twist, and the twists: who alone comes, what they carry, what stands about, `rain`, `stark`, extra `hazards`, cues |
+
 ## `scenes/<id>.jsonc`
 
 The story's panels: a stage file with a `cast` of posed figures, a slow `pan`, a lighthouse

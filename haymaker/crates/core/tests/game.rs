@@ -195,6 +195,48 @@ fn the_edge_and_the_lamp_are_for_the_gang() {
     assert!(blind >= 1, "the lamp never caught anybody");
 }
 
+/// Any night can be played to its end by somebody good enough, whatever
+/// tricks they have learned, and two people given the same one get the same.
+#[test]
+fn a_night_is_always_fair() {
+    let c = game();
+    let g = &c.0;
+    let mut met = std::collections::HashSet::new();
+    for (seed, who) in [(3u32, "rook"), (8, "juno"), (21, "bosun")] {
+        let mut e = haymaker_core::stage::Entry { fighter: who.into(), lives: 3, ..Default::default() };
+        g.perks.values().for_each(|p| e.mods.add(p));
+        let mut last = String::new();
+        for n in 0..g.night.fights() {
+            let (st, def) = g.night.fight(g, seed, n, 1);
+            assert_eq!((st.clone(), &def), { let (a, b) = g.night.fight(g, seed, n, 1); (a, &b.clone()) });
+            let x = def.encounters[0].x;
+            assert!(!def.encounters[0].waves.iter().flatten().next().is_none(), "nobody comes at {}", def.name);
+            assert!(def.encounters[0].waves.iter().all(|w| w.len() <= 6), "a mob at {}", def.name);
+            last = def.name.clone();
+            let mut w = World::with(c.0.clone(), c.1.clone(), def, &[e.clone()], seed + n);
+            w.open(x);
+            w.tough = true;
+            let mut b = Bot::new(0.8);
+            let mut dead = std::collections::HashMap::new();
+            while w.run.phase != Phase::Done {
+                let i = b.play(&w, 0);
+                w.step(&[i]);
+                w.paused = false;
+                w.events.clear();
+                assert!(w.tick < 60 * 200, "the fight at {last} on {st} never ends: {:?}", w.foes().map(|f| (&w.kits[f.kit].id, f.st, f.hp, f.x, f.z)).collect::<Vec<_>>());
+                for f in w.foes() {
+                    met.insert(w.kits[f.kit].id.clone());
+                    let t = dead.entry(f.id).or_insert(0);
+                    *t = if f.hp <= 0.0 { *t + 1 } else { 0 };
+                    assert!(*t < 420, "{} is dead on their feet at {last}: {:?}", w.kits[f.kit].id, f.st);
+                }
+            }
+        }
+        assert_eq!(last, "6:00");
+    }
+    assert!(met.len() >= 11, "the same few people all night: {met:?}");
+}
+
 /// Every road through the story arrives at the credits.
 #[test]
 fn the_story_ends() {

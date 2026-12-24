@@ -58,6 +58,44 @@ fn load() -> GameData {
     }
 }
 
+/// One bot, one night: which fight it fell in, the ticks it took, and what did it.
+fn a_night(h: &str, seed: u32, skill: f32) -> (u32, u32, String) {
+    let g = Rc::new(load());
+    let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+    let mut e = Entry { fighter: h.into(), lives: g.night.lives, meter: 30.0, ..Entry::default() };
+    let mut tricks: Vec<&String> = g.perks.keys().collect();
+    let mut r = haymaker_forge::math::Rng::new(seed + 5);
+    let mut ticks = 0;
+    for n in 0..g.night.fights() {
+        let (st, def) = g.night.fight(&g, seed, n, 1);
+        let what = format!("{st}{}{}", if def.clock.is_empty() { "" } else { " " }, def.clock.to_lowercase());
+        let boss = def.encounters[0].waves[0].iter().map(|s| s.who.as_str()).collect::<Vec<_>>().join("+");
+        let x = def.encounters[0].x;
+        let mut w = World::with(g.clone(), kits.clone(), def, &[e.clone()], seed * 97 + n);
+        w.open(x);
+        let mut b = Bot::new(skill);
+        while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 4 {
+            let i = b.play(&w, 0);
+            w.step(&[i]);
+            w.paused = false;
+            w.events.clear();
+        }
+        ticks += w.run.time;
+        if w.run.phase != Phase::Done {
+            if !w.run.over {
+                println!("  STUCK in the night of {seed}, {h}, fight {n} ({what}): {:?} wave {} foes {:?}", w.run.phase, w.run.wave, w.foes().map(|f| (w.kits[f.kit].id.clone(), f.st, f.hp as i32, f.x as i32, f.z as i32)).collect::<Vec<_>>());
+            }
+            return (n, ticks, if g.night.strikes(n) { boss } else { what });
+        }
+        let me = w.actors.iter().find(|a| a.player == Some(0)).unwrap();
+        g.night.carry(&mut e, me, n);
+        if (n + 1) % g.night.trick.max(1) == 0 && !tricks.is_empty() {
+            e.mods.add(&g.perks[tricks.swap_remove(r.int(tricks.len() as u32) as usize)]);
+        }
+    }
+    (g.night.fights(), ticks, String::new())
+}
+
 fn playtest(st: &str, h: &str, runs: u32, skill: f32) -> String {
     use std::fmt::Write;
     let g = Rc::new(load());
@@ -451,6 +489,26 @@ fn main() {
                 print!("{l}");
             }
         }
+        "night" => {
+            // How long bots last in the long night: night [nights] [skill]
+            let runs: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(8);
+            let skill: f32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.8);
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            let jobs: Vec<(String, u32)> = heroes.iter().flat_map(|h| (0..runs).map(move |s| (h.clone(), s))).collect();
+            let all = parallel(&jobs, |(h, seed)| a_night(h, *seed, skill));
+            for h in &heroes {
+                let mine: Vec<&(u32, u32, String)> = jobs.iter().zip(&all).filter(|(j, _)| j.0 == *h).map(|(_, r)| r).collect();
+                let mut ends: Vec<u32> = mine.iter().map(|r| r.0).collect();
+                ends.sort();
+                let n = mine.len().max(1) as u32;
+                println!("{h:6} lasts until {} in the middle, {} at worst, {} at best; {} of {n} saw the dawn; {} s a fight", g.night.clock(ends[ends.len() / 2]), g.night.clock(ends[0]), g.night.clock(*ends.last().unwrap()), ends.iter().filter(|e| **e >= g.night.fights()).count(), mine.iter().map(|r| r.1).sum::<u32>() / 60 / mine.iter().map(|r| r.0 + 1).sum::<u32>().max(1));
+            }
+            let mut by: std::collections::BTreeMap<&str, u32> = Default::default();
+            all.iter().filter(|r| !r.2.is_empty()).for_each(|r| *by.entry(&r.2).or_default() += 1);
+            let mut by: Vec<_> = by.into_iter().collect();
+            by.sort_by_key(|b| std::cmp::Reverse(b.1));
+            println!("it ends at: {}", by.iter().take(14).map(|(k, n)| format!("{k} x{n}")).collect::<Vec<_>>().join(", "));
+        }
         "crowd" => {
             // Can you see your fighter? crowd [runs] [skill] [stage] [lead]
             let runs: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(4);
@@ -479,6 +537,6 @@ fn main() {
                 println!("{name:26} {sum:6.1} cm in all   worst tick {worst:5.1} cm at {when}");
             }
         }
-        x => eprintln!("unknown command {x}. Try: check, play, crowd, feet, apply, dist, songs, sounds"),
+        x => eprintln!("unknown command {x}. Try: check, play, night, crowd, feet, apply, dist, songs, sounds"),
     }
 }

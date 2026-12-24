@@ -35,6 +35,8 @@ struct Cutting<'a> {
     /// How long it clings before pleats and flare begin: 0 not at all.
     fit: f32,
     torn: bool,
+    /// Cut as the tail of a fish, scales and all: half the wearer's size.
+    fluke: Option<f32>,
     /// Drawn in under the belt at the top.
     tuck: f32,
     thick: f32,
@@ -127,6 +129,11 @@ impl Cutting<'_> {
     }
     /// Where the cloth stops: 1 at a sewn hem, less where it is torn.
     fn hem(&self, u: f32) -> f32 {
+        if self.fluke.is_some() {
+            // Two lobes behind with a bite between them, and short in front.
+            let g = |c: f32, w: f32| (-((u - c) / w).powi(2)).exp();
+            return 1.0 - 0.20 * g(0.40, 0.055) - 0.10 * smoothstep(0.60, 1.0, u) - 0.10 * smoothstep(0.18, 0.0, u);
+        }
         if !self.torn {
             return 1.0;
         }
@@ -160,11 +167,14 @@ impl Cutting<'_> {
         let vert = |m: &mut Mesh, u: f32, t: f32, p: V3, n: V3, f: V3, mt: u8, fold: f32, open: f32, seam: f32, line: f32| {
             let (b, w) = self.weights(u, t);
             let (nn, ff) = (pack_n(n), pack_n(f));
-            let q = (p - self.on(0, 0.0)) * (32767.0 / 2.0);
+            // Scales go round the wearer, so they are measured from the middle.
+            let o = self.on(0, 0.0);
+            let o = if let (Some(_), Some(c)) = (self.fluke, self.round) { v3(c.x, o.y, 0.0) } else { o };
+            let q = (p - o) * (32767.0 / 2.0);
             m.v.push(Vtx {
                 p: [p.x, p.y, p.z],
                 n: [nn[0], nn[1], nn[2], (clamp(fold, -1.0, 1.0) * 127.0) as i8],
-                m: [mt, (clamp(open, 0.0, 1.0) * 255.0) as u8, SHEET, 0],
+                m: [mt, (clamp(open, 0.0, 1.0) * 255.0) as u8, if self.fluke.is_some() { crate::sdf::Bump::Scales(0.0).code()[0] } else { SHEET }, if mt == self.lining { 0 } else { (self.fluke.unwrap_or(0.0) * 100.0) as u8 }],
                 b,
                 w,
                 q: [q.x as i16, q.y as i16, q.z as i16, (line * 8192.0) as i16],
@@ -327,20 +337,21 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
         let mut it = coat.into_iter();
         let (a, b, c, d, e) = (it.next().unwrap(), it.next().unwrap(), it.next().unwrap(), it.next().unwrap(), it.next().unwrap());
         let torn = l.has("torn");
-        let (robe, gown) = (l.over == "robe", l.over == "gown");
+        let (robe, gown, cloak) = (l.over == "robe", l.over == "gown", l.over == "cloak");
         let cut = Cutting {
             runs: vec![d, a, b, c, e],
-            round: Some(bind.skel.pelvis),
+            round: Some(if cloak { bind.skel.neck } else { bind.skel.pelvis }),
             face: mat::OVER,
             lining: mat::OVER2,
-            trim: if robe || l.has("highcollar") && !torn { mat::OVER2 } else { mat::OVER },
+            trim: if robe || (cloak || l.has("highcollar")) && !torn { mat::OVER2 } else { mat::OVER },
             trim_w: if robe { 0.028 } else { 0.019 } * s,
-            pleats: if robe { 8.0 } else if gown { 11.0 } else { 9.0 },
-            depth: if gown { 0.036 } else { 0.030 } * s,
-            flare: if robe { 0.05 } else if gown { 0.17 } else { 0.07 } * s,
+            pleats: if robe { 8.0 } else if gown { 11.0 } else if cloak { 6.0 } else { 9.0 },
+            depth: if gown { 0.036 } else if cloak { 0.042 } else { 0.030 } * s,
+            flare: if robe { 0.05 } else if gown { 0.20 } else if cloak { 0.10 } else { 0.07 } * s,
             fit: if gown { 4.0 } else { 0.0 },
             torn,
-            tuck: if gown { 0.05 } else { 0.16 },
+            fluke: gown.then_some(s * 0.5),
+            tuck: if gown { 0.05 } else if cloak { 0.0 } else { 0.16 },
             thick: 0.009 * s,
             seed: 11 + (l.build.height * 100.0) as u32,
         };
@@ -359,6 +370,7 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
             flare: 0.02 * s,
             fit: 0.0,
             torn: false,
+            fluke: None,
             tuck: 0.0,
             thick: 0.010 * s,
             seed: 5,

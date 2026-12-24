@@ -33,15 +33,16 @@ clothes sculpt the body again.
 
 | Field | Takes |
 |---|---|
-| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads` |
-| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder` |
+| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock` |
+| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne` |
 | `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
-| `over` | `none vest jacket coat robe gown lifevest plate`; `sleeve` sets its length, 0 to 1 |
+| `over` | `none vest jacket coat cloak robe gown lifevest plate`; `sleeve` sets its length, 0 to 1 |
 | `legs` | `jeans cargo baggy camo shorts trunks tights overalls` |
 | `shoes` | `boots ankle sneakers waders heels bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets opera boxing` |
-| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns` |
+| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour` |
+| `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish` |
 | `mark` | `none rook moon undertow bones`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, or in black on the bib of an `apron` or of `overalls` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
@@ -57,6 +58,22 @@ the near forearm, and `legplaid` checks the trousers with `legs2`. `epaulets` ar
 `loadline` is a ship's load mark tattooed on a bare belly, in `ink`. `toecaps` are `metal`.
 `horns` are two loudspeakers on a mast, worn on the back, in `over` with `over2` mouths.
 A big belly under a `bare` top is drawn as one.
+
+`blacks` is what a face is known by across a street, so give no two people the same: `half`
+loses the far side, `jaw` turns the muzzle to slate, `shards` cuts the cheeks out with a
+hatchet, `weathered` is all creases, `soot` runs down from the eyes, `brim` is dark to the
+cheekbones, `night` is dark but for the bones, `fringe` is dark to the eyes and gives them
+the `accent` colour, and `under` lights the face from below in `glow`.
+`lantern` puts a ship's lamp where the head would be: roof and base in `hat`, a flame in
+`glow`, and a pair of eyes on the glass that follow the mood. `bicorne` is laced in `accent`.
+`cloak` is a jacket with a boat cloak from the shoulders, lined with `over2`; `torn` frays it.
+A `gown` is cut like a fish's tail and has the scales too. `waves` is one mass of hair with the
+waves drawn on it; `shock` stands on end, and sticks out from under a hat. `headlamp` is a tram's
+lamp in a harness, in `glow`. `jaws` are a shark's, worn as a collar: the bone is `leather`, the
+teeth `over2`. `starfish` sits over the near ear, in `accent`. `lens` is a lamp for a near eye,
+in `glow` with an `accent` ring, and `bolt` a moustache waxed into lightning. `broadnose` and
+`fulllips` change the sculpt; `ruddy`, `freckles`, `mole`, `heavylids`, `stare`, `smirk` and
+`sour` only the drawing, and cost nothing.
 
 In `build`, `crown`, `chin` and `jowls` give a head its outline: how tall the skull is, how
 far the chin juts (below 1 it recedes), and how much fat hangs under the jaw. A villain

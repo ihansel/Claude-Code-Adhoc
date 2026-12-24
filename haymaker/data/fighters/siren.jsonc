@@ -2,8 +2,8 @@
 {
   "name": "SIREN", "title": "UNDERTOW LOOKOUT", "order": 6, "voice": 1.3,
   "look": {
-    "build": {"height":1.78,"bust":0.75,"shoulders":0.88,"chest":0.84,"waist":0.62,"hips":1.08,"arms":0.8,"forearms":0.86,"hands":0.95,"muscle":0.55,"neck":0.9,"jaw":0.74,"nose":0.68,"thighs":1.14,"calves":0.94,"feet":0.96,"leg_len":1.18,"head":1.02,"gaunt":0,"eyes":0.8,"slant":0.10,"brows":0.9},
-    "top":"longsleeve","legs":"tights","shoes":"boots","hands":"gauntlets","hair":"bob","face":["lipstick"],"gear":["belt","scarf","tight","panel","stripe","horns"],
+    "build": {"height":1.78,"bust":0.75,"shoulders":0.88,"chest":0.84,"waist":0.62,"hips":1.08,"arms":0.8,"forearms":0.86,"hands":0.95,"muscle":0.55,"neck":0.9,"jaw":0.60,"chin":0.95,"nose":0.62,"thighs":1.14,"calves":0.94,"feet":0.96,"leg_len":1.18,"head":1.02,"gaunt":0,"eyes":1.05,"slant":0.04,"brows":0.9,"mouth":0.78},
+    "top":"longsleeve","legs":"tights","shoes":"boots","hands":"gauntlets","hair":"bob","face":["lipstick"],"blacks":"fringe","gear":["belt","scarf","tight","panel","stripe","horns"],
     "palette": {"over":"#efe6d2 .4","over2":"#ff5a46","top":"#0f7f88 .5","legs":"#0f7f88 .5","top2":"#15131d .5","legs2":"#15131d .5","shoe":"#efe6d2 .4","glove":"#efe6d2 .4","hair":"#f1e7c8 .2","accent":"#ff5a46","skin":"#efc3a4 .2","lip":"#b3202c","belt":"#1d1b24 .4","metal":"#efe6d2 .7","leather":"#0f6f6b .4","sole":"#ff5a46","beard":"#5a4a38"}
   },
   "tints": {"scylla": {"top":"#5a2a6a .5","legs":"#3b1e4c .5","legs2":"#7fe0d0","shoe":"#e8e2f0 .5","glove":"#e8e2f0 .5","hair":"#1c1a24 .5","accent":"#7fe0d0","skin":"#8c5a40 .3","belt":"#7fe0d0 .4","metal":"#c9c2dc .8"}},

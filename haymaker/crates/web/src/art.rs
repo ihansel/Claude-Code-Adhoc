@@ -41,8 +41,8 @@ pub fn shape_key(l: &Look, detail: f32) -> u32 {
 fn features(l: &Look) -> [f32; 4] {
     // White brows over black sockets, for those with white hair.
     let pale = l.palette.get("beard").or(l.palette.get("hair")).is_some_and(|c| [1, 3, 5].iter().all(|i| c.get(*i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok()).unwrap_or(0) > 170));
-    let bits = [(l.build.bust > 0.0, 1), (l.has("lipstick"), 2), (l.has("scar"), 4), (l.has("warpaint"), 8), (l.has("stripesface"), 16), (l.build.gaunt > 0.8, 32), (pale, 128), (l.build.belly > 0.7, 256), (l.has("plaster"), 512)];
-    [0.0, 0.0, if l.has("stubble") { 1.0 } else { 0.0 }, bits.iter().filter(|b| b.0).map(|b| b.1).sum::<i32>() as f32]
+    let bits = [(l.build.bust > 0.0, 1), (l.has("lipstick"), 2), (l.has("scar"), 4), (l.has("warpaint"), 8), (l.has("stripesface"), 16), (l.build.gaunt > 0.8, 32), (pale, 128), (l.build.belly > 0.7, 256), (l.has("plaster"), 512), (l.has("ruddy"), 1024), (l.has("heavylids"), 2048), (l.has("freckles"), 4096), (l.has("mole"), 8192), (l.has("stare"), 16384), (l.has("smirk"), 32768), (l.has("sour"), 65536), (l.has("fulllips"), 1 << 21)];
+    [0.0, 0.0, if l.has("stubble") { 1.0 } else { 0.0 }, bits.iter().filter(|b| b.0).map(|b| b.1).sum::<i32>() as f32 + (l.laid() << 17) as f32]
 }
 
 pub struct Art {

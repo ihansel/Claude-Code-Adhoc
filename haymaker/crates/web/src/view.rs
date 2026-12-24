@@ -701,7 +701,8 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             let c = (t + a.id as f32 * 71.0) % (150.0 + (a.id % 5) as f32 * 37.0);
             if c < 7.0 { (c / 7.0 * std::f32::consts::PI).sin() } else { 0.0 }
         };
-        b.mood = [e[50].max(blink), e[51], e[52], 0.0];
+        // A pose says mouth, eyes, brow; the face is told eyes first.
+        b.mood = [e[51].max(blink), e[50], e[52], 0.0];
         let hue = trail_color(&kit.def);
         if let Some((_, c, _)) = &fx.plate {
             // Whoever is being hit is paper; everybody else is shadow.

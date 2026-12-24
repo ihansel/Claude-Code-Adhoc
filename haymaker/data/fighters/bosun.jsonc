@@ -5,10 +5,10 @@
   "power": 5, "speed": 1, "reach": 3,
   "look": {
     "build": {"height":2.04,"shoulders":1.52,"chest":1.34,"waist":1.36,"belly":0.75,"hips":1.12,"arms":1.5,"forearms":2.2,"hands":1.66,"neck":1.6,"head":0.88,"jaw":1.2,"thighs":1.22,"calves":1.2,"feet":1.18,"nose":1.35,"brow":1.4,"gaunt":0.9,"muscle":0.9,"eyes":0.8,"slant":-0.12,"brows":1.4,"leg_len":0.93},
-    "top":"bare","over":"coat","sleeve":0.0,"legs":"cargo","shoes":"boots","hands":"bare","hair":"bald","hat":"souwester","face":["bigbeard"],"gear":["belt","disc","tattoo","rope"],
+    "top":"bare","over":"coat","sleeve":0.0,"legs":"cargo","shoes":"boots","hands":"bare","hair":"bald","hat":"souwester","face":["bigbeard"],"blacks":"weathered","gear":["belt","disc","tattoo","rope"],
     "palette": {"over":"#f2b705 .35","over2":"#c98f0c .3","legs":"#4c6a78","legs2":"#3c5662","top":"#e9e1cf","skin":"#c5835a .3","beard":"#ece5d8","hair":"#ece5d8","shoe":"#231d22 .5","sole":"#c98f0c","hat":"#f2b705 .35","accent":"#d8cdb4","metal":"#c9b27a .9","ink":"#27384f","leather":"#3a2620 .4","belt":"#3a2620 .4"}
   },
-  "tints": {"p2": {"legs":"#4a6d5c .2","top2":"#a33b34","hat":"#a33b34","beard":"#9a5a34"}},
+  "tints": {"p2": {"over":"#d9d2be .4","legs":"#4a6d5c .2","top2":"#a33b34","hat":"#a33b34","beard":"#9a5a34"}},
   "stats": {"hp":140,"walk":1.4,"run":3.5,"jump":5.9,"power":1.18,"depth":0.98,"weight":1.6},
   "binds": {
     "chain": ["slap","elbow","clap","hammer"],

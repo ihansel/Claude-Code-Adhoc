@@ -12,13 +12,15 @@ uniform vec4 uAt;       // place, size
 uniform vec4 uHead;     // head centre at rest, face unit
 uniform float uSide, uRow, uFlip;
 uniform vec2 uSmear;    // strength, streak seed
-uniform vec4 uMood;     // shut, open, anger, talk
+uniform vec4 uGaze;     // as the face reads it: only the first bit matters here
+uniform vec4 uMood;     // eyes shut, mouth open, anger, mirth
 uniform float uInk;     // outline width in metres; zero for the body itself
 uniform float uLine;    // 1: the light behind them, 2: the ink outside that
 uniform float uBehind;  // pushes the outline back, so that only the silhouette keeps it
 uniform vec3 uKeyDir, uEye;
 out vec3 vW, vN, vQ, vH, vF;
 out vec3 vM;            // crease, openness, metres to the nearest seam
+out float vJ;           // how far the jaw has carried it, on the face map
 flat out ivec3 vT;      // material, pattern, size
 mat3x4 bone(float i, float r) {
   int x = int(i + .5) * 3, y = int(r + .5);
@@ -42,10 +44,16 @@ void main() {
     float s = smoothstep(.012, .030, abs(vH.z)) * smoothstep(.02, .0, abs(vH.y + .058)) * step(.05, vH.x);
     p.y += s * uMood.z * -.004 * uHead.w;
   }
+  vJ = uHead.w > 0. ? (p.y - aP.y) / uHead.w : 0.;
   // Faces are lit as if they were rounder than they are, which keeps small
   // bumps from breaking up the expression.
   vec3 ff = length(aF.xyz) > .1 ? normalize(aF.xyz) : n;
-  if (vT.x == 24) nf = normalize(mix(n, normalize(vH * vec3(1., .8, 1.1) + vec3(.02, .01, 0.)), .30));
+  if (vT.x == 24) {
+    vec3 egg = normalize(vH * vec3(1., .8, 1.1) + vec3(.02, .01, 0.));
+    nf = normalize(mix(n, egg, .30));
+    // A woman's is lit as an egg, or nearly: one shadow with one edge.
+    if ((int(uGaze.w + .5) & 1) != 0) ff = normalize(mix(ff, egg, .80));
+  }
   mat3x4 m = pose(uRow * 2.);
   vec3 q = vec4(p, 1.) * m;
   n = normalize(vec4(n, 0.) * m); nf = normalize(vec4(nf, 0.) * m); ff = normalize(vec4(ff, 0.) * m);

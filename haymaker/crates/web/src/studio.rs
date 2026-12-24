@@ -74,6 +74,8 @@ struct Star {
     at: f32,
     key: u32,
     talk: f32,
+    /// 1 for somebody laughing, -1 for somebody hurt.
+    mirth: f32,
 }
 
 #[derive(Default)]
@@ -163,23 +165,26 @@ impl Studio {
                 }
                 t
             };
+            // Mouth, eyes, brow, as poses have them. Three-quarters to the lens:
+            // a profile hides half of what a face can say.
             let tracks = vec![
-                with([14.0, 0.0, 0.0], [0.0, 0.0, 0.40]),
-                with([12.0, 8.0, 0.0], [0.18, 0.30, 1.0]),
-                with([4.0, 16.0, -9.0], [0.62, 0.60, 0.15]),
-                with([16.0, -12.0, 3.0], [0.75, 1.0, 0.35]),
-                with([14.0, 3.0, 0.0], [0.05, 0.0, 0.95]),
+                with([42.0, 0.0, 0.0], [0.0, 0.0, 0.40]),
+                with([40.0, 9.0, 0.0], [0.62, 0.0, 1.0]),
+                with([30.0, 10.0, -13.0], [0.42, 0.85, 0.0]),
+                with([42.0, -10.0, 5.0], [1.0, 0.80, 0.10]),
+                with([34.0, 3.0, 0.0], [0.0, 0.05, 0.95]),
                 kit.tracks[act].clone(),
             ];
             let old = self.stars.remove(&key).filter(|s| s.key ^ body.key == act as u32 && self.clock >= s.at);
             let p = old.map(|s| s.p).unwrap_or_else(|| Puppet::new(&body.bind));
-            self.stars.insert(key.clone(), Star { p, tracks, at: self.clock - 1.0, key: body.key ^ act as u32, talk: 0.0 });
+            self.stars.insert(key.clone(), Star { p, tracks, at: self.clock - 1.0, key: body.key ^ act as u32, talk: 0.0, mirth: 0.0 });
         }
         let s = self.stars.get_mut(&key).unwrap();
         let n = ((self.clock - s.at) as i32).clamp(0, 4);
         for i in 0..n {
             let t = self.clock - (n - 1 - i) as f32;
             s.talk += ((if talk { 0.5 + 0.5 * (t * 0.55).sin() * (t * 0.23).cos() } else { 0.0 }) - s.talk) * 0.45;
+            s.mirth += (match mood { Mood::Laugh => 1.0, Mood::Hurt => -1.0, _ => 0.0 } - s.mirth) * 0.20;
             s.p.step(&body.bind, &s.tracks, &Cue { clip: mood as usize, t, join: 9.0, face: 1.0, ground: true, ..Cue::default() });
         }
         if n > 0 {
@@ -197,8 +202,11 @@ impl Studio {
         b.head = body.head;
         b.gaze = [f.side * 0.15, 0.0, body.gaze[2], body.gaze[3]];
         b.cast = body.cast;
-        b.mood = [e[50].max(blink), e[51].max(s.talk), e[52], 0.0];
+        b.mood = [e[51].max(blink), e[50].max(s.talk), e[52], s.mirth];
         b.ink = 1.35;
+        // Whoever talks gets a closer lens than the page asked for: it is the
+        // face that is speaking, not the shirt.
+        let f = if slot.starts_with("talk") { Framing { tall: f.tall * 0.74, up: f.up * 0.55, ..f } } else { f };
         let dist = 6.0;
         let mut cam = Cam::new(v3((head.x + f.across) * f.side, head.y + f.up, head.z), dist);
         cam.yaw = f.yaw;
@@ -281,7 +289,7 @@ impl Studio {
             b.head = body.head;
             b.gaze = body.gaze;
             b.cast = body.cast;
-            b.mood = [e[50], e[51], e[52], 0.0];
+            b.mood = [e[51], e[50], e[52], 0.0];
             b.smear = [0.8, 1.0];
             let tall = 3.05 * g.fighters[who].look.build.height / 1.82;
             let mut cam = Cam::new(v3(0.36, tall * 0.42, 0.0), 16.0);
@@ -313,7 +321,7 @@ impl Studio {
         b.head = body.head;
         b.gaze = body.gaze;
         b.cast = body.cast;
-        b.mood = [e[50], e[51], e[52], 0.0];
+        b.mood = [e[51], e[50], e[52], 0.0];
         b.side = f.side;
         let mut at = if close { p.skel.head } else { v3(0.0, g.fighters[who].look.build.height * 0.5, 0.0) } + v3(f.across, f.up, 0.0);
         at.x *= f.side;

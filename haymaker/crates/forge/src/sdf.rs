@@ -252,6 +252,12 @@ pub enum Bump {
     /// `Crook`, with bands of the partner colour round the sleeve: two on the
     /// upper arm, or three at the cuff.
     Banded(f32, f32, bool),
+    /// Hair set in waves, drawn on the map of the head.
+    Waves(f32),
+    /// Fish scales down a tight dress, dying out towards the hem: half its size.
+    Scales(f32),
+    /// The glass of a lantern, with a flame in it, and a pair of eyes.
+    Lamp,
 }
 impl Bump {
     /// How the shader is told: a pattern number and one byte of size.
@@ -291,6 +297,9 @@ impl Bump {
             Bump::Boot(a, sd) => [29, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
             Bump::Cloth(a, m) => [30, b(clamp(a * 20.0, 1.0, 31.0)) + m * 32],
             Bump::Taped(a, sd) => [31, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Waves(a) => [34, b(a * 100.0)],
+            Bump::Scales(a) => [35, b(clamp(a * 100.0, 1.0, 127.0))],
+            Bump::Lamp => [36, 0],
             Bump::Banded(a, sd, cuff) => [if cuff { 33 } else { 32 }, b(clamp(a * 200.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
         }
     }

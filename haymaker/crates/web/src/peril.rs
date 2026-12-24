@@ -82,10 +82,10 @@ fn wave(v: &mut View, at: V3, hw: f32, warn: f32, on: f32, seed: f32) {
         // It climbs, and spits.
         let k = warn * warn;
         for i in 0..3 {
-            let x = (i as f32 - 1.0) * hw * 0.62;
-            let big = 0.7 + 0.8 * k + 0.2 * hash2(i, 2, 8);
-            let q = Prim::on(Sh::Crest, wall + v3(x, 0.30 + big * 0.72 * (0.5 + 0.5 * k), -0.05 * i as f32), hw * 0.66, big, [1.0; 4]);
-            v.fx.push(Prim { life: 0.04 + 0.34 * k, seed: (seed * 0.013 + i as f32 * 0.31).fract(), ..q });
+            let big = [1.0, 0.72, 0.62][i as usize] * (0.75 + 0.75 * k);
+            let x = [0.0, -0.95, 0.90][i as usize] * hw;
+            let q = Prim::on(Sh::Crest, wall + v3(x, 0.62 + big * 0.92, -0.05 * i as f32), big * 1.3, big, [1.0; 4]);
+            v.fx.push(Prim { life: 0.04 + 0.34 * k, seed: 0.07 + (seed * 0.013 + i as f32 * 0.31).fract() * 0.08, ..q });
         }
         // Wet where it is going to land.
         v.fx.push(Prim { flat: true, life: 0.2, ..Prim::on(Sh::Puff, world(at.x / M, 0.0, 0.0) + v3(0.0, 0.006, 0.55), hw * (0.4 + 0.6 * warn), 0.5 * warn, [0.10, 0.11, 0.16, 0.7]) });
@@ -99,8 +99,9 @@ fn wave(v: &mut View, at: V3, hw: f32, warn: f32, on: f32, seed: f32) {
     if on < 0.45 {
         let k = on / 0.45;
         for i in 0..3 {
-            let q = Prim::on(Sh::Crest, wall + v3((i as f32 - 1.0) * hw * 0.6, 1.25 - 0.5 * k, 0.0), hw * 0.72, 1.55, [1.0; 4]);
-            v.fx.push(Prim { life: 0.40 + 0.42 * k, seed: (seed * 0.013 + i as f32 * 0.31).fract(), ..q });
+            let big = [1.5, 1.08, 0.93][i as usize];
+            let q = Prim::on(Sh::Crest, wall + v3([0.0, -0.95, 0.90][i as usize] * hw, 0.62 + big * 0.92 - 0.5 * k, 0.0), big * 1.3, big, [1.0; 4]);
+            v.fx.push(Prim { life: 0.40 + 0.42 * k, seed: 0.07 + (seed * 0.013 + i as f32 * 0.31).fract() * 0.08, ..q });
         }
     }
     // The sheet it leaves on the road.
@@ -120,7 +121,7 @@ fn wave(v: &mut View, at: V3, hw: f32, warn: f32, on: f32, seed: f32) {
             for i in 0..5 {
                 let x = (i as f32 / 4.0 - 0.5) * 1.72 * hw + (row as f32 - 0.5) * 0.12;
                 let big = (0.62 - 0.30 * k) * (0.8 + 0.4 * hash2(i, row, 4)) * if row == 0 { 1.25 } else { 0.8 };
-                let q = Prim::on(Sh::Crest, v3(at.x + x, big * 0.86, at.z + row as f32 * 0.16 - 0.1), hw * 0.30, big, [1.0; 4]);
+                let q = Prim::on(Sh::Crest, v3(at.x + x, big * 0.92, at.z + row as f32 * 0.16 - 0.1), big * 1.3, big, [1.0; 4]);
                 v.fx.push(Prim { life: 0.22 + 0.5 * k * run, seed: (i as f32 * 0.19 + row as f32 * 0.4 + seed * 0.01).fract(), ..q });
             }
         }

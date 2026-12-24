@@ -1012,7 +1012,7 @@ fn hut(b: &mut B, p: &Piece) {
     b.rod(WOOD, v(w - 0.30, 0.05, 0.22), v(w - 0.42, 2.25, 0.08), 0.03);
     b.push(Part::new(WOOD).add(Prim::new(Shape::Ellipsoid(v(0.09, 0.30, 0.025)), M3::rot_z(3.0 * DEG), v(w - 0.42, 2.20, 0.09), 0.0)));
     b.barrel_at(x + 0.95, 0.34);
-    b.sign(SIGN, PAPER, p.str("sign", ""), w * 0.5, 2.36, 0.50, 0.20, 0.10);
+    b.sign(PAPER, INK, p.str("sign", ""), w * 0.5, 2.36, 0.50, 0.20, 0.10);
     b.gooseneck(0.96, 2.52, 0.06);
 }
 

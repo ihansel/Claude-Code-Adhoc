@@ -75,18 +75,37 @@ void main() {
     c = mix(uSheet, uWash, edge(s1 - .56)); c = mix(c, INKC, max(edge(s2 - .80), edge(abs(x) - w + .13))); hot = 0.;
   }
   else if (k == 18) {
-    // A wave breaking on the wall: fingers of foam that reach, curl and tear.
-    float t = floor(life * 9.) / 9., y = u.y * .5 + .5, up = sin(min(1., .16 + t * 1.05) * 3.14159);
-    float x = u.x * (1.12 - .30 * y) - .30 * y * y + .05 * sin(y * 11. + u.x * 7. + seed * 40.), q = x * 7. + seed * 31. + .35 * sin(x * 9.), id = floor(q), f = abs(fract(q) - .5) * 2.;
-    float len = .50 + .50 * hash(vec2(id, floor(seed * 97.))), body = pow(max(0., 1. - x * x), .55);
-    float top = up * body * mix(.46 + .16 * noise(vec2(x * 5., seed * 7.)), len, sqrt(max(0., 1. - f * f * 1.25))), e = top - y;
-    float tear = noise(vec2(x * 7. + seed * 5., y * 9. - t * 4.)) - (t * 1.25 - .30) * (.35 + y);
-    a = edge(e) * edge(tear);
-    // Drops thrown clear of it.
-    vec2 g = vec2(x * 9., y * 9. - t * 3.) + seed * 13., gi = floor(g), gp = fract(g) - .5; float hh = hash(gi);
-    a = max(a, edge(.12 + .20 * hh - length(gp - (vec2(hash(gi + 7.), hash(gi + 3.)) - .5) * .5)) * step(.80, hh) * edge(up * body * 1.05 - y) * edge(y - .1));
-    c = mix(uSheet, uWash, edge(noise(vec2(x * 8. - y * 3., seed * 9. + y * 3.)) - .60)); 
-    c = mix(c, INKC, max(edge(.030 - e) * step(0., e), edge(.05 - tear) * step(0., tear))); hot = 0.;
+    // A wave against the wall, cut in wood: a back that climbs in ribs, a lip
+    // that curls over its own shadow, foam in scallops, claws, and drops.
+    float t = floor(life * 12.) / 12., up = sin(min(1., .14 + t * 1.02) * 3.14159), late = max(0., t - .42), s0 = floor(seed * 97.);
+    vec2 p = vec2(u.x * (fract(seed * 7.3) < .35 ? -.66 : .66), u.y * .5 + .5);
+    vec2 C = vec2(.04 + .10 * t, .46 * up), H = C + vec2(.20 - .04 * t, -.15);
+    float R = .34 * mix(.55, 1., up), rh = .245 * mix(.6, 1., up);
+    float back = up * (.10 + .62 * exp(-pow((p.x + .10) / .30, 2.))) - p.y;
+    float disc = R - length(p - C), dug = length((p - H) * vec2(1., .92)) - rh;
+    float e = min(max(min(back, .30), disc), dug), foam = -9.; vec2 lit = vec2(0.);
+    for (int i = 0; i < 17; i++) {
+      float f = float(i), h = hash(vec2(f, s0)), h2 = hash(vec2(f + 5., s0)), an = mix(3.55, -.70, (f + .6 * h) / 16.5);
+      float r0 = (.062 + .062 * h) * mix(.6, 1.12, up) * (1. - .7 * late);
+      vec2 q = C + vec2(cos(an), sin(an)) * (R - .05 * h2 + late * (.10 + .55 * h2)) - vec2(0., late * late * (1.2 + h));
+      if (f > 13.5) { q += vec2(-.03, -.045) * (f - 13.) * (1. - late); r0 *= .74; }      // the claws
+      vec2 g = (p - q) / r0; float d = r0 * (1. - length(g));
+      if (d > foam) { foam = d; lit = g; }
+    }
+    // Thrown clear.
+    float drop = -9.;
+    for (int i = 0; i < 12; i++) {
+      float f = float(i), h = hash(vec2(f + 20., s0)), h2 = hash(vec2(f + 31., s0)), an = mix(2.7, .1, h);
+      vec2 q = C + vec2(cos(an), sin(an)) * (R + .04 + (.10 + .62 * h2) * t) - vec2(0., t * t * (.35 + .4 * h));
+      drop = max(drop, (.008 + .020 * h2) * smoothstep(.0, .2, t) - length((p - q) * vec2(1., .8)));
+    }
+    float all = max(max(e, foam), drop);
+    a = edge(all) * edge(p.y - .004);
+    float rib = fract((length(p - H) + .010 * sin(p.y * 21. + p.x * 9.)) * 9.);
+    c = mix(uWash, uSheet, edge(abs(rib - .5) - mix(.40, .26, clamp(p.y / max(up, .1), 0., 1.))));
+    c = mix(c, INKC, edge(.016 - dug) * step(foam, 0.));                  // inside the curl
+    if (foam > -.006 || drop > 0.) c = mix(mix(uSheet, vec3(1.), .6), uWash, edge(lit.x * .5 - lit.y * .8 - .42) * step(drop, 0.));
+    c = mix(c, INKC, min(1., edge(.0115 - all) + edge(.006 - abs(foam + .003)) * edge(e) * edge(lit.x * .4 - lit.y * .9 - .10))); hot = 0.;
   }
   else if (k == 19) {
     // Steam under pressure: narrow at the grate, all scallops as it climbs,

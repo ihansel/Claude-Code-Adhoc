@@ -44,6 +44,11 @@ void main() {
     vec4 q = texture(uCards, vUv / vec2(textureSize(uCards, 0)));
     if (q.a < .003) discard;
     vec3 x = film(q.rgb / q.a * vT.rgb); x = pow(x, vec3(1. / 2.2)); x = mix(x, x * x * (3. - 2. * x), .18);
+    if (p > 0.) {
+      // Ink alone, until the colour brush has been over it.
+      float up = 1. - vU.y + (noise(vec2(vU.x * 11., vU.y * 60.)) - .5) * .10 + (noise(vec2(vU.x * 3., vU.y * 4.)) - .5) * .16;
+      if (up > (1. - p) * 1.26 - .13) x = mix(vec3(.045, .040, .058), vec3(.945, .905, .805), step(.40, dot(vec2(lum(x), max(x.r, max(x.g, x.b))), vec2(.5))));
+    }
     x = mix(x, vB.rgb, vB.a);
     a *= q.a * vT.a; oC = vec4(x * a, a); return;
   } else if (k == 5) {

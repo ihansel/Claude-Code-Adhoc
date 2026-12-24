@@ -340,6 +340,12 @@ impl<'a> Ui<'a> {
     pub fn pic(&mut self, p: &Pic, x: f32, y: f32, w: f32, h: f32, tint: Rgb, a: f32, wash: [f32; 4]) {
         self.q.push(UiQuad { at: [x, y, w, h], uv: p.uv, top: [tint[0], tint[1], tint[2], a], bot: wash, fin: Fin::Pic, slant: 0.0, p: 0.0, seed: 0.0 });
     }
+    /// How much of the last picture is still ink, waiting for its colour.
+    pub fn inked(&mut self, k: f32) {
+        if let Some(q) = self.q.last_mut() {
+            q.p = k;
+        }
+    }
     /// The same, seen through a slanted frame. The film is `h * slant` wider
     /// than the frame, so that nothing in it leans.
     #[allow(clippy::too_many_arguments)]

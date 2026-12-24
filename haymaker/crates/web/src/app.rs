@@ -171,6 +171,8 @@ pub struct App {
     pub heat: Option<f32>,
     /// When each player last changed their mind on the select screen.
     pub moved: [f32; 2],
+    /// How far each panel of the line-up has opened.
+    pub wide: Vec<f32>,
     pace: haymaker_core::pace::Pace,
     pub stage_id: String,
     pub demo_n: u32,
@@ -254,6 +256,7 @@ impl App {
             boxes: false,
             heat: None,
             moved: [0.0; 2],
+            wide: vec![],
             pace: Default::default(),
             stage_id: String::new(),
             demo_n: 0,

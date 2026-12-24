@@ -227,6 +227,11 @@ impl App {
 
     /// The heroes warm up while you make up your mind.
     fn select_cast(&mut self, cur: [usize; 2], lock: [u32; 2], two: bool) {
+        self.wide.resize(self.world.actors.len(), 0.0);
+        for (i, w) in self.wide.iter_mut().enumerate() {
+            let on = (cur[0] == i || two && cur[1] == i) as i32 as f32;
+            *w += (on - *w) * 0.2;
+        }
         for (i, a) in self.world.actors.iter_mut().enumerate() {
             let kit = &self.kits[a.kit];
             let mine = cur[0] == i || two && cur[1] == i;
@@ -413,13 +418,14 @@ impl App {
         match &self.scr {
             Scr::Perk { .. } => vig(&mut v, 0.30),
             Scr::Continue { .. } => {
-                v.grey = 0.85;
-                vig(&mut v, 0.42);
+                v.stark = [1.0, 0.0, 1.0];
+                vig(&mut v, 1.0);
+                v.grey = 0.0;
             }
             Scr::Tally { .. } => vig(&mut v, 0.45),
             Scr::Over => {
-                v.grey = 0.5;
-                vig(&mut v, 0.5);
+                v.stark = [1.0, 0.0, 1.0];
+                vig(&mut v, 1.0);
             }
             _ => {}
         }
@@ -428,7 +434,10 @@ impl App {
         }
         match &self.scr {
             Scr::Title { menu, sel } => self.d_title(*menu, *sel, &v, &mut pages),
-            Scr::Select { cur, lock, two, train } => self.d_select(*cur, *lock, *two, *train, &v, &mut pages),
+            Scr::Select { cur, lock, two, train } => {
+                self.d_select(*cur, *lock, *two, *train, &v, &mut pages);
+                bare(&mut v);
+            }
             Scr::Panels { i, shown } => self.d_panels(*i, *shown, &mut pages),
             Scr::Choice { sel } => self.d_choice(*sel, &mut pages),
             Scr::Perk { who, picks, sel, done } => {
@@ -468,16 +477,30 @@ impl App {
                 }
                 pages.push(Page::Flat(u.q));
             }
-            Scr::Tally { done } => self.d_tally(*done, &mut pages),
+            Scr::Tally { done } => {
+                self.d_tally(*done, &mut pages);
+                if self.night.len() > 2 {
+                    bare(&mut v);
+                }
+            }
             Scr::Continue { t } => self.d_continue(*t, &mut pages),
             Scr::Over => {
                 let mut u = Ui::new(&self.ty);
                 let k = ease((self.t / 40.0).min(1.0));
-                u.fill(Fin::Brush, 40.0, 108.0, 560.0 * k, 62.0, [0.10, 0.0, 0.04, 0.9], [0.45, 0.04, 0.10, 0.8], 0.0, 0.0);
-                u.scaled(Face::Big, W / 2.0, 150.0, "THE LIGHT STAYS OUT", Al::C, duo([1.0, 0.75, 0.7], [0.95, 0.15, 0.2]).alpha(k), 1.3 + (1.0 - k) * 0.8);
-                u.text(Face::Small, W / 2.0, 188.0, "The Marigold is still out there.", Al::C, WHITE.alpha(k));
-                let s = self.camp.heroes.iter().map(|h| h.e.score).max().unwrap_or(0);
-                u.text(Face::Head, W / 2.0, 214.0, &format!("SCORE {s}   BEST {}", self.opts.hi), Al::C, GOLD.alpha(k));
+                let (dark, end) = (ink(INK).bare(), "THE LIGHT STAYS OUT");
+                u.fill(Fin::Brush, 26.0, 96.0, 596.0 * k, 78.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
+                u.scaled(Face::Big, W / 2.0, 149.0, end, Al::C, WHITE.alpha(k), 1.42 + (1.0 - k) * 0.8);
+                let a = ((self.t - 40.0) / 14.0).clamp(0.0, 1.0);
+                if a > 0.0 {
+                    let say = "The Marigold is still out there.";
+                    caption(&mut u, 18.0, 312.0, self.ty.width(Face::Small, say) + 20.0, 30.0, 0.0);
+                    u.text(Face::Small, 28.0, 331.0, say, Al::L, dark);
+                    let s = self.camp.heroes.iter().map(|h| h.e.score).max().unwrap_or(0);
+                    let say = format!("SCORE {s}   BEST {}", self.opts.hi);
+                    let w = self.ty.width(Face::Head, &say) + 24.0;
+                    caption(&mut u, W - w - 20.0, 312.0, w, 30.0, 0.0);
+                    u.text(Face::Head, W - 32.0, 332.0, &say, Al::R, dark);
+                }
                 pages.push(Page::Flat(u.q));
             }
             Scr::Cast { i } => self.d_cast(*i, &mut pages),
@@ -499,6 +522,14 @@ impl App {
         mark(Part::End);
     }
 
+    /// Where a head really is, however its owner is tumbling.
+    fn head(&self, v: &View, id: u32) -> Option<V3> {
+        let s = self.crew.act(id)?;
+        let r = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == id as f32).map(|c| c.head).unwrap_or([0.0, 1.6, 0.0, 0.1]);
+        let m = &s.p.now[haymaker_forge::skin::HEAD as usize];
+        let h = |k: usize| m[k][0] * r[0] + m[k][1] * r[1] + m[k][2] * r[2] + m[k][3];
+        Some(s.at + v3(h(0) * s.side, h(1), h(2)))
+    }
     /// The last panel: the blow that ends a fight tears the page into strips.
     /// Whoever threw it, whoever took it, and between them the street in
     /// black and white. Then everything lets go at once.
@@ -507,14 +538,7 @@ impl App {
         let (Some(a), Some(b)) = (self.world.find(l.by), self.world.find(l.who)) else { return };
         let (a, b) = (&self.world.actors[a], &self.world.actors[b]);
         let (Some(p), Some(q)) = (self.crew.act(a.id), self.crew.act(b.id)) else { return };
-        // Where a head really is, however its owner is tumbling.
-        let head = |s: &view::Act, id: u32| {
-            let r = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == id as f32).map(|c| c.head).unwrap_or([0.0, 1.6, 0.0, 0.1]);
-            let m = &s.p.now[haymaker_forge::skin::HEAD as usize];
-            let h = |k: usize| m[k][0] * r[0] + m[k][1] * r[1] + m[k][2] * r[2] + m[k][3];
-            s.at + v3(h(0) * s.side, h(1), h(2))
-        };
-        let (ha, hb) = (head(p, a.id), head(q, b.id));
+        let (Some(ha), Some(hb)) = (self.head(v, a.id), self.head(v, b.id)) else { return };
         let hue = view::trail_color(&self.world.kits[a.kit].def);
         let page = self.world.run.def.mood.page.clone();
         let spot = page.get(4).map(|c| hex(c)).unwrap_or(BLOOD);
@@ -627,72 +651,112 @@ impl App {
         out.push(Page::Flat(u.q));
     }
 
+    /// The line-up: a tall panel for each. Whoever is chosen gets the room and
+    /// the colour, and may step out of it; the rest wait in black ink.
     fn d_select(&mut self, cur: [usize; 2], lock: [u32; 2], two: bool, train: bool, v: &View, out: &mut Vec<Page>) {
         let ids = self.hero_ids();
         let mut u = Ui::new(&self.ty);
+        u.rect(0.0, 0.0, W, H, PAPER, 1.0);
         let ask = if train { "WHO IS TRAINING?" } else { "WHO GOES TO THE POINT?" };
-        let aw = self.ty.width(Face::Head, ask) * 1.15 + 30.0;
-        caption(&mut u, 18.0, 14.0, aw, 24.0, 0.12);
-        u.scaled(Face::Head, 18.0 + aw * 0.5, 31.2, ask, Al::C, ink(INK).bare(), 1.15);
-        for p in 0..1 + two as usize {
-            let id = &ids[cur[p]];
-            let d = &self.data.fighters[id];
+        let aw = self.ty.width(Face::Head, ask) * 1.15 + 64.0;
+        u.fill(Fin::Brush, -14.0, 7.0, aw * ease((self.t / 12.0).min(1.0)), 31.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
+        u.scaled(Face::Head, 16.0, 28.6, ask, Al::L, WHITE.alpha((self.t / 12.0).min(1.0)), 1.15);
+
+        const LEAN: f32 = 0.13;
+        const GAP: f32 = 9.0;
+        let (y, h) = (46.0, 236.0);
+        let n = ids.len().min(self.world.actors.len());
+        let grow = |g: f32| 1.0 + 0.95 * g;
+        let wide: Vec<f32> = (0..n).map(|i| self.wide.get(i).copied().unwrap_or(0.0)).collect();
+        let room = W - 30.0 - h * LEAN - GAP * (n.max(1) - 1) as f32;
+        let sum: f32 = wide.iter().map(|g| grow(*g)).sum::<f32>().max(1.0);
+        let mut x = 15.0;
+        let mut at: Vec<(usize, f32, f32)> = vec![];
+        for (i, g) in wide.iter().enumerate() {
+            let w = room * grow(*g) / sum;
+            at.push((i, x, w));
+            x += w + GAP;
+        }
+        // The one stepping out is drawn over the others.
+        at.sort_by(|a, b| wide[a.0].total_cmp(&wide[b.0]));
+        for (i, x, w) in at {
+            let g = wide[i];
+            let d = &self.data.fighters[&ids[i]];
             let c = trail_color(d);
-            let over = |i: usize| v.cam.project(world(self.world.cam + spot(i, ids.len()), d.look.build.height * 80.0 + 10.0, 60.0));
-            // Marker over the head.
-            let q = over(cur[p]);
-            let my = q[1] - 12.0 + (self.clock * 0.12).sin() * 3.0 - if p == 1 && cur[0] == cur[1] { 18.0 } else { 0.0 };
-            u.text(Face::Head, q[0], my - 3.0, if two { ["1P", "2P"][p] } else { "" }, Al::C, ink(c));
-            for r in 0..20 {
-                let r = r as f32 * 0.6;
-                u.rect(q[0] - 12.5 + r, my + r, 25.0 - r * 2.0, 0.7, NIGHT, 1.0);
-                if r > 1.2 && r < 9.0 {
-                    u.rect(q[0] - 10.4 + r, my + r, 20.8 - r * 2.0, 0.7, lerp3([1.0; 3], c, r / 6.0), 1.0);
-                }
+            let id = self.world.actors[i].id;
+            let Some(p) = self.crew.act(id).map(|a| a.at) else { continue };
+            let face = self.head(v, id).unwrap_or(p + v3(0.0, d.look.build.height - 0.2, 0.0));
+            panel(&mut u, x, y, w, h, lerp3([0.045, 0.040, 0.058], c, g), LEAN, 0.0);
+            u.fill(Fin::Dots, x, y, w, h, al4(lerp3(c, INK, 0.42), 0.9 * g), al4(c, 0.0), LEAN, 8.0);
+            u.fill(Fin::Speed, x, y, w, h, al4(INK, g), [0.0, 0.0, 0.0, 0.7 * g], LEAN, 30.0);
+            let tall = d.look.build.height;
+            let mix = |a: f32, b: f32| a + (b - a) * g;
+            let (ex, up, dn) = if g > 0.5 { (56.0, 46.0, 12.0) } else { (0.0, 0.0, 0.0) };
+            let (fw, fh) = (w + h * LEAN + ex * 2.0, h + up + dn);
+            // A bust, or the whole of them with their feet on the line.
+            let up_arms = (0..1 + two as usize).any(|p| cur[p] == i && lock[p] > 0) as i32 as f32;
+            let see = mix(0.92, tall * (1.02 + 0.16 * up_arms));
+            let mut cam = Cam::new((face - v3(0.02, 0.17, 0.0)).lerp(p + v3(0.12, see * 0.44, 0.0), g), 6.0);
+            cam.at.y += see * (up - dn) / h * 0.5;
+            cam.zoom = 2.0 * 6.0 / (FOCAL * see * fh / h);
+            cam.yaw = mix(0.30, 0.10);
+            cam.slope = mix(-0.02, 0.05);
+            // He stands on something: a pool of black.
+            if g > 0.05 {
+                u.fill(Fin::Brush, x + 8.0, y + h - 30.0, w - 10.0, 24.0, al4(INK, g), al4(INK, g), 0.0, 0.3);
             }
-            let (px, pw) = if two { (6.0 + 318.0 * p as f32, 310.0) } else { (24.0, 592.0) };
-            let py = 262.0;
-            for (g, k) in [(5.0, INK), (3.2, PAPER), (1.2, INK)] {
-                u.grad(px + 6.0 - g, py - g, pw - 12.0 + g * 2.0, 86.0 + g * 2.0, k, k, 1.0, 0.18);
-            }
-            u.grad(px + 6.0, py, pw - 12.0, 86.0, c, lerp3(c, INK, 0.22), 1.0, 0.18);
-            u.fill(Fin::Dots, px + 6.0, py, pw - 12.0, 86.0, [INK[0], INK[1], INK[2], 0.0], [INK[0], INK[1], INK[2], 0.0], 0.18, 6.0);
-            u.fill(Fin::Brush, px + if two { 122.0 } else { 178.0 }, py + if two { 30.0 } else { 33.0 }, if two { 196.0 } else { 420.0 }, 54.0, al4(INK, 1.0), al4(INK, 0.96), 0.0, 0.0);
-            // The face, bursting out of its frame.
-            let (fw, fh) = if two { (124.0, 118.0) } else { (178.0, 142.0) };
-            let tint = if p == 1 && cur[0] == cur[1] { "p2" } else { "" };
-            let f = Framing { tall: if two { 0.52 } else { 0.56 }, up: -0.045, ..Framing::face(1.0) };
-            let mood = if lock[p] > 0 { Mood::Laugh } else { Mood::Grim };
-            let pic = self.studio.star(&mut self.art, &self.data, &self.kits, id, tint, ["sel1", "sel2"][p], mood, "idle", false, c, f, fw, fh);
-            let sl = (1.0 - ease(((self.clock - self.moved[p]) / 10.0).clamp(0.0, 1.0))) * 40.0;
-            u.pic(&pic, px + 6.0 - sl, py + 88.0 - fh, fw, fh, [1.0; 3], 1.0 - sl / 60.0, [0.0; 4]);
-            let tx = px + fw + 14.0 + sl * 0.5;
-            let z = if two { 1.0 } else { 1.35 };
-            u.scaled(Face::Big, tx, py + 27.0, &d.name, Al::L, ink(PAPER), z);
-            let nw = self.ty.width(Face::Big, &d.name) * z;
-            if !two {
-                u.text(Face::Head, tx + nw + 8.0, py + 26.0, &d.title, Al::L, ink(lerp3(c, [1.0; 3], 0.35)));
+            let pic = self.studio.close(v, move |b: &Body| b.shadow && (b.at - p).len() < 0.22, cam, lerp3([1.0, 0.96, 0.88], c, 0.5), 1.0, fw, fh);
+            if g > 0.5 {
+                u.pic(&pic, x - ex, y - up, fw, fh, [1.0; 3], 1.0, [0.0; 4]);
             } else {
-                u.text(Face::Small, tx + 2.0, py + 39.0, &d.title, Al::L, ink(lerp3(c, [1.0; 3], 0.35)));
+                u.pic_in(&pic, x, y, w, h, LEAN, [1.0; 3], 1.0, [0.0; 4]);
             }
-            let (sx, sy) = if two { (tx + 2.0, py + 54.0) } else { (px + 462.0, py + 48.0) };
+            u.inked(1.0 - clamp(g * 1.05, 0.0, 1.0));
+            if g < 0.6 {
+                u.text(Face::Head, x + h * LEAN + 5.0, y + 19.0, &d.name, Al::L, ink(PAPER).alpha(1.0 - g / 0.6));
+            }
+            for p in (0..1 + two as usize).filter(|p| cur[*p] == i) {
+                if two {
+                    let tx = x + h * LEAN + 6.0 + if cur[0] == cur[1] { 30.0 * p as f32 } else { 0.0 };
+                    u.rect(tx, y + 6.0, 26.0, 14.0, INK, 1.0);
+                    u.text(Face::Small, tx + 13.0, y + 16.4, ["1P", "2P"][p], Al::C, WHITE);
+                }
+                if lock[p] > 0 {
+                    let k = ((self.t - lock[p] as f32) / 9.0).clamp(0.0, 1.0);
+                    u.scaled(Face::Big, x + w * 0.5 + 6.0, y + h - 14.0, "READY!", Al::C, GOLD.alpha(k), 1.25 + 2.2 * (1.0 - ease(k)));
+                }
+            }
+        }
+        // What there is to say about them, on the bare paper.
+        let dark = ink(INK).bare();
+        for p in 0..1 + two as usize {
+            let d = &self.data.fighters[&ids[cur[p]]];
+            let c = trail_color(d);
+            let k = ease(((self.clock - self.moved[p]) / 9.0).clamp(0.0, 1.0));
+            let (px, py) = (14.0 + 312.0 * p as f32, 290.0);
+            let z = if two { 1.15 } else { 1.6 };
+            let nw = self.ty.width(Face::Big, &d.name) * z;
+            let tag = if p == 1 && cur[0] == cur[1] { lerp3(c, INK, 0.35) } else { c };
+            u.fill(Fin::Brush, px - 12.0, py + 1.0, (nw + 40.0) * k, if two { 29.0 } else { 38.0 }, al4(tag, 1.0), al4(tag, 1.0), 0.0, 0.0);
+            u.scaled(Face::Big, px + 4.0 + (1.0 - k) * 14.0, py + if two { 24.5 } else { 31.0 }, &d.name, Al::L, WHITE, z);
+            let (sx, sy) = if two { (px + 208.0, py + 9.0) } else { (W - 132.0, py + 14.0) };
+            if two {
+                u.text(Face::Small, px + 4.0, py + 45.0, &d.title, Al::L, dark);
+            } else {
+                u.text(Face::Head, px + 6.0, py + 59.5, &d.title, Al::L, dark);
+                let bx = (px + nw + 44.0).max(196.0);
+                for (i, l) in self.ty.wrap(Face::Small, &d.bio, sx - bx - 18.0).iter().take(4).enumerate() {
+                    u.text(Face::Small, bx, py + 14.0 + i as f32 * 13.0, l, Al::L, dark.alpha(k));
+                }
+            }
             for (i, (n, v)) in [("POWER", d.power), ("SPEED", d.speed), ("REACH", d.reach)].iter().enumerate() {
-                let y = sy + i as f32 * 13.0;
-                u.text(Face::Small, sx, y, n, Al::L, DIM);
-                for k in 0..5 {
-                    let on = k < *v as i32;
-                    let f = if on { [1.0, 0.77, 0.19] } else { [0.24, 0.21, 0.24] };
-                    u.grad(sx + 44.0 + k as f32 * 13.0, y - 7.0, 11.0, 7.0, f, f, 1.0, 0.3);
+                let y = sy + i as f32 * 14.0;
+                u.text(Face::Small, sx, y, n, Al::L, dark);
+                for b in 0..5 {
+                    let on = b < *v as i32 && (b as f32) < k * 5.0;
+                    let bx = sx + 45.0 + b as f32 * if two { 10.0 } else { 14.0 };
+                    u.grad(bx, y - 7.4, if two { 8.0 } else { 12.0 }, 8.0, INK, INK, if on { 1.0 } else { 0.16 }, 0.3);
                 }
-            }
-            if !two {
-                for (i, l) in self.ty.wrap(Face::Small, &d.bio, 250.0).iter().enumerate() {
-                    u.text(Face::Small, tx + 2.0, py + 48.0 + i as f32 * 13.0, l, Al::L, WHITE);
-                }
-            }
-            if lock[p] > 0 {
-                let k = ((self.t - lock[p] as f32) / 9.0).clamp(0.0, 1.0);
-                u.scaled(Face::Big, q[0], 226.0, "READY!", Al::C, GOLD.alpha(k), 1.2 + 2.2 * (1.0 - ease(k)));
             }
         }
         out.push(Page::Flat(u.q));
@@ -1132,14 +1196,20 @@ impl App {
         let n = 9 - (t / 66.0) as i32;
         let f = (t % 66.0) / 66.0;
         let mut u = Ui::new(&self.ty);
-        u.text(Face::Big, W / 2.0, 110.0, "CONTINUE?", Al::C, GOLD);
+        let dark = ink(INK).bare();
+        caption(&mut u, 18.0, 14.0, 176.0, 28.0, 0.12);
+        u.scaled(Face::Head, 106.0, 34.0, "CONTINUE?", Al::C, dark, 1.4);
         if n >= 0 {
-            let z = 1.0 + 1.4 * (1.0 - (f * 6.0).min(1.0)).powi(2);
-            let c = if n < 4 { duo([1.0, 0.6, 0.4], RED) } else { WHITE };
-            u.scaled(Face::Huge, W / 2.0, 200.0 + (z - 1.0) * 22.0, &n.to_string(), Al::C, c, z);
+            // The count, slapped on in red, and drying as it runs out.
+            let z = 1.7 + 2.4 * (1.0 - (f * 7.0).min(1.0)).powi(2);
+            u.fill(Fin::Brush, W - 226.0, 96.0, 220.0 * (0.5 + f * 4.0).min(1.0), 132.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.1 * n as f32);
+            u.scaled(Face::Huge, W - 120.0, 196.0 + (z - 1.7) * 22.0, &n.to_string(), Al::C, WHITE, z);
         }
-        u.text(Face::Head, W / 2.0, 236.0, "PRESS START", Al::C, WHITE.alpha(0.6 + 0.4 * (t * 0.15).sin()));
-        u.text(Face::Small, W / 2.0, 252.0, "Your score is halved. The night is not.", Al::C, DIM);
+        caption(&mut u, 18.0, 312.0, 226.0, 30.0, 0.0);
+        u.text(Face::Small, 28.0, 331.0, "Your score is halved. The night is not.", Al::L, dark);
+        if (t * 0.05) as i32 % 3 != 2 {
+            u.scaled(Face::Head, W - 120.0, 262.0, "PRESS START", Al::C, WHITE, 1.1);
+        }
         out.push(Page::Flat(u.q));
     }
 
@@ -1296,6 +1366,15 @@ impl App {
 }
 
 /// A box for words: paper, with a pen line round it.
+/// Nobody will see the street under a whole sheet of paper, so none is drawn.
+fn bare(v: &mut View) {
+    v.bodies.clear();
+    v.sets.clear();
+    v.far.clear();
+    v.fx.clear();
+    v.ribbons.clear();
+    v.lights.clear();
+}
 pub fn caption(u: &mut Ui, x: f32, y: f32, w: f32, h: f32, slant: f32) {
     u.grad(x + 2.6, y + 3.0, w, h, INK, INK, 1.0, slant);
     u.grad(x - 1.6, y - 1.6, w + 3.2, h + 3.2, INK, INK, 1.0, slant);

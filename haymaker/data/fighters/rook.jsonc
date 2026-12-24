@@ -4,7 +4,7 @@
   "bio": "Dock-league champion until the night the lamp went dark. He was on the boat that hit the reef.",
   "power": 3, "speed": 3, "reach": 3,
   "look": {
-    "build": {"height":1.88,"shoulders":1.32,"chest":1.18,"arms":1.36,"forearms":1.42,"hands":1.26,"waist":0.94,"hips":0.98,"thighs":1.1,"calves":1.08,"feet":1.12,"neck":1.38,"head":0.99,"jaw":1.14,"nose":1.2,"brow":1.2,"gaunt":0.25,"muscle":1.12},
+    "build": {"height":1.88,"shoulders":1.32,"chest":1.18,"arms":1.36,"forearms":1.42,"hands":1.26,"waist":0.94,"hips":0.98,"thighs":1.1,"calves":1.08,"feet":1.12,"neck":1.38,"head":0.99,"jaw":1.14,"nose":1.2,"brow":1.2,"gaunt":0.25,"muscle":1.12,"brows":1.15,"mouth":1.05},
     "top":"bare","over":"robe","sleeve":0.0,"legs":"jeans","shoes":"boots","hands":"wraps","hair":"short","face":["stubble"],"gear":["belt","title","longwraps"],
     "palette": {"skin":"#dc9a68 .2","over":"#c8102e .2","over2":"#e9e1cf .1","top":"#e9e1cf","legs":"#56698c .1","hair":"#1d171b .3","beard":"#8f6a55","glove":"#e9e1cf","shoe":"#4a2f26 .4","belt":"#3a2620 .4","leather":"#2a1f20 .4","sole":"#b89a6a","metal":"#f2b531 .9","legs2":"#44547a"}
   },

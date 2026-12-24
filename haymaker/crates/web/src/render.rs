@@ -120,6 +120,7 @@ pub struct Body {
     pub head: [f32; 4],
     pub mood: [f32; 4],
     pub gaze: [f32; 4],
+    pub cast: [f32; 4],
     pub tint: [f32; 4],
     pub glow: [f32; 4],
     pub fade: f32,
@@ -130,7 +131,7 @@ pub struct Body {
 }
 impl Body {
     pub fn new(geo: Geo, pal: f32, row: usize, at: V3) -> Body {
-        Body { geo, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true }
+        Body { geo, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true }
     }
 }
 /// Bone rows for one frame.
@@ -869,6 +870,7 @@ impl Gfx {
             p.f("uFront", b.side);
             p.f("uFade", b.fade);
             p.f4("uGaze", b.gaze);
+            p.f4("uCast", b.cast);
             p.f4("uTint", b.tint);
             p.f4("uGlow", b.glow);
             Gfx::lamps(p, &v.lights, b.at + v3(0.0, 1.0, 0.0), 0.3, if mirror { 3 } else { 8 });

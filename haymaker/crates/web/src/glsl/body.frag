@@ -7,6 +7,7 @@ uniform vec4 uTint;     // hit flash or status: colour, amount
 uniform vec4 uGlow;     // aura: colour, amount
 uniform vec4 uMood;     // shut, open, anger, talk
 uniform vec4 uGaze;     // look z, look y, stubble, features (bits)
+uniform vec4 uCast;     // how wide the eyes open, their slant, weight of brow, width of mouth
 layout(location=0) out vec4 oC;
 
 const int SKIN = 1, LIP = 2, HAIR = 3, EYE = 4, PUPIL = 5, BEARD = 18, METAL = 16, GLOWM = 20, INKM = 22, FACE = 24;
@@ -15,6 +16,7 @@ float seg(vec2 p, vec2 a, vec2 b, float r0, float r1) {
   vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0., 1.);
   return length(p - a - d * t) - mix(r0, r1, t);
 }
+#define PUT(c, k) { float kk = clamp(k, 0., 1.); over = mix(over * (1. - kk), c, kk); ink = max(ink, kk); }
 void main() {
   if (uFade < 1.) {
     float d = noise3(vW * 26.) * .8 + .2 * hash(gl_FragCoord.xy);
@@ -30,14 +32,13 @@ void main() {
   n = bump(n, vW, pt.x);
   float shift = pt.y * .55;
   vec3 over = vec3(0.); float ink = 0.;    // drawn features: colour, how much
-  float gloss = 0.;
+  float gloss = 0., calm = 0.;             // calm: where only the pen may put black
   if (m == FACE) {
     // ---- the face, drawn on the head's own map ----
     float aa = max(.0009, fwidth(vH.y) * .8), front = step(.040, vH.x);
     float sd = sign(vH.z), z = abs(vH.z), y = vH.y;
     float shut = uMood.x, opn = uMood.y, mad = uMood.z;
     bool fem = has(1);
-    #define PUT(c, k) { float kk = clamp(k, 0., 1.); over = mix(over * (1. - kk), c, kk); ink = max(ink, kk); }
     vec3 line = ramp(row, 1., 0.) * .35, hair = ramp(row, 3., .9);
     bool old = has(32);
     line = vec3(.010, .008, .013);
@@ -68,10 +69,16 @@ void main() {
     } else {
       PUT(line, smoothstep(aa, -aa, seg(sp, vec2(.002, -.030), vec2(.034, -.046), .0014, .0001)) * step(.030, z) * .7 * (1. - far_));
     }
+    // A woman's face is drawn, not lit: no black but the pen's between the
+    // cheekbones, or every bump of the sculpt turns into dirt.
+    if (fem) calm = front * smoothstep(.046, .036, z + .25 * max(0., -.05 - y)) * smoothstep(-.094, -.086, y) * smoothstep(.040, .030, y);
+    // Beside a man's nose the pen has said it all already.
+    else calm = front * smoothstep(.030, .024, z) * smoothstep(-.058, -.050, y) * smoothstep(.012, .004, y);
     if (front > 0.) {
       vec2 p = vec2(z - .0350, y - .0015);
-      p.y -= p.x * (fem ? .20 : .16);              // a lift at the outer corner
-      float hw = fem ? .0195 : .0165, up = (fem ? .0108 : .0056 + .0020 * (1. - mad)) * (1. - shut), lo = (fem ? .0056 : .0040) * (1. - shut * .9);
+      p.y -= p.x * ((fem ? .20 : .16) + uCast.y);  // a lift at the outer corner
+      float hw = fem ? .0195 : .0165, up = (fem ? .0108 : .0056 + .0020 * (1. - mad)) * (1. - shut), lo = (fem ? .0050 : .0040) * (1. - shut * .9);
+      up *= uCast.x; lo *= mix(1., uCast.x, .6);
       up = max(up, far_ * (fem ? .0100 : .0062) * (1. - shut));
       float t = p.x / hw, arch = sqrt(max(0., 1. - t * t));
       float top = up * pow(arch, .7), bot = -lo * arch;
@@ -80,6 +87,7 @@ void main() {
       float a = mad * (fem ? .0035 : .0070), h0 = (fem ? .0190 : .0145) - a, h1 = (fem ? .0300 : .0232) + mad * .0020;
       float bz = z - .0075, bt = bz / (fem ? .050 : .053), by = mix(h0, h1, smoothstep(0., .72, bt)) - smoothstep(.70, 1., bt) * .0110;
       float bw = (fem ? .0034 : .0056) * (1. - .75 * smoothstep(.35, 1., bt)) + far_ * .0012;
+      bw *= uCast.z;
       if (!fem) {
         float wedge = smoothstep(-aa, aa, by + bw - y) * smoothstep(-aa, aa, p.y - top + .0004) * step(0., bt) * smoothstep(1.02, .92, bt);
         // Light catches the lid towards the temple.
@@ -88,22 +96,26 @@ void main() {
         // The inner corner runs down beside the nose.
         PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0110, .008), vec2(.0125, -.0170), .0052, .0004)));
       } else if (!has(64)) {
-        PUT(line, smoothstep(aa, -aa, abs(y - by - .003) - bw * (1. - .5 * bt)) * step(0., bt) * step(bt, 1.));
-        PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0150, .0030), vec2(.0110, -.0040), .0020, .0002)) * .8);
+        // One stroke of a loaded brush: square at the nose, a needle at the temple.
+        float arch2 = mix(h0, h1, smoothstep(0., .62, bt)) - smoothstep(.55, 1.05, bt) * .0130 + .0032;
+        PUT(line, smoothstep(aa, -aa, abs(y - arch2) - uCast.z * .0044 * (1. - .90 * smoothstep(.30, 1., bt)) - far_ * .0010) * step(0., bt) * step(bt, 1.04));
       }
       if (has(128)) PUT(ramp(row, 3., 3.2), smoothstep(aa, -aa, abs(y - by - .0030) - bw * .75) * step(0., bt) * step(bt, 1.));
       float inside = smoothstep(-aa, aa, top - p.y) * smoothstep(-aa, aa, p.y - bot) * step(abs(t), 1.);
       PUT(vec3(.90, .90, .88), inside);
+      if (fem) PUT(vec3(.50, .49, .56), inside * smoothstep(-aa, aa, p.y - top + .0028) * (1. - far_));
       vec2 g = p - vec2(uGaze.x * sd, uGaze.y) * .0056 - vec2(-.0010, up * .22);
-      float r = length(g * vec2(1., .92)), ir = fem ? .0070 : .0054;
+      if (fem) g.y -= up * .16;                      // the lid rests on the iris
+      float r = length(g * vec2(1., .92)), ir = fem ? .0068 : .0054 / max(1., uCast.x * uCast.x * .85);
       PUT(mix(ramp(row, 5., 2.6), line, fem ? .15 : .6), inside * smoothstep(ir + aa, ir - aa, r) * (1. - far_));
       PUT(line, inside * far_ * smoothstep(.0062 + aa, .0062 - aa, r));
       PUT(line, inside * max(smoothstep(.0034 + aa, .0034 - aa, r), smoothstep(aa, .0, abs(r - ir) - .0005)) * (1. - far_ * .5));
       if (fem) PUT(vec3(1.2), inside * smoothstep(.0016 + aa, .0016 - aa, length(g - vec2(.0026 * sd, .0030))) * (1. - far_));
       // Lids.
-      float w = fem ? .0042 : .0020;
+      float w = fem ? .0050 : .0020;
       PUT(line, smoothstep(aa, -aa, abs(p.y - top - w * .4) - w * (.60 + .5 * clamp(t, -1., 1.))) * smoothstep(1.16, 1.06, abs(t)));
-      if (fem) PUT(line, smoothstep(aa, -aa, seg(p, vec2(hw * .85, .001), vec2(hw * 1.60, .0095), .0034, .0002)));
+      if (fem) PUT(line, smoothstep(aa, -aa, seg(p, vec2(hw * .72, .0030), vec2(hw * 1.62, .0105), .0046, .0002)));
+      if (fem) PUT(line, smoothstep(aa, -aa, abs(p.y - top - .0092 + .0030 * t * t) - .0007) * smoothstep(.95, .6, abs(t - .15)) * (1. - far_));
       PUT(line, smoothstep(aa, -aa, abs(p.y - bot + .0008) - .0010) * smoothstep(1.05, .7, abs(t)));
       // Bags under the eyes of men who do not sleep.
       if (!fem || old) PUT(line, smoothstep(aa, -aa, seg(p, vec2(-.0120, -.0098), vec2(.0110, -.0088), .0003, .0010) ) * (old ? 1. : .55) * (1. - far_));
@@ -115,6 +127,11 @@ void main() {
       // The nose: black under the tip, black down the side the light misses.
       vec3 kf = normalize(vec3(mix(uKeyDir.x, uFront * abs(uKeyDir.x), .8), uKeyDir.y, uKeyDir.z + .10));
       float under = seg(q2, vec2(.0, -.0375), vec2(.0125, -.0355), .0020, .0032);
+      if (fem) {
+        // Two nostrils and the shadow of the tip; the rest is left to the eye.
+        under = min(seg(q2, vec2(.0030, -.0395), vec2(.0098, -.0365), .0005, .0021), seg(q2, vec2(.0, -.0400), vec2(.0040, -.0394), .0008, .0005));
+        PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0122, -.0350), vec2(.0136, -.0285), .0012, .0002)) * smoothstep(.62, .52, dot(n, kf)) * (1. - far_));
+      }
       PUT(line, smoothstep(aa, -aa, under));
       if (!fem) PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0140, -.0060), vec2(.0170, -.0300), .0004, .0034)) * smoothstep(.55, .35, dot(n, kf)));
       // From the nose past the mouth: a brush mark, thick in the middle.
@@ -122,12 +139,18 @@ void main() {
       float grim = abs(z - .0190 - .0135 * gq) - .0019 * sin(gq * PI) * (.45 + .7 * mad + .5 * opn + .4 * float(old));
       PUT(line, smoothstep(aa, -aa, grim) * step(.001, gq) * step(gq, .999) * (fem ? 0. : 1.));
       // Mouth.
-      float mw = (fem ? .0175 : .0225) + .002 * mad, my = -.0605 + (1. - mad) * z * .055 - mad * z * .16 * smoothstep(.0, .02, z);
-      if (has(2) || fem) {
-        vec3 lip = has(2) ? ramp(row, 2., 3.2) : ramp(row, 1., 1.5);
+      float mw = ((fem ? .0190 : .0225) + .002 * mad) * uCast.w, my = -.0605 + (1. - mad) * z * .055 - mad * z * .16 * smoothstep(.0, .02, z);
+      if (fem) {
+        // The upper lip lies in shadow, the lower one shines.
+        float lt = z / mw, body = sqrt(max(0., 1. - lt * lt)), bow = .0068 * pow(body, 1.3) - .0022 * exp(-z * z * 60000.), low_ = .0094 * body;
+        float rise = smoothstep(-aa, aa, my + bow - y) * step(my, y), fall = smoothstep(-aa, aa, y - my + low_) * step(y, my);
+        PUT(ramp(row, 2., has(2) ? 2.1 : 1.7), rise * step(lt, 1.));
+        PUT(ramp(row, 2., has(2) ? 3.3 : 2.9), fall * step(lt, 1.));
+        PUT(ramp(row, 2., 4.6), smoothstep(aa, -aa, seg(vec2(vH.z, y), vec2(-.0055 * uFront, my - .0050), vec2(.0015 * uFront, my - .0054), .0013, .0004)) * (1. - far_));
+      } else if (has(2)) {
         float e = smoothstep(aa, -aa, abs(y - my + .0008) - .0074 * sqrt(max(0., 1. - z * z / (mw * mw))) * (y > my ? .80 - .25 * exp(-z * z * 60000.) : 1.)) * step(z, mw);
-        PUT(lip, e * (has(2) ? 1. : .8));
-        gloss += e * .5 * float(has(2));
+        PUT(ramp(row, 2., 3.2), e);
+        gloss += e * .5;
       }
       if (opn > .04) {
         float e = step(z, mw) * smoothstep(-.0650, -.0638, y) * smoothstep(-.0555, -.0575, y);
@@ -137,7 +160,7 @@ void main() {
       }
       PUT(line, smoothstep(aa, -aa, abs(y - my) - (.0019 + far_ * .0008) * (1. - .55 * z / mw)) * smoothstep(mw + .002, mw - .001, z) * (1. - smoothstep(.04, .12, opn)));
       // The shadow under the lip, and a cleft.
-      PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0, -.0785), vec2(.0125, -.0770), fem ? .0016 : .0026, .0003)));
+      PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0, fem ? -.0800 : -.0785), vec2(fem ? .0095 : .0125, fem ? -.0790 : -.0770), fem ? .0018 : .0026, .0003)));
       if (!fem) PUT(line, smoothstep(aa, -aa, seg(vec2(vH.z, y), vec2(.0008, -.0960), vec2(.0, -.1080), .0006, .0014)) * (1. - far_));
       // Marks.
       if (has(4)) {
@@ -148,9 +171,53 @@ void main() {
       if (has(8)) { PUT(ramp(row, 17., 2.6), smoothstep(aa, -aa, abs(y + .003 + .1 * z) - .0135) * smoothstep(.074, .066, z) * (1. - inside)); }
       if (has(16)) for (int i = 0; i < 2; i++) { float o = float(i) * .0115; PUT(ramp(row, 17., 3.), smoothstep(aa, -aa, seg(vec2(z, y), vec2(.032, -.022 - o), vec2(.058, -.018 - o), .0030, .0018))); }
     }
-    // Inside of the ear.
-    float ear = smoothstep(.013, .007, length((vH.xy - vec2(-.015, .002)) * vec2(1.3, .72))) * step(.070, z) * step(vH.x, .02);
-    PUT(line, ear * .9);
+    // The ear: a hook of black for the hollow, a line for the rim.
+    vec2 er = vec2(vH.x + .0165, y + .001); er = vec2(er.x + er.y * .20, er.y - er.x * .20) / vec2(.0165, .0290);
+    float ew = aa / .0165, el = length(er), eo = step(.070, z) * step(vH.x, .02);
+    float hook = max(length(er - vec2(.10, -.10)) - .46, .40 - length(er - vec2(-.16, -.26)));
+    PUT(line, eo * smoothstep(ew, -ew, hook));
+    PUT(line, eo * smoothstep(ew, -ew, abs(el - .74) - .055 * (1. + er.y)) * step(-.35, er.y - er.x * .6) * (1. - far_));
+  }
+  // ---- the pen on hands and arms ----
+  if (vT.y >= 21) {
+    float sz = float(vT.z), side = sz < 127.5 ? 1. : -1.; sz = (sz - (side < 0. ? 128. : 0.)) / 50.;
+    vec3 k = vec3(.010, .008, .013);
+    float e = 1e3;
+    if (vT.y == 21) {
+      vec3 h = vQ / (sz * 1.14); float w = max(.0007, px * .5 / sz);
+      // Between the knuckles, running back and dying on the hand.
+      float bk = smoothstep(.004, -.002, h.z * side);
+      e = min(min(seg(h.xy, vec2(.0215, .1000), vec2(.0150, .0580), .0030, .0001), seg(h.xy, vec2(.0005, .1040), vec2(.0000, .0520), .0032, .0001)), seg(h.xy, vec2(-.0205, .0960), vec2(-.0140, .0560), .0028, .0001));
+      e = min(e, seg(h.xy, vec2(.0330, .0560), vec2(.0220, .0220), .0018, .0001));
+      PUT(k, smoothstep(w, -w, e - px * .25 / sz) * bk * smoothstep(.0170, .0110, px));
+    } else if (vT.y == 23) {
+      // Breastbone, collarbones, the slab of the chest, and a ladder of belly.
+      vec3 h = vQ / sz; float w = max(.0007, px * .5 / sz), more = px * .30 / sz; vec2 q = vec2(abs(h.z), h.y);
+      e = seg(q, vec2(.0160, .1160), vec2(.0950, .1370), .0024, .0002);
+      if (side > 0.) {
+        e = min(e, seg(q, vec2(.0, .0800), vec2(.0, .0120), .0002, .0020));
+        e = min(e, min(seg(q, vec2(.0060, .0060), vec2(.0560, -.0080), .0006, .0034), seg(q, vec2(.0560, -.0080), vec2(.1180, .0240), .0034, .0002)));
+        e = min(e, seg(q, vec2(.0140, -.0520), vec2(.0800, -.1050), .0022, .0002));
+        e = min(e, seg(q, vec2(.0, -.0520), vec2(.0, -.1900), .0018, .0008));
+        for (int i = 0; i < 3; i++) { float y0 = -.0850 - .0360 * float(i); e = min(e, seg(q, vec2(.0030, y0), vec2(.0420, y0 + .0070), .0022, .0001)); }
+      } else {
+        e = min(e, seg(q, vec2(.0, -.0800), vec2(.0, -.1500), .0002, .0012));
+        e = min(e, seg(q, vec2(.0550, -.1050), vec2(.0420, -.1850), .0014, .0001));
+      }
+      PUT(k, smoothstep(w, -w, e - more) * smoothstep(-.01, .02, h.x));
+    } else {
+      // Unrolled: once round is six; the front of the arm is nought.
+      vec3 h = vQ / sz; float w = max(.0008, px * .5 / sz), a = atan(-h.z * side, h.x) * .045;
+      vec2 q = vec2(a + fract(sz * 7.3) * .014 - .007, h.y);
+      // Where the shoulder ends in a point, and biceps parts from triceps.
+      float g = 1. + px * 170. / sz;            // small on the page: a fatter brush, the same needle ends
+      e = min(seg(q, vec2(.0340, .0660), vec2(.0650, .1420), .0002 * g, .0038 * g), seg(q, vec2(.1040, .1000), vec2(.0800, .1420), .0002 * g, .0024 * g));
+      e = min(e, seg(q, vec2(.0830, .1640), vec2(.0880, .2500), .0030 * g, .0002 * g));
+      // The long muscle of the forearm, and the cords at the wrist.
+      e = min(e, seg(q, vec2(.0640, .3000), vec2(.0480, .4100), .0034 * g, .0002 * g));
+      e = min(e, seg(q, vec2(.0920, .3050), vec2(.0800, .4250), .0026 * g, .0002 * g));
+      PUT(k, smoothstep(w, -w, e) * smoothstep(.0170, .0110, px));
+    }
   }
   if (m == SKIN && pt.z < 0.) { PUT(ramp(row, 22., 2.4), -pt.z * .82); }
 
@@ -201,7 +268,7 @@ void main() {
   // Seams, straps and hems get a line of their own, thinner in the light.
   float lw = mix(1.55, .75, smoothstep(0., .5, L));
   float seam = 1. - smoothstep(lw - .6, lw + .6, vM.z / max(mpp, 1e-5));
-  float lit = smoothstep(-aa, aa, L - (flesh ? .34 : .40) + (noise3(vQ * 16.) - .5) * .07) * mix(.0, 1., sh);
+  float lit = smoothstep(-aa, aa, L - (flesh ? .34 : mix(.40, .24, pale)) + (noise3(vQ * 16.) - .5) * .07) * mix(.0, 1., sh);
 
   if (mane) {
     float k = ang / .0125 + (noise(vec2(vQ.y * 9., floor(ang / .0125) * 3.1)) - .5) * 1.1, id = floor(k);
@@ -244,11 +311,14 @@ void main() {
   if (mane) {
     // Black, with a few locks picked out.
     float band = 1. - abs(dot(f, normalize(v + vec3(0., .85, .15))) - .90) / .13;
-    band = smoothstep(.40, .52, band * (.40 + 1.0 * pt.w));
+    // Light on hair runs with the comb: a row of strokes, not a patch.
+    float comb_ = noise(vec2(ang / .0042, vQ.y * 6.)) * .65 + noise(vec2(ang / .0110, vQ.y * 4. + 7.)) * .35;
+    band = smoothstep(.46, .54, clamp(band, 0., 1.) * (.25 + 1.15 * comb_));
     c = mix(c, ramp(row, mat, 4.4) * lightc, band * .85);
     black = min(black, 1. - band * step(-.45, L));
   } else if (hard) {
-    vec3 r = reflect(-v, n);
+    vec3 np = normalize(mix(n, f, .95)), r = reflect(-v, np);   // plate, not foil
+    nh = max(0., dot(np, h));
     float ab = clamp(fwidth(r.y), .01, .2);
     float e = smoothstep(.02 - ab, .02 + ab, r.y) * smoothstep(.36 + ab, .36 - ab, r.y) + smoothstep(.62 - ab, .62 + ab, r.y);
     c = mix(ramp(row, mat, 2.2) * lightc, ramp(row, mat, 4.6) * lightc * 1.1, e);
@@ -267,7 +337,7 @@ void main() {
   float fk = fold * (m == FACE ? .72 : mane ? 0. : 1.), af = clamp(fwidth(fk) * .7, .01, .25);
   float line = smoothstep(.47 - af, .47 + af, fk);
   black = max(max(black * (1. - bite), line), seam * (m == EYE ? 0. : 1.));
-  if (m == FACE) black *= 1. - ink;
+  if (m == FACE) black *= (1. - ink) * (1. - calm);
   c = mix(c, vec3(.0060, .0052, .0090), black);
   float nv = max(0., dot(f, v)), nv2 = nv * nv;
   float off = nv2 / max(fwidth(nv2), 1e-4);          // pixels in from the outline

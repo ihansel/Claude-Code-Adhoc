@@ -584,6 +584,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         b.side = act.side;
         b.head = who.head;
         b.gaze = who.gaze;
+        b.cast = who.cast;
         b.smear = [if matches!(a.st, St::Fly | St::Thrown | St::Down | St::Dead) { 0.30 } else { 0.85 }, a.id as f32];
         let e = act.p.pose.0;
         // Eyes shut now and then, at nobody's convenience.

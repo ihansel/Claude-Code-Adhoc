@@ -22,6 +22,8 @@ pub struct Who {
     pub head: [f32; 4],
     pub geo: Geo,
     pub gaze: [f32; 4],
+    /// Eyes, slant, brows, mouth.
+    pub cast: [f32; 4],
     pub key: u32,
 }
 
@@ -82,7 +84,7 @@ impl Art {
     // ---- people -------------------------------------------------------------
 
     fn admit(&mut self, id: &str, l: &Look, m: Model, key: u32) -> Rc<Who> {
-        let w = Rc::new(Who { geo: Geo::new(&m.mesh), bind: m.bind, head: m.head, gaze: features(l), key });
+        let w = Rc::new(Who { geo: Geo::new(&m.mesh), bind: m.bind, head: m.head, gaze: features(l), cast: [l.build.eyes, l.build.slant, l.build.brows, l.build.mouth], key });
         if let Some(old) = self.who.insert(id.into(), w.clone()) {
             old.geo.free();
         }

@@ -416,7 +416,7 @@ impl Puppet {
 
     /// Neighbouring chains of one coat pull on each other, as the cloth
     /// between them does.
-    fn weave(&mut self, bind: &Bind) {
+    fn weave(&mut self, bind: &Bind, k: &Skel) {
         let coat: Vec<usize> = bind.chains.iter().enumerate().filter(|(_, c)| c.0.kind == ChainKind::Coat).map(|(i, _)| i).collect();
         if coat.len() != 5 {
             return;
@@ -437,6 +437,32 @@ impl Puppet {
                 }
             }
         }
+        // The cloth between two chains lies on the thigh as well, or the
+        // trousers would show through the coat.
+        for w in ring.windows(2) {
+            for i in 1..self.hair[w[0]].0.len() {
+                for f in [0.3f32, 0.5, 0.7] {
+                    let (p, q) = (self.hair[w[0]].0[i], self.hair[w[1]].0[i]);
+                    let c = p.lerp(q, f);
+                    let away = v3(c.x - k.pelvis.x, 0.0, c.z - k.pelvis.z).norm();
+                    let c = c + away * (0.022 * k.s);
+                    let mut push = V3::ZERO;
+                    for l in [&k.leg_r, &k.leg_l] {
+                        for (o, r) in [(l.a, 0.138), (l.a.lerp(l.b, 0.22), 0.132), (l.a.lerp(l.b, 0.45), 0.124), (l.a.lerp(l.b, 0.70), 0.112)] {
+                            let d = c - o;
+                            let deep = r * k.s - d.len();
+                            if deep > push.len() {
+                                push = d.norm() * deep;
+                            }
+                        }
+                    }
+                    // Aside, never up: a knee does not throw the coat over the belt.
+                    push.y = push.y.min(0.0);
+                    self.hair[w[0]].0[i] = p + push * ((1.0 - f) * 1.4);
+                    self.hair[w[1]].0[i] = q + push * (f * 1.4);
+                }
+            }
+        }
     }
 
     /// Hair, scarves and coat tails: a few linked points each.
@@ -449,7 +475,7 @@ impl Puppet {
                 step_chain(spec, b, k, pts, old, [c.v[0] * 60.0 + wind[0] * 0.5, c.v[1] * 60.0 + wind[1] * 0.3], c.stop, self.t + i as f32 * 1.7);
             }
             if !c.stop {
-                self.weave(bind);
+                self.weave(bind, k);
             }
         }
     }
@@ -527,6 +553,10 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
             }
             if pts[i].y < 0.02 {
                 pts[i].y = 0.02;
+            }
+            if c.kind == ChainKind::Coat {
+                // It may stream out behind, but it does not turn inside out.
+                pts[i].y = pts[i].y.min(a.y + 0.03 * k.s);
             }
             dir = (pts[i] - pts[i - 1]).norm();
             if sheet {

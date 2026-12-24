@@ -41,11 +41,17 @@ clothes sculpt the body again.
 | `shoes` | `boots ankle sneakers waders bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets boxing` |
 | `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight long torn nofringe` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
 shoulder plates. `highcollar`, `long` and `torn` shape a coat, `turtle` and
 `tight` a top, `longwraps` the bandages, and `nofringe` sweeps tied hair back.
+`panel` puts dark flanks (`top2`) into a tight suit. A `hood` takes the `hat` colour,
+or the colour of the hoodie it belongs to.
+
+`build` also holds the drawn face. `eyes` is how wide they open, `slant` how far the
+outer corners lift (below zero they droop), `brows` the weight of the brows and
+`mouth` its width. No two fighters should share all four.
 
 ### Moves
 

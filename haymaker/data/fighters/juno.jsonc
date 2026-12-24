@@ -4,7 +4,7 @@
   "bio": "Knows every roof in Port Calder. Her brother is asleep in cabin nine of the Marigold.",
   "power": 2, "speed": 5, "reach": 4,
   "look": {
-    "build": {"height":1.78,"bust":0.7,"shoulders":0.92,"chest":0.86,"waist":0.72,"hips":1.02,"arms":0.84,"forearms":0.9,"hands":1.0,"muscle":0.6,"neck":0.9,"jaw":0.76,"nose":0.7,"thighs":1.06,"calves":1.12,"feet":1.0,"leg_len":1.09,"head":1.04},
+    "build": {"height":1.78,"bust":0.7,"shoulders":0.92,"chest":0.86,"waist":0.72,"hips":1.02,"arms":0.84,"forearms":0.9,"hands":1.0,"muscle":0.6,"neck":0.9,"jaw":0.76,"nose":0.7,"thighs":1.06,"calves":1.12,"feet":1.0,"leg_len":1.09,"head":1.04,"brows":1.1},
     "top":"crop","over":"jacket","sleeve":0.62,"legs":"tights","shoes":"boots","hands":"fingerless","hair":"ponytail","gear":["belt","satchel","highcollar"],
     "palette": {"over":"#f58a1f .15","over2":"#f7b24a","top":"#17141c","top2":"#2a2630","legs":"#6b3a63 .2","legs2":"#552e50","shoe":"#e9e1cf .2","sole":"#f58a1f","skin":"#a8683d .3","lip":"#7c2f33","hair":"#1a1218 .5","accent":"#f58a1f","leather":"#4a2f26 .4","glove":"#17141c","belt":"#4a2f26 .4"}
   },

@@ -196,6 +196,7 @@ impl Studio {
         b.side = f.side;
         b.head = body.head;
         b.gaze = [f.side * 0.15, 0.0, body.gaze[2], body.gaze[3]];
+        b.cast = body.cast;
         b.mood = [e[50].max(blink), e[51].max(s.talk), e[52], 0.0];
         b.ink = 1.35;
         let dist = 6.0;
@@ -279,6 +280,7 @@ impl Studio {
             let e = p.pose.0;
             b.head = body.head;
             b.gaze = body.gaze;
+            b.cast = body.cast;
             b.mood = [e[50], e[51], e[52], 0.0];
             b.smear = [0.8, 1.0];
             let tall = 3.05 * g.fighters[who].look.build.height / 1.82;
@@ -310,6 +312,7 @@ impl Studio {
         let e = p.pose.0;
         b.head = body.head;
         b.gaze = body.gaze;
+        b.cast = body.cast;
         b.mood = [e[50], e[51], e[52], 0.0];
         b.side = f.side;
         let mut at = if close { p.skel.head } else { v3(0.0, g.fighters[who].look.build.height * 0.5, 0.0) } + v3(f.across, f.up, 0.0);

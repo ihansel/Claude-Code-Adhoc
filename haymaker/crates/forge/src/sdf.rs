@@ -224,6 +224,12 @@ pub enum Bump {
     Curls(f32),
     /// Tattoos: size.
     Ink(f32),
+    /// The back of a hand in pen: half its size, and which hand.
+    Fist(f32, f32),
+    /// The muscles of a bare arm in pen: half its size, and which arm.
+    Sinew(f32, f32),
+    /// A bare chest in pen: half its size, below zero for a woman's.
+    Chest(f32, f32),
 }
 impl Bump {
     /// How the shader is told: a pattern number and one byte of size.
@@ -251,6 +257,10 @@ impl Bump {
             Bump::Piping(p) => [17, b(p * 1000.0)],
             Bump::Curls(p) => [18, b(p * 1000.0)],
             Bump::Ink(p) => [19, b(p * 1000.0)],
+            // 20 is woven cloth.
+            Bump::Fist(a, sd) => [21, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Sinew(a, sd) => [22, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Chest(a, sd) => [23, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
         }
     }
 }

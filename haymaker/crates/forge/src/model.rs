@@ -52,7 +52,9 @@ impl Around {
         let mut d = far;
         for (i, v) in &self.list {
             let (q, o) = (&parts[*i as usize], &parts[own]);
-            if *i as usize == own || (q.mat == o.mat && q.line_group == o.line_group) {
+            // Flesh runs on from trunk to arm: a ring there makes a doll.
+            let one = q.mat == mat::SKIN && o.mat == mat::SKIN && q.line_group <= 3 && o.line_group <= 3;
+            if *i as usize == own || one || (q.mat == o.mat && q.line_group == o.line_group) {
                 continue;
             }
             if (p - q.bound.0).len() - q.bound.1 < d {
@@ -80,6 +82,60 @@ impl Around {
     }
 }
 
+/// Shadow and crease are measured one vertex at a time, and a net a centimetre
+/// wide turns their edges into saw teeth. Shared out between neighbours they
+/// become a curve again: a brush mark, not a row of triangles. Vertices that
+/// lie under something else were never measured; they take after the nearest
+/// that were, or every strap and collar would be fringed with black.
+fn settle(tone: &mut [(u8, i8)], hidden: &[bool], idx: &[u32], rounds: usize) {
+    let mut known: Vec<bool> = hidden.iter().map(|h| !h).collect();
+    for _ in 0..3 {
+        let mut add: Vec<(u32, [f32; 3])> = vec![];
+        let mut at: std::collections::HashMap<u32, usize> = Default::default();
+        for t in idx.chunks_exact(3) {
+            for (i, j) in [(0, 1), (1, 2), (2, 0), (1, 0), (2, 1), (0, 2)] {
+                if !known[t[i] as usize] && known[t[j] as usize] {
+                    let k = *at.entry(t[i]).or_insert_with(|| {
+                        add.push((t[i], [0.0; 3]));
+                        add.len() - 1
+                    });
+                    let (q, s) = (tone[t[j] as usize], &mut add[k].1);
+                    *s = [s[0] + q.0 as f32, s[1] + q.1 as f32, s[2] + 1.0];
+                }
+            }
+        }
+        for (i, s) in add {
+            tone[i as usize] = ((s[0] / s[2]) as u8, (s[1] / s[2]) as i8);
+            known[i as usize] = true;
+        }
+    }
+    let mut a: Vec<[f32; 2]> = tone.iter().map(|t| [t.0 as f32, t.1 as f32]).collect();
+    let mut sum = vec![[0.0f32; 3]; a.len()];
+    for _ in 0..rounds {
+        for (s, a) in sum.iter_mut().zip(&a) {
+            *s = [a[0] * 2.0, a[1] * 2.0, 2.0];
+        }
+        for t in idx.chunks_exact(3) {
+            for (i, j) in [(0, 1), (1, 2), (2, 0)] {
+                let (i, j) = (t[i] as usize, t[j] as usize);
+                if known[j] {
+                    let q = a[j];
+                    let s = &mut sum[i];
+                    *s = [s[0] + q[0], s[1] + q[1], s[2] + 1.0];
+                }
+            }
+        }
+        for ((a, s), h) in a.iter_mut().zip(&sum).zip(&known) {
+            if *h {
+                *a = [s[0] / s[2], s[1] / s[2]];
+            }
+        }
+    }
+    for (t, a) in tone.iter_mut().zip(&a) {
+        *t = (a[0].round() as u8, a[1].round() as i8);
+    }
+}
+
 /// Parts are independent, so a caller with several hands can share them out.
 pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
     let part = &parts[i];
@@ -88,10 +144,11 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
     // Ink wants the big shape: smooth over about three centimetres of cloth
     // or muscle, but keep the planes of a face.
     let reach_f = if part.mat == mat::FACE { 0.007 } else { 0.026 } * s;
-    let form = broad(&nor, &idx, ((reach_f / (part.cell * detail)).powi(2) * 1.5).round().clamp(1.0, 40.0) as usize);
+    let form = broad(&nor, &idx, ((reach_f / (part.cell * detail)).powi(2) * 1.5).round().clamp(1.0, if part.mat == mat::METAL { 2.0 } else { 40.0 }) as usize);
     // What lies well under another part can never be seen.
     let deep = if part.mat == mat::SKIN || part.mat == mat::FACE { -0.0035 } else { -0.007 } * s;
     let mut hidden = vec![false; pos.len()];
+    let mut under = vec![false; pos.len()];
     let mut tone = vec![(0u8, 0i8); pos.len()];
     let mut seams = vec![127i8; pos.len()];
     for l in &lumps {
@@ -102,12 +159,16 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
                 let (j, q) = (*j as usize, &parts[*j as usize]);
                 j != i && !q.free && (q.line_group != part.line_group || q.mat != part.mat) && (p - q.bound.0).len() < q.bound.1 && q.dist_of(v, p) < deep
             });
-            if !hidden[k] {
+            seams[k] = if hidden[k] { 0 } else { a.seam(parts, i, p, s) };
+            // Just under a strap or a hem the sky is shut out, but nobody sees
+            // that; what shows is the cloth beside it.
+            under[k] = hidden[k] || (part.mat != mat::FACE && seams[k] == 0);
+            if !under[k] {
                 tone[k] = a.shade(parts, i, p, nor[k], s);
-                seams[k] = a.seam(parts, i, p, s);
             }
         }
     }
+    settle(&mut tone, &under, &idx, if part.mat == mat::FACE { 1 } else { 3 });
     let mut map = vec![u32::MAX; pos.len()];
     let mut m = Mesh::default();
     let [pat, size] = part.bump.code();

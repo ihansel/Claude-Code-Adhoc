@@ -2,7 +2,7 @@
 {
   "name": "GRIT", "title": "UNDERTOW DECKHAND", "order": 4,
   "look": {
-    "build": {"height":1.8,"shoulders":1.2,"chest":1.06,"arms":1.12,"forearms":1.24,"hands":1.22,"waist":0.94,"muscle":0.85,"neck":1.1,"head":1.0,"jaw":1.12,"feet":1.08,"thighs":1.0,"nose":1.05,"gaunt":0.6},
+    "build": {"height":1.8,"shoulders":1.2,"chest":1.06,"arms":1.12,"forearms":1.24,"hands":1.22,"waist":0.94,"muscle":0.85,"neck":1.1,"head":1.0,"jaw":1.12,"feet":1.08,"thighs":1.0,"nose":1.05,"gaunt":0.6,"eyes":0.72,"slant":-0.06,"brows":1.2,"mouth":1.2},
     "top":"tank","legs":"cargo","shoes":"boots","hands":"bare","hair":"bald","hat":"beanie","face":["stubble"],"gear":["stripes","belt"],
     "palette": {"top":"#e9e1cf","top2":"#17141c","legs":"#85734c","legs2":"#6b5c3c","hat":"#d2452b","skin":"#cf9069 .2","beard":"#8a6650","hair":"#2a1c1a","shoe":"#3a2620 .4","sole":"#a5835a","belt":"#4a2f26 .4","leather":"#4a2f26 .4"}
   },

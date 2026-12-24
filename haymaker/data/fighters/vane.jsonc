@@ -2,7 +2,7 @@
 {
   "name": "COMMODORE VANE", "title": "THE UNDERTOW", "order": 12, "voice": 0.72,
   "look": {
-    "build": {"height":2.24,"shoulders":1.48,"chest":1.3,"waist":1.02,"hips":1.04,"arms":1.28,"forearms":1.50,"hands":1.48,"thighs":1.18,"calves":1.16,"feet":1.18,"neck":1.5,"jaw":1.4,"nose":1.25,"muscle":1.15,"head":0.97,"brow":1.5,"gaunt":1.0},
+    "build": {"height":2.24,"shoulders":1.48,"chest":1.3,"waist":1.02,"hips":1.04,"arms":1.28,"forearms":1.50,"hands":1.48,"thighs":1.18,"calves":1.16,"feet":1.18,"neck":1.5,"jaw":1.4,"nose":1.25,"muscle":1.15,"head":0.97,"brow":1.5,"gaunt":1.0,"eyes":1.15,"slant":0.08,"brows":1.5},
     "top":"bare","over":"coat","sleeve":1.0,"legs":"jeans","shoes":"boots","hands":"gloves","hair":"mane","face":["bigbeard","eyepatch","scar"],"gear":["belt","clasp","highcollar","long","tattoo","torn"],
     "palette": {"over":"#1c1a24 .3","over2":"#b3122a .3","legs":"#cfc6b2","legs2":"#a89f8c","shoe":"#141218 .7","glove":"#1c1a24 .4","hat":"#1c1a24 .4","ink":"#23303f","metal":"#d8dde6 1","leather":"#2a2632 .4","hair":"#eef0f4 .2","beard":"#eef0f4","skin":"#c79276 .2","lip":"#7a3a34","belt":"#8a0f1e .4","sole":"#0f0d12"}
   },

@@ -70,7 +70,7 @@ pub struct Look {
     /// satchel, pouches, pockets, backpack, tank (air bottle), apron, padr
     /// (near pauldron), padl, epaulets, armband, bracers, kneepads,
     /// longwraps, rings, earrings, badge, tattoo, stripe, stripes, plaid,
-    /// floral, legcamo, highcollar, turtle, tight, long (coat tails), torn,
+    /// floral, legcamo, highcollar, turtle, tight, panel (dark flanks), long (coat tails), torn,
     /// nofringe
     pub gear: Vec<String>,
     /// Slot name to `#rrggbb`, optionally `#rrggbb shine glow`.

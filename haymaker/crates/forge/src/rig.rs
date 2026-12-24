@@ -143,6 +143,13 @@ pub struct Build {
     /// How far the brow juts, and how hollow the cheeks are.
     pub brow: f32,
     pub gaunt: f32,
+    /// The drawn face: how wide the eyes open, how far their outer corners
+    /// lift (below zero they droop), the weight of the brows, the width of
+    /// the mouth.
+    pub eyes: f32,
+    pub slant: f32,
+    pub brows: f32,
+    pub mouth: f32,
 }
 impl Default for Build {
     fn default() -> Self {
@@ -170,6 +177,10 @@ impl Default for Build {
             nose: 1.0,
             brow: 1.0,
             gaunt: 0.5,
+            eyes: 1.0,
+            slant: 0.0,
+            brows: 1.0,
+            mouth: 1.0,
         }
     }
 }

@@ -25,8 +25,8 @@ You need Rust with the `wasm32-unknown-unknown` target, and a browser with WebGL
 | Attack | J or Z | J, and , or numpad 1 |
 | Jump | K or X or Space | K, and . or numpad 2 |
 | Special | L or C | L, and / or numpad 3 |
-| Dodge | I or V or Shift | I, and ; or numpad 4 |
-| Super | U or B, or attack + special | U, and ' or numpad 5 |
+| Dodge | I or V or Shift | I, and ; or numpad 5 |
+| Super | U or B, or attack + special | U, and ' or numpad 6 |
 | Pause | Enter or Esc | |
 
 Gamepads and touch work too. Every key and button can be changed under

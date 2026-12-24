@@ -108,22 +108,28 @@ void main() {
     c = mix(c, INKC, min(1., edge(.0115 - all) + edge(.006 - abs(foam + .003)) * edge(e) * edge(lit.x * .4 - lit.y * .9 - .10))); hot = 0.;
   }
   else if (k == 19) {
-    // Steam under pressure: narrow at the grate, all scallops as it climbs,
-    // each with a wash under it and a pen line where it meets the next.
-    float t = floor(uT * 15.) / 15., y = u.y * .5 + .5, x = u.x, best = 9.; vec2 lit = vec2(0.); float idh = 0.;
-    float w0 = mix(.16, .58, pow(y, .8)) * (1. + .25 * (noise(vec2(y * 4. - t * 5., seed * 9.)) - .5));
-    for (int i = 0; i < 26; i++) {
-      float f = float(i), h1 = hash(vec2(f, floor(seed * 97.))), run = f / 26. + t * 1.15, ph = fract(run), h2 = hash(vec2(f + 3., floor(run) + seed * 31.));
-      float w = mix(.13, .60, pow(ph, .8)), rr = mix(.13, .30, ph) * (.75 + .6 * h1) * (1. - .55 * smoothstep(.72, 1., ph)) * (1. - life * (.35 + .65 * h2));
-      vec2 q = vec2(x - (h2 * 2. - 1.) * w * .85, (y - ph * .93 - .03) * 2.7);
-      float e = length(q) - rr; if (e < best) { best = e; lit = q / rr; idh = h2; }
-    }
-    float core = max(abs(x) - w0 * .8, y - .72) + life * 1.1, d = min(best, core);
-    a = edge(-d);
-    float shade = lit.x * .75 - lit.y * .75;
-    c = mix(uSheet, vec3(1.), .7);
-    if (best < core + .05) { c = mix(c, mix(uWash, uSheet, .45), edge(shade - .42)); c = mix(c, INKC, edge(best + .022) * edge(shade - .10)); }
-    hot = 0.;
+    // Steam under pressure: a hard white blade at the grate, torn wider as it
+    // climbs, and a head that rolls over itself. Every lobe swells away from
+    // the ink in the crease between it and the next.
+    float t = floor(uT * 15.) / 15., y = u.y * .5 + .5, s0 = seed * 31.;
+    float sway = (noise(vec2(y * 2.2 - t * 2.4, s0)) - .5) * .30 * y;
+    vec2 p = vec2(u.x - sway, y * 2.6);
+    vec2 g = vec2(p.x, p.y - t * 4.6) + (vec2(noise(vec2(p.y * 2.1 - t * 6., s0)), noise(vec2(p.x * 2.4, p.y * 1.7 - t * 7.))) - .5) * .30;
+    float b1 = abs(noise(g * vec2(3.1, 2.5) + s0) * 2. - 1.), b2 = abs(noise(g * vec2(7.3, 6.1) - s0) * 2. - 1.);
+    float puff = b1 * .70 + b2 * .30;                                     // 0 in a crease
+    float w = mix(.09, .37, smoothstep(0., .60, y)), stem = w - abs(p.x) + (puff - .22) * mix(.05, .52, y);
+    vec2 h = (p - vec2(0., 1.90)) / vec2(.60, .50);
+    float head = (1. - length(h)) * .46 + (puff - .20) * .62;
+    float d = max(min(stem, (2.0 - p.y) * .8), head) - life * (.26 + .6 * noise(vec2(p.x * 2.6, p.y * 1.4 - t * 3.)));
+    a = edge(d) * edge(.985 - abs(u.x)) * edge(.99 - y);
+    float dark = p.x * 1.1 - (y - .5) * .35 - puff * .55 + .02;           // the side the lamp is not on
+    c = mix(mix(uSheet, vec3(1.), .60), mix(uWash, uSheet, .22), edge(dark) * edge(y - .08));
+    float pen = mix(.012, .075, smoothstep(-.35, .25, dark)) * smoothstep(.05, .35, y);
+    c = mix(c, INKC, edge(pen - b1 * .62) * edge(d - .035));
+    c = mix(c, INKC, edge(pen * .45 - b2 * .5) * edge(d - .10) * edge(dark + .05));
+    float dash = noise(vec2(p.x * 19. + s0, p.y * .8 - t * 5.)) - .66 - .34 * smoothstep(.10, .60, y);
+    c = mix(c, INKC, edge(dash) * edge(d - .02));
+    c = mix(c, INKC, edge(mix(.016, .040, step(0., p.x)) * smoothstep(-.02, .2, y) - d)); hot = 0.;
   }
   else if (k == 12) { float e = abs(u.x) + abs(u.y); a = smoothstep(1., 1. - aa * 2., e); }
   else if (k == 13) {

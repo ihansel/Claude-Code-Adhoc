@@ -21,6 +21,7 @@
       // Belly first. The rest of him leans back to balance it, thumbs in his braces, elbows out.
       "stance": {"hip":[0.14,0.90,0],"pel":[68,-18,0],"ch":[68,-26,0],"hd":[42,22,0],"hr":[-0.34,-0.66,0.30],"hl":[0.40,-0.66,0.04],"er":[-1,0.2,0.2],"el":[1,0.2,0.2],"fr":[-0.30,0,0.14],"fl":[0.32,0,-0.14],"tr":[0,92],"tl":[0,20],"gr":0.8,"gl":0.8,"face":[0.2,0,0.8]},"guard":{"hip":[0.05,0.88,0],"pel":[40,-12,0],"ch":[42,4,0],"hd":[34,8,0],"hr":[-0.34,-0.60,0.78],"hl":[0.86,-0.46,-0.52],"er":[-0.9,0.1,1],"el":[-0.2,0.1,-1],"fr":[-0.24,0,0.24],"fl":[0.26,0,-0.22],"tr":[0,28],"tl":[0,16],"gr":0.8,"gl":0.8,"face":[0,0,1],"wp":[60,0]}},
     "clips":{
+    "getup": {"like":"getup_big"},
     // @alone
     // Counts them on his fingers and does not need many.
     "alone": {"keys":[

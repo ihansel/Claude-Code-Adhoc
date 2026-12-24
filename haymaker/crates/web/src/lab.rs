@@ -217,6 +217,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             let who = Some(text(v, "who").to_string()).filter(|w| !w.is_empty()).unwrap_or_else(|| a.extra());
             let ok = matches!(a.scr, Scr::Play(_)) && a.world.rehearse(text(v, "name"), &who);
             a.hud.cutin = 0.0;
+            a.pacing = None;
             json!({ "ok": ok })
         }
         "room" => {
@@ -453,6 +454,13 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         }
         "warp" => {
             a.world.jump(v.get("x").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32);
+            done
+        }
+        "pace" => {
+            let run = v.get("run").is_some_and(|x| x == true);
+            if a.pacing.is_none_or(|p| p.0 != run) {
+                a.pacing = Some((run, 0));
+            }
             done
         }
         "bot" => {

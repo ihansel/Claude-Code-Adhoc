@@ -401,6 +401,22 @@
   const BODY = { height: [1.4, 2.4], shoulders: [0.6, 1.8], chest: [0.6, 1.8], waist: [0.6, 1.8], belly: [0, 1.8], hips: [0.6, 1.6], bust: [0, 1.4], arms: [0.6, 1.8], forearms: [0.6, 2.4], hands: [0.6, 2], thighs: [0.6, 1.8], calves: [0.6, 1.8], feet: [0.6, 1.8], heel: [0, 40], arm_len: [0.8, 1.3], leg_len: [0.8, 1.3], torso_len: [0.8, 1.3], muscle: [0, 1.4], head: [0.7, 1.4], neck: [0.6, 2], jaw: [0.6, 1.8], crown: [0.7, 1.4], chin: [0.4, 2], jowls: [0, 1.5], nose: [0.4, 2.2], brow: [0.4, 1.8], gaunt: [0, 1.4], eyes: [0.5, 1.6], slant: [-0.3, 0.4], brows: [0.4, 1.8], mouth: [0.6, 1.4] };
   const STATS = { hp: ['Health', 10, 900, 5], walk: ['Walk', 0.4, 4, 0.05], run: ['Run', 1, 8, 0.1], depth: ['Walk in depth', 0.3, 3, 0.05], jump: ['Jump', 3, 11, 0.1], power: ['Strength', 0.2, 3, 0.02], weight: ['Weight', 0.4, 3, 0.05], poise: ['Poise', 0, 80, 1], guard: ['Shield holds', 0, 200, 2], score: ['Worth', 0, 20000, 50] };
   const MIND = { nerve: ['Nerve', 0, 1, 0.05], ring: ['Keeps away by', 30, 260, 2], far: ['Fights from', 0, 300, 5], evade: ['Sidesteps', 0, 1, 0.05], flees: ['Runs off after', 0, 1800, 20] };
+  // How somebody gets about: what each slider writes into the clip's style.
+  const GAIT = [['Leans into it', 'add', 'ch', 1, -25, 35, 1], ['Rides', 'add', 'hip', 1, -0.25, 0.12, 0.005], ['Chin', 'add', 'hd', 1, -30, 35, 1], ['Rolls side to side', 'sway', 'hip', 2, -0.02, 0.16, 0.005],
+    ['Rocks the shoulders', 'sway', 'ch', 2, -20, 20, 1], ['Rocks them late', 'late', 'ch', 2, -20, 20, 1], ['Swings the hips', 'late', 'pel', 2, -16, 16, 1], ['Bounces', 'bob', 'hip', 1, -0.08, 0.08, 0.002], ['Nods', 'dip', 'hd', 1, -14, 14, 1]];
+  const FEET = ['walk', 'run', 'strut', 'prowl', 'stomp', 'prance', 'scurry'];
+  const gait = (d, put) => {
+    const clips = (d.anims && d.anims.clips) || {}, way = (S.gait ||= 'walk'), c = clips[way] || { like: way };
+    const pace = () => { if (S.ring[0] !== S.who) { S.ring = [S.who]; start(); } inRoom(); cmd({ do: 'pace', run: S.gait === 'run' }); };
+    const set = (path, v) => { put(['anims', 'clips', way, ...path], v); };
+    const key = (l, ch) => (c[l] && Object.keys(c[l]).find((k) => k.replace('+', '') === ch)) || '+' + ch;
+    return fold('Ways of getting about', false, h('p', { className: 'w-note' }, 'The same steps, done their way. The first press sends them up and down the street so you can watch.'),
+      h('div', { className: 'w-seg' }, ['walk', 'run'].map((w) => h('button', { type: 'button', className: way === w ? 'on' : '', onclick: () => { S.gait = w; pace(); show(); } }, nice(w)))),
+      c.keys ? h('p', { className: 'w-note' }, 'This one is drawn from scratch, frame by frame. Edit it in the file.') : [
+        pick('Steps like', c.like, FEET, (v) => { ed([file.fighter(S.who), 'anims', 'clips', way], { ...c, like: v }); pace(); show(); }),
+        slider('Stride', c.stride ?? 1.4, [0.5, 3.6, 0.02], (v) => { set(['stride'], v); pace(); }, 'Metres covered by two steps: longer means slower feet'),
+        GAIT.map(([label, l, ch, i, lo, hi, st]) => { const k = key(l, ch), was = (c[l] && c[l][k]) || []; return slider(label, was[i] || 0, [lo, hi, st], (v) => { const n = [0, 1, 2].map((q) => (q === i ? v : was[q] || 0)); if (c[l]) set([l, k], n); else set([l], { [k]: n }); was.splice(0, 3, ...n); c[l] = { ...(c[l] || {}), [k]: n }; pace(); }); })]);
+  };
   TABS.looks = ['Fighters', () => {
     const d = get('fighter', S.who), f = file.fighter(S.who), L = d.look, B = L.build;
     const put = (p, v) => ed([f, ...p], v);
@@ -411,6 +427,7 @@
       box('Wardrobe', h('p', { className: 'w-note' }, 'A change here sculpts the body again, in the ring, in a second or two.'), Object.entries(WEAR).map(([k, l]) => pick(nice(k), L[k], l, (v) => put(['look', k], v))), chips('Face', L.face, FACE, (v) => put(['look', 'face'], v)), pick('Shadows on the face', L.blacks, BLACKS, (v) => put(['look', 'blacks'], v)), chips('Gear', L.gear, GEAR, (v) => put(['look', 'gear'], v)), pick('Printed on it', L.mark, MARKS, (v) => put(['look', 'mark'], v))),
       fold('Body', true, Object.entries(BODY).map(([k, r]) => slider(nice(k), B[k], [...r, 0.02], (v) => put(['look', 'build', k], v)))),
       fold('Numbers', true, Object.entries(STATS).map(([k, [l, ...r]]) => slider(l, d.stats[k], r, (v) => put(['stats', k], v))), h('div', { className: 'w-flips' }, flip('Can be grabbed', d.stats.grab, (v) => put(['stats', 'grab'], v)))),
+      gait(d, put),
       !d.hero && fold('Temper', true, Object.entries(MIND).map(([k, [l, ...r]]) => slider(l, d.brain[k], r, (v) => put(['brain', k], v))), h('div', { className: 'w-flips' }, flip('Runs at you', d.brain.runs, (v) => put(['brain', 'runs'], v)), flip('Is a boss', d.brain.boss, (v) => put(['brain', 'boss'], v))),
         d.brain.last && word('Says when left alone', d.brain.last.join(' | '), (v) => put(['brain', 'last'], v.split('|').map((x) => x.trim()).filter(Boolean))),
         word('Spills when beaten', d.brain.sack.join(', '), (v) => put(['brain', 'sack'], v.split(',').map((x) => x.trim()).filter((x) => N().items.some((i) => (i.id || i) === x)))),

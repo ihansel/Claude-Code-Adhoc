@@ -59,6 +59,9 @@ A fighter can have their own version of a shared clip without copying it:
 
 Anything else, such as `stride` or `wind`, replaces the original's.
 
+The Workshop has the useful ones as sliders, under Fighters, "Ways of getting about", and sends the
+fighter up and down the street while you drag them.
+
 Shared ways of getting about: `walk`, `run`, `strut` (heel first, chest out), `prowl` (low, crossing
 over), `stomp` (flat and heavy), `prance` (on the toes) and `scurry` (short and quick). They move the
 feet and hips only, so everybody brings their own arms.

@@ -166,6 +166,9 @@ pub struct App {
     pub dlg: Option<Dialog>,
     pub menu: Menu,
     pub bots: Vec<Bot>,
+    /// Up and down the street by itself, so that somebody can watch: whether at
+    /// a run, and since when. Any button ends it.
+    pub pacing: Option<(bool, u32)>,
     /// Freezes the world for a card.
     pub hold: f32,
     pub beam: f32,
@@ -256,6 +259,7 @@ impl App {
             dlg: None,
             menu: Menu::None,
             bots: vec![],
+            pacing: None,
             hold: 0.0,
             beam: 0.0,
             acc: 0.0,
@@ -344,6 +348,7 @@ impl App {
     /// Starts any stage at all, written down or not, `at` some way along it.
     pub fn begin(&mut self, id: &str, def: Stage, at: f32, mode: Mode, seed: u32) {
         self.art.reset();
+        self.pacing = None;
         let level = if matches!(mode, Mode::Demo) { 1 } else { self.opts.level };
         let data = Rc::new(tuned(&self.data, level));
         let es: Vec<Entry> = self.camp.heroes.iter().map(|h| h.e.clone()).collect();
@@ -831,7 +836,17 @@ impl App {
             self.after(mode);
             return;
         }
-        let i = [Input { held: self.held[0], pressed: press[0] }, Input { held: self.held[1], pressed: press[1] }];
+        let mut i = [Input { held: self.held[0], pressed: press[0] }, Input { held: self.held[1], pressed: press[1] }];
+        if i.iter().any(|b| b.held != 0) {
+            self.pacing = None;
+        }
+        if let Some((run, t)) = &mut self.pacing {
+            // Two taps and hold is a run.
+            let (there, n) = (*t / 110 % 2 == 0, *t % 110);
+            let held = if n > 96 || *run && (3..6).contains(&n) { 0 } else if there { btn::RIGHT } else { btn::LEFT };
+            i[0] = Input { held, pressed: if n == 0 || *run && n == 6 { held } else { 0 } };
+            *t += 1;
+        }
         self.world_tick(i);
         if mode == Mode::Train {
             for a in &mut self.world.actors {

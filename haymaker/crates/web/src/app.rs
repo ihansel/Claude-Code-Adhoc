@@ -747,6 +747,7 @@ impl App {
             match e {
                 Ev::Hit { x, y, z, dir, fx, power, dmg, team } => {
                     let k = if self.opts.flash { 1.0 } else { 0.3 };
+                    self.fx.flashy = self.opts.flash;
                     self.fx.hit(&self.world, x, y, z, dir, &fx, power);
                     self.fx.white *= k;
                     let _ = (dmg, team);

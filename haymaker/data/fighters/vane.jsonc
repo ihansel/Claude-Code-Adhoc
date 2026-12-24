@@ -2,8 +2,8 @@
 {
   "name": "COMMODORE VANE", "title": "THE UNDERTOW", "order": 12, "voice": 0.72,
   "look": {
-    "build": {"height":2.24,"shoulders":1.48,"chest":1.3,"waist":1.02,"hips":1.04,"arms":1.46,"forearms":1.62,"hands":1.48,"thighs":1.18,"calves":1.16,"feet":1.18,"neck":1.5,"jaw":1.4,"nose":1.25,"muscle":1.15,"head":0.92,"brow":1.5,"gaunt":1.0},
-    "top":"bare","over":"coat","sleeve":1.0,"legs":"jeans","shoes":"boots","hands":"gloves","hair":"mane","face":["bigbeard","eyepatch","scar"],"gear":["belt","highcollar","long","tattoo"],
+    "build": {"height":2.24,"shoulders":1.48,"chest":1.3,"waist":1.02,"hips":1.04,"arms":1.46,"forearms":1.62,"hands":1.48,"thighs":1.18,"calves":1.16,"feet":1.18,"neck":1.5,"jaw":1.4,"nose":1.25,"muscle":1.15,"head":0.97,"brow":1.5,"gaunt":1.0},
+    "top":"bare","over":"coat","sleeve":1.0,"legs":"jeans","shoes":"boots","hands":"gloves","hair":"mane","face":["bigbeard","eyepatch","scar"],"gear":["belt","highcollar","long","tattoo","torn"],
     "palette": {"over":"#1c1a24 .3","over2":"#8a0f1e .3","legs":"#1f1d28","shoe":"#141218 .7","glove":"#1c1a24 .4","hat":"#1c1a24 .4","ink":"#23303f","metal":"#d8dde6 1","leather":"#2a2632 .4","hair":"#eef0f4 .2","beard":"#eef0f4","skin":"#c79276 .2","lip":"#7a3a34","belt":"#8a0f1e .4","sole":"#0f0d12"}
   },
   "stats": {"hp":540,"walk":1.4,"run":3.8,"depth":0.9,"weight":3.4,"poise":60,"power":0.96,"grab":false,"score":15000},
@@ -16,8 +16,8 @@
     "volley": {"clip":"toss","windup":20,"tell":true,"shot":{"at":9,"item":"flare","vx":4,"vy":5.4,"count":3,"lob":true}},
     "rage":   {"clip":"power_up","armor":[0,40],"tell":true,"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":18,"joint":"around","r":110,"z":50,"dmg":8,"push":7,"lift":4,"stop":8,"react":"launch","heavy":true}]}
   },
-  "anims": {"poses":{"guard":{"hip":[-0.02,0.95,0],"pel":[36,-3,0],"ch":[40,-6,0],"hd":[36,6,0],"hr":[0.34,-0.40,0.40],"hl":[0.20,-0.88,-0.44],"er":[-0.8,-0.8,0.5],"el":[-0.6,-0.2,-1],"fr":[-0.24,0,0.18],"fl":[0.24,0,-0.16],"tr":[0,50],"tl":[0,16],"gr":1,"gl":1,"face":[0,0,1],"wp":[128,0]}},
-    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":30,"n":2,"e":"io"},{"hip":[-0.01,0.935,0],"ch":[42,-2,0],"hr":[0.36,-0.44,0.40],"wp":[125,0],"d":30,"n":2,"e":"io"}]}}},
+  "anims": {"poses":{"guard":{"hip":[-0.02,0.95,0],"pel":[36,-3,0],"ch":[40,-6,0],"hd":[36,6,0],"hr":[0.26,-0.24,0.46],"hl":[0.20,-0.88,-0.44],"er":[-0.8,-0.8,0.5],"el":[-0.6,-0.2,-1],"fr":[-0.24,0,0.18],"fl":[0.24,0,-0.16],"tr":[0,50],"tl":[0,16],"gr":1,"gl":1,"face":[0,0,1],"wp":[150,0]}},
+    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":30,"n":2,"e":"io"},{"hip":[-0.01,0.935,0],"ch":[42,-2,0],"hr":[0.27,-0.27,0.46],"wp":[148,0],"d":30,"n":2,"e":"io"}]}}},
   "brain": {"nerve":1.0,"ring":130,"boss":true,"runs":true,
     "tactics":[{"move":"sweep","min":10,"max":128,"weight":3,"cool":64},{"move":"gut","max":54,"weight":2,"cool":50},{"move":"drop","min":40,"max":170,"weight":2.2,"cool":90},{"move":"volley","min":150,"max":420,"weight":2,"cool":120},{"move":"whirl","min":60,"max":300,"weight":2.6,"cool":140,"below":0.6},{"move":"rage","max":80,"weight":1.4,"cool":170,"below":0.7}],
     "barks":[[0.75,"THE SEA TAKES WHAT IT WANTS."],[0.45,"PUT OUT THAT LIGHT!"],[0.2,"I AM THE TIDE!"]],

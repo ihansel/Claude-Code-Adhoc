@@ -1,5 +1,6 @@
 in vec3 vW, vN, vQ, vH, vM, vF;
 flat in ivec3 vT;
+uniform vec4 uAt;
 uniform float uPalRow, uFade, uWet, uFront, uPx;   // uFront: which way the body looks
 uniform vec4 uTint;     // hit flash or status: colour, amount
 uniform vec4 uGlow;     // aura: colour, amount
@@ -43,7 +44,7 @@ void main() {
     vec2 q2 = vec2(z, y), sp = vec2(vH.x, y);
     // Stubble is ticks of the pen, and a cooler flat under them.
     if (uGaze.z > 0.) {
-      float b = smoothstep(-.022, -.046, y + .3 * max(0., .03 - vH.x)) * smoothstep(-.03, .02, vH.x + .02);
+      float b = smoothstep(-.016, -.040, y + .10 * max(0., .03 - vH.x)) * smoothstep(-.05, .0, vH.x + .02);
       b = max(b, smoothstep(.0, .010, .030 - z) * smoothstep(.010, .003, abs(y + .044)) * front);
       shift -= b * uGaze.z * .85;
       vec2 c = vec2(atan(vH.z, vH.x) * .07, y) * vec2(330., 210.), id = floor(c), g = fract(c) - .5;
@@ -62,14 +63,14 @@ void main() {
       vec2 p = vec2(z - .0350, y - .0015);
       p.y -= p.x * (fem ? .20 : .16);              // a lift at the outer corner
       float hw = fem ? .0195 : .0165, up = (fem ? .0108 : .0056 + .0020 * (1. - mad)) * (1. - shut), lo = (fem ? .0056 : .0040) * (1. - shut * .9);
-      up = max(up, far_ * (fem ? .0060 : .0046) * (1. - shut));
+      up = max(up, far_ * (fem ? .0100 : .0062) * (1. - shut));
       float t = p.x / hw, arch = sqrt(max(0., 1. - t * t));
       float top = up * pow(arch, .7), bot = -lo * arch;
       top -= mad * .0040 * clamp(-t * .8 + .3, 0., 1.);
       // Brow and socket are one black shape, cut by the light on the lid.
       float a = mad * (fem ? .0035 : .0070), h0 = (fem ? .0190 : .0145) - a, h1 = (fem ? .0300 : .0232) + mad * .0020;
       float bz = z - .0075, bt = bz / (fem ? .050 : .053), by = mix(h0, h1, smoothstep(0., .72, bt)) - smoothstep(.70, 1., bt) * .0110;
-      float bw = (fem ? .0019 : .0056) * (1. - .75 * smoothstep(.35, 1., bt)) + far_ * .0012;
+      float bw = (fem ? .0034 : .0056) * (1. - .75 * smoothstep(.35, 1., bt)) + far_ * .0012;
       if (!fem) {
         float wedge = smoothstep(-aa, aa, by + bw - y) * smoothstep(-aa, aa, p.y - top + .0004) * step(0., bt) * smoothstep(1.02, .92, bt);
         // Light catches the lid towards the temple.
@@ -86,7 +87,8 @@ void main() {
       PUT(vec3(.90, .90, .88), inside);
       vec2 g = p - vec2(uGaze.x * sd, uGaze.y) * .0056 - vec2(-.0010, up * .22);
       float r = length(g * vec2(1., .92)), ir = fem ? .0070 : .0054;
-      PUT(mix(ramp(row, 5., 2.6), line, fem ? .15 : .6), inside * smoothstep(ir + aa, ir - aa, r) * (1. - far_ * .75));
+      PUT(mix(ramp(row, 5., 2.6), line, fem ? .15 : .6), inside * smoothstep(ir + aa, ir - aa, r) * (1. - far_));
+      PUT(line, inside * far_ * smoothstep(.0062 + aa, .0062 - aa, r));
       PUT(line, inside * max(smoothstep(.0034 + aa, .0034 - aa, r), smoothstep(aa, .0, abs(r - ir) - .0005)) * (1. - far_ * .5));
       if (fem) PUT(vec3(1.2), inside * smoothstep(.0016 + aa, .0016 - aa, length(g - vec2(.0026 * sd, .0030))) * (1. - far_));
       // Lids.
@@ -131,8 +133,8 @@ void main() {
       // Marks.
       if (has(4)) {
         float e = seg(vec2(vH.z, y), vec2(.026, .046), vec2(.050, -.034), .0016, .0009);
-        PUT(ramp(row, 1., 4.6), smoothstep(aa, -aa, e) * .85);
-        PUT(line, smoothstep(aa, -aa, abs(e - .0012) - .0004) * .5);
+        PUT(ramp(row, 1., 1.6), smoothstep(aa, -aa, e - .0010));
+        PUT(line, smoothstep(aa, -aa, e + .0008));
       }
       if (has(8)) { PUT(ramp(row, 17., 2.6), smoothstep(aa, -aa, abs(y + .003 + .1 * z) - .0135) * smoothstep(.074, .066, z) * (1. - inside)); }
       if (has(16)) for (int i = 0; i < 2; i++) { float o = float(i) * .0115; PUT(ramp(row, 17., 3.), smoothstep(aa, -aa, seg(vec2(z, y), vec2(.032, -.022 - o), vec2(.058, -.018 - o), .0030, .0018))); }
@@ -161,9 +163,12 @@ void main() {
   bool girl = m == FACE && has(1);
   float L = mix(base, dot(n, kd), girl ? .30 : m == FACE ? .75 : flesh ? .42 : hard ? .8 : .32);
   L += (mane ? -.26 : m == FACE ? (girl ? .22 : .12) : flesh ? -.10 : hard ? .05 : mix(-.13, .02, dark));
-  L -= (1. - smoothstep(.10, .66, open)) * (m == FACE ? .42 : .66);
+  L -= (1. - smoothstep(.05, .50, open)) * (m == FACE ? .40 : .52);
   L += edge * .10 - fold * .50;
   L -= (1. - sh) * (m == FACE ? .0 : .16);
+  // The far arm and the far leg go into the dark: one big shape, and the near
+  // side reads.
+  L -= .42 * smoothstep(-.01, -.17, vW.z - uAt.z) * smoothstep(-.10, -.22, vH.y);
 
   // The brush. Strokes follow the hair, or run round the limb; they keep their
   // width on the page at any distance, and end like needles.
@@ -176,8 +181,8 @@ void main() {
   float env = smoothstep(.25, .55, noise(vec2(y / (w0 * 8.), 2.7))) * (.45 + .55 * noise(vec2(y / w0 * 1.1, 9.)));
   float gr = max(length(vec2(dFdx(base), dFdy(base))), 1e-4);
   float len = hard ? 0. : min(.62, (m == FACE ? 10. : mane ? 34. : 26.) * gr) * env;
-  float aa = clamp(fwidth(L) * .75, .006, .10);
-  float black = 1. - smoothstep(-aa, aa, L - len * st);
+  float aa = clamp(fwidth(L) * .75, .006, .10), Lk = L - len * st, ab_ = clamp(fwidth(Lk) * .75, .006, .30);
+  float black = 1. - smoothstep(-ab_, ab_, Lk);
   // Seams, straps and hems get a line of their own, thinner in the light.
   float lw = mix(1.55, .75, smoothstep(0., .5, L));
   float seam = 1. - smoothstep(lw - .6, lw + .6, vM.z / max(mpp, 1e-5));
@@ -185,9 +190,9 @@ void main() {
 
   if (mane) {
     float k = ang / .0125 + (noise(vec2(vQ.y * 9., floor(ang / .0125) * 3.1)) - .5) * 1.1, id = floor(k);
-    float run = smoothstep(.30, .55, noise(vec2(vQ.y * 16. + id * 5.3, id * 1.7)));
-    float w = .10 * run + mpp * .4 / .0125;
-    seam = max(seam, smoothstep(w + .5 * mpp / .0125, w - .5 * mpp / .0125, abs(fract(k) - .5)) * run * step(.02, run) * smoothstep(.0045, .0018, mpp));
+    float run = smoothstep(.38, .62, noise(vec2(vQ.y * 13. + id * 5.3, id * 1.7))) * step(.42, hash(vec2(id, 7.)));
+    float w = .055 * run + mpp * .28 / .0125;
+    seam = max(seam, smoothstep(w + .5 * mpp / .0125, w - .5 * mpp / .0125, abs(fract(k) - .5)) * run * step(.02, run) * smoothstep(.0100, .0050, mpp));
   }
   // Pigment.
   float wash = (noise3(vQ * 7. + 3.) - .5) * .12;
@@ -242,17 +247,17 @@ void main() {
 
   // Black, then the light behind them cut out of it: a sliver of even width,
   // on the outside of the big form only.
-  float line = smoothstep(.36, .62, fold) * (m == FACE ? .5 : .9);
+  float line = smoothstep(.36, .62, fold) * (m == FACE ? .5 : mane ? 0. : .9);
   black = max(max(black * (1. - bite), line), seam * (m == EYE ? 0. : 1.));
   if (m == FACE) black *= 1. - ink;
   c = mix(c, vec3(.0060, .0052, .0090), black);
   float nv = max(0., dot(f, v)), nv2 = nv * nv;
   float off = nv2 / max(fwidth(nv2), 1e-4);          // pixels in from the outline
   float heat = clamp(uGlow.a, 0., 1.);
-  float wide = mix(2.6, 6., heat) * clamp(.0042 / mpp, .7, 3.);
+  float wide = 6. * clamp(.0042 / mpp, .7, 3.);
   float rim = smoothstep(wide + .7, wide - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.05, .25, dot(f, vec3(-uFront * .90, .36, -.22)));
-  rim *= max(black, heat) * smoothstep(.12, .30, open) * (m == EYE ? 0. : 1.);
-  c = mix(c, mix(uRim * .8 + .06, uGlow.rgb, heat), rim);
+  rim *= smoothstep(.20, .50, heat) * smoothstep(.12, .30, open) * (m == EYE ? 0. : 1.);
+  c = mix(c, uGlow.rgb, rim);
   if (m == GLOWM) c = ramp(row, mat, 3.) * (1. + glow * 1.4) + vec3(.9) * smoothstep(.80, .90, dot(n, h));
   else if (glow > 0.) c += ramp(row, mat, 4.) * glow * 2.2;
   c += uFlash * alb * vec3(.7, .8, 1.) * .8;

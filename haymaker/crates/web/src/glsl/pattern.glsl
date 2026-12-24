@@ -31,7 +31,7 @@ vec4 pattern(int k, float s, vec3 q, vec3 n, float px) {
   if (k == 12) {
     float p = s / 1000., a = atan(q.z, q.x) / PI, t = q.y / p + a * .55 + noise(q.xy * 14.) * .3, f = fract(t);
     float g = smoothstep(.0, .16, f) * smoothstep(1., .86, f);
-    o.x = g * .0024; o.y = (g - .8) * 1.1 + (hash1(floor(t)) - .5) * .5; return o;
+    float near = clamp(1.8 - px * 230., 0., 1.); float ln = 1. - smoothstep(.0, 1., min(f, 1. - f) * p / max(px * 1.6, .0007)); o.y = (-2.6 * ln + (hash1(floor(t)) - .5) * .5) * near; return o;
   }
   if (k == 13) { float p = s / 1000., f = fract(q.y / p + .5), g = smoothstep(0., .22, f) * smoothstep(1., .78, f); o.x = g * .012; o.y = (g - .9) * .7; return o; }
   if (k == 14) { vec3 p = q / (s / 1000.); float a = noise3(p), b = noise3(p * 1.3 + 9.); o.z = smoothstep(.54, .58, a); o.y = -1.1 * smoothstep(.56, .60, b); return o; }

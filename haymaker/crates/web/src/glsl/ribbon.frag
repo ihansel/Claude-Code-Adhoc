@@ -6,13 +6,14 @@ uniform float uT;
 layout(location=0) out vec4 oC;
 void main() {
   float x = vU.x, y = vU.y;
-  float s = noise(vec2(y * 13., x * 1.6 + 3.)) * .65 + noise(vec2(y * 31., x * 2.4)) * .35;
-  float a = smoothstep(0., .22, y) * smoothstep(1., .93, y) * (1. - x) * smoothstep(x * 1.15 - .12, x * 1.15 + .10, s + .12 * y);
+  // A dry brush pulled in an arc.
+  float s = noise(vec2(y * 17., x * 1.1 + 3.)) * .6 + noise(vec2(y * 43., x * 1.7)) * .4;
+  float w = fwidth(y) + .004, g = s - x * 1.05 + .10 * y;
+  float a = smoothstep(.10, .10 + w, y) * smoothstep(1., 1. - w, y) * smoothstep(-.02, .02, g) * step(x, .97);
   float d = texture(uDepth, gl_FragCoord.xy / uRes).r * 2. - 1.; d = 270. / (91.5 - d * 88.5);
   a *= step(vD - .30, d);
   if (a <= .003) discard;
-  float hot = smoothstep(.70, .97, y) * (1. - x);
-  vec3 c = lin(vC.rgb) * (1. + 1.6 * hot) + hot * .9;
-  a *= vC.a;
-  oC = vec4(c * a, a * .35);
+  vec3 c = mix(lin(vC.rgb), vec3(.92, .86, .72), smoothstep(-w, w, y - .62 - .30 * s) * step(x, .55));
+  c = mix(c, vec3(.006, .005, .009), max(smoothstep(-w, w, y - .965), smoothstep(.05, .03, g) * .9));
+  oC = vec4(c * a, a);
 }

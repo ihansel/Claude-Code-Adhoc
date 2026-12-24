@@ -526,7 +526,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         b.side = act.side;
         b.head = who.head;
         b.gaze = who.gaze;
-        b.smear = [0.8, a.id as f32];
+        b.smear = [if matches!(a.st, St::Fly | St::Thrown | St::Down | St::Dead) { 0.30 } else { 0.85 }, a.id as f32];
         let e = act.p.pose.0;
         // Eyes shut now and then, at nobody's convenience.
         let blink = {
@@ -535,8 +535,12 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         };
         b.mood = [e[50].max(blink), e[51], e[52], 0.0];
         let hue = trail_color(&kit.def);
-        if a.flash > 0 {
-            b.tint = [1.0, 0.98, 0.94, clamp(a.flash as f32 / 4.0, 0.0, 1.0) * 0.9];
+        if let Some((_, c, _)) = &fx.plate {
+            // Whoever is being hit is paper; everybody else is shadow.
+            let c = linear(*c);
+            b.tint = if a.stop > 0 && a.st != St::Attack { [0.92, 0.85, 0.68, 1.0] } else { [c[0] * 0.55, c[1] * 0.45, c[2] * 0.45, 1.0] };
+        } else if a.flash > 2 && fx.flashy {
+            b.tint = [0.92, 0.85, 0.70, 1.0];
         }
         if a.tell > 0 {
             let k = 0.45 + 0.55 * (a.tell as f32 * 0.55).sin().abs();
@@ -589,14 +593,16 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         // A soft pool of shade to stand in, whatever the light is doing.
         let up = 1.0 / (1.0 + at.y.max(0.0) * 0.9);
         let wide = 0.36 * kit.half / 15.0;
-        v.fx.push(Prim { flat: true, ..Prim::on(Sh::Halo, v3(at.x, 0.0, at.z), wide * 1.25, wide * 0.80, [0.0, 0.0, 0.02, 0.62 * up * b.fade]) });
+        if fx.plate.is_none() {
+            v.fx.push(Prim { flat: true, ..Prim::on(Sh::Halo, v3(at.x, 0.0, at.z), wide * 1.25, wide * 0.80, [0.0, 0.0, 0.02, 0.62 * up * b.fade]) });
+        }
         v.bodies.push(b);
     }
     fx.draw(&mut v);
     if m.rain > 0.0 {
         fx.rain(&mut v, t, m.rain, m.wind);
     }
-    if m.drift > 0.0 {
+    if m.drift > 0.0 && fx.plate.is_none() {
         rush(&mut v, t, m.drift);
     }
     // Nobody should lose their hero behind the scenery.

@@ -7,6 +7,8 @@ uniform vec3 uLens, uAmb;
 uniform sampler2D uDepth;
 layout(location=0) out vec4 oC;
 float far(vec2 p) { float d = texture(uDepth, p).r * 2. - 1.; return 270. / (91.5 - d * 88.5); }
+const vec3 PAPER = vec3(.965, .930, .845), INKC = vec3(.045, .040, .060);
+float edge(float d) { float w = fwidth(d) * .7 + 1e-5; return smoothstep(-w, w, d); }
 void main() {
   vec2 u = vU;
   float r = length(u), a = 0., pr = vP.x, life = vP.y, hot = vP.z;
@@ -18,39 +20,49 @@ void main() {
   float soft = .12;
   if (k == 0) { a = max(0., 1. - r); a = a * a * (1.6 - .6 * a); soft = .5; }
   else if (k == 1) a = smoothstep(1., 1. - aa, r);
-  else if (k == 2) { float e = pr, i = 1. - e; a = smoothstep(1., 1. - aa, r) * smoothstep(i - .25 * e, i + e * .5, r); c = mix(c, vec3(1.), smoothstep(.5, 1., (r - i) / e) * .7); }
-  else if (k == 3) { float e = abs(u.x) * abs(u.y) * 14. + r * .85; a = smoothstep(.85, .30, e); c = mix(vec3(1.), c, smoothstep(.10, .50, e)); }
-  else if (k == 4) {
-    // Smoke: a noisy ball, lit from above.
-    vec2 q = u * 1.5 + seed * 17.; float n = noise(q * 1.7 + life * .8) * .6 + noise(q * 4.1 - life) * .4;
-    float e = r * 1.10 + (n - .5) * (.75 + life * .8);
-    a = smoothstep(1., .55, e) * (1. - life) * (1. - life * .3);
-    float up = u.y * .5 + n * .9;
-    c *= (uAmb * mix(.45, 1.25, smoothstep(.0, 1., up))); soft = .35;
+  else if (k == 2) {
+    // A ring from a loaded brush: fat and thin, broken where it ran dry.
+    float an = atan(u.y, u.x), fat = .55 + .45 * sin(an * 2. + seed * 20.), e = pr * fat * (1. - life * .55) + .012;
+    float dry = noise(vec2(an * 7. + seed * 40., (1. - r) / max(e, .01) * 3.)) + .35 - life * .85;
+    a = edge(e - (1. - r)) * edge(1. - r) * edge(dry);
+    c = mix(INKC, mix(PAPER, c, edge(.45 - (1. - r) / e)), edge(.80 - (1. - r) / e) * edge((1. - r) / e - .10));
   }
-  else if (k == 5) { float e = abs(u.y) / max(.02, 1. - abs(u.x)); a = smoothstep(1., .5, e); c = mix(vec3(1.), c, smoothstep(.05, .7, e)); }
+  else if (k == 3) { float e = abs(u.x) * abs(u.y) * 14. + r * .85; a = edge(.80 - e); c = mix(PAPER * 1.1, c, edge(e - .34)); c = mix(c, INKC, edge(e - .66)); }
+  else if (k == 4) {
+    // Smoke, cut out with scissors: light above, wash below, ink under it.
+    vec2 q = u * 1.25 + seed * 17.; float t = floor(life * 7.) * .5, n = noise(q * 1.6 + t) * .65 + noise(q * 3.9 - t) * .35;
+    float e = r * 1.05 + (n - .5) * .95, lim = mix(.92, .18, life * life);
+    a = edge(lim - e) * edge(.985 - r);
+    float up = u.y * .7 - u.x * .2 + (n - .5) * 1.2;
+    c *= mix(uAmb, vec3(lum(uAmb)), .65) * mix(.62, 1.25, edge(up - .02));
+    c = mix(c, INKC * .4, edge(e - lim + .10 * smoothstep(.5, -.7, up) + .015)); soft = .10;
+  }
+  else if (k == 5) { float w = mix(.12, 1., smoothstep(-1., .55, u.x)) * smoothstep(1., .72, u.x), e = abs(u.y) / max(.02, w); a = edge(1. - e); c = mix(PAPER * 1.1, c, edge(e - .52)); }
   else if (k == 6) { vec2 e = smoothstep(vec2(1.), vec2(1.) - fwidth(u) * 1.5, abs(u)); a = e.x * e.y; }
   else if (k == 7) { float y = .5 - u.y * .5, w = mix(pr, 1., y); a = pow(max(0., 1. - abs(u.x) / w), 1.5) * (1. - y) * (1. - y) * smoothstep(0., .04, y) * (.75 + .35 * noise(vec2(u.x * 3. + uT * .3, y * 5. - uT * .5))); soft = .7; }
   else if (k == 8) {
-    // Impact: uneven spikes thrown out of a white heart.
-    float an = atan(u.y, u.x), sp = 7. + floor(seed * 5.), id = floor(an / 6.2832 * sp + seed * 9.), f = fract(an / 6.2832 * sp + seed * 9.) - .5;
-    float len = .50 + .50 * hash(vec2(id, seed * 77.)), w = (1. - abs(f) * 2.);
-    float lim = mix(.30, len, w * w * w) * mix(.55, 1., min(1., life * 5.));
-    float hole = max(0., life * 1.45 - .30);
-    a = smoothstep(lim, lim - .05 - aa, r) * smoothstep(hole - .03, hole + .10, r);
-    c = mix(vec3(1.), c, smoothstep(.15, .75, r / lim)); hot += .6 * (1. - r);
+    // Impact, three drawings: the star, the star torn open, the points alone.
+    float d = floor(min(life, .999) * 3.), an = atan(u.y, u.x), sp = 9. + floor(seed * 5.);
+    float q = an / 6.2831853 * sp + seed * 9. + d * .37, id = mod(floor(q), sp), f = abs(fract(q) - .5) * 2.;
+    float len = .50 + .50 * hash(vec2(id * 1.7 + 3., floor(seed * 77.) + d));
+    float lim = mix(.33 + .05 * d, len, pow(1. - f, 1.7)), in_ = lim - r;
+    float hole = d < .5 ? -1. : d < 1.5 ? .30 + .10 * noise(vec2(an * 3., seed * 9.)) : mix(.56, .80, noise(vec2(an * 5., seed * 9.)));
+    a = edge(in_) * edge(r - hole);
+    float ink = max(edge(.045 * (1.2 - r) + .018 - in_), d > .5 ? edge(hole + .035 - r) : 0.);
+    c = mix(PAPER * 1.12, c, edge(r - mix(.52, .20, min(d, 1.)) * lim / .55));
+    c = mix(c, INKC, ink);
   }
-  else if (k == 9) { float e = length(u * vec2(1., 1.) - vec2(-.35, 0.)), i = length(u - vec2(-.62, 0.)); a = smoothstep(1., 1. - aa, r) * smoothstep(.96, 1.04, i * (1. + life * .25)); c = mix(vec3(1.), c, smoothstep(1.25, 1., i)); }
+  else if (k == 9) { float i = length(u - vec2(-.62, 0.)); a = edge(1. - r) * edge(i * (1. + life * .25) - 1.); c = mix(c, PAPER, edge(i - 1.2)); }
   else if (k == 10) {
     float t = floor(uT * 30.), x = u.x; float j = 0., m = 1., q = 3.;
     for (int i = 0; i < 4; i++) { j += (noise(vec2(x * q + seed * 40., t * 1.7 + seed * 9. + float(i))) - .5) * m; m *= .5; q *= 2.3; }
-    float e = abs(u.y - j * 1.4 * (1. - x * x)); a = smoothstep(.10, .02, e) + smoothstep(.55, .0, e) * .28; a *= smoothstep(1., .85, abs(x)); c = mix(vec3(1.), c, smoothstep(.02, .10, e));
+    float e = abs(u.y - j * 1.4 * (1. - x * x)); float w = .15 * (1. - x * x) + .02; a = edge(w - e); c = mix(vec3(1.25), c, edge(e - w * .42)); c = mix(c, INKC, edge(e - w * .80));
   }
   else if (k == 11) {
     float y = u.y * .5 + .5, n = fbm(vec2(u.x * 1.7 + seed * 9., y * 1.9 - uT * 2.2 + seed * 5.));
     float w = (1. - y) * .95 + .05, e = abs(u.x + (n - .5) * .9 * y) / w + y * .75 - n * 1.05 + .1;
-    a = smoothstep(.75, .35, e) * smoothstep(0., .06, y);
-    c = mix(vec3(1., .92, .62) * 1.6, mix(c, c * vec3(1., .35, .25), smoothstep(.35, .75, e)), smoothstep(-.35, .35, e));
+    a = edge(.66 - e) * smoothstep(0., .03, y);
+    c = mix(vec3(1., .90, .55) * 1.35, c, edge(e + .08)); c = mix(c, c * vec3(.86, .30, .22), edge(e - .34)); c = mix(c, INKC, edge(e - .59));
   }
   else if (k == 12) { float e = abs(u.x) + abs(u.y); a = smoothstep(1., 1. - aa * 2., e); }
   else if (k == 13) {
@@ -60,6 +72,12 @@ void main() {
   }
   else if (k == 14) { float n = noise(vec2(atan(u.y, u.x) * 5. + seed * 20., life * 2.)); float e = 1. - r; a = smoothstep(0., .03, e) * smoothstep(.42 * (1. - life * .6), .0, e) * (.5 + .7 * n) * (1. - life); c = mix(c, vec3(1.), smoothstep(.12, .0, e) * .6); }
   else if (k == 15) { float y = u.y / max(.04, 1. - u.x * u.x); a = smoothstep(1., .0, abs(y)) * smoothstep(-1., -.2, u.x + 1. - life * 2.); c = mix(vec3(1.), c, smoothstep(.0, .55, abs(y))); hot += 1.; }
+  else if (k == 16) {
+    // Speed lines, drawn in from the edge of the panel to the blow.
+    float an = atan(u.y, u.x), sp = 46., q = an / 6.2831853 * sp + seed * 9., id = mod(floor(q), sp), f = abs(fract(q) - .5) * 2.;
+    float h0 = hash(vec2(id * 1.3 + 1., floor(seed * 61.) + floor(life * 2.))), in0 = mix(pr, .80, h0);
+    a = edge((r - in0) * 1.5 * (.35 + h0 * .65) - f) * step(.22, h0) * edge(1. - r);
+  }
   a *= vC.a;
   if (uLens.z < .5) {
     float z = far(gl_FragCoord.xy / uRes);

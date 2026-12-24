@@ -53,6 +53,16 @@ pub struct Pop {
     pub t: f32,
 }
 
+/// A word drawn on the picture itself.
+pub struct Shout {
+    pub at: V3,
+    pub text: &'static str,
+    pub c: Rgb,
+    pub size: f32,
+    pub lean: f32,
+    pub t: f32,
+}
+
 struct Trail {
     /// Pivot, tip, age.
     pts: VecDeque<(V3, V3, f32)>,
@@ -73,6 +83,13 @@ pub struct Fx {
     pub shove: [haymaker_forge::anim::Spring; 3],
     way: f32,
     pub white: f32,
+    /// An impact panel: ticks left, colour, the blow.
+    pub plate: Option<(f32, Rgb, V3)>,
+    plate_wait: f32,
+    /// Big words for big blows.
+    pub shouts: Vec<Shout>,
+    /// Whether the player allows flashes.
+    pub flashy: bool,
     pub bolt: f32,
     next_bolt: f32,
     pub thunder: bool,
@@ -83,6 +100,7 @@ pub struct Fx {
 /// Ticks a swoosh hangs in the air.
 const TRAIL: f32 = 7.0;
 const WHITE: Rgb = [1.0, 1.0, 1.0];
+const INK: Rgb = [0.045, 0.040, 0.060];
 
 impl Fx {
     pub fn new() -> Fx {
@@ -98,6 +116,10 @@ impl Fx {
             shove: Default::default(),
             way: 0.6,
             white: 0.0,
+            plate: None,
+            plate_wait: 0.0,
+            shouts: vec![],
+            flashy: true,
             bolt: 0.0,
             next_bolt: 120.0,
             thunder: false,
@@ -124,11 +146,9 @@ impl Fx {
             let s = speed * self.rng.range(0.5, 1.3);
             let l = self.rng.range(7.0, 16.0);
             let m = self.rng.range(9.0, 18.0);
-            let b = self.bit(Sh::Streak, x, y, z, [a.cos() * s, -a.sin() * s, 0.0], l, 1.6, c, m);
+            let b = self.bit(Sh::Streak, x, y, z, [a.cos() * s, -a.sin() * s, 0.0], l, 2.1, c, m);
             b.rot = a;
             b.drag = 0.86;
-            b.add = 1.0;
-            b.glow = 0.9;
             b.grav = 0.10;
         }
     }
@@ -162,18 +182,34 @@ impl Fx {
     pub fn ring(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32, flat: bool) {
         let b = self.bit(Sh::Ring, x, y, z, [0.0; 3], r * 0.25, r * if flat { 0.08 } else { 0.25 }, c, t);
         b.grow = r / t * 0.9;
-        b.add = 1.0;
-        b.glow = 0.8;
-        b.p = 0.32;
+        b.p = 0.20;
         b.floor = flat;
     }
     fn burst(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {
         let rot = self.rng.range(0.0, 6.0);
-        let b = self.bit(Sh::Burst, x, y, z, [0.0; 3], r, r, c, t);
+        let b = self.bit(Sh::Burst, x, y, z, [0.0; 3], r * 1.45, r * 1.25, c, t);
         b.rot = rot;
-        b.add = 1.0;
-        b.glow = 1.0;
-        b.grow = r * 0.05;
+        b.grow = r * 0.03;
+    }
+    /// Lines rushing in on a blow.
+    fn rays(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {
+        let b = self.bit(Sh::Rays, x, y, z, [0.0; 3], r * 1.5, r, c, t);
+        b.p = 0.42;
+    }
+    /// Asks for an impact panel. They are rationed: a page of nothing but
+    /// splash panels has none, and fast flashing is not safe for everyone.
+    pub fn panel(&mut self, x: f32, y: f32, z: f32, c: Rgb, t: f32) {
+        if self.flashy && self.plate_wait <= 0.0 {
+            self.plate = Some((t, c, world(x, y, z)));
+            self.plate_wait = 54.0;
+        }
+    }
+    pub fn shout(&mut self, x: f32, y: f32, z: f32, text: &'static str, c: Rgb, size: f32) {
+        if self.shouts.iter().any(|s| s.t < 9.0) {
+            return;
+        }
+        let lean = self.rng.range(-0.16, 0.10);
+        self.shouts.push(Shout { at: world(x, y, z), text, c, size, lean, t: 0.0 });
     }
 
     pub fn hit(&mut self, w: &World, x: f32, y: f32, z: f32, dir: f32, fx: &str, power: f32) {
@@ -189,28 +225,30 @@ impl Fx {
         let r = 15.0 + power * 9.0;
         match fx {
             "bang" => {
-                self.burst(x, y, z, r * 1.35, gold, 9.0);
-                self.burst(x, y, z, r * 0.8, WHITE, 5.0);
-                self.ring(x, y, z, r * 2.2, gold, 11.0, false);
-                self.streaks(10, x, y, z, dir, gold, 7.0);
+                self.burst(x, y, z, r * 1.75, gold, 9.0);
+                self.rays(x, y, z, 150.0, INK, 5.0);
+                self.streaks(9, x, y, z, dir, gold, 8.0);
+                if power > 0.62 {
+                    self.panel(x, y, z, hex("#e2a024"), 3.0);
+                    let s = ["KRAK!", "WHAM!", "THOK!", "KRUNCH!", "BOK!"][self.rng.range(0.0, 4.99) as usize];
+                    self.shout(x + dir * 34.0, y.max(70.0) + 78.0, z, s, hex("#ffd23e"), 0.72);
+                }
                 self.light(x, y, z, 150.0, gold, 1.7, 10.0);
             }
             "super" => {
-                self.burst(x, y, z, 70.0, gold, 16.0);
-                self.burst(x, y, z, 44.0, WHITE, 11.0);
-                self.ring(x, y, z, 190.0, WHITE, 18.0, false);
+                self.burst(x, y, z, 78.0, gold, 15.0);
+                self.rays(x, y, z, 260.0, INK, 9.0);
+                self.panel(x, y, z, hex("#d9261c"), 5.0);
+                self.shout(x + dir * 30.0, y.max(70.0) + 84.0, z, "KRA-KOOM!", hex("#ff4b32"), 1.15);
                 self.ring(x, 1.0, z, 260.0, gold, 24.0, true);
                 self.streaks(26, x, y, z, 0.0, gold, 11.0);
                 self.light(x, y, z, 380.0, gold, 2.6, 24.0);
-                self.white = 0.5;
-                self.kick = 1.6;
+                self.kick = 1.0;
             }
             "slash" => {
                 let b = self.bit(Sh::Streak, x, y, z, [0.0; 3], r * 2.4, 3.6, hex("#ff5a5a"), 8.0);
                 b.rot = -0.6 * dir;
-                b.add = 1.0;
-                b.glow = 1.0;
-                self.burst(x, y, z, r * 0.6, WHITE, 5.0);
+                self.burst(x, y, z, r * 0.8, hex("#e8322a"), 6.0);
                 self.streaks(6, x, y, z, dir, hex("#ff6a5a"), 5.0);
                 self.light(x, y, z, 90.0, hex("#ff8a7a"), 1.0, 7.0);
             }
@@ -221,7 +259,6 @@ impl Fx {
                     let b = self.bit(Sh::Diamond, x, y, z, [a.cos() * s * dir.signum(), -a.sin() * s, 0.0], k, k * 1.4, hex("#d8f7ff"), m);
                     b.grav = 0.24;
                     b.spin = 0.3;
-                    b.glow = 0.3;
                 }
                 self.light(x, y, z, 130.0, cyan, 1.2, 10.0);
             }
@@ -230,10 +267,9 @@ impl Fx {
                     let l = self.rng.range(18.0, 40.0);
                     let b = self.bit(Sh::Zap, x, y, z, [0.0; 3], l, 9.0, cyan, 12.0);
                     b.rot = i as f32 * 1.26;
-                    b.add = 1.0;
-                    b.glow = 1.2;
                 }
-                self.burst(x, y, z, r * 0.8, cyan, 7.0);
+                self.burst(x, y, z, r, cyan, 7.0);
+                self.shout(x, y.max(70.0) + 74.0, z, "KZZAK!", cyan, 0.62);
                 self.light(x, y, z, 170.0, cyan, 2.0, 14.0);
             }
             "fire" => {
@@ -245,14 +281,17 @@ impl Fx {
                 self.ring(x, y, z, 26.0, WHITE, 8.0, false);
             }
             "wall" => {
-                self.burst(x, y, z, r * 1.3, WHITE, 6.0);
+                self.burst(x, y, z, r * 1.5, hex("#ffe9c0"), 7.0);
+                self.rays(x, y, z, 130.0, INK, 5.0);
+                self.shout(x, y.max(50.0) + 76.0, z, "THUDD!", hex("#ffe9c0"), 0.70);
                 self.dust(x, z, true, 0.0);
                 self.streaks(8, x, y, z, dir, hex("#ffe9c0"), 5.0);
                 self.light(x, y, z, 110.0, WHITE, 1.0, 8.0);
             }
             "slam" => {
                 self.ring(x, 1.0, z, 120.0, hex("#ffe2b0"), 14.0, true);
-                self.burst(x, y.max(6.0), z, r * 1.3, gold, 8.0);
+                self.burst(x, y.max(6.0), z, r * 1.5, gold, 8.0);
+                self.shout(x, 64.0, z, "WHUMP!", gold, 0.62);
                 self.dust(x, z, true, w.run.def.mood.wet);
                 self.streaks(10, x, y.max(6.0), z, 0.0, gold, 6.0);
                 self.light(x, 20.0, z, 170.0, gold, 1.5, 10.0);
@@ -260,9 +299,9 @@ impl Fx {
             "parry" => {
                 self.ring(x, y, z, 70.0, cyan, 13.0, false);
                 self.ring(x, y, z, 42.0, WHITE, 9.0, false);
-                let b = self.bit(Sh::Star, x, y, z, [0.0; 3], 34.0, 34.0, cyan, 12.0);
-                b.add = 1.0;
-                b.glow = 1.3;
+                self.rays(x, y, z, 170.0, INK, 6.0);
+                self.panel(x, y, z, hex("#2fb9cf"), 3.0);
+                let b = self.bit(Sh::Star, x, y, z, [0.0; 3], 40.0, 40.0, cyan, 12.0);
                 b.spin = 0.05;
                 self.streaks(9, x, y, z, 0.0, cyan, 6.0);
                 self.light(x, y, z, 200.0, cyan, 1.9, 16.0);
@@ -278,22 +317,16 @@ impl Fx {
                 self.scrap("plank", "crate", x, y, z, 3);
             }
             _ => {
-                self.burst(x, y, z, r, gold, 7.0);
-                self.burst(x, y, z, r * 0.55, WHITE, 4.0);
-                self.streaks(5, x, y, z, dir, gold, 5.0);
+                self.burst(x, y, z, r * 1.2, gold, 6.0);
+                self.streaks(4, x, y, z, dir, gold, 5.0);
                 self.light(x, y, z, 95.0, gold, 1.0, 7.0);
             }
-        }
-        if power > 1.6 {
-            self.kick = self.kick.max(0.5);
         }
     }
     /// The wink that says: get out of the way.
     pub fn glint(&mut self, x: f32, y: f32, z: f32) {
         for (r, c, m) in [(30.0, hex("#ff4a3a"), 16.0), (17.0, WHITE, 12.0)] {
             let b = self.bit(Sh::Star, x, y, z, [0.0; 3], r, r, c, m);
-            b.add = 1.0;
-            b.glow = 1.3;
             b.spin = 0.10;
         }
         self.light(x, y, z, 90.0, hex("#ff5a4a"), 1.2, 14.0);
@@ -324,7 +357,9 @@ impl Fx {
         if blast {
             let hot = hex("#ff8a3a");
             self.burst(x, 40.0, z, 74.0, hot, 15.0);
-            self.burst(x, 40.0, z, 46.0, hex("#ffe7a0"), 11.0);
+            self.rays(x, 40.0, z, 260.0, INK, 8.0);
+            self.panel(x, 40.0, z, hex("#ef7a1c"), 4.0);
+            self.shout(x, 96.0, z, "BA-DOOM!", hot, 1.4);
             self.ring(x, 30.0, z, 210.0, hot, 18.0, false);
             self.ring(x, 1.0, z, 260.0, hex("#ffd08a"), 22.0, true);
             for _ in 0..20 {
@@ -332,12 +367,11 @@ impl Fx {
                 let b = self.bit(Sh::Puff, x, 34.0, z, [a.cos() * s, -a.sin() * s * 0.9, 0.0], r, r, if m < 32.0 { hot } else { hex("#4a3a42") }, m);
                 b.drag = 0.92;
                 b.grow = 0.25;
-                b.glow = if m < 32.0 { 0.9 } else { 0.0 };
+                b.glow = if m < 32.0 { 0.4 } else { 0.0 };
             }
             self.embers(x, 40.0, z, 26);
             self.light(x, 50.0, z, 420.0, hot, 2.8, 30.0);
-            self.white = self.white.max(0.4);
-            self.kick = 1.2;
+            self.kick = 0.8;
         }
     }
     pub fn splash(&mut self, x: f32, z: f32) {
@@ -413,6 +447,17 @@ impl Fx {
             p.t += 1.0;
         }
         self.pops.retain(|p| p.t < if p.kind >= 2 { 76.0 } else { 44.0 });
+        for p in &mut self.shouts {
+            p.t += 1.0;
+        }
+        self.shouts.retain(|p| p.t < 17.0);
+        self.plate_wait -= 1.0;
+        if let Some(p) = &mut self.plate {
+            p.0 -= 1.0;
+            if p.0 <= 0.0 {
+                self.plate = None;
+            }
+        }
         for l in &mut self.lights {
             l.1 -= 1.0;
         }
@@ -458,6 +503,22 @@ impl Fx {
 
     pub fn draw(&self, v: &mut View) {
         let eye = v.cam.eye();
+        if let Some((t, c, at)) = &self.plate {
+            // One flat colour, black figures, white lines.
+            v.plate = Some(linear(*c));
+            v.fx.clear();
+            v.lights.clear();
+            let far = *at + (*at - eye).norm() * 3.0;
+            let paper = [0.965, 0.93, 0.845, 1.0];
+            v.fx.push(Prim { p: 0.16, seed: 0.13 + (t * 0.29).fract() * 0.5, add: 0.0, life: 0.0, ..Prim::on(Sh::Rays, far, 5.6, 4.2, paper) });
+            v.fx.push(Prim { p: 0.40, seed: 0.41 + (t * 0.17).fract() * 0.4, life: 0.0, ..Prim::on(Sh::Rays, far, 6.4, 4.8, [INK[0], INK[1], INK[2], 1.0]) });
+            for b in self.bits.iter().filter(|b| b.sh == Sh::Burst) {
+                let at = world(b.x, b.y, b.z);
+                let at = at + (eye - at).norm() * 0.55;
+                v.fx.push(Prim { rot: b.rot, seed: b.seed, life: 0.0, ..Prim::on(b.sh, at, b.w * M * 1.15, b.h * M * 1.15, b.c) });
+            }
+            return;
+        }
         for b in &self.bits {
             let life = b.t / b.max;
             let mut at = world(b.x, b.y, b.z);
@@ -475,13 +536,14 @@ impl Fx {
             p.glow = b.glow;
             p.seed = b.seed;
             p.life = life;
-            p.p = b.p * (1.0 - life);
+            p.p = if b.sh == Sh::Rays { b.p } else { b.p * (1.0 - life * 0.5) };
             p.c[3] *= match b.sh {
-                Sh::Puff | Sh::Burst | Sh::Splash | Sh::Wave => 1.0,
+                Sh::Puff | Sh::Burst | Sh::Splash | Sh::Wave | Sh::Ring | Sh::Rays | Sh::Star | Sh::Zap | Sh::Diamond | Sh::Streak => 1.0,
                 _ => (1.0 - life).powf(0.6),
             };
             if b.sh == Sh::Streak {
-                p.half[0] *= 1.0 - life * 0.6;
+                p.half[0] *= 1.0 - life * 0.5;
+                p.half[1] *= 1.0 - life * 0.8;
             }
             v.fx.push(p);
         }
@@ -507,6 +569,9 @@ impl Fx {
     /// Falling rain, brightest where a lamp catches it, and what it does to
     /// the ground.
     pub fn rain(&self, v: &mut View, t: f32, amount: f32, wind: f32) {
+        if self.plate.is_some() {
+            return;
+        }
         let n = (amount * 210.0) as i32;
         let slant = 0.10 + wind * 0.16;
         let mid = v.cam.at.x;

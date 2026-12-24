@@ -186,6 +186,8 @@ pub enum Sh {
     /// Shock wave lying on the ground.
     Wave = 14,
     Slash = 15,
+    /// Speed lines closing on a point.
+    Rays = 16,
 }
 /// A flat shape that faces the lens. In the scene, places and sizes are metres;
 /// on the page they are page pixels and depth is ignored.
@@ -368,6 +370,8 @@ pub struct View {
     pub grey: f32,
     pub tint: [f32; 3],
     pub punch: [f32; 4],
+    /// The whole panel goes to one flat colour behind the figures.
+    pub plate: Option<[f32; 3]>,
     /// Where scenery in front must open: page place and radius.
     pub cut: [f32; 3],
 }
@@ -386,6 +390,7 @@ impl Default for View {
             floor: Floor::default(),
             fx: vec![],
             ribbons: vec![],
+            plate: None,
             lamp: [[1.0; 4]; 4],
             sky_kind: 0,
             sea: None,
@@ -638,7 +643,7 @@ impl Gfx {
         }
 
         // The world upside down, for wet ground.
-        let shiny = v.floor.on && (t.wet > 0.05 || v.floor.kind == 3);
+        let shiny = v.plate.is_none() && v.floor.on && (t.wet > 0.05 || v.floor.kind == 3);
         if shiny {
             let b = plus(mul(t.sky[1], 0.5), mul(t.haze, 0.5));
             self.mirror.begin(Some([b[0], b[1], b[2], 1.0]), true);
@@ -647,11 +652,14 @@ impl Gfx {
         }
 
         // The world.
-        self.scene.begin(Some([0.0, 0.0, 0.0, 1.0]), true);
+        let c = v.plate.unwrap_or_default();
+        self.scene.begin(Some([c[0], c[1], c[2], 1.0]), true);
         blend(Blend::Off);
-        self.sky(v, &l);
-        self.sets(v, &l, &sets, false);
-        self.ground(v, &l);
+        if v.plate.is_none() {
+            self.sky(v, &l);
+            self.sets(v, &l, &sets, false);
+            self.ground(v, &l);
+        }
         self.bodies(v, &l, false);
         self.scene.resolve(true);
 
@@ -801,6 +809,7 @@ impl Gfx {
         let p = &self.p_body;
         self.light(p, v, l);
         p.tex("uBones", 1, self.bones);
+        p.f("uLine", 0.0);
         p.f("uFlip", if mirror { -1.0 } else { 1.0 });
         p.f("uInk", 0.0);
         p.f("uWet", v.tone.wet * v.tone.rain.min(1.0));
@@ -835,9 +844,16 @@ impl Gfx {
             // Thin inside the figure, heavy around it.
             p.f("uInk", w * 0.62);
             p.f("uBehind", 0.0);
+            p.f("uLine", 0.0);
+            b.geo.draw();
+            // Then the light behind them, a line between two lines.
+            p.f("uInk", w * 1.15);
+            p.f("uBehind", 0.40);
+            p.f("uLine", 1.0);
             b.geo.draw();
             p.f("uInk", w * 1.75);
-            p.f("uBehind", 0.40);
+            p.f("uBehind", 0.46);
+            p.f("uLine", 2.0);
             b.geo.draw();
         }
     }

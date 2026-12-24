@@ -413,7 +413,7 @@ impl App {
                 let m = *m;
                 let solo = self.camp.heroes.len() < 2;
                 if self.dlg.is_none() {
-                    self.hud.draw(&self.world, &v.cam, &mut self.art, &mut self.studio, &self.ty, self.clock, solo, m == Mode::Story, &mut pages, &self.fx.pops);
+                    self.hud.draw(&self.world, &v.cam, &mut self.art, &mut self.studio, &self.ty, self.clock, solo, m == Mode::Story, &mut pages, &self.fx);
                 }
                 self.d_dialog(&mut pages);
                 let mut u = Ui::new(&self.ty);

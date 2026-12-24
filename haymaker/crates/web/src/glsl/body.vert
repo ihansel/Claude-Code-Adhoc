@@ -14,6 +14,7 @@ uniform float uSide, uRow, uFlip;
 uniform vec2 uSmear;    // strength, streak seed
 uniform vec4 uMood;     // shut, open, anger, talk
 uniform float uInk;     // outline width in metres; zero for the body itself
+uniform float uLine;    // 1: the light behind them, 2: the ink outside that
 uniform float uBehind;  // pushes the outline back, so that only the silhouette keeps it
 uniform vec3 uKeyDir, uEye;
 out vec3 vW, vN, vQ, vH, vF;
@@ -58,6 +59,7 @@ void main() {
       float s = fract(sin(dot(floor(aP.yz * 46.) + uSmear.y, vec2(12.98, 78.2))) * 43758.5);
       // Limbs smear; heads and ribs barely.
       float limb = max(smoothstep(.20, .34, abs(aP.z)), smoothstep(.54, .40, aP.y / max(uHead.y, .1)));
+      d *= min(1., .30 / l);
       q -= d * back * uSmear.x * mix(.18, 1., limb) * smoothstep(.045, .16, l) * (.45 + .9 * s);
     }
   }
@@ -66,6 +68,11 @@ void main() {
   // A brush, not a pen: heavy underneath and away from the light, thin where
   // the light bites, never quite even.
   float press = .62 + .62 * (1. - smoothstep(-.6, .5, dot(vec3(n.x * uSide, n.yz), uKeyDir))) + .30 * sin(aP.y * 23. + aP.x * 31. + aP.z * 17.);
+  if (uLine > 0.) {
+    // The backlight is a brush stroke too: it swells and dies along the edge.
+    float a = smoothstep(.15, .85, dot(vec3(n.x * uSide, n.yz), normalize(vec3(-uSide * .90, .36, -.22))));
+    press = uLine < 1.5 ? .30 + 1.30 * a : press * mix(1., .55, a) + (.30 + 1.30 * a) * .62;
+  }
   q += n * uInk * line * press;
   vec3 w = vec3(q.x * uSide, q.y, q.z) * uAt.w + uAt.xyz;
   vN = vec3(nf.x * uSide, nf.y, nf.z); vF = vec3(ff.x * uSide, ff.y, ff.z);

@@ -934,6 +934,9 @@ impl GameData {
                 }
             }
             let b = &f.binds;
+            if f.hero && f.binds.chain.is_empty() {
+                return Err(format!("fighters/{k}: a hero needs at least one blow in \"chain\""));
+            }
             for n in b.chain.iter().chain([&b.finish_lift, &b.finish_push, &b.charge, &b.back, &b.dash, &b.air, &b.air_down, &b.air_neutral, &b.special, &b.special_dir, &b.special_air, &b.superm, &b.pummel, &b.throw_fwd, &b.throw_back, &b.swing, &b.stab, &b.toss]) {
                 if !n.is_empty() && !f.moves.contains_key(n) {
                     return Err(format!("fighters/{k}: bind names unknown move \"{n}\""));

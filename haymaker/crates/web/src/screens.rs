@@ -800,7 +800,7 @@ impl App {
         let ids = self.hero_ids();
         let mut u = Ui::new(&self.ty);
         u.rect(0.0, 0.0, W, H, PAPER, 1.0);
-        let ask = if train { "WHO IS TRAINING?" } else { "WHO GOES TO THE POINT?" };
+        let ask = if train { "WHO IS TRAINING?" } else if self.long { "WHO STAYS UP?" } else { "WHO GOES TO THE POINT?" };
         let aw = self.ty.width(Face::Head, ask) * 1.15 + 64.0;
         u.fill(Fin::Brush, -14.0, 7.0, aw * ease((self.t / 12.0).min(1.0)), 31.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
         u.scaled(Face::Head, 16.0, 28.6, ask, Al::L, WHITE.alpha((self.t / 12.0).min(1.0)), 1.15);

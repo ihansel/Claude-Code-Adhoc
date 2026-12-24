@@ -270,6 +270,7 @@ fn mistakes_are_named() {
         ("tuning.jsonc", "\"gravity\"", "\"gravitas\""),
         ("fighters/rook.jsonc", "\"hand_r\"", "\"tail\""),
         ("stages/fishmarket.jsonc", "\"who\":\"grit\"", "\"who\":\"nobody\""),
+        ("fighters/grit.jsonc", "\"name\"", "\"hero\":true, \"name\""),
         ("story.jsonc", "\"next\":\"s1\"", "\"nxt\":\"s1\""),
         ("story.jsonc", "\"next\":\"s1\"", "\"next\":\"s99\""),
     ] {

@@ -34,8 +34,9 @@ pub const CHANNELS: &[(&str, usize, usize)] = &[
     ("sq", 53, 1),   // squash (<1) and stretch (>1)
     ("wr", 54, 1),   // right wrist roll, degrees, palm down is about 80
     ("wl", 55, 1),   // left wrist roll
+    ("rod", 56, 4),  // a long thing in both hands: left hand on it, how far up, how far out, turned to you
 ];
-pub const SLOTS: usize = 56;
+pub const SLOTS: usize = 60;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pose(pub [f32; SLOTS]);
@@ -104,6 +105,10 @@ impl Pose {
             }
         }
         Ok(())
+    }
+    /// How far a rod has been let out through the hand, in metres.
+    pub fn let_out(&self, b: &Build) -> f32 {
+        self.0[58] * 0.58 * b.height / 1.82 * b.arm_len
     }
     pub fn mix(&self, o: &Pose, t: f32) -> Pose {
         let mut r = *self;
@@ -225,6 +230,9 @@ pub struct Skel {
     pub grip_r: f32,
     pub grip_l: f32,
     pub weapon: (f32, f32),
+    /// A long thing held as such (the channel `rod`): where its grip is, and
+    /// its frame, X towards the point.
+    pub rod: Option<(V3, M3)>,
     pub face: V3,
     pub root: M3,
 }
@@ -303,6 +311,38 @@ pub fn solve(b: &Build, p: &Pose) -> Skel {
     let (l0, l1, l2, lt, lkn) = legf(p.v(33), p.v(39), -1.0, p.0[44], p.0[45]);
     let hand = |a: V3, b: V3, roll: f32| M3::along(b - a, v3(0.2, 1.0, 0.1)).mul(&M3::rot_y(roll.to_radians()));
     let g = |m: M3| root.mul(&m);
+    let (mut er, mut el) = (hand(rb, rcx, -p.0[54]), hand(lb, lc, p.0[55]));
+    let (mut lb, mut lc, mut la, mut ln, mut rod) = (lb, lc, la, ln, None);
+    if p.0[56..60].iter().any(|v| *v != 0.0) {
+        // A spear is held, not carried along: the near hand has it, and the
+        // far hand is wherever on the shaft it has been told to be.
+        let w = M3::rot_y(-p.0[59].to_radians()).mul(&M3::rot_z(p.0[48].to_radians())).mul(&M3::rot_x(p.0[49].to_radians()));
+        let hs = s * b.hands;
+        let palm = |m: &M3, side: f32| m.y * (0.060 * hs) + m.z * (0.026 * hs * side);
+        er = clasp(rcx - rb, &er, w.x);
+        let at = rcx + palm(&er, 1.0);
+        let k = clamp(p.0[56], 0.0, 1.0);
+        if k > 0.001 {
+            let sh = neck + rc.apply(v3(-0.012 * s, -0.052 * s, -sw));
+            // As far up it as the arm goes, if it was told further.
+            let near = (sh - at).dot(w.x);
+            let off = (sh - at - w.x * near).len();
+            let room = ((arm * 1.06).powi(2) - off * off).max(0.0).sqrt();
+            let q = at + w.x * clamp(p.0[57] * arm, near - room, near + room);
+            let mut to = q - (q - sh).norm() * (0.060 * hs);
+            let free = lc;
+            for _ in 0..3 {
+                let h = (free.lerp(to, k) - neck) * (1.0 / arm);
+                (la, lb, lc, ln) = limb(h, p.v(27), -1.0);
+                let m = clasp(lc - lb, &hand(lb, lc, p.0[55]), w.x);
+                to = q - palm(&m, -1.0);
+                if k > 0.5 {
+                    el = m;
+                }
+            }
+        }
+        rod = Some((place(at + w.x * (p.0[58] * arm)), root.mul(&w)));
+    }
     Skel {
         s,
         pelvis: place(pelvis),
@@ -312,16 +352,30 @@ pub fn solve(b: &Build, p: &Pose) -> Skel {
         neck: place(neck),
         head: place(head),
         rh: g(rh),
-        arm_r: Limb { a: place(ra), b: place(rb), c: place(rcx), end: g(hand(rb, rcx, -p.0[54])), n: root.apply(rn) },
-        arm_l: Limb { a: place(la), b: place(lb), c: place(lc), end: g(hand(lb, lc, p.0[55])), n: root.apply(ln) },
+        arm_r: Limb { a: place(ra), b: place(rb), c: place(rcx), end: g(er), n: root.apply(rn) },
+        arm_l: Limb { a: place(la), b: place(lb), c: place(lc), end: g(el), n: root.apply(ln) },
         leg_r: Limb { a: place(r0), b: place(r1), c: place(r2), end: g(rt), n: root.apply(rkn) },
         leg_l: Limb { a: place(l0), b: place(l1), c: place(l2), end: g(lt), n: root.apply(lkn) },
         grip_r: p.0[46],
         grip_l: p.0[47],
         weapon: (p.0[48], p.0[49]),
+        rod,
         face: p.v(50),
         root,
     }
+}
+
+/// The end of an arm that closes on a rod: the hand's thumb side lies along it,
+/// whichever way round is less of a twist, and the wrist gives a little.
+fn clasp(fore: V3, was: &M3, rod: V3) -> M3 {
+    let x = if was.x.dot(rod) < 0.0 { -rod } else { rod };
+    let f = fore.norm();
+    let mut y = f - x * f.dot(x);
+    if y.len() < 0.35 {
+        // Straight down the line of the arm: it lies across the palm instead.
+        y = y + was.y.cross(x).cross(x) * -0.35;
+    }
+    M3::along(y.norm(), x)
 }
 
 /// The pose every body is sculpted in: upright, arms out at an easy angle,

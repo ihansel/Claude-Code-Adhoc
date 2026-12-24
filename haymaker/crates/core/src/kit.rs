@@ -25,7 +25,7 @@ impl ClipInfo {
 
 /// Clips every fighter needs whatever its moves are.
 const COMMON: &[&str] = &[
-    "idle", "relax", "walk", "run", "skid", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "jack", "down", "bounce", "getup", "held", "stun",
+    "idle", "relax", "walk", "run", "skid", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "jack", "down", "bounce", "getup", "held", "stun", "hauled",
 ];
 const HERO: &[&str] = &["dodge", "sidestep", "parry", "pickup", "victory", "taunt", "clinch", "eat"];
 /// What people do while it is somebody else's turn, and how they go down.
@@ -70,7 +70,7 @@ impl Kit {
                 continue;
             }
             let c = compile(&lib, &n).map_err(|e| format!("fighters/{id}: {e}"))?;
-            let j: Vec<Joints> = c.p.iter().map(|p| joints(&solve(&def.look.build, p))).collect();
+            let j: Vec<Joints> = c.p.iter().map(|p| joints(&solve(&def.look.build, p), p.let_out(&def.look.build))).collect();
             clip_ix.insert(n.clone(), clips.len());
             clips.push(ClipInfo { name: n, total: if c.turn { 36 } else { j.len() as u32 }, looped: c.looped, j });
             tracks.push(c);

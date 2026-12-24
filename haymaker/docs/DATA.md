@@ -23,8 +23,8 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | `binds` | Which move answers which input |
 | `moves` | See below |
 | `brain` | How they fight when nobody is holding the pad. `flees` makes them run off after that many frames, and `sack` lists the items that spill out when somebody stops them |
-| `wields` | An item that never leaves their hand |
-| `color` | Their colour in the HUD and in their trails |
+| `wields` | An item that never leaves their hand. Give the poses a `rod` (see ANIMATION.md) and it is held in both |
+| `color` | Their colour in the HUD and in their trails. A hero keeps it when the page goes black and white, so what they wear in it stays lit |
 | `anims` | Own poses and clips, same format as `anims.jsonc` |
 
 Palette colours are `"#c2452f"`, or `"#c2452f .3"` for a shine from 0 to 1, or
@@ -155,11 +155,30 @@ outer corners lift (below zero they droop), `brows` the weight of the brows and
 | `ink` | `true` keeps the page black and white until the move is over |
 | `land` | For moves that leap: the clip tick on which the feet touch down. The clip waits just before it for as long as the fall takes |
 
-Joints: `hand_r hand_l foot_r foot_l knee_r elbow_r head chest around item`.
+Joints: `hand_r hand_l foot_r foot_l knee_r elbow_r head chest around item butt`. `item` is the
+business end of whatever is in the hand and `butt` the other end of it. A `push` of less than
+nothing is for a blow at whoever stands behind.
+
+A `shot` is `{"at":tick,"item":...,"vx":,"vy":,"y":}`. Its `item` may also be `held`, for what was
+picked up, or `floor`, for the weapon lying at their feet. `"pull"` names a move for a thing that
+`reels`: see below.
 
 A throw's `"grip":["back","belt"]` says what the right and the left hand have hold of until
 the release: `nape neck chest back belt waist thigh ankle_r ankle_l wrist_r wrist_l`. The hands go
 there whatever size the two bodies are. Leave one empty and the clip moves it.
+
+More for a throw:
+
+| Field | |
+|---|---|
+| `rope` | Not held by hand but on the line of whatever they `wields`: it is drawn from the fists to what `grip` names first |
+| `sweep` | Whoever they are swung into goes down as well |
+| `net` | `[tick, units]`: at that tick everybody who can be grabbed and is that near is taken along, however many there are. With `rope` it is a loop cast over the lot of them |
+| `plant` | `[from, to]`: between these ticks what they wield stands stuck in the floor, and both hands are free |
+
+Bind `flick` is for somebody whose hands are full. Hitting with a weapon at their feet picks it up; if
+there is a `flick`, it hops off the floor instead and goes into that move, which throws it on with
+`"shot":{"item":"floor"}`. Marlowe's `jetsam` does it.
 
 A cue goes off at clip tick `at`. It can have any of these:
 
@@ -303,6 +322,24 @@ one of their `binds`, or a clip with the tick `at` which it is held.
 
 An item with `"reels": true` flies on a line. It drags whoever it catches back to the thrower,
 unless the thrower is hit first. Deflect it and the line works the other way round.
+
+| Field | |
+|---|---|
+| `butt` | How far it sticks out behind the hand, in units: the length of the joint `butt` |
+| `line` | How long the line is |
+| `haul` `home` | How fast it drags somebody, and how fast it comes back empty |
+| `near` | How far in front of the thrower they are set down |
+| `pulls` | The most `weight` it will drag |
+| `coil` | Models for the rope on the back of whoever wields it, from a full coil to the last turn. They go through these as it runs out |
+| `hang` | Where the coil hangs, in metres: behind the breastbone, and above it |
+
+A hero throws it further than an enemy does. It goes over whoever is within reach already and
+catches the first body behind them, or a crate, a barrel, a weapon, food or money if there is nobody.
+Whatever is dragged knocks down everybody it is dragged through. Bosses, those who cannot be
+grabbed, those with a shield up and those heavier than `pulls` stay where they are, and then the
+shot's `"pull"` move is what happens: the thrower comes down the line at *them*, feet first, and its first hit is
+the arrival. Without a `pull` the line lets go. It always comes home: a dodge, a jump or a special lets go of it too,
+and it is back in the hand for the next blow.
 
 A prop with `"half": [width, depth]` is big: nobody walks through it, and its `hp` counts damage and
 not blows. `wears` lists the sculpts it goes through on the way down. The last one stays in the road.

@@ -62,6 +62,9 @@ fn feel(slot: usize) -> (f32, f32, f32) {
         42..=45 => (1.00, 0.70, 0.9),
         46..=47 => (0.80, 0.90, 1.0),
         48..=49 => (1.10, 0.70, 1.0),
+        // A rod goes where it is sent and stops there.
+        56..=57 => (0.90, 1.00, 1.4),
+        58..=59 => (1.25, 0.80, 1.0),
         50..=52 => (0.90, 0.95, 1.2),
         53 => (0.90, 0.50, 0.8),
         _ => (1.0, 0.8, 1.0),
@@ -401,6 +404,9 @@ impl Puppet {
                     if tr.turn {
                         d *= 0.4;
                     }
+                } else if i == 48 && p.0[56..60].iter().any(|v| *v != 0.0) {
+                    // Whatever has been whirled does not unwind.
+                    d -= (d / 360.0).round() * 360.0;
                 }
                 self.off[i] = Spring { x: d, v };
             }
@@ -568,6 +574,10 @@ impl Puppet {
             (q.0[42], q.0[44]) = (p.0[44], p.0[42]);
             (q.0[43], q.0[45]) = (180.0 - p.0[45], 180.0 - p.0[43]);
             (q.0[46], q.0[47], q.0[54], q.0[55]) = (p.0[47], p.0[46], p.0[55], p.0[54]);
+            if p.0[56..60].iter().any(|v| *v != 0.0) {
+                // A long thing is swung round over the head, not swapped.
+                q.0[48] = 180.0 - p.0[48];
+            }
             q
         };
         // The last picture again, from the other side, to be moved on from.

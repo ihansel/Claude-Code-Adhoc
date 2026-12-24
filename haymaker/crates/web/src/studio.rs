@@ -3,6 +3,7 @@
 
 use crate::art::*;
 use crate::render::*;
+use crate::view::holds;
 use haymaker_core::data::GameData;
 use haymaker_core::kit::Kit;
 use haymaker_forge::anim::*;
@@ -219,6 +220,7 @@ impl Studio {
         };
         let head = s.p.skel.head;
         let row = self.bones.push(&s.p.now, &s.p.was);
+        let back = holds(&s.p.skel)[1];
         let mut b = body.body(now.guise, pal, row, V3::ZERO);
         // The camera stands where it stands for all of them.
         b.scale = 1.0;
@@ -246,7 +248,12 @@ impl Studio {
         let sway = (self.clock * 0.02).sin() * 0.12;
         let lamp = Light { at: v3(cam.at.x + f.side * (0.75 + sway), head.y - 0.25, head.z + 0.8), r: 2.2, c: mul(linear(lerp3(light, [1.0; 3], 0.15)), 0.9), cone: 0.0 };
         let (win, pic) = self.window(w, h);
-        self.takes.push(Take { win, v: View { cam, tone: t, t: self.clock / 60.0, bodies: vec![b], lights: vec![lamp], ..View::default() } });
+        // A thing in the hand would only get between us and the face. What
+        // is behind it may stay.
+        let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, None, [back; 2], 0.0, V3::ZERO);
+        bodies.iter_mut().for_each(|q| q.side = f.side);
+        bodies.push(b);
+        self.takes.push(Take { win, v: View { cam, tone: t, t: self.clock / 60.0, bodies, lights: vec![lamp], ..View::default() } });
         pic
     }
 
@@ -301,12 +308,15 @@ impl Studio {
         let speed = kit.moves.iter().find(|m| m.clip == clip).map(|m| m.speed).unwrap_or(1.0);
         let end = if info.looped { i32::MAX } else { (info.total as f32 / speed) as i32 };
         let mut p = Puppet::new(&body.bind);
+        let (own, mut had) = (kit.def.wields.clone(), holds(&p.skel));
         let mut out = vec![];
         let last = from + step * (n as i32 - 1);
         for t in -20..=last {
             let on = t >= 0 && t < end;
             let cue = Cue { clip: if on { act } else { idle }, t: if on { t as f32 * speed } else { (t + 20) as f32 }, join: if on { 3.0 } else { 9.0 }, face: 1.0, ground: true, spin: if on { t as f32 * 14.0 } else { 0.0 }, ..Cue::default() };
             p.step(&body.bind, &kit.tracks, &cue);
+            let (was, now_at) = (had, holds(&p.skel));
+            had = now_at;
             if t < from || (t - from) % step != 0 {
                 continue;
             }
@@ -321,7 +331,9 @@ impl Studio {
             cam.slope = 0.2;
             cam.zoom = 2.0 * 16.0 / (crate::render::FOCAL * tall);
             let (win, pic) = self.window(w, h);
-            self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies: vec![b], ..View::default() } });
+            let mut bodies = art.carried(g, who, tint, &own, &mut self.bones, Some([now_at[0], was[0]]), [now_at[1], was[1]], 0.0, V3::ZERO);
+            bodies.push(b);
+            self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies, ..View::default() } });
             out.push((pic, t));
         }
         out
@@ -354,7 +366,11 @@ impl Studio {
         cam.yaw = f.yaw;
         cam.zoom = 2.0 * 7.0 / (crate::render::FOCAL * f.tall);
         let (win, pic) = self.window(w, h);
-        self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies: vec![b], ..View::default() } });
+        let [hand, back] = holds(&p.skel);
+        let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, V3::ZERO);
+        bodies.iter_mut().for_each(|q| q.side = f.side);
+        bodies.push(b);
+        self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies, ..View::default() } });
         pic
     }
 }

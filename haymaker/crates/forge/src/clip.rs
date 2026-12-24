@@ -245,9 +245,24 @@ pub struct Joints {
     pub elbow_r: [i16; 2],
     /// Held item angle in degrees, 0 forward, 90 up.
     pub item: i16,
+    /// For a long thing held as such: where it points as it is seen, in
+    /// thousandths of its length forward and up, and how far it has been let
+    /// out through the hand. All 0 for anything else.
+    pub rod: [i16; 3],
+}
+impl Joints {
+    /// Which way what is in the hand points, and how far out of it.
+    pub fn along(&self) -> [f32; 3] {
+        if self.rod == [0; 3] {
+            let an = (self.item as f32).to_radians();
+            return [an.cos(), an.sin(), 0.0];
+        }
+        [self.rod[0] as f32 / 1000.0, self.rod[1] as f32 / 1000.0, self.rod[2] as f32]
+    }
 }
 
-pub fn joints(k: &Skel) -> Joints {
+/// `out` is how far a rod has been let out through the hand, in metres.
+pub fn joints(k: &Skel, out: f32) -> Joints {
     let q = |p: V3| {
         [(p.x * PPM).round() as i16, (p.y * PPM).round() as i16]
     };
@@ -267,7 +282,11 @@ pub fn joints(k: &Skel) -> Joints {
         foot_l: foot(&k.leg_l),
         knee_r: q(k.leg_r.b),
         elbow_r: q(k.arm_r.b),
-        item: (k.weapon.0 + spin) as i16,
+        item: match &k.rod {
+            Some((_, m)) => m.x.y.atan2(m.x.x).to_degrees() as i16,
+            None => (k.weapon.0 + spin) as i16,
+        },
+        rod: k.rod.map(|(_, m)| [(m.x.x * 1000.0) as i16, (m.x.y * 1000.0) as i16, (out * PPM) as i16]).unwrap_or_default(),
     }
 }
 

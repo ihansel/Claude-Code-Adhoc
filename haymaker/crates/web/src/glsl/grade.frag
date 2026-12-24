@@ -13,6 +13,7 @@ uniform vec4 uBeam;     // a follow-spot: middle and radii
 uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec4 uSweep;    // the great lamp going by: left, right, how much, how deep people stand
 uniform vec3 uStark;    // on; the sky is paper; hot colours survive
+uniform vec3 uHot;      // and so does this one
 uniform vec4 uPane, uSkew; // one panel of a page: middle and half a size, and its slants
 uniform vec2 uDraw;     // how much of the panel the pen has reached, and how far people may leave it
 layout(location=0) out vec4 oC;
@@ -100,6 +101,7 @@ void main() {
     }
     float mx = max(own.r, max(own.g, own.b)), sat = (mx - min(own.r, min(own.g, own.b))) / max(mx, .01);
     float keep = s.a * smoothstep(.74, .82, sat) * step(own.b, own.r) * smoothstep(.16, .24, mx) * uStark.z;
+    keep = max(keep, s.a * step(.01, dot(uHot, uHot)) * smoothstep(.955, .975, dot(normalize(own + .0001), normalize(uHot + .0001))) * smoothstep(.70, .80, sat) * smoothstep(.10, .20, mx) * uStark.z);
     vec3 two = mix(P[0], P[3], q);
     two = mix(two, P[4], far * step(.5, warm) * step(.30, t));
     c = mix(two, own, keep);

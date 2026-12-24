@@ -72,17 +72,31 @@ impl World {
         if mv.air {
             (a.y, a.vy, a.st) = (46.0, 3.0, St::Air);
         }
-        (f.x, f.z, f.face, f.by, f.tint) = (a.x + if mv.shot.is_some() { 170.0 } else { 46.0 }, 59.0, -1.0, 0, String::new());
+        (f.x, f.z, f.face, f.by, f.tint) = (a.x + if mv.shot.as_ref().is_some_and(|s| s.item != "floor") { 170.0 } else if mv.shot.is_some() { 110.0 } else { 46.0 }, 59.0, -1.0, 0, String::new());
+        // Whoever fights with a long thing likes them at the end of it.
+        if let (Some(h), None, false, false) = (mv.hits.first().filter(|h| matches!(h.joint, Joint::Item | Joint::Butt)), &mv.shot, clinch, armed) {
+            (a.clip, a.ct) = (kits[a.kit].clip(&mv.clip), h.at as f32);
+            f.x = if name == b.back { a.x + self.reach(&a, h).0[0] + h.r * 1.2 } else { f.x.max(a.x + self.reach(&a, h).0[1] - h.r * 1.2) };
+            (a.clip, a.ct) = (kits[a.kit].clip("idle"), 0.0);
+        }
         if name == b.back {
-            (f.x, f.face) = (a.x - 34.0, 1.0);
+            (f.x, f.face) = (f.x.min(a.x - 34.0), 1.0);
         }
         if clinch {
             (f.st, f.by, f.x) = (if toss { St::Thrown } else { St::Held }, a.id, a.x + 26.0);
             f.clip = kits[f.kit].clip("held");
             a.victim = f.id;
         }
+        let (x, z, flick) = (a.x, a.z, !b.flick.is_empty() && name == b.flick);
         self.actors[i] = a;
         self.actors[j] = f;
+        if let Some(it) = self.data.items.iter().find(|(_, d)| flick && d.kind == "weapon").map(|(k, _)| k.clone()) {
+            // Something on the floor to do it with, already on its way up.
+            let id = self.drop_item(&it, 0, x + 26.0, z);
+            if let Some(t) = self.things.iter_mut().find(|t| t.id == id) {
+                (t.vy, t.y) = (6.4, 1.0);
+            }
+        }
         self.perform(i, name)
     }
 }

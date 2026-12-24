@@ -95,7 +95,8 @@ void main() {
       // Weather: crow's feet, bags, and a furrow for every winter.
       for (int i = 0; i < 4; i++) { float k = float(i), a = .62 - .42 * k; bk_ = min(bk_, seg(sp, vec2(.046, .0010 - .0022 * k), vec2(.046 - .040 * cos(a), .0010 - .0022 * k + .034 * sin(a)), .0021, .0002)); }
       bk_ = max(bk_, .044 - z);
-      for (int i = 0; i < 2; i++) { float k = float(i); bk_ = min(bk_, abs(length((q2 - vec2(.0350, .0050)) * vec2(.80, 1.)) - .0195 - .0066 * k) - .0011 * smoothstep(.0, .012, -.004 - y)); }
+      // One short stroke a side: a whole ring of it is a pair of spectacles.
+      { vec2 u = (q2 - vec2(.0330, .0050)) * vec2(.80, 1.); float t_ = clamp(u.x / .0125, -1., 1.); bk_ = min(bk_, max(abs(length(u) - .0215) - .0015 * (1. - t_ * t_), max(u.y, abs(u.x) - .0125))); }
       for (int i = 0; i < 3; i++) { float k = float(i); bk_ = min(bk_, max(seg(sp, vec2(.034 - .013 * k, -.0220 - .003 * k), vec2(.042 - .013 * k, -.0560 - .002 * k), .0024, .0002), .028 - z)); }
     } else if (laid == 5) {
       // Soot round the eyes, run by the rain.

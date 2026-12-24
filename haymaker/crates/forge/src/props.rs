@@ -135,6 +135,43 @@ pub fn parts(model: &str) -> Vec<Part> {
             }
             v
         }
+        // Longer than whoever throws it: a blade like an oar, and one great barb.
+        "iron" => {
+            let mut v = vec![
+                part(mat::WOOD).add(rod(v3(-0.90, 0.0, 0.0), v3(0.86, 0.0, 0.0), 0.021, 0.024)),
+                part(mat::METAL).add(rod(v3(0.82, 0.0, 0.0), v3(1.12, 0.0, 0.0), 0.034, 0.020)).group(1),
+                part(mat::METAL)
+                    .add(at(Shape::Box(v3(0.21, 0.085, 0.013), 0.004), 1.24, 0.0, 0.0))
+                    .cut(Cut::Plane(v3(0.30, 0.954, 0.0).norm(), 0.440))
+                    .cut(Cut::Plane(v3(0.30, -0.954, 0.0).norm(), 0.440))
+                    .cut(Cut::Plane(v3(-0.80, 0.60, 0.0).norm(), -0.812))
+                    .cut(Cut::Plane(v3(-0.80, -0.60, 0.0).norm(), -0.812))
+                    .group(2)
+                    .cell(0.008),
+                part(mat::METAL).add(rod(v3(1.10, 0.02, 0.0), v3(0.90, 0.155, 0.0), 0.027, 0.004)).group(3).cell(0.007),
+                part(mat::METAL).add(rod(v3(-0.90, 0.0, 0.0), v3(-0.98, 0.0, 0.0), 0.031, 0.024)).group(4),
+            ];
+            for (a, b, g) in [(0.62, 0.84, 5), (-0.14, 0.12, 6), (-0.86, -0.74, 7)] {
+                v.push(part(mat::ACCENT).add(rod(v3(a, 0.0, 0.0), v3(b, 0.0, 0.0), 0.032, 0.032)).bump(Bump::Ribs(0.007, 130.0), M3::along(x, x), V3::ZERO).group(g));
+            }
+            v
+        }
+        // Forty fathoms of line, and what is left of it: a wheel as tall as a
+        // child, flat against the back. The middle is where the back is.
+        "coil0" | "coil1" | "coil2" | "coil3" => {
+            let left = 3 - (model.as_bytes()[4] - b'0') as usize;
+            let turn = |r: f32, z: f32| Prim::new(Shape::Torus(r, 0.0215), M3::rot_z(-1.5708), v3(z, 0.0, 0.0), 0.0);
+            let lay = [(0.360, 0.0), (0.322, 0.012), (0.396, 0.010), (0.340, -0.034), (0.380, -0.032), (0.300, -0.022), (0.418, -0.018)];
+            let mut v: Vec<Part> = lay.iter().take([1, 3, 5, 7][left]).enumerate().map(|(i, (r, z))| part(mat::ACCENT).add(turn(*r, *z)).group(1 + i as u8).cell(0.010)).collect();
+            for i in 0..3 {
+                // Stopped with tarred twine, as a coil has to be.
+                let a = i as f32 * 2.0944 + 0.4;
+                let k = [0.024, 0.045, 0.062, 0.078][left];
+                let m = M3::rot_x(a);
+                v.push(part(mat::LEATHER).add(Prim::new(Shape::Box(v3(0.034 + k * 0.2, k, 0.028), 0.012), m, m.apply(v3(-0.008, 0.360, 0.0)), 0.0)).group(20 + i));
+            }
+            v
+        }
         "flare" => vec![
             part(mat::ACCENT).add(rod(v3(-0.10, 0.0, 0.0), v3(0.12, 0.0, 0.0), 0.028, 0.028)),
             part(mat::GLOW).add(at(ell(0.065, 0.055, 0.055), 0.17, 0.0, 0.0)).group(1),

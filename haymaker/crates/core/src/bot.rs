@@ -19,7 +19,6 @@ impl Bot {
         self.t += 1;
         let Some(a) = w.actors.iter().find(|a| a.player == Some(player)) else { return Input::default() };
         let mut held = 0u16;
-        let kit = &w.kits[a.kit];
         let foe = w
             .actors
             .iter()
@@ -60,7 +59,7 @@ impl Bot {
         } else if let Some(food) = w.things.iter().find(|t| t.team == 9 && (t.x - w.cam - VIEW_W * 0.5).abs() < VIEW_W * 0.5 - 20.0 && w.data.items.get(&t.item).is_some_and(|d| d.kind == "food") && a.hp < a.max_hp * 0.7) {
             toward(food.x, food.z, 6.0, &mut held);
         } else if let Some(f) = foe {
-            let reach = 40.0 + kit.half;
+            let reach = arm(w, a);
             let there = toward(f.x, f.z, reach, &mut held);
             if self.plan == 0 {
                 self.plan = 40 + roll(60) as u32;
@@ -87,6 +86,9 @@ impl Bot {
                 } else if roll(300) == 0 {
                     held |= btn::JUMP;
                 }
+            } else if a.free() && a.hp > a.max_hp * 0.3 && roll(26) == 0 && line(w, a).is_some_and(|l| (reach + 24.0..l * 0.92).contains(&(f.x - a.x).abs())) && (f.z - a.z).abs() < 26.0 && !matches!(f.st, St::Down | St::GetUp) {
+                // Too far for a blow, and there is a line for that.
+                held = btn::SPECIAL | if f.x > a.x { btn::RIGHT } else { btn::LEFT };
             }
         } else if let Some((p, half)) = w.props.iter().filter(|p| p.hp > 0.0).find_map(|p| w.data.items.get(&p.item).filter(|d| d.half[0] > 0.0).map(|d| (p, d.half))) {
             // Something big to take apart.
@@ -110,4 +112,25 @@ impl Bot {
         self.last = held;
         Input { held, pressed }
     }
+}
+
+/// From how far off the first blow of the chain will do: an arm's length, or
+/// that of whatever they fight with.
+fn arm(w: &World, a: &Actor) -> f32 {
+    let kit = &w.kits[a.kit];
+    let near = 40.0 + kit.half;
+    if kit.def.wields.is_empty() || a.item.is_some() {
+        return near;
+    }
+    let first = kit.def.binds.chain.first().and_then(|n| kit.move_ix.get(n)).map(|m| &kit.moves[*m]);
+    let Some((mv, h)) = first.and_then(|m| m.hits.first().map(|h| (m, h))) else { return near };
+    let mut b = a.clone();
+    (b.clip, b.ct) = (kit.clip(&mv.clip), h.at as f32 + 1.0);
+    (w.reach(&b, h).0[1] - 10.0).max(near)
+}
+/// How long the line is that they can throw, if they have one.
+fn line(w: &World, a: &Actor) -> Option<f32> {
+    let kit = &w.kits[a.kit];
+    let shot = kit.move_ix.get(&kit.def.binds.special_dir).and_then(|m| kit.moves[*m].shot.as_ref())?;
+    w.data.items.get(&shot.item).filter(|d| d.reels).map(|d| d.line)
 }

@@ -18,11 +18,17 @@ A pose sets channels. Anything you leave out comes from the pose named in `"p"`.
 | `tr` `tl` | Feet turned | pitch (toe down is positive), yaw |
 | `gr` `gl` | Grip | 0 open, 1 fist |
 | `wp` | Whatever they hold | angle (0 forward, 90 up), lean |
+| `rod` | The same, if it is long and held in both hands | how much the left hand holds on (0 or 1), how far along the shaft it does (arm lengths, less than 0 is behind the right), how far the shaft is let out through the right hand, turned towards you |
 | `face` | Face | mouth open, eyes shut, anger |
 | `sq` | Squash and stretch | 1 is normal |
 
 Put a plus in front of a name (`"+hip"`) to add to the pose instead of replacing it. One walk
 then fits everybody's own stance.
+
+As long as any number of `rod` is not 0 the thing is really held: the fists close round it, the left
+arm reaches for its place on it by itself, and it turns with the pose instead of with the hand. For
+one hand only leave the first at 0 and give the last a crumb: `[0,0,0,0.01]`. All four at 0 is
+empty hands. Say `hl` anyway: it tells the elbow where to go. `wp` may go on past 360 for a whirl.
 
 A clip is a list of keys:
 

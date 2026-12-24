@@ -14,6 +14,10 @@
   "hatch":  {"name":"BULKHEAD DOOR","model":"hatch","dmg":13,"reach":52,"uses":6,"react":"launch","sfx":"block","fx":"block","palette":{"accent":"#c4502c .3","metal":"#8d97a3 .8","top":"#efe6cf","leather":"#2a2226 .4"}},
   "harpoon": {"name":"HARPOON","model":"harpoon","dmg":7,"reach":70,"uses":9,"style":"stab","react":"stun","sfx":"hit_blade","fx":"slash","gravity":0.0,"reels":true,"palette":{"wood":"#8a5a34","metal":"#cfd6de .9","accent":"#d8b45a"}},
 
+  // Hers. The line is carried on the back, and the wheel of it grows thin as it runs out.
+  "iron": {"name":"THE IRON","model":"iron","dmg":5,"reach":110,"butt":78,"uses":99,"style":"stab","react":"stun","sfx":"hit_blade","fx":"slash","gravity":0.0,"reels":true,"line":270,"home":26,"haul":10,"near":52,"pulls":1.7,"hang":[0.2,0.26],"coil":["coil0","coil1","coil2","coil3"],
+           "palette":{"wood":"#6b4a35","metal":"#dfe6ea .9","accent":"#2f7bff","leather":"#2a2226 .4"}},
+
   // Breakables
   "crate":  {"name":"CRATE","kind":"prop","model":"crate","hp":2,"solid":true,"palette":{"wood":"#a8763f","leather":"#7c5229 .2"}},
   "barrel": {"name":"BARREL","kind":"prop","model":"barrel","hp":2,"solid":true,"palette":{"wood":"#8d5c34 .2","metal":"#6e7684 .8"}},

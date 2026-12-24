@@ -144,7 +144,9 @@ pub enum Joint {
     Chest,
     /// All round the body.
     Around,
+    /// The business end of what is in the hand, and the other end of it.
     Item,
+    Butt,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -240,13 +242,23 @@ pub struct Throw {
     /// neck, chest, back, belt, waist, thigh, ankle_r, ankle_l, wrist_r,
     /// wrist_l. Anything else leaves that hand to the clip.
     pub grip: [String; 2],
+    /// Held on a rope instead of by hand: it is drawn from the fist to what
+    /// `grip` names, and round and round a whole bundle.
+    pub rope: bool,
+    /// Whoever they swing into goes down as well.
+    pub sweep: bool,
+    /// At this tick, everybody within this many units is taken along: a net.
+    pub net: [f32; 2],
+    /// Between these ticks what they wield stands in the floor beside them.
+    pub plant: [f32; 2],
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Shot {
     pub at: u32,
-    /// Key into items.
+    /// Key into items; `held` for what is in the hand, `floor` for whatever
+    /// weapon lies at their feet.
     pub item: String,
     pub vx: f32,
     pub vy: f32,
@@ -254,6 +266,9 @@ pub struct Shot {
     pub count: u32,
     /// Aim at where the target stands instead of flying flat.
     pub lob: bool,
+    /// For a thing that `reels`: the move in which the thrower comes flying
+    /// down the line at somebody too heavy to be hauled up it.
+    pub pull: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -318,6 +333,9 @@ pub struct Binds {
     pub swing: String,
     pub stab: String,
     pub toss: String,
+    /// For somebody whose hands are full with what they wield: a weapon on the
+    /// floor is not picked up but goes straight into this.
+    pub flick: String,
 }
 
 impl Binds {
@@ -343,6 +361,7 @@ impl Binds {
             "swing" => &self.swing,
             "stab" => &self.stab,
             "toss" => &self.toss,
+            "flick" => &self.flick,
             _ => return None,
         })
     }
@@ -453,6 +472,8 @@ pub struct ItemDef {
     pub palette: BTreeMap<String, String>,
     pub dmg: f32,
     pub reach: f32,
+    /// How far it sticks out behind the hand: what the joint `butt` strikes with.
+    pub butt: f32,
     pub uses: u32,
     /// swing or stab
     pub style: String,
@@ -471,6 +492,20 @@ pub struct ItemDef {
     pub spin: f32,
     /// Flies on a line and drags whoever it hits back to the thrower.
     pub reels: bool,
+    /// How long that line is, how fast it comes home, how fast it drags
+    /// whoever is on it, how far in front of the thrower they end up, and the
+    /// heaviest it will drag at all.
+    pub line: f32,
+    pub home: f32,
+    pub haul: f32,
+    pub near: f32,
+    pub pulls: f32,
+    /// The line of something that `reels`, carried on the back by whoever
+    /// wields it: sculpts from a full coil to the last turn of it. They go
+    /// through these as it runs out, and back as it comes home.
+    pub coil: Vec<String>,
+    /// Where on the back it hangs: behind the breastbone, and above it (metres).
+    pub hang: [f32; 2],
     pub solid: bool,
     /// Big things: half their width and half their depth. Nobody walks through
     /// them, and `hp` counts damage, not blows.
@@ -489,6 +524,7 @@ impl Default for ItemDef {
             palette: BTreeMap::new(),
             dmg: 10.0,
             reach: 26.0,
+            butt: 0.0,
             uses: 10,
             style: "swing".into(),
             heal: 0.0,
@@ -503,6 +539,13 @@ impl Default for ItemDef {
             blast: 0.0,
             spin: 0.0,
             reels: false,
+            line: 250.0,
+            home: 13.0,
+            haul: 5.2,
+            near: 36.0,
+            pulls: 9.0,
+            coil: vec![],
+            hang: [0.185, 0.10],
             solid: false,
             half: [0.0; 2],
             wears: vec![],
@@ -943,8 +986,11 @@ impl GameData {
                     return Err(format!("fighters/{k}: move {m} wants clip \"{}\", which does not exist", mv.clip));
                 }
                 if let Some(s) = &mv.shot {
-                    if s.item != "held" && !self.items.contains_key(&s.item) {
+                    if s.item != "held" && s.item != "floor" && !self.items.contains_key(&s.item) {
                         return Err(format!("fighters/{k}: move {m} throws unknown item \"{}\"", s.item));
+                    }
+                    if !s.pull.is_empty() && f.moves.get(&s.pull).is_none_or(|p| p.hits.is_empty()) {
+                        return Err(format!("fighters/{k}: move {m} is pulled into \"{}\", which is no blow", s.pull));
                     }
                 }
             }
@@ -957,7 +1003,7 @@ impl GameData {
             if f.hero && f.binds.chain.is_empty() {
                 return Err(format!("fighters/{k}: a hero needs at least one blow in \"chain\""));
             }
-            for n in b.chain.iter().chain([&b.finish_lift, &b.finish_push, &b.charge, &b.back, &b.dash, &b.air, &b.air_down, &b.air_neutral, &b.special, &b.special_dir, &b.special_air, &b.superm, &b.pummel, &b.throw_fwd, &b.throw_back, &b.swing, &b.stab, &b.toss]) {
+            for n in b.chain.iter().chain([&b.finish_lift, &b.finish_push, &b.charge, &b.back, &b.dash, &b.air, &b.air_down, &b.air_neutral, &b.special, &b.special_dir, &b.special_air, &b.superm, &b.pummel, &b.throw_fwd, &b.throw_back, &b.swing, &b.stab, &b.toss, &b.flick]) {
                 if !n.is_empty() && !f.moves.contains_key(n) {
                     return Err(format!("fighters/{k}: bind names unknown move \"{n}\""));
                 }

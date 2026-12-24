@@ -338,6 +338,21 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             }
             done
         }
+        // {"item":id,"at":units}: something on the floor in front of the hero.
+        "drop" => {
+            let it = text(v, "item").to_string();
+            let Some(d) = a.data.items.get(&it) else { return json!({"err":format!("nothing called \"{it}\"")}) };
+            let (x, z, face) = a.world.heroes().next().map(|h| (h.x, h.z, h.face)).unwrap_or((320.0, 60.0, 1.0));
+            let (x, prop) = (x + face * v.get("at").and_then(|x| x.as_f64()).unwrap_or(40.0) as f32, d.kind == "prop");
+            let hp = d.hp;
+            if prop {
+                let id = a.world.id();
+                a.world.props.push(haymaker_core::sim::Thing { id, item: it, x, z, hp, team: 9, ..Default::default() });
+            } else {
+                a.world.drop_item(&it, 0, x, z);
+            }
+            done
+        }
         "clear" => {
             a.world.actors.retain(|x| x.team == 0);
             done

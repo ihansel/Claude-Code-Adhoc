@@ -2,6 +2,7 @@
 
 use crate::gl::{Geo, Tex};
 use crate::render::*;
+use crate::view::rigid;
 use haymaker_core::data::{Fighter, GameData, Stage};
 use haymaker_forge::body::chains;
 use haymaker_forge::color::{hex, ramp, Palette};
@@ -12,7 +13,7 @@ use haymaker_forge::model::Model;
 use haymaker_forge::scenery::{self, Way};
 use crate::lift::Trick;
 use haymaker_forge::sets::{self, stamp, Piece, SET_SCALE};
-use haymaker_forge::skin::Bind;
+use haymaker_forge::skin::{Bind, Mat};
 use haymaker_forge::{letter, props};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -244,6 +245,45 @@ impl Art {
             let p = g.items.get(id).map(|d| d.palette.clone()).unwrap_or_default();
             Palette::build(|n| p.get(n).cloned())
         })
+    }
+
+    /// The colours of something that belongs to somebody: its own, but for the
+    /// `accent`, which is theirs.
+    pub fn own_pal(&mut self, g: &GameData, who: &str, tint: &str, id: &str) -> f32 {
+        let key = format!("o/{who}:{tint}:{id}");
+        self.pal(&key, || {
+            let mut p = g.items.get(id).map(|d| d.palette.clone()).unwrap_or_default();
+            let f = &g.fighters[who];
+            if let Some(c) = f.tints.get(tint).and_then(|t| t.get("accent")).or(f.look.palette.get("accent")) {
+                p.insert("accent".into(), c.clone());
+            }
+            Palette::build(|n| p.get(n).cloned())
+        })
+    }
+    /// What a fighter has about them besides their clothes: the thing in the
+    /// hand, while it is there, and the coil of its line on the back, of which
+    /// `out` (0 to 1) has been paid out. `hand` and `back` are where those are
+    /// now and were a tick ago; everything stands at `at`, where the body does.
+    #[allow(clippy::too_many_arguments)]
+    pub fn carried(&mut self, g: &GameData, who: &str, tint: &str, it: &str, bones: &mut Bones, hand: Option<[Mat; 2]>, back: [Mat; 2], out: f32, at: V3) -> Vec<Body> {
+        let mut v = vec![];
+        let Some(d) = g.items.get(it) else { return v };
+        let pal = if g.fighters[who].wields == it { self.own_pal(g, who, tint, it) } else { self.item_pal(g, it) };
+        if let Some(m) = hand {
+            v.push(Body::new(self.thing(&d.model), pal, bones.push(&m[..1], &m[1..]), at));
+        }
+        let n = d.coil.len();
+        if n > 0 && g.fighters[who].wields == it {
+            let m = &d.coil[((clamp(out, 0.0, 1.0) * n as f32).ceil() as usize).min(n - 1)];
+            // The wheel goes round as the line runs off it.
+            let spin = M3::rot_x(out * d.line * M / 0.36);
+            let b = back.map(|b| {
+                let f = M3 { x: v3(b[0][0], b[1][0], b[2][0]), y: v3(b[0][1], b[1][1], b[2][1]), z: v3(b[0][2], b[1][2], b[2][2]) };
+                rigid(&f.mul(&spin), v3(b[0][3], b[1][3], b[2][3]) + f.apply(v3(-d.hang[0], d.hang[1], 0.0)), 1.0)
+            });
+            v.push(Body::new(self.thing(m), pal, bones.push(&b[..1], &b[1..]), at));
+        }
+        v
     }
 
     fn piece(&mut self, p: &Piece) -> Geo {

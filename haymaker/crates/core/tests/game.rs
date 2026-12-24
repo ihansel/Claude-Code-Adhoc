@@ -75,12 +75,139 @@ fn every_move_works() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+/// A line with a hook on it comes home whatever is on it and whatever happens
+/// to whoever threw it; and what was on it is where it should be, and free.
+#[test]
+fn a_line_always_comes_home() {
+    let c = game();
+    let long = |w: &World| w.things.iter().filter(|t| t.team == 0 && !t.gone && w.data.items[&t.item].reels).count();
+    let (right, line, sup) = (btn::RIGHT, btn::SPECIAL, btn::SUPER);
+    let press = |b: u16| Input { held: b, pressed: b };
+    let throwers: Vec<String> = c.0.fighters.iter().filter(|(_, f)| f.hero && f.moves.get(&f.binds.special_dir).and_then(|m| m.shot.as_ref()).is_some_and(|s| c.0.items[&s.item].reels)).map(|(k, _)| k.clone()).collect();
+    assert!(!throwers.is_empty(), "nobody throws one");
+    for id in &throwers {
+        // Who is out there, how far off, and what goes wrong on the way.
+        for (who, far) in [("grit", 90.0), ("grit", 200.0), ("siren", 240.0), ("gaff", 150.0), ("hatch", 160.0), ("mudlark", 120.0), ("ballast", 180.0), ("bulkhead", 220.0), ("vane", 200.0), ("", 0.0), ("crate", 180.0), ("pipe", 160.0), ("apple", 140.0)] {
+            for trouble in ["", "hit", "super", "jump", "dodge", "dead"] {
+                let what = format!("{id}, {who} at {far}, {trouble}");
+                let mut w = world(&c, "fishmarket", &[id], 3);
+                for _ in 0..70 {
+                    w.step(&[Input::default()]);
+                }
+                (w.calm, w.still) = (true, true);
+                w.actors.retain(|a| a.team == 0);
+                w.props.clear();
+                let (x, z) = (w.actors[0].x, w.actors[0].z);
+                w.actors[0].face = 1.0;
+                w.actors[0].meter = 100.0;
+                if c.0.fighters.contains_key(who) {
+                    let f = w.spawn(&Spawn { who: who.into(), from: "wait".into(), z, ..Spawn::default() });
+                    let k = w.find(f).unwrap();
+                    (w.actors[k].x, w.actors[k].z, w.actors[k].face, w.actors[k].st) = (x + far, z, -1.0, St::Idle);
+                } else if who == "crate" {
+                    let hp = c.0.items[who].hp;
+                    let t = haymaker_core::sim::Thing { id: 9001, item: who.into(), x: x + far, z, hp, team: 9, ..Default::default() };
+                    w.props.push(t);
+                } else if !who.is_empty() {
+                    w.drop_item(who, 0, x + far, z);
+                }
+                // The thing out there, on the floor or in somebody's hands.
+                let count = |w: &World| w.things.iter().chain(&w.props).filter(|t| t.item == who).count() + w.actors.iter().filter(|a| a.item.as_ref().is_some_and(|i| i.item == who)).count();
+                let things = count(&w);
+                w.step(&[press(line | right)]);
+                let mut out = false;
+                for t in 0..260 {
+                    out |= long(&w) > 0;
+                    assert!(long(&w) < 2, "two of them: {what}");
+                    let i = match trouble {
+                        "super" if t == 16 => press(sup),
+                        "jump" if t == 16 => press(btn::JUMP),
+                        "dodge" if t == 16 => press(btn::DODGE | btn::LEFT),
+                        _ => Input::default(),
+                    };
+                    if t == 14 && (trouble == "hit" || trouble == "dead") {
+                        let mut a = std::mem::take(&mut w.actors[0]);
+                        let dmg = if trouble == "dead" { 999.0 } else { 3.0 };
+                        w.wound(&mut a, &Hit { stun: 20, ..Hit::default() }, dmg, -1.0, 0, 1, (x, 60.0, z));
+                        w.actors[0] = a;
+                    }
+                    w.step(&[i]);
+                    w.paused = false;
+                    if t == 120 && trouble.is_empty() && (who == "grit" || who == "crate" || who == "pipe") {
+                        let at = w.actors.iter().find(|a| a.team == 1).map(|a| a.x).or(w.props.first().map(|p| p.x)).or(w.things.first().map(|p| p.x)).unwrap();
+                        assert!((at - w.actors[0].x).abs() < 80.0, "left out there: {what}, {at} {}", w.actors[0].x);
+                    }
+                }
+                assert!(out, "never thrown: {what}");
+                assert_eq!(long(&w), 0, "still out: {what}");
+                if trouble != "dead" {
+                    assert!(w.actors[0].free() || !w.actors[0].alive(), "stuck, {:?}: {what}", w.actors[0].st);
+                }
+                assert!(!w.actors.iter().any(|a| a.team == 1 && a.alive() && matches!(a.st, St::Stun | St::Thrown | St::Held)), "still caught: {what}");
+                // (Food hauled to her feet may have been eaten; a crate may break.)
+                if !c.0.fighters.contains_key(who) && who != "apple" && trouble != "super" {
+                    assert_eq!(count(&w), things, "lost or doubled: {what}");
+                }
+            }
+        }
+    }
+}
+
+/// Hands already full: what lies on the floor goes up and off, one of it,
+/// and ends on the floor or in pieces.
+#[test]
+fn a_flick_is_one_thing_thrown_once() {
+    let c = game();
+    let mut any = false;
+    for (id, _) in c.0.fighters.iter().filter(|(_, f)| f.hero && !f.binds.flick.is_empty()) {
+        for (it, _) in c.0.items.iter().filter(|(_, d)| d.kind == "weapon" && !d.reels) {
+            for foe in [false, true] {
+                let mut w = world(&c, "fishmarket", &[id], 4);
+                for _ in 0..70 {
+                    w.step(&[Input::default()]);
+                }
+                (w.calm, w.still) = (true, true);
+                w.actors.retain(|a| a.team == 0);
+                w.things.clear();
+                w.props.clear();
+                let (x, z) = (w.actors[0].x, w.actors[0].z);
+                w.actors[0].face = 1.0;
+                if foe {
+                    let f = w.spawn(&Spawn { who: "grit".into(), from: "wait".into(), z, ..Spawn::default() });
+                    let k = w.find(f).unwrap();
+                    (w.actors[k].x, w.actors[k].z, w.actors[k].face, w.actors[k].st) = (x + 170.0, z, -1.0, St::Idle);
+                }
+                w.drop_item(it, 0, x + 14.0, z);
+                for _ in 0..40 {
+                    w.step(&[Input::default()]);
+                }
+                w.step(&[Input { held: btn::HIT, pressed: btn::HIT }]);
+                let mut flew = false;
+                for _ in 0..240 {
+                    w.step(&[Input::default()]);
+                    w.paused = false;
+                    let n = w.things.iter().filter(|t| t.item == *it).count();
+                    assert!(n < 2, "{id}: two of {it}");
+                    flew |= w.things.iter().any(|t| t.item == *it && t.team == 0);
+                    assert!(w.actors[0].item.is_none(), "{id} holds {it} in a third hand");
+                }
+                any = true;
+                assert!(flew, "{id} left {it} lying there");
+                assert!(w.things.iter().all(|t| t.item != *it || t.team == 9), "{id}: {it} never comes down");
+                assert!(w.actors[0].free(), "{id} is stuck with {it}");
+                assert!(!foe || w.actors.iter().any(|a| a.team == 1 && a.hp < a.max_hp), "{id} misses with {it}");
+            }
+        }
+    }
+    assert!(any, "nobody does it");
+}
+
 /// The same seed and the same buttons give the same fight, to the last bit.
 #[test]
 fn fights_replay_exactly() {
     let c = game();
-    let run = |seed: u64| {
-        let mut w = world(&c, "fishmarket", &["rook", "juno"], seed);
+    let run = |seed: u64, two: [&str; 2]| {
+        let mut w = world(&c, "fishmarket", &two, seed);
         let mut b = [Bot::new(0.8), Bot::new(0.6)];
         let mut marks = vec![];
         for t in 0..6000 {
@@ -94,8 +221,10 @@ fn fights_replay_exactly() {
         }
         marks
     };
-    assert_eq!(run(5), run(5));
-    assert_ne!(run(5), run(6));
+    for two in [["rook", "juno"], ["marlowe", "bosun"]] {
+        assert_eq!(run(5, two), run(5, two));
+        assert_ne!(run(5, two), run(6, two));
+    }
 }
 
 /// Bots always get out of a stage one way or the other: nobody hides
@@ -134,8 +263,9 @@ fn no_stage_gets_stuck() {
 #[test]
 fn the_car_gives_or_the_clock_does() {
     let c = game();
-    for idle in [false, true] {
-        let mut w = world(&c, "parking", &["rook"], 7);
+    let all = heroes(&c.0);
+    for (idle, who) in all.iter().flat_map(|h| [(false, h), (true, h)]) {
+        let mut w = world(&c, "parking", &[who], 7);
         let mut b = Bot::new(0.8);
         let (car, half) = (w.props.iter().find(|p| p.item == "saloon").unwrap().clone(), c.0.items["saloon"].half);
         let mut shapes = vec![];
@@ -152,7 +282,7 @@ fn the_car_gives_or_the_clock_does() {
                 shapes.push(s);
             }
         }
-        assert_eq!(w.run.won, !idle);
+        assert_eq!(w.run.won, !idle, "{who}");
         assert_eq!(shapes.len(), if idle { 1 } else { 4 }, "{shapes:?}");
         assert_eq!(w.actors[0].score >= 10000, !idle);
     }

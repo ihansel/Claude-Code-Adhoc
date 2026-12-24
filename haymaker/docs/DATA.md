@@ -33,13 +33,13 @@ clothes sculpt the body again.
 
 | Field | Takes |
 |---|---|
-| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long mane curly afro dreads` |
+| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads` |
 | `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder` |
 | `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
-| `over` | `none vest jacket coat robe lifevest plate`; `sleeve` sets its length, 0 to 1 |
+| `over` | `none vest jacket coat robe gown lifevest plate`; `sleeve` sets its length, 0 to 1 |
 | `legs` | `jeans cargo baggy camo shorts trunks tights overalls` |
-| `shoes` | `boots ankle sneakers waders bare` |
-| `hands` | `bare wraps gloves fingerless gauntlets boxing` |
+| `shoes` | `boots ankle sneakers waders heels bare` |
+| `hands` | `bare wraps gloves fingerless gauntlets opera boxing` |
 | `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose` |
 | `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid` |
 
@@ -114,7 +114,8 @@ its name goes across the top of the page, so give its clip a wind-up of about 34
 `nerve` is how readily they step in. `ring` is how far off they wait for a turn. `far` makes
 them fight from a distance. `evade` is the chance to sidestep. `tactics` lists moves with the
 distances they suit, a `weight`, and a `cool` rest after. `boss` ignores the queue. `barks`
-are lines shouted at health marks. `calls` brings friends.
+are lines shouted at health marks. `calls` brings friends. `cues`
+raises the same cues an encounter can, at a health mark: `[[0.5,"dark"]]`.
 
 ## `stages/<id>.jsonc`
 
@@ -124,7 +125,7 @@ are lines shouted at health marks. `calls` brings friends.
 | `length` `depth` | Size of the walkable street |
 | `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move, and `page` |
 | `stark` | Print it in ink and paper, keeping only the hottest colours |
-| `floor` `sky` | `asphalt deck flags water void`, and `night stormsky` |
+| `floor` `sky` | `asphalt deck flags tiles water void`, and `night stormsky` |
 | `far` `mid` | Scrolling backdrops: `skyline harbor sea rooftops` |
 | `wall` `front` | Scenery behind the fight, and in front of it |
 | `lamps` | Real lights: they light the fighters. `mode`: `steady buzz flame ember pulse` |
@@ -146,7 +147,8 @@ A fight starts when the camera reaches `x`. `waves` is a list of lists of arriva
 `{"who":"grit","tint":"brack","from":"drop","x":300,"delay":20,"item":"pipe","hp":1.2}`.
 `from` is `left right drop door sea wait`. The next wave comes when `overlap` are left
 standing. `before` and `after` name conversations. `start` and `end` raise cues: `thunder`,
-`lamp`, `music:<song>`, or `music:boss` for the stage's own `boss_music`.
+`lamp`, `dark` and `light` (the power goes: ink, paper and a follow-spot that hunts for the
+heroes), `music:<song>`, or `music:boss` for the stage's own `boss_music`.
 
 A `bonus` round is a stage with no fights and one big thing to break:
 `{"seconds":30,"score":10000,"spare":500,"call":"SMASH IT!","win":"scene","lose":"scene"}`. `spare` is paid

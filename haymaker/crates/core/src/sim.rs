@@ -91,6 +91,7 @@ pub struct Mind {
     pub sack: Vec<String>,
     pub barked: usize,
     pub called: usize,
+    pub cued: usize,
     pub age: u32,
 }
 

@@ -698,6 +698,9 @@ impl App {
         self.phase -= 1.0;
         self.world.step(&i);
         self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
+        if self.fx.dark.step(&self.world) {
+            self.sfx("spot");
+        }
         let storm = self.world.run.def.mood.storm;
         if self.fx.step(storm) {
             self.snd.play("thunder", 0.7, 0.0);
@@ -800,6 +803,9 @@ impl App {
                         self.beam = 1.0;
                         self.fx.white = 0.9;
                         self.sfx("lamp");
+                    } else if f == "dark" || f == "light" {
+                        self.fx.dark.set(f == "dark");
+                        self.sfx(if f == "dark" { "blackout" } else { "lamp" });
                     }
                 }
                 Ev::BossIntro(id) => {

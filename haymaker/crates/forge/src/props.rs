@@ -66,6 +66,19 @@ pub fn parts(model: &str) -> Vec<Part> {
             part(mat::METAL).add(rod(v3(0.12, 0.0, 0.0), v3(0.62, 0.0, 0.0), 0.020, 0.018)).group(1),
             part(mat::GLOW).add(at(ell(0.05, 0.040, 0.040), 0.66, 0.0, 0.0)).add(at(Shape::Torus(0.030, 0.012), 0.44, 0.0, 0.0)).group(2),
         ],
+        // Held by the middle, the heavy end out in front.
+        "mic" => vec![
+            part(mat::METAL).add(rod(v3(-0.66, 0.0, 0.0), v3(0.76, 0.0, 0.0), 0.015, 0.018)),
+            part(mat::INK).add(rod(v3(-0.10, 0.0, 0.0), v3(0.10, 0.0, 0.0), 0.024, 0.024)).add(rod(v3(-0.36, 0.0, 0.0), v3(-0.30, 0.0, 0.0), 0.028, 0.028)).group(1),
+            part(mat::METAL).add(Prim::new(Shape::Cyl(0.155, 0.022, 0.012), M3::rot_z(-1.5708), v3(0.78, 0.0, 0.0), 0.0)).group(2).cell(0.010),
+            part(mat::ACCENT).add(Prim::new(Shape::Cyl(0.110, 0.012, 0.008), M3::rot_z(-1.5708), v3(0.806, 0.0, 0.0), 0.0)).group(3).cell(0.010),
+            part(mat::METAL).add(rod(v3(-0.66, 0.0, 0.0), v3(-0.72, 0.035, 0.0), 0.020, 0.026)).group(4).cell(0.007),
+            part(mat::TOP).add(Prim::new(ell(0.062, 0.046, 0.046), M3::rot_z(-0.5), v3(-0.755, 0.060, 0.0), 0.0)).bump(Bump::Ribs(0.007, 130.0), M3::rot_z(-0.5), V3::ZERO).group(5).cell(0.007),
+        ],
+        // A note, held.
+        "note" => vec![
+            part(mat::GLOW).add(at(ell(0.105, 0.075, 0.060), -0.05, 0.08, 0.0)).add(rod(v3(0.040, 0.09, 0.0), v3(0.040, 0.40, 0.0), 0.020, 0.018)).add(Prim { k: 0.02, ..rod(v3(0.040, 0.40, 0.0), v3(0.150, 0.30, 0.0), 0.030, 0.012) }).add(Prim { k: 0.02, ..rod(v3(0.150, 0.30, 0.0), v3(0.140, 0.20, 0.0), 0.016, 0.006) }),
+        ],
         "anchor" => {
             let mut v = vec![part(mat::METAL)
                 .add(rod(v3(0.02, 0.0, 0.0), v3(0.98, 0.0, 0.0), 0.046, 0.058))

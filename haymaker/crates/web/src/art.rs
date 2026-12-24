@@ -238,6 +238,7 @@ impl StageArt {
             "flags" => 1,
             "deck" => 2,
             "water" => 3,
+            "tiles" => 4,
             _ => 0,
         };
         let c = p.str("color", "#50546a");

@@ -1,0 +1,44 @@
+// Stage 4. The Commodore's club at the foot of the pier. Halfway through, the
+// lights go out.
+{
+  "name": "THE MERMAID ROOM", "place": "GALLOWS PIER", "clock": "4:33 AM",
+  "length": 2240, "depth": 118, "music": "mermaid", "boss_music": "mermaid",
+  "mood": {
+    "key":"#ffd9b0","ambient":"#5a3a4a","rim":"#ffe0b8","key_dir":[-0.42,0.74,0.6],"rim_dir":[0.82,0.34,-0.44],
+    "haze":"#5a1a2c","haze_amount":0.3,"sky":["#0c0408","#1a060e","#2a0a16","#3a0e1c"],
+    "page":["#0e0509","#6e1a2e","#b9762c","#f4e4c6","#ff2b4e"],
+    "rain":0.0,"wind":0.0,"wet":0.75,"saturation":1.1,"contrast":1.1
+  },
+  "sky": {"kit":"void"},
+  "far": [], "mid": [],
+  "floor": {"kit":"tiles","color":"#8a7a70","seed":3},
+  "wall": [
+    {"kit":"foyer","x":0,"w":280,"color":"#7a2434","sign":"NO REQUESTS","neon":"#ff2b4e"},
+    {"kit":"booth","x":280,"w":230,"color":"#7a2434"},
+    {"kit":"bar","x":510,"w":470,"color":"#7a2434","sign":"LAST ORDERS","neon":"#ff2b4e"},
+    {"kit":"booth","x":980,"w":230,"color":"#7a2434"},
+    {"kit":"drape","x":1210,"w":270,"color":"#7a2434"},
+    {"kit":"bandstand","x":1480,"w":520,"color":"#7a2434","sign":"THE MERMAID ROOM","neon":"#ff2b4e"},
+    {"kit":"drape","x":2000,"w":240,"color":"#7a2434"}
+  ],
+  "front": [{"kit":"palm","x":250},{"kit":"ropes","x":1180},{"kit":"palm","x":2020}],
+  "lamps": [
+    {"x":395,"y":128,"z":8,"color":"#ffcf80","r":150,"power":0.9,"mode":"steady"},
+    {"x":638,"y":158,"z":6,"color":"#ffcf80","r":190,"power":1.0,"mode":"steady"},
+    {"x":850,"y":158,"z":6,"color":"#ffcf80","r":190,"power":1.0,"mode":"steady"},
+    {"x":1095,"y":128,"z":8,"color":"#ffcf80","r":150,"power":0.9,"mode":"steady"},
+    {"x":1620,"y":60,"z":-10,"color":"#ffe2a0","r":210,"power":1.0,"mode":"steady"},
+    {"x":1740,"y":120,"z":-20,"color":"#ffe2a0","r":240,"power":1.1,"mode":"steady"},
+    {"x":1860,"y":60,"z":-10,"color":"#ffe2a0","r":210,"power":1.0,"mode":"steady"}
+  ],
+  "props": [
+    {"item":"crate","x":470,"z":10,"holds":"chips"},{"item":"barrel","x":960,"z":10,"holds":"dumplings"},{"item":"barrel","x":1240,"z":12,"holds":"star"},{"item":"crate","x":1440,"z":10,"holds":"pipe"}
+  ],
+  "hazards": [],
+  "encounters": [
+    {"x":60,"waves":[[{"who":"slick","tint":"viper","from":"right"},{"who":"grit","tint":"brack","from":"right","delay":20}],[{"who":"hatch","from":"right"},{"who":"grit","tint":"brack","from":"left","delay":14}]],"overlap":1},
+    {"x":560,"waves":[[{"who":"siren","tint":"scylla","from":"right"},{"who":"siren","tint":"scylla","from":"left","delay":12},{"who":"gaff","from":"right","delay":30}],[{"who":"ballast","from":"right"},{"who":"mudlark","from":"left","delay":20}]],"overlap":1},
+    {"x":960,"start":["dark"],"end":["light"],"waves":[[{"who":"slick","from":"right"},{"who":"slick","tint":"viper","from":"left"},{"who":"grit","from":"right","delay":20}],[{"who":"bulkhead","from":"right"},{"who":"siren","from":"left","delay":24}]],"overlap":1},
+    {"x":1420,"boss":true,"before":"lorelei","after":"lorelei_down","end":["light"],"waves":[[{"who":"lorelei","from":"right","z":60}]]}
+  ]
+}

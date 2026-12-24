@@ -4,7 +4,7 @@ in vec3 vW;
 uniform sampler2D uMirror;
 uniform vec2 uRes;
 uniform vec3 uTone[6];
-uniform int uKind;        // 0 asphalt, 1 flags, 2 deck, 3 water
+uniform int uKind;        // 0 asphalt, 1 flags, 2 deck, 3 water, 4 tiles
 uniform float uSeed, uWet, uRain, uKerb, uDepthZ, uDrift;
 uniform vec4 uMark;       // paint colour, amount
 layout(location=0) out vec4 oC;
@@ -32,7 +32,7 @@ vec3 rings(vec2 w) {
 void main() {
   vec2 p = vW.xz; float px = length(fwidth(p)), fine = clamp(1. - px * 40., 0., 1.);
   float h = 0., s = 2.6, pool = 0., gloss = uWet;
-  vec3 paint = vec3(0.); float pk = 0.;
+  vec3 paint = vec3(0.); float pk = 0., tile = 0.;
   float big = fbm(p * .55 + uSeed), mid = fbm(p * 2.7 + uSeed * 1.7), grit = noise(p * 70.) * .5 + noise(p * 31.) * .5;
   if (uKind == 0) {
     h = grit * .0022 * fine + mid * .006;
@@ -88,6 +88,16 @@ void main() {
     vec2 nl = vec2(abs((abs(fract(x) - .5) - .5) * L) - .08, abs(f) - .06); float nr = length(nl); s -= smoothstep(.014, .008, nr) * 1.4;
     pool = smoothstep(.62, .72, fbm(p * vec2(.4, 1.1) + uSeed)) * step(.2, uWet);
   }
+  else if (uKind == 4) {
+    // A dance floor: two colours of tile laid on the slant, waxed for years.
+    vec2 g = mat2(.7071, -.7071, .7071, .7071) * p * 1.45 + uSeed, k = floor(g), f = abs(fract(g) - .5);
+    float e = .5 - max(f.x, f.y), d = smoothstep(.0, .022, e), id = hash(k);
+    tile = mod(k.x + k.y, 2.);
+    h = d * .004 + grit * .0006 * fine; s += (d - 1.) * 2.4 + (id - .5) * .5;
+    // A run of brass set into it, where the dancing starts.
+    float bz = abs(p.y - uDepthZ * .10); pk = smoothstep(.045, .035, bz); paint = vec3(.9, .8, .5);
+    pool = smoothstep(.56, .64, fbm(p * vec2(.30, .9) + uSeed * 2.1) + (id - .5) * .05 - (1. - uWet) * .20);
+  }
   vec3 n = vec3(0., 1., 0.), v = normalize(uEye - vW);
   vec2 off = vec2(0.);
   float ring = 0.;
@@ -114,6 +124,7 @@ void main() {
     float as = clamp(fwidth(s), .02, .5);
     float line = smoothstep(1.25 + as, 1.25 - as, s) * smoothstep(-.02, .06, mid - .50 + dry * .10);
     t -= line * .30;
+    if (uKind == 4) t = mix(t - .05, .50, tile * (1. - line));
   }
   t = mix(t, .88, smoothstep(.45, .55, pk));
   float lamp = 0.;

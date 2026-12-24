@@ -1,0 +1,50 @@
+// The Mermaid Room, at the end of the night. A walking bass, brushes, and a
+// trumpet that has seen the boat go down before. Every sixteenth is a swung
+// eighth, so it goes at a hundred and seventy.
+{
+  "title":"SOMEBODY'S LIGHT","bpm":85,"swing":0.30,"echo":[3,0.34],"room":[1.5,0.72],"gain":1.0,
+  "tracks":{
+    "ride":{"drum":"ride","stem":"base","gain":1.2,"pan":0.35},
+    "hat":{"drum":"hat","stem":"base","gain":0.8,"pan":0.2},
+    "brush":{"drum":"shaker","stem":"base","gain":0.9,"pan":-0.25},
+    "bass":{"inst":"sub","stem":"base","oct":2,"gain":1.0},
+    "slap":{"inst":"slap","stem":"base","oct":2,"gain":0.42},
+    "keys":{"inst":"epiano","stem":"base","chord":true,"oct":4,"gain":0.62,"pan":-0.3},
+    "horn":{"inst":"brass","stem":"base","gain":0.95,"pan":0.12,"echo":0.35},
+    "kick":{"drum":"kick","stem":"battle","gain":0.95},
+    "snare":{"drum":"snare","stem":"battle","gain":0.95},
+    "crash":{"drum":"crash","stem":"battle","gain":0.6,"pan":-0.3},
+    "tom":{"drum":"tom","stem":"battle","gain":0.8,"pan":-0.3},
+    "tomlo":{"drum":"tomlo","stem":"battle","gain":0.9,"pan":0.3},
+    "section":{"inst":"stab","stem":"battle","chord":true,"oct":4,"gain":0.72,"pan":0.2},
+    "organ":{"inst":"organ","stem":"battle","chord":true,"oct":4,"gain":0.40,"pan":-0.35},
+    "solo":{"inst":"guitar","stem":"battle","gain":0.56,"echo":0.25}
+  },
+  "parts":{
+    "smoke":{"chords":"Dm9 Dm9 Bb7 A7b9",
+      "ride":"x.xxx.xxx.xxx.xx","hat":"..x...x...x...x.","brush":"o.,.o.,.o.,.o.,.",
+      "bass":["0! - 3 - 7 - 10 - 12 - 10 - 7 - 3 -","0! - 7 - 3 - 7 - 10 - 7 - 3 - -5 -"],
+      "slap":["0 . 3 . 7 . 10 . 12 . 10 . 7 . 3 3?","0 . 7 . 3 . 7 . 10 . 7 3? 3 . -5 ."],
+      "keys":"...x..........x. ......x....x....",
+      "kick":"X.....x.x....... X.....x.x.....x.","snare":"..o..x....o..x.. ..o..x....o.xx.x","section":"................|...x............|................|x..x..x........."},
+    "torch":{"chords":"Dm9 Dm9 Gm9 Dm9 Bbmaj7 A7b9 Dm9 Em7b5,A7b9",
+      "ride":"x.xxx.xxx.xxx.xx","hat":"..x...x...x...x.","brush":"o.,.o.,.o.,.o.,.",
+      "bass":["0! - 3 - 7 - 10 - 12 - 10 - 7 - 3 -","0! - 7 - 3 - 7 - 10 - 7 - 3 - -5 -"],
+      "slap":["0 . 3 . 7 . 10 . 12 . 10 . 7 . 3 3?","0 . 7 . 3 . 7 . 10 . 7 3? 3 . -5 ."],
+      "keys":"...x..........x. ......x....x....",
+      "horn":["~A4 - - - - - - - . . A4 . D5 - E5 -","F5! - - - - - E5 - D5 - - - A4 - - -","~Bb4 - - - - - - - . . D5 . G5 - A5 -","~F5 - - - - - D5 - A4 - - - - - - -","D5 - - - F5 - A5 - - - G5 - F5 - D5 -","~C#5 - - - - - E5 - G5 - - - Bb5 - A5 -","A5! - - - F5 - D5 - ~G#4 - A4 - - - - -","Bb4 - - - D5 - - - C#5 - - - - - . ."],
+      "crash":"X...............|................|................|................|................|................|................|................",
+      "kick":"X.....x.x....... X.....x.x.....x.","snare":"..o..x....o..x.. ..o..x....o.xx.x","organ":"...x..........x. ......x....x....","section":"................|...x..x.........|................|...x..x.........|................|...x..x.........|................|x..x..x...x.x.x."},
+    "brawl":{"chords":"Gm9 Gm9 Dm9 Dm9 Bb7 Bb7 A7b9 A7b9",
+      "ride":"xxx.xxx.xxx.xxx.","hat":"..x...x...x...x.","brush":"x.o.x.o.x.o.x.o.",
+      "bass":["0! - 0 - 12 - 10 - 7 - 10 - 7 - 3 -","0! - 0 - 3 - 7 - 12 - 10 - 7 - -5 -"],
+      "slap":["0! . 0 . 12 . 10 . 7 . 10 . 7 . 3 3?","0! . 0 . 3 . 7 . 12 . 10 7? 7 . -5 ."],
+      "keys":"x..x..x...x..x..",
+      "horn":["D5! . D5 . F5 - D5 - . . Bb4 - D5 - - -","G5! . G5 . Bb5 - G5 - . . F5 - D5 - - -","A5! . A5 . C6 - A5 - . . F5 - D5 - - -","~G#5 - A5 - F5 - D5 - - - . . . . . .","D5! . D5 . F5 - D5 - . . G#4 - Bb4 - - -","F5! . F5 . G#5 - F5 - . . D5 - Bb4 - - -","~C#5 - - - E5 - G5 - Bb5 - A5 - G5 - E5 -","A5! - - - - - - - - - . . A4 . C#5 ."],
+      "crash":"X...............|................|X...............|................|X...............|................|X...............|................",
+      "kick":"X..x..x.X..x..x.","snare":"..o.X.o...o.X.oo ..o.X.o...X.X.XX","tom":"................|................|................|............x.x.","tomlo":"................|................|................|.............x.x",
+      "organ":"x..x..x...x..x..","section":"X..x........X...|X..x.....x..X...",
+      "solo":["G5! - - F5 D5 - Bb4 - . . . . . . . .","Bb5! - - A5 G5 - D5 - . . . . . . . .","A5! - - G5 F5 - D5 - . . . . . . . .","D6! - C6 - A5 - G5 - F5 - D5 - C5 - A4 -","G#5! - - F5 D5 - Bb4 - . . . . . . . .","Bb5! - - G#5 F5 - D5 - . . . . . . . .","E5 - G5 - Bb5 - C#6 - E6 - - - C#6 - Bb5 -","~A5! - - - - - - - - - - - . . . ."]}
+  },
+  "order":["smoke","torch","brawl","torch","brawl"],"loop":0
+}

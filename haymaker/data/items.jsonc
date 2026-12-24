@@ -7,6 +7,7 @@
   "swordfish": {"name":"FROZEN SWORDFISH","model":"swordfish","dmg":12,"reach":96,"uses":10,"react":"launch","sfx":"hit_fish","fx":"ice",
              "palette":{"legs":"#5f86a8 .8","legs2":"#33506f .5","top":"#dfe9ee .6","metal":"#c6ced6 .8","glow":"#c9f4ff 1 .5"}},
   "baton":  {"name":"LIVE BATON","model":"baton","dmg":7,"reach":50,"uses":12,"react":"stun","sfx":"zap","fx":"zap","palette":{"glow":"#7fe9ff .6 1"},"light":["#6fdcff",70]},
+  "mic":    {"name":"MICROPHONE STAND","model":"mic","dmg":9,"reach":70,"uses":12,"react":"high","sfx":"hit_metal","palette":{"metal":"#d9dce6 .95","ink":"#15121a .5","accent":"#e0243c","top":"#f3e9d2 .8"}},
   "anchor": {"name":"THE ANCHOR","model":"anchor","dmg":16,"reach":76,"uses":99,"react":"launch","sfx":"hit_metal","palette":{"metal":"#6d7686 .7","accent":"#b03a2e","wood":"#6b4a30"}},
 
   "hatch":  {"name":"BULKHEAD DOOR","model":"hatch","dmg":13,"reach":52,"uses":6,"react":"launch","sfx":"block","fx":"block","palette":{"accent":"#c4502c .3","metal":"#8d97a3 .8","top":"#efe6cf","leather":"#2a2226 .4"}},
@@ -34,5 +35,6 @@
   // Missiles
   "flare":  {"name":"FLARE","kind":"shot","model":"flare","dmg":8,"burns":170,"gravity":1.0,"spin":14,"fx":"fire","sfx":"burn","palette":{"accent":"#c93a2c","glow":"#ff9a4a 0 1"},"light":["#ff6a2a",110]},
   "tknife": {"name":"THROWN KNIFE","kind":"shot","model":"knife","dmg":7,"gravity":0.05,"react":"low","fx":"slash","sfx":"hit_blade"},
-  "bolt":   {"name":"SPARK","kind":"shot","model":"star","dmg":9,"gravity":0.0,"spin":9,"react":"stun","fx":"zap","sfx":"zap","palette":{"glow":"#8ff0ff 0 1"},"light":["#6fdcff",90]}
+  "bolt":   {"name":"SPARK","kind":"shot","model":"star","dmg":9,"gravity":0.0,"spin":9,"react":"stun","fx":"zap","sfx":"zap","palette":{"glow":"#8ff0ff 0 1"},"light":["#6fdcff",90]},
+  "note":   {"name":"HIGH C","kind":"shot","model":"note","dmg":8,"gravity":0.0,"spin":0,"react":"stun","fx":"sing","sfx":"note","palette":{"glow":"#ff2b4e 0 1"},"light":["#ff4a5a",90]}
 }

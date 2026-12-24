@@ -1,0 +1,36 @@
+// Boss 3. The voice on the wireless. Sailors steer by her.
+{
+  "name": "LORELEI", "title": "THE LAST THING THEY HEAR", "order": 12, "voice": 1.35,
+  "look": {
+    "build": {"height":1.86,"bust":0.9,"shoulders":0.85,"chest":0.82,"waist":0.66,"hips":1.08,"arms":0.74,"forearms":0.82,"hands":0.95,"muscle":0.35,"neck":0.88,"jaw":0.74,"nose":0.70,"thighs":1.06,"calves":1.0,"feet":0.92,"leg_len":1.13,"head":1.0,"eyes":0.85,"slant":0.16,"brows":0.75},
+    "top":"bare","over":"gown","sleeve":0,"legs":"tights","shoes":"heels","hands":"opera","hair":"waves","face":["lipstick"],"gear":["earrings"],
+    "palette": {"over":"#d3122c .6","over2":"#7d0a1e .5","legs":"#17131c .5","shoe":"#17131c .9","glove":"#17131c .6","leather":"#17131c .6","hair":"#f6e6b8 .4","skin":"#f3cdb2 .2","lip":"#c00f26","metal":"#f3e9d2 .9","accent":"#d3122c","sole":"#d3122c .5","belt":"#17131c"}
+  },
+  "stats": {"hp":470,"walk":1.6,"run":4.4,"depth":1.1,"weight":1.5,"poise":40,"grab":false,"score":8000},
+  "wields": "mic",
+  "moves": {
+    "stand":  {"clip":"swing","windup":13,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":4,"to":9,"vx":2.4}],"hits":[{"at":6,"to":13,"joint":"item","r":14,"dmg":3,"stun":26,"push":3.4,"stop":9,"react":"high","sfx":"hit_metal"}]},
+    "encore": {"clip":"overhead","windup":18,"tell":true,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":4,"to":10,"vx":3}],"hits":[{"at":7,"to":13,"joint":"item","r":17,"dmg":8,"push":3,"lift":5,"stop":12,"react":"launch","sfx":"hit_metal","heavy":true,"shake":6}]},
+    "kick":   {"clip":"roundhouse","windup":10,"trail":"foot_r","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":13,"joint":"foot_r","r":18,"dmg":10,"push":5,"lift":4,"stop":9,"react":"launch","sfx":"hit_mid"}]},
+    "waltz":  {"clip":"whirl","windup":14,"tell":true,"trail":"item","armor":[0,30],"cues":[{"at":4,"sfx":"whoosh"},{"at":14,"sfx":"whoosh"}],"glide":[{"at":5,"to":28,"vx":5}],"hits":[{"at":6,"to":28,"joint":"around","r":66,"z":30,"dmg":11,"push":5,"lift":4.6,"stop":9,"react":"launch","sfx":"hit_metal"}]},
+    "verse":  {"clip":"sing","windup":16,"tell":true,"cues":[{"at":8,"sfx":"sing"}],"shot":{"at":10,"item":"note","vx":5.0,"vy":0,"y":70,"count":3}},
+    "aria":   {"clip":"sing","windup":22,"tell":true,"armor":[0,44],"cues":[{"at":8,"sfx":"sing","fx":"sing"}],"hits":[{"at":10,"to":30,"joint":"around","r":128,"z":60,"dmg":14,"push":6,"lift":5,"stop":10,"react":"launch","fx":"sing","sfx":"glass","heavy":true,"shake":7}]}
+  },
+  "anims": {"poses":{"guard":{"hip":[-0.03,0.94,0.03],"pel":[62,-4,5],"ch":[52,-8,-5],"hd":[30,-2,4],"hr":[0.46,-0.72,0.42],"hl":[-0.10,-0.66,-0.66],"er":[-0.6,-0.6,1],"el":[-0.8,-0.2,-1],"fr":[-0.12,0,0.10],"fl":[0.20,0,-0.08],"tr":[0,30],"tl":[14,8],"gr":1,"gl":0.1,"face":[0.2,0,0.3],"wp":[-88,0]}},
+    "clips":{
+    "walk":{"like":"walk","add":{"+hip":[0,0.03,0],"+fr":[0,0,-0.07],"+fl":[0,0,0.06],"+wp":[-14,0]},"sway":{"+pel":[0,0,12],"+ch":[0,0,-8],"+hip":[0,0,0.05]},"stride":1.12},
+    "sing":{"wind":[-5,1],"keys":[
+      {"p":"guard","hip":[-0.06,0.88,0],"ch":[60,16,0],"hd":[30,16,0],"hr":[0.36,-0.58,0.34],"hl":[0.30,-0.10,0.12],"wp":[-80,0],"face":[0,1,0.2],"d":8,"n":1,"e":"in"},
+      {"p":"guard","hip":[0.04,0.97,0],"sq":1.03,"pel":[56,-10,0],"ch":[40,-26,0],"hd":[22,-20,0],"hr":[0.42,-0.50,0.24],"hl":[0.62,0.62,-0.74],"el":[0,-0.6,-1],"gl":0,"wp":[-70,0],"tr":[40,30],"face":[1,1,0],"d":26},
+      {"p":"guard","d":8,"n":1,"e":"out"}]},
+    "idle":{"loop":true,"keys":[
+      {"p":"guard","+hip":[0,0,0.03],"+pel":[0,0,4],"+ch":[0,0,-4],"face":[0.6,0,0],"d":18,"n":1,"e":"io"},
+      {"p":"guard","+hip":[0,-0.012,-0.02],"+pel":[0,0,-9],"+ch":[0,0,8],"hl":[0.20,-0.30,-0.70],"face":[0.2,0,0],"d":18,"n":1,"e":"io"},
+      {"p":"guard","+hip":[0,0,0.04],"+pel":[0,0,5],"+ch":[0,0,-5],"hl":[0.54,0.02,-0.60],"gl":0,"face":[0.9,0.4,0],"d":18,"n":1,"e":"io"},
+      {"p":"guard","+hip":[0,-0.012,-0.02],"+pel":[0,0,-9],"+ch":[0,0,8],"hl":[0.30,-0.34,-0.62],"face":[0.3,0.2,0],"d":18,"n":1,"e":"io"}]}}},
+  "brain": {"nerve":0.85,"ring":150,"boss":true,"evade":0.75,"runs":true,
+    "tactics":[{"move":"stand","min":16,"max":104,"weight":3,"cool":58},{"move":"kick","min":10,"max":66,"weight":2,"cool":64},{"move":"encore","min":40,"max":130,"weight":1.6,"cool":100},{"move":"waltz","min":70,"max":240,"weight":2,"cool":130},{"move":"verse","min":130,"max":420,"weight":2.6,"cool":110},{"move":"aria","max":120,"weight":2.2,"cool":170,"below":0.5}],
+    "barks":[[0.75,"DON'T STEP ON MY LINES."],[0.5,"KILL THE LIGHTS!"],[0.22,"ONE LAST VERSE..."]],
+    "cues":[[0.5,"dark"]],
+    "calls":[[0.5,"slick",2]]}
+}

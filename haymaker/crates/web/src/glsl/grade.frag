@@ -7,6 +7,8 @@ uniform float uSat, uCon, uWhite, uDanger, uKick, uGrey, uT, uExposure, uFadeAmt
 uniform vec3 uTint, uFade, uShadowTint;
 uniform vec3 uPage[5];  // as displayed: ink, wash 1, wash 2, paper, spot
 uniform vec4 uLens;
+uniform vec4 uBeam;     // a follow-spot: middle and radii
+uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec3 uStark;    // on; the sky is paper; hot colours survive
 layout(location=0) out vec4 oC;
 vec3 film(vec3 x) {
@@ -47,11 +49,23 @@ void main() {
   vec3 c = washes(max(t, .16) * spot + mott * .16 * smoothstep(.1, .3, t), warm);
   c *= 1. - rim * .22;
   c = mix(c, own, s.a);
+  float inside = 1.;
+  if (uGloom.y > .5) {
+    // One lamp on a gantry somewhere above the page.
+    float tear = noise(q * vec2(.010, .13)) - .5, k = clamp((1.3 - u.y) / (1.3 - uBeam.y), 0., 1.);
+    inside = smoothstep(.02, -.02, length((u - uBeam.xy) / max(uBeam.zw, vec2(1e-4))) - 1. + tear * .10);
+    inside = max(inside, step(uBeam.y, u.y) * smoothstep(.02, -.02, abs(u.x - mix(uGloom.x, uBeam.x, k)) / max(uBeam.z * k, 1e-4) - 1. + tear * .10)) * step(.001, uBeam.z);
+  }
   if (uStark.x > .5) {
     // Two values, and whatever burns too hot to be drained.
     float far = step(.99999, texture(uDepth, u).r) * (1. - s.a), v = val(own * own), w = fwidth(v) + .02;
-    float q = mix(smoothstep(.52, .56, t + mott * .10), smoothstep(.40 - w, .40 + w, v), s.a);
+    float cut = uGloom.y > .5 ? .34 : .54, wt = fwidth(t) + .006, q = mix(smoothstep(cut - wt, cut + wt, t + mott * .10), smoothstep(.40 - w, .40 + w, v), s.a);
     q = mix(q, uStark.y, far);
+    // Outside the light a body is only its edge.
+    if (uGloom.y > .5) {
+      vec2 k = uPx * 1.7 * S; float a = min(min(texture(uScene, u + vec2(k.x, 0.)).a, texture(uScene, u - vec2(k.x, 0.)).a), min(texture(uScene, u + vec2(0., k.y)).a, texture(uScene, u - vec2(0., k.y)).a));
+      q = mix(step(.6, s.a) * max(1. - a, smoothstep(.74, .82, v)), q, inside);
+    }
     float mx = max(own.r, max(own.g, own.b)), sat = (mx - min(own.r, min(own.g, own.b))) / max(mx, .01);
     float keep = s.a * smoothstep(.74, .82, sat) * step(own.b, own.r) * smoothstep(.16, .24, mx) * uStark.z;
     vec3 two = mix(uPage[0], uPage[3], q);

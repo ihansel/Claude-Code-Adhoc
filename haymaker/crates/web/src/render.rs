@@ -407,6 +407,10 @@ pub struct View {
     pub kick: f32,
     /// Ink and paper alone: on, sky as paper, hot colours kept.
     pub stark: [f32; 3],
+    /// A follow-spot on the page: middle and radii, for when the lights are out.
+    pub spot: [f32; 4],
+    /// Where its shaft comes from, and whether they are.
+    pub gloom: [f32; 2],
     pub grey: f32,
     pub tint: [f32; 3],
     pub punch: [f32; 4],
@@ -443,6 +447,8 @@ impl Default for View {
             danger: 0.0,
             kick: 0.0,
             stark: [0.0; 3],
+            spot: [0.0, -9.0, 0.0, 0.0],
+            gloom: [0.5, 0.0],
             grey: 0.0,
             tint: [1.0; 3],
             punch: [0.0; 4],
@@ -980,6 +986,8 @@ impl Gfx {
         p.f("uDanger", v.danger);
         p.f("uKick", v.kick);
         p.f3("uStark", v.stark);
+        p.f4("uBeam", v.spot);
+        p.f2("uGloom", v.gloom);
         p.f("uGrey", v.grey);
         p.f("uT", v.t);
         p.f3("uTint", v.tint);

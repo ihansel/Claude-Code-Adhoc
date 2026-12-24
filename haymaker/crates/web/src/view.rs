@@ -745,6 +745,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     if low {
         v.danger = 0.55 + 0.35 * (t * 0.12).sin();
     }
+    fx.dark.light(&mut v, fx.flashy);
     if v.stark[0] > 0.0 {
         v.tint = [1.0; 3];
         v.grey = 0.0;

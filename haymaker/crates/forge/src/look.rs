@@ -46,18 +46,18 @@ pub struct Look {
     pub build: Build,
     /// bare, tank, singlet, crop, tee, shirt, longsleeve, hoodie
     pub top: String,
-    /// none, vest, jacket, coat, robe, lifevest, plate
+    /// none, vest, jacket, coat, robe, gown, lifevest, plate
     pub over: String,
     /// Sleeve length of the outer layer, 0 none .. 1 wrist.
     pub sleeve: f32,
     /// jeans, cargo, baggy, camo, shorts, trunks, tights, overalls
     pub legs: String,
-    /// boots, ankle, sneakers, waders, bare
+    /// boots, ankle, sneakers, waders, heels, bare
     pub shoes: String,
-    /// bare, wraps, gloves, fingerless, gauntlets, boxing
+    /// bare, wraps, gloves, fingerless, gauntlets, opera, boxing
     pub hands: String,
     /// bald, buzz, short, flattop, slick, spiky, mohawk, undercut, ponytail,
-    /// topknot, bun, braid, twintails, bob, long, mane, curly, afro, dreads
+    /// topknot, bun, braid, twintails, bob, long, waves, mane, curly, afro, dreads
     pub hair: String,
     /// none, beanie, cap, bucket, bandana, durag, captain, hood, souwester,
     /// helmet, diver, hankie (knotted at the corners), topper (a crushed top

@@ -326,6 +326,15 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             }
             done
         }
+        // {"share"}: every enemy standing is down to that much, to see what a
+        // boss does next.
+        "wound" => {
+            let share = v.get("share").and_then(|x| x.as_f64()).unwrap_or(0.5) as f32;
+            for x in a.world.actors.iter_mut().filter(|x| x.team != 0) {
+                x.hp = x.hp.min(x.max_hp * share.clamp(0.01, 1.0));
+            }
+            done
+        }
         "calm" => {
             a.world.calm = v.get("on").and_then(|x| x.as_bool()).unwrap_or(!a.world.calm);
             done

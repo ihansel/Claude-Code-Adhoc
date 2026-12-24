@@ -13,6 +13,7 @@
 | Streets of Rage 4 | Walls bounce bodies back into the fight. Each juggled hit makes them heavier | `wall_bounce`, `juggle_weight` |
 | Final Fight | Thirty seconds alone with somebody's car, and the owner's friend finding out | `stages/parking.jsonc`, `bonus` |
 | Shredder's Revenge | A dodge with real safety, and a super meter that fills by fighting | `dodge_invuln`, `cost_meter` |
+| Frank Miller's Sin City | A singer in a red dress has the lights cut. The page goes to ink and paper, and one spot looks for you | `stages/mermaid.jsonc`, the `dark` cue |
 | Absolum | Pick one trick of three between stages, and choose your road | `perks.jsonc`, `choice` nodes |
 
 ## Rules the engine keeps

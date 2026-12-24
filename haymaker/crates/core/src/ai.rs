@@ -271,6 +271,12 @@ impl World {
                 self.events.push(Ev::Bark(a.id, line.clone()));
             }
         }
+        if let Some((at, cue)) = br.cues.get(a.mind.cued) {
+            if hp <= *at {
+                a.mind.cued += 1;
+                self.events.push(Ev::Flag(cue.clone()));
+            }
+        }
         if let Some((at, who, n)) = br.calls.get(a.mind.called).cloned() {
             if hp <= at {
                 a.mind.called += 1;

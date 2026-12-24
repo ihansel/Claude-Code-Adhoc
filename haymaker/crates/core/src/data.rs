@@ -362,10 +362,13 @@ pub struct Brain {
     pub barks: Vec<(f32, String)>,
     /// Reinforcements at health thresholds: [share, fighter, count].
     pub calls: Vec<(f32, String, u32)>,
+    /// Cues raised at health thresholds, as an encounter raises them at its
+    /// start: [share, cue].
+    pub cues: Vec<(f32, String)>,
 }
 impl Default for Brain {
     fn default() -> Self {
-        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], calls: vec![], flees: 0, sack: vec![] }
+        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], calls: vec![], cues: vec![], flees: 0, sack: vec![] }
     }
 }
 

@@ -32,6 +32,8 @@ struct Cutting<'a> {
     depth: f32,
     /// Extra swing outwards at the hem, metres.
     flare: f32,
+    /// How long it clings before pleats and flare begin: 0 not at all.
+    fit: f32,
     torn: bool,
     /// Drawn in under the belt at the top.
     tuck: f32,
@@ -96,9 +98,9 @@ impl Cutting<'_> {
         let (k, amp) = self.fold(u);
         // The edges hang straight, and the folds start below the waist.
         let edge = smoothstep(0.0, 0.05, u.min(1.0 - u));
-        let grow = 0.06 + 0.94 * smoothstep(0.02, 1.0, t).powf(0.8);
+        let grow = 0.06 + 0.94 * smoothstep(0.02, 1.0, t).powf(0.8 + self.fit * 0.5);
         let o = v3(self.out(u, t).x, 0.0, self.out(u, t).z).norm();
-        self.flat(u, t) + o * (k * amp * self.depth * grow * edge + self.flare * t * t)
+        self.flat(u, t) + o * (k * amp * self.depth * grow * edge + self.flare * t.powf(2.0 + self.fit))
     }
     fn normal(&self, u: f32, t: f32) -> V3 {
         let (du, dt) = (0.0025, 0.012);
@@ -272,7 +274,7 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
         let mut it = coat.into_iter();
         let (a, b, c, d, e) = (it.next().unwrap(), it.next().unwrap(), it.next().unwrap(), it.next().unwrap(), it.next().unwrap());
         let torn = l.has("torn");
-        let robe = l.over == "robe";
+        let (robe, gown) = (l.over == "robe", l.over == "gown");
         let cut = Cutting {
             runs: vec![d, a, b, c, e],
             round: Some(bind.skel.pelvis),
@@ -280,11 +282,12 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
             lining: mat::OVER2,
             trim: if robe || l.has("highcollar") && !torn { mat::OVER2 } else { mat::OVER },
             trim_w: if robe { 0.028 } else { 0.019 } * s,
-            pleats: if robe { 8.0 } else { 9.0 },
-            depth: 0.030 * s,
-            flare: if robe { 0.05 } else { 0.07 } * s,
+            pleats: if robe { 8.0 } else if gown { 11.0 } else { 9.0 },
+            depth: if gown { 0.036 } else { 0.030 } * s,
+            flare: if robe { 0.05 } else if gown { 0.17 } else { 0.07 } * s,
+            fit: if gown { 4.0 } else { 0.0 },
             torn,
-            tuck: 0.16,
+            tuck: if gown { 0.05 } else { 0.16 },
             thick: 0.009 * s,
             seed: 11 + (l.build.height * 100.0) as u32,
         };
@@ -301,6 +304,7 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
             pleats: 2.6,
             depth: 0.013 * s,
             flare: 0.02 * s,
+            fit: 0.0,
             torn: false,
             tuck: 0.0,
             thick: 0.010 * s,

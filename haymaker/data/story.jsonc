@@ -17,7 +17,10 @@
     {"kind":"stage","id":"s2b","stage":"undercroft","next":"p2"},
     {"kind":"perk","id":"p2","next":"b1"},
     // Half a minute alone with the Commodore's car.
-    {"kind":"stage","id":"b1","stage":"parking","next":"s3"},
+    {"kind":"stage","id":"b1","stage":"parking","next":"s2c"},
+    // With the lamp out, boats steer by the wireless. This is who is on it.
+    {"kind":"stage","id":"s2c","stage":"mermaid","next":"p3"},
+    {"kind":"perk","id":"p3","next":"s3"},
     {"kind":"stage","id":"s3","stage":"lighthouse","next":"end"},
     {"kind":"panels","id":"end","next":"credits","panels":[
       {"art":"lamp","text":"At nine minutes past five the Calder light came back on."},
@@ -50,6 +53,13 @@
     "car_spared": [
       {"who":"grit","side":"right","text":"Oi! Hands off the paintwork!","mood":"angry"},
       {"who":"lead","side":"left","text":"@car_spared","mood":"calm"}],
+    "lorelei": [
+      {"who":"lorelei","side":"right","text":"With the lamp out, sugar, sailors steer by the wireless. They steer by me.","mood":"calm"},
+      {"who":"lead","side":"left","text":"@lorelei","mood":"angry"},
+      {"who":"lorelei","side":"right","text":"One more number, boys. Then we drown the room.","mood":"laugh"}],
+    "lorelei_down": [
+      {"who":"lorelei","side":"right","text":"They always came... when I sang...","mood":"hurt"},
+      {"who":"lead","side":"left","text":"@lorelei_down","mood":"calm"}],
     "vane": [
       {"who":"vane","side":"right","text":"Listen to it. Forty foot of water, and nothing out there to steer by.","mood":"calm"},
       {"who":"lead","side":"left","text":"@vane","mood":"angry"},
@@ -63,17 +73,19 @@
       "moe":"I've been hit with worse fish than that.","moe_down":"Then he's about to get a visitor.",
       "volt":"I'll stand.","divers":"Good. I was starting to feel lonely.","divers_down":"Nine weeks I've been afraid of that water.",
       "car":"He'll need a lift home, then.","car_spared":"Tell him it was lucky.",
+      "lorelei":"I heard you, the night we hit. I thought somebody was saving us.","lorelei_down":"Somebody switch that wireless off.",
       "vane":"I was on the boat you put on that reef.","vane_down":"Then somebody will light it again."},
     "juno": {
       "moe":"I've got a delivery for the Point. You're in the way.","moe_down":"Knew it. Express, then.",
       "volt":"I never pay for the tram.","divers":"Shortcut's a shortcut.","divers_down":"Never telling anyone I came this way.",
       "car":"Sorry. Were you parked here?","car_spared":"Keep it. It's ugly anyway.",
+      "lorelei":"I have a request. Stop.","lorelei_down":"Worst gig I ever went to. Nice room, though.",
       "vane":"My brother is on that ferry.","vane_down":"Cabin nine. Sleep well, you idiot."},
     "bosun": {
       "moe":"Your father sold honest fish, Moe.","moe_down":"Thirty-one years I climbed those stairs. One more time.",
       "volt":"Son, I have thrown bigger than you off smaller trains.","divers":"I carried lamp oil down this cut before you were born.","divers_down":"Mind the wiring, lads. It bites.",
-      "car":"In my day they built them to last longer than that.","car_spared":"I am getting too old for bodywork."
-      ,
+      "car":"In my day they built them to last longer than that.","car_spared":"I am getting too old for bodywork.",
+      "lorelei":"A lamp never had to sing, miss.","lorelei_down":"Boats come home to a light. Not to a tune.",
       "vane":"You broke my lamp.","vane_down":"Not while I have matches."}
   }
 }

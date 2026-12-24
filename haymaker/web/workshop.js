@@ -280,7 +280,7 @@
         people(S.ring[0], (id) => { S.ring[0] = id; if (F(id)) S.who = id; start(); show(); }),
         pick('Partner', S.ring[1] || '', [{ id: '', name: 'nobody' }, ...n.fighters], (v) => { S.ring[1] = v; start(); }),
         slider('Start at', S.from, [0, Math.max(0, L - 640), 10], (v) => { S.from = v; }),
-        h('div', { className: 'w-bar' }, tap('Start here', () => start(), 'go'), tap('Heal and fill super', () => cmd({ do: 'heal' })), tap('Clear the room', () => cmd({ do: 'clear' })))),
+        h('div', { className: 'w-bar' }, tap('Start here', () => start(), 'go'), tap('Heal and fill super', () => cmd({ do: 'heal' })), tap('Half their health', () => cmd({ do: 'wound', share: 0.49 })), tap('Clear the room', () => cmd({ do: 'clear' })))),
       box('Time', rate, h('div', { className: 'w-bar' }, tap('One frame', () => { cmd({ do: 'step' }); for (const b of rate.children) b.classList.toggle('on', b === rate.firstChild); }), h('output', { id: 'w-tick' }))),
       box('Rules of the room', h('div', { className: 'w-flips' },
         flag('boxes', 'Show hit areas', 'Teal can be hit, red does the hitting, grey is safe'), flag('calm', 'Enemies wait', 'Nobody swings first'), flag('still', 'No arrivals', 'The stage sends nobody'), flag('tough', 'Cannot lose', 'Heroes stay above one health'), flag('bot', 'The game plays itself', 'A bot takes the controls'))),
@@ -388,10 +388,10 @@
 
   // ---- fighters ---------------------------------------------------------------
   const WEAR = {
-    hair: ['bald', 'buzz', 'short', 'flattop', 'slick', 'spiky', 'mohawk', 'undercut', 'ponytail', 'topknot', 'bun', 'braid', 'twintails', 'bob', 'long', 'mane', 'curly', 'afro', 'dreads'],
+    hair: ['bald', 'buzz', 'short', 'flattop', 'slick', 'spiky', 'mohawk', 'undercut', 'ponytail', 'topknot', 'bun', 'braid', 'twintails', 'bob', 'long', 'waves', 'mane', 'curly', 'afro', 'dreads'],
     hat: ['none', 'beanie', 'cap', 'bucket', 'bandana', 'durag', 'captain', 'hood', 'souwester', 'helmet', 'diver', 'hankie', 'topper', 'welder'],
-    top: ['bare', 'tank', 'singlet', 'crop', 'tee', 'shirt', 'longsleeve', 'hoodie'], over: ['none', 'vest', 'jacket', 'coat', 'robe', 'lifevest', 'plate'],
-    legs: ['jeans', 'cargo', 'baggy', 'camo', 'shorts', 'trunks', 'tights', 'overalls'], shoes: ['boots', 'ankle', 'sneakers', 'waders', 'bare'], hands: ['bare', 'wraps', 'gloves', 'fingerless', 'gauntlets', 'boxing'],
+    top: ['bare', 'tank', 'singlet', 'crop', 'tee', 'shirt', 'longsleeve', 'hoodie'], over: ['none', 'vest', 'jacket', 'coat', 'robe', 'gown', 'lifevest', 'plate'],
+    legs: ['jeans', 'cargo', 'baggy', 'camo', 'shorts', 'trunks', 'tights', 'overalls'], shoes: ['boots', 'ankle', 'sneakers', 'waders', 'heels', 'bare'], hands: ['bare', 'wraps', 'gloves', 'fingerless', 'gauntlets', 'opera', 'boxing'],
   };
   const FACE = ['stubble', 'moustache', 'handlebar', 'walrus', 'goatee', 'chops', 'beard', 'bigbeard', 'mask', 'kerchief', 'gasmask', 'shades', 'goggles', 'eyepatch', 'scar', 'lipstick', 'warpaint', 'stripesface', 'plaster', 'cigar', 'wisps', 'bulbnose', 'hooknose', 'brokennose'];
   const GEAR = ['belt', 'disc', 'clasp', 'studs', 'title', 'sash', 'rope', 'chain', 'scarf', 'suspenders', 'bandolier', 'satchel', 'pouches', 'pockets', 'backpack', 'tank', 'apron', 'padr', 'padl', 'epaulets', 'armband', 'bracers', 'kneepads', 'longwraps', 'rings', 'earrings', 'badge', 'tattoo', 'stripe', 'stripes', 'plaid', 'floral', 'legcamo', 'highcollar', 'turtle', 'tight', 'panel', 'long', 'torn', 'nofringe', 'spikes', 'fur', 'knives', 'loot', 'candle', 'anchor', 'legplaid'];
@@ -421,8 +421,8 @@
   }];
 
   // ---- stages -------------------------------------------------------------------
-  const ARGS = { shop: { sign: 't', vert: 't', goods: ['', 'noodle', 'fish', 'arcade', 'flash'], shutter: 'b', neon: 'c' }, alley: { steam: 'b' }, warehouse: { sign: 't', number: 't' }, icehouse: { sign: 't', neon: 'c' }, tramcab: { sign: 't' }, boxcar: { sign: 't' }, hut: { sign: 't' }, tunnel: { grate: 'b', stash: 'b' }, ferry: { sign: 't' } };
-  const SKY = { sky: ['night', 'stormsky'], floor: ['asphalt', 'deck', 'flags', 'water', 'void'] };
+  const ARGS = { shop: { sign: 't', vert: 't', goods: ['', 'noodle', 'fish', 'arcade', 'flash'], shutter: 'b', neon: 'c' }, alley: { steam: 'b' }, warehouse: { sign: 't', number: 't' }, icehouse: { sign: 't', neon: 'c' }, tramcab: { sign: 't' }, boxcar: { sign: 't' }, hut: { sign: 't' }, tunnel: { grate: 'b', stash: 'b' }, ferry: { sign: 't' }, drape: { sign: 't', neon: 'c' }, bandstand: { sign: 't', band: 't', neon: 'c' }, bar: { sign: 't', neon: 'c' }, booth: { sign: 't' }, foyer: { sign: 't', neon: 'c' } };
+  const SKY = { sky: ['night', 'stormsky'], floor: ['asphalt', 'deck', 'flags', 'tiles', 'water', 'void'] };
   const Z = 1 / 3;
   let view = null;
   const strip = (s, f) => {

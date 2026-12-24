@@ -74,6 +74,7 @@ struct Trail {
 pub struct Fx {
     /// The last blow of a fight has the page.
     pub last: bool,
+    pub dark: crate::dark::Dark,
     pub bits: Vec<Bit>,
     pub scraps: Vec<Scrap>,
     pub pops: Vec<Pop>,
@@ -109,6 +110,7 @@ const INK: Rgb = [0.045, 0.040, 0.060];
 impl Fx {
     pub fn new() -> Fx {
         Fx {
+            dark: Default::default(),
             last: false,
             bits: vec![],
             scraps: vec![],
@@ -297,6 +299,15 @@ impl Fx {
                 self.burst(x, y, z, r, cyan, 7.0);
                 self.shout(x, y.max(70.0) + 74.0, z, "KZZAK!", cyan, 0.62);
                 self.light(x, y, z, 170.0, cyan, 2.0, 14.0);
+            }
+            "sing" => {
+                let red = hex("#ff2b4e");
+                for (i, r) in [70.0, 120.0, 180.0].into_iter().enumerate() {
+                    self.ring(x, y, z, r, if i == 1 { WHITE } else { red }, 10.0 + 5.0 * i as f32, false);
+                }
+                let s = ["LAAAA!", "AAAAH!", "OOOOH!"][self.rng.range(0.0, 2.99) as usize];
+                self.shout(x + dir * 20.0, y.max(70.0) + 80.0, z, s, red, 0.80);
+                self.light(x, y, z, 170.0, red, 1.6, 14.0);
             }
             "steam" => {
                 self.burst(x, 40.0, z, r * 1.2, hex("#f4efe2"), 7.0);

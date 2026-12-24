@@ -290,6 +290,8 @@ pub enum Ev {
     Tell(u32),
     /// An ordinary blow is on its way, from here.
     Warn { x: f32, y: f32, z: f32 },
+    /// Somebody went into the press. What is left comes out on this side.
+    Tinned { x: f32, z: f32, out: f32 },
     /// Somebody has been knocked past the end of the floor.
     Overboard(u32),
     /// Somebody has hit the page itself, at this x.
@@ -764,7 +766,7 @@ impl World {
         a.z += a.vz;
     }
 
-    fn keep_in(&self, a: &mut Actor) {
+    pub(crate) fn keep_in(&self, a: &mut Actor) {
         if a.st == St::Enter || a.mind.age == GONE {
             return;
         }
@@ -1456,7 +1458,7 @@ impl World {
     }
 
     /// Called once when a body with no health left hits the floor.
-    fn fell(&mut self, a: &mut Actor) {
+    pub(crate) fn fell(&mut self, a: &mut Actor) {
         a.hp = 0.0;
         a.mind.slot = false;
         if let Some(h) = a.item.take() {

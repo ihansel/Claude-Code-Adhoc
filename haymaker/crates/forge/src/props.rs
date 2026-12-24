@@ -182,6 +182,9 @@ pub fn parts(model: &str) -> Vec<Part> {
             v.push(part(mat::ACCENT).add(at(ell(0.07, 0.055, 0.055), 0.10, 0.35, 0.05)).group(3));
             v
         }
+        "press" => crate::press::head(),
+        "press_jaw" => crate::press::jaw(),
+        "tin" => crate::press::tin(),
         "car0" => crate::car::car(0),
         "car1" => crate::car::car(1),
         "car2" => crate::car::car(2),

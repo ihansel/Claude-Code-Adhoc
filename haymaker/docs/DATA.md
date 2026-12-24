@@ -200,7 +200,7 @@ often the hero was hidden, how often enemies stood in one another, and how fair 
 | `wall` `front` | Scenery behind the fight, and in front of it |
 | `lamps` | Real lights: they light the fighters. `mode`: `steady buzz flame ember pulse` |
 | `props` | Things to break. `holds` is what falls out |
-| `hazards` | Trouble that hits both sides, on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it. `glare`: a great lamp at `x` that comes round every `every` ticks and blinds the gang, not the heroes, for `on`; it prints whoever it passes as solid ink on bare paper. `when` keeps any of them asleep until a cue of that name has been raised. An enemy knocked into any of them takes 1.6 times `dmg`, and whoever sent them gets points and meter. A boss takes a third |
+| `hazards` | Trouble that hits both sides, on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it. `glare`: a great lamp at `x` that comes round every `every` ticks and blinds the gang, not the heroes, for `on`; it prints whoever it passes as solid ink on bare paper. `belt`: a moving floor that carries everybody and everything on it at `speed` units a tick, less than 0 to the left. `press`: a mouth that comes down on whoever is under it; heroes and bosses are hurt and thrown clear, one of the gang goes out at the other side (the way `speed` points) as the item in `makes`, with 1000 points for whoever put them there. Stand one at the end of a belt. The gang step off in time, so they have to be sent. `when` keeps any of them asleep until a cue of that name has been raised. An enemy knocked into any of them takes 1.6 times `dmg`, and whoever sent them gets points and meter. A boss takes a third |
 | `encounters` | The fights |
 | `brink` | Where the floor ends, `[left, right]`. An enemy knocked past it is gone. Heroes and bosses hold on |
 | `lift` | `[metres a second, how tall one piece is]` for a shaft that goes by: see below |
@@ -211,7 +211,7 @@ printed in five colours, `["ink", "cool wash", "warm wash", "paper", "spot"]`, a
 washes from cool to warm. The spot colour is for neon, graffiti and lifebuoys. People and effects
 keep their own colours, which is why they stand out. Leave `page` out and it is mixed from the light.
 
-Scenery kits: `shop alley warehouse icehouse tramcab boxcar rail tunnel parapet hut lighthouse
+Scenery kits: `shop alley warehouse icehouse cannery chains tramcab boxcar rail tunnel parapet hut lighthouse
 post nets bollards arch ferry reef beacon drape bandstand bar booth foyer palm ropes shaft hoist lamproom lens`. Each takes `x`, `w` and a `color`. Many take a
 `sign`, a `neon` colour, and more: look at how the shipped stages use them.
 

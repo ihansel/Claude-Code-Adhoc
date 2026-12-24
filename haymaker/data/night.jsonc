@@ -14,6 +14,8 @@
     {"stage":"tram","at":[110,640,1240]},
     {"stage":"undercroft","at":[140,1120,1460]},
     {"stage":"undercroft","at":[460,780],"start":["page:rust"],"end":["page:"]},
+    {"stage":"cannery","at":[720,1450]},
+    {"stage":"cannery","at":[110,720],"start":["page:furnace"],"end":["page:"]},
     {"stage":"parking","at":[110]},
     {"stage":"mermaid","at":[60,560,1420]},
     {"stage":"lighthouse","at":[120,760,1600]},

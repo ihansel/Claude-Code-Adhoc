@@ -433,6 +433,11 @@ pub struct Floor {
     pub drift: f32,
     /// Where it ends, left and right, metres.
     pub brink: [f32; 2],
+    /// Moving floors: from, to, back and front, metres; how far each has gone,
+    /// and which way.
+    pub belts: [[f32; 4]; 4],
+    pub run: [f32; 4],
+    pub way: [f32; 4],
     pub on: bool,
 }
 
@@ -978,6 +983,11 @@ impl Gfx {
         }
         p.i("uKind", g.kind);
         p.f2("uBrink", g.brink);
+        for (i, n) in ["uBelt[0]", "uBelt[1]", "uBelt[2]", "uBelt[3]"].into_iter().enumerate() {
+            p.f4(n, g.belts[i]);
+        }
+        p.f4("uRun", g.run);
+        p.f4("uWay", g.way);
         p.f("uSeed", g.seed);
         p.f("uWet", v.tone.wet);
         p.f("uRain", v.tone.rain);

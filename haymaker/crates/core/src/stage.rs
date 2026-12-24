@@ -530,6 +530,7 @@ impl World {
             }
             Phase::Done => {}
         }
+        self.belts();
         self.hazards();
         self.bulk();
         self.bonus();
@@ -764,6 +765,7 @@ impl World {
         }
         match h.kind.as_str() {
             "steam" => p.top = 74.0,
+            "press" => p.top = 150.0,
             // Over the wall, and across the street towards us.
             "wave" => {
                 p.d = 15.0;
@@ -792,6 +794,9 @@ impl World {
                 self.glare(h);
                 continue;
             }
+            if h.kind == "belt" {
+                continue;
+            }
             let p = self.peril(h);
             if h.kind != "wire" && (h.x - self.cam - 320.0).abs() > 320.0 + p.w {
                 continue;
@@ -800,6 +805,7 @@ impl World {
                 let live = p.on >= 0.0;
                 match (h.kind.as_str(), live) {
                     ("shock", true) => self.sfx("zap", h.x),
+                    ("press", false) => self.sfx("press_up", h.x),
                     ("steam", true) => self.sfx("steam", h.x),
                     ("wave", false) => self.sfx("swell", h.x),
                     ("wave", true) => {
@@ -822,6 +828,12 @@ impl World {
                     }
                     _ => {}
                 }
+            }
+            if h.kind == "press" {
+                if p.on >= 0.0 {
+                    self.stamp(h, &p);
+                }
+                continue;
             }
             // What stays put bites now and then; what moves, as it passes.
             let moves = matches!(h.kind.as_str(), "wave" | "wire");

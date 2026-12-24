@@ -328,6 +328,7 @@ impl StageArt {
             drift: 0.0,
             brink: if s.brink[1] > s.brink[0] { s.brink.map(|x| x * M) } else { [-1e6, 1e6] },
             on: !p.kit.is_empty(),
+            ..Floor::default()
         }
     }
 }

@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
+mod cannery;
 mod club;
 mod tower;
 
@@ -237,12 +238,24 @@ impl B {
             p.decals.push(Decal { vol: Prim::new(Shape::Box(v(w * (0.7 - 0.15 * i as f32), 0.013, 0.1), 0.0), M3::rot_z(a), v(x, y - h * (0.28 + 0.22 * i as f32), z), 0.0), mat: INK });
         }
     }
+    /// A fish with its nose to the local +X.
     fn fish(&mut self, c: V3, len: f32, rot: M3, m: u8) {
-        let b = Prim::new(Shape::Ellipsoid(v(len * 0.5, len * 0.17, len * 0.10)), rot, c, 0.0);
-        let t = Prim::new(Shape::Ellipsoid(v(len * 0.07, len * 0.17, len * 0.03)), rot, c - rot.x * (len * 0.52), len * 0.12);
-        let e = Prim::new(Shape::Ellipsoid(v(len * 0.035, len * 0.035, len * 0.2)), M3::ID, c + rot.x * (len * 0.36) + rot.y * (len * 0.03), 0.0);
-        let belly = Prim::new(Shape::Box(v(len * 0.6, len * 0.10, len), 0.0), rot, c - rot.y * (len * 0.14), 0.0);
-        self.push(Part::new(m).add(b).add(t).decal(belly, if m == FISH { ICE } else { PAPER }).decal(e, INK));
+        let at = |x: f32, y: f32| c + rot.x * (len * x) + rot.y * (len * y);
+        let l = |x: f32, y: f32, z: f32| Shape::Ellipsoid(v(len * x, len * y, len * z));
+        let body = Prim::new(l(0.42, 0.150, 0.10), rot, at(0.06, 0.0), 0.0);
+        let stem = Prim { k: len * 0.07, ..Prim::bone(at(-0.28, 0.0), at(-0.47, 0.0), len * 0.055, len * 0.030, 0.0) };
+        let belly = Prim::new(Shape::Box(v(len * 0.6, len * 0.10, len), 0.0), rot, at(0.0, -0.14), 0.0);
+        let gill = Prim::new(Shape::Torus(len * 0.105, len * 0.010), rot.mul(&M3::rot_x(90.0 * DEG)), at(0.17, 0.0), 0.0);
+        self.push(Part::new(m).add(body).add(stem).decal(belly, if m == FISH { ICE } else { PAPER }).decal(Prim { rot: gill.rot, ..gill }, INK));
+        let mut fins = Part::new(m);
+        for s in [-1.0f32, 1.0] {
+            fins = fins.add(Prim::new(l(0.135, 0.042, 0.018), rot.mul(&M3::rot_z(-0.75 * s)), at(-0.555, 0.085 * s), 0.0));
+        }
+        fins = fins.add(Prim::new(l(0.15, 0.075, 0.015), rot.mul(&M3::rot_z(0.18)), at(-0.02, 0.135), 0.0)).add(Prim::new(l(0.09, 0.055, 0.015), rot.mul(&M3::rot_z(-0.3)), at(-0.10, -0.125), 0.0));
+        self.push(fins);
+        for (r, z, k) in [(0.046, 0.070, PAPER), (0.024, 0.085, INK)] {
+            self.push(Part::new(k).add(Prim::new(l(r, r, 0.02), rot, at(0.33, 0.032) + rot.z * (len * z), 0.0)));
+        }
     }
     fn crate_at(&mut self, x: f32, y: f32, z: f32, s: f32) {
         let h = s * 0.42;
@@ -350,6 +363,8 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
         "foyer" => club::foyer(&mut b, p),
         "palm" => club::palm(&mut b),
         "ropes" => club::ropes(&mut b),
+        "cannery" => cannery::cannery(&mut b, p),
+        "chains" => cannery::chains(&mut b),
         "shaft" => tower::shaft(&mut b, p),
         "hoist" => tower::hoist(&mut b, p),
         "lamproom" => tower::lamproom(&mut b, p),
@@ -364,7 +379,7 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
 /// Kits the Workshop can offer.
 /// Arguments that only touch the palette.
 pub const COLOURS: [&str; 3] = ["color", "neon", "paint"];
-pub const KITS: [&str; 29] = ["drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
+pub const KITS: [&str; 31] = ["cannery", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
 
 fn shop(b: &mut B, p: &Piece) {
     let w = b.w;

@@ -1,16 +1,30 @@
 //! What the street does to people: live floors, steam, the sea, a loose wire.
 use crate::view::glow;
-use crate::render::{linear, mul, world, Light, Prim, Sh, View, DEPTH, M, WALL_Z};
-use haymaker_forge::color::hex;
+use crate::art::Art;
+use crate::render::{linear, mul, world, Body, Light, Prim, Sh, View, DEPTH, M, WALL_Z};
+use haymaker_core::data::Hazard;
+use haymaker_forge::color::{hex, Palette};
 use haymaker_core::sim::World;
 use haymaker_forge::math::*;
 
 const PAPER: [f32; 4] = [0.94, 0.90, 0.80, 1.0];
 const INK: [f32; 4] = [0.012, 0.010, 0.018, 1.0];
 
-pub fn draw(v: &mut View, w: &World, t: f32) {
+pub fn draw(v: &mut View, w: &World, art: &mut Art, t: f32, now: f32) {
     let mid = v.cam.at.x;
+    let mut n = 0;
     for h in &w.run.def.hazards {
+        if h.kind == "belt" {
+            // Only so many fit on the page at once, and that is plenty.
+            if n < 4 && (h.x * M - mid).abs() < 7.2 + h.w * 0.5 * M {
+                let (x, z, hw, hd) = (h.x * M, h.z * DEPTH, h.w * 0.5 * M, h.d * 0.5 * DEPTH);
+                v.floor.belts[n] = [x - hw, x + hw, z - hd, z + hd];
+                v.floor.run[n] = if w.belt(h.x, h.z) != 0.0 { (h.speed * now * M) % (1.56 * 13.0) } else { 0.0 };
+                v.floor.way[n] = if h.speed < 0.0 { -1.0 } else { 1.0 };
+                n += 1;
+            }
+            continue;
+        }
         let p = w.peril(h);
         if (p.x * M - mid).abs() > 7.2 {
             continue;
@@ -21,7 +35,63 @@ pub fn draw(v: &mut View, w: &World, t: f32) {
             "steam" => steam(v, at, half, p.warn, p.on, t),
             "wave" => wave(v, at, half.0, p.warn, p.on, h.x),
             "wire" => wire(v, at, w.depth() * DEPTH, p.on, t),
+            "press" => press(v, art, at, half, p.warn, p.on, h, now),
             _ => shock(v, at, half, p.warn, p.on, t),
+        }
+    }
+}
+
+/// The mouth at the end of the belt. It opens, thinks about it, and shuts.
+#[allow(clippy::too_many_arguments)]
+fn press(v: &mut View, art: &mut Art, at: V3, (hw, hd): (f32, f32), warn: f32, on: f32, h: &Hazard, now: f32) {
+    let side = if h.speed < 0.0 { -1.0 } else { 1.0 };
+    // Its eyes are lamps, and they turn red when it is about to.
+    let hot = warn > 0.0 || (0.0..0.3).contains(&on);
+    let pal = art.pal(if hot { "press/hot" } else { "press" }, || {
+        Palette::build(|n| match n {
+            "glow" => Some(if hot { "#ff2a14 0 1" } else { "#ffd23a 0 1" }.into()),
+            "metal" => Some("#8d97a6 .7".into()),
+            "top" => Some("#f4ecd6 .1".into()),
+            "top2" => Some("#c9ced8 .9".into()),
+            "accent" => Some("#c4161c .3".into()),
+            "ink" => Some("#0c0a12".into()),
+            _ => None,
+        })
+    });
+    // How far open: down in three ticks, shut for a moment, and up again with
+    // the pressure coming off.
+    let held = h.on.max(1) as f32;
+    let open = if on >= 0.0 {
+        let k = on * held;
+        if k < 3.0 { 1.0 - (k / 3.0) * (k / 3.0) } else { let u = ((on - 0.42) / 0.58).max(0.0); u * u * (3.0 - 2.0 * u) }
+    } else {
+        // It draws itself up before it comes down.
+        1.0 + 0.10 * (warn * 3.0).min(1.0)
+    };
+    let shake = if warn > 0.0 { 0.012 * (now * 2.7).sin() * warn } else if on >= 0.0 && on * held < 9.0 { 0.03 * (now * 3.9).sin() } else { 0.0 };
+    let foot = at + v3(-0.10 * side, 0.0, 0.0);
+    let row = v.bones.rigid(&M3::ID, V3::ZERO, 1.0);
+    let mut b = Body::new(art.thing("press_jaw"), pal, row, foot);
+    (b.side, b.ink) = (side, 1.1);
+    v.bodies.push(b);
+    let tilt = M3::rot_z(-0.20 * open.min(1.0));
+    let row = v.bones.rigid(&tilt, V3::ZERO, 1.0);
+    let mut b = Body::new(art.thing("press"), pal, row, foot + v3(shake, 0.24 + 1.90 * open, 0.0));
+    (b.side, b.ink) = (side, 1.1);
+    v.bodies.push(b);
+    // A red lamp says when, and the floor says where.
+    if warn > 0.0 {
+        let k = if (now * 0.42).sin() > -0.2 { 1.0 } else { 0.25 };
+        v.fx.push(Prim { flat: true, ..glow(Sh::Halo, at + v3(0.0, 0.10, 0.0), hw * 1.5, hd * 1.5, hex("#ff3a22"), 0.5 * k * warn) });
+        v.lights.push(Light { at: at + v3(-0.5 * side, 2.0, 0.6), r: 2.8, c: mul(linear(hex("#ff3a22")), 3.0 * k * warn), cone: 0.0 });
+    }
+    if on >= 0.0 && on < 0.5 {
+        for i in 0..6 {
+            let a = i as f32 / 5.0 * 2.0 - 1.0;
+            let ph = (on * 2.0).min(1.0);
+            let r = 0.10 + 0.26 * ph;
+            let q = Prim::on(Sh::Puff, at + v3(a * hw * (1.2 + ph), 0.12 + 0.20 * ph * (1.0 - a * a), hd + 0.10), r, r * 0.8, PAPER);
+            v.fx.push(Prim { life: ph, seed: i as f32 * 0.17, ..q });
         }
     }
 }

@@ -8,7 +8,32 @@ uniform int uKind;        // 0 asphalt, 1 flags, 2 deck, 3 water, 4 tiles
 uniform float uSeed, uWet, uRain, uKerb, uDepthZ, uDrift;
 uniform vec2 uBrink;      // where it ends
 uniform vec4 uMark;       // paint colour, amount
+uniform vec4 uBelt[4];    // moving floors: from and to, along and across
+uniform vec4 uRun, uWay;  // how far each has gone, and which way it goes
 layout(location=0) out vec4 oC;
+// A belt: rubber slats, arrows somebody painted on them, a striped rail at
+// each side and a roller at each end: its value, whether there is one here, and
+// whether that is warning paint.
+vec3 belt(vec2 p, float grit) {
+  for (int i = 0; i < 4; i++) {
+    vec4 b = uBelt[i]; if (b.y <= b.x) continue;
+    float in_ = min(min(p.x - b.x, b.y - p.x), min(p.y - b.z, b.w - p.y));
+    if (in_ < 0.) continue;
+    float mid = (b.z + b.w) * .5, side = min(p.y - b.z, b.w - p.y), end = min(p.x - b.x, b.y - p.x);
+    if (side < .13) {
+      float k = step(.5, fract(p.x * 2.1 + (p.y - mid) * 2.1));
+      return vec3(side < .018 || side > .112 ? 0. : k * .80, 1., 1.);
+    }
+    if (end < .15) return vec3(abs(end - .075) < .035 ? .88 : 0., 1., 0.);
+    float x = p.x - uRun[i], s = fract(x / .26), v = .27;
+    float a = fract((x * uWay[i] - abs(p.y - mid) * -.9) / 1.56);
+    float worn = smoothstep(.30, .52, noise(vec2(x, p.y) * 5.) + grit * .22);
+    if (a < .20 && side > .24) v = mix(v, .88, worn);
+    v = mix(v, 0., smoothstep(.10, .07, abs(s - .5)) + step(.86, noise(vec2(x * 2.2, p.y * 9.))) * .8);
+    return vec3(max(v, 0.), 1., 0.);
+  }
+  return vec3(0.);
+}
 vec3 tone(float s) { s = clamp(s, 0., 5.); int a = int(s); return mix(uTone[a], uTone[min(a + 1, 5)], s - float(a)); }
 float cell(vec2 p, out vec2 id) {
   vec2 i = floor(p), f = fract(p); float a = 9., b = 9.;
@@ -100,6 +125,8 @@ void main() {
     float bz = abs(p.y - uDepthZ * .10); pk = smoothstep(.045, .035, bz); paint = vec3(.9, .8, .5);
     pool = smoothstep(.56, .64, fbm(p * vec2(.30, .9) + uSeed * 2.1) + (id - .5) * .05 - (1. - uWet) * .20);
   }
+  vec3 bl = belt(p, grit);
+  if (bl.y > .5) { pool = 0.; pk = 0.; h = 0.; }
   vec3 n = vec3(0., 1., 0.), v = normalize(uEye - vW);
   vec2 off = vec2(0.);
   float ring = 0.;
@@ -129,6 +156,7 @@ void main() {
     if (uKind == 4) t = mix(t - .05, .50, tile * (1. - line));
   }
   t = mix(t, .88, smoothstep(.45, .55, pk));
+  t = mix(t, bl.x, bl.y);
   float lamp = 0.;
   for (int i = 0; i < uN; i++) {
     vec3 L = uL[i].xyz - vW; float d = length(L); L /= d;
@@ -137,6 +165,7 @@ void main() {
   }
   warm = smoothstep(.52, .55, lamp + dry * .14);
   t += warm * .04;
+  warm = mix(warm, bl.z, bl.y);
   t = mix(t, 0., (1. - sh) * step(.3, t));                 // cast shadows: one flat, brushed at the rim
   // Wet ground keeps black shapes, not a mirror. Rows of the brush break them up.
   float near = smoothstep(-.01, .01, p.y - uDepthZ * .74 + dry * .30);

@@ -1027,6 +1027,12 @@ impl App {
                         }
                     }
                 }
+                Ev::Tinned { x, z, out } => {
+                    self.fx.shout(x.clamp(self.world.cam + 130.0, self.world.cam + 510.0), 176.0, z, "KA-CHUNK!", haymaker_forge::color::hex("#ffd23a"), 1.0);
+                    self.fx.shake = self.fx.shake.max(0.9 * self.opts.shake as f32);
+                    self.fx.scrap("shard", "tin", x + 30.0 * out, 30.0, z, 6);
+                    self.fx.dust(x + 40.0 * out, z, true, 0.0);
+                }
                 Ev::Shake(k) => {
                     self.fx.shake = self.fx.shake.max(k * self.opts.shake as f32 / 10.0);
                     if k >= 8.0 && self.opts.rumble > 0 {

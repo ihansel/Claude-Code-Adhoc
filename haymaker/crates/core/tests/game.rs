@@ -439,3 +439,78 @@ fn a_beating_adds_up() {
         }
     }
 }
+
+/// What stands on a belt goes with it, and whoever is under the press when it
+/// comes down is hurt if they are a hero, and supper if they are not.
+#[test]
+fn a_belt_carries_and_a_press_cans() {
+    let c = game();
+    let at = |i: usize| {
+        let mut w = world(&c, "cannery", &["rook"], 5);
+        for _ in 0..300 {
+            w.step(&[Input { held: 2, ..Input::default() }]);
+        }
+        // Bring that press to where the first fight is.
+        let x = w.run.def.hazards.iter().filter(|h| h.kind == "press").nth(i).unwrap().x;
+        for h in &mut w.run.def.hazards {
+            h.x += w.cam + 400.0 - x;
+        }
+        let h = w.run.def.hazards.iter().filter(|h| h.kind == "press").nth(i).cloned().unwrap();
+        w.props.clear();
+        (w, h)
+    };
+    // A hero who stands still is taken along, bitten, and put out of it.
+    let (mut w, h) = at(0);
+    let from = h.x - 160.0;
+    w.actors.truncate(1);
+    (w.actors[0].x, w.actors[0].z) = (from, h.z);
+    let full = w.actors[0].hp;
+    for _ in 0..40 {
+        w.step(&[Input::default()]);
+    }
+    assert!(w.actors[0].x > from + 25.0, "the belt went nowhere: {from} to {}", w.actors[0].x);
+    for _ in 0..500 {
+        w.step(&[Input::default()]);
+    }
+    assert!(w.actors[0].hp < full, "the press never bit");
+    assert!(w.actors[0].hp > full * 0.4, "the press is a death sentence: {}", w.actors[0].hp);
+    // One of the gang, laid out under it by a hero, goes home in a tin.
+    for i in 0..3 {
+        let (mut w, h) = at(i);
+        let Some(k) = w.actors.iter().position(|a| a.team == 1 && !a.boss) else { panic!("nobody to can") };
+        let (hero, id) = (w.actors[0].id, w.actors[k].id);
+        (w.actors[0].x, w.actors[0].z) = (h.x - 300.0, 4.0);
+        w.actors[k].by = hero;
+        let score = w.actors[0].score;
+        for _ in 0..h.every {
+            let Some(k) = w.find(id) else { break };
+            let a = &mut w.actors[k];
+            (a.x, a.z, a.y, a.st, a.t, a.hp) = (h.x, h.z, 0.0, St::Down, 5, 20.0);
+            w.step(&[Input::default()]);
+        }
+        assert!(w.find(id).is_none(), "press {i} canned nobody");
+        assert!(w.things.iter().any(|t| t.item == "tin"), "and no tin came out");
+        assert!(w.actors[0].score >= score + 1000 && w.actors[0].kos == 1, "and nobody got the credit");
+    }
+}
+
+/// It happens in a real fight too, and never to a hero or a boss.
+#[test]
+fn the_cannery_cans() {
+    let c = game();
+    let mut n = 0;
+    for seed in 0..6 {
+        let who = heroes(&c.0);
+        let mut w = world(&c, "cannery", &[&who[seed as usize % who.len()]], 70 + seed);
+        let mut b = Bot::new(0.8);
+        while w.run.phase != Phase::Done && !w.run.over {
+            let i = b.play(&w, 0);
+            w.step(&[i]);
+            w.paused = false;
+            n += std::mem::take(&mut w.events).iter().filter(|e| matches!(e, sim::Ev::Tinned { .. })).count();
+            assert!(w.actors.iter().filter(|a| a.team == 0 && a.id != 0).all(|a| !a.gone), "a hero went into a tin");
+        }
+    }
+    println!("{n} canned");
+    assert!(n >= 3, "only {n} were canned in six shifts");
+}

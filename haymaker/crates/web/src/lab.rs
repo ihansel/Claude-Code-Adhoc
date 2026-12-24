@@ -243,7 +243,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
                 "cast": w.actors.iter().filter(|x| x.id != 0).map(|x| json!([a.kits[x.kit].id, x.x.round(), x.z.round(), format!("{:?}", x.st), x.hp.round()])).collect::<Vec<_>>(),
                 "last": a.hud.last.map(|l| l.t), "lost": w.actors.iter().filter(|x| x.lost && !x.gone).count(), "fight": w.run.enc,
-                "hash": w.hash().to_string(),
+                "hash": w.hash().to_string(), "tinned": w.things.iter().filter(|t| t.item == "tin").count(),
             })
         }
         // {"stage":id,"heroes":[..],"at":x}
@@ -301,8 +301,8 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             a.enter(to);
             // One road looked down, or one trick held up.
             if let (Scr::Choice { sel }, Some(j)) = (&mut a.scr, v.get("sel").and_then(|p| p.as_u64())) {
-                *sel = j.min(1) as usize;
-                a.choice_view(j.min(1) as usize);
+                *sel = j.min(2) as usize;
+                a.choice_view(j.min(2) as usize);
             }
             if let Scr::Perk { picks, .. } = &mut a.scr {
                 let k = text(v, "perk");

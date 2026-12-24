@@ -1058,7 +1058,7 @@ impl App {
             // What the road is, in a box at the foot of its picture.
             let cw = lines.iter().map(|l| self.ty.width(Face::Small, l)).fold(self.ty.width(Face::Head, &name) * nz, f32::max) + 24.0;
             let ch = lines.len() as f32 * 13.0 + 26.0;
-            let left = i == 0;
+            let left = px < 40.0;
             let x = if left { px + 14.0 } else { px + pw - 14.0 - cw } + (1.0 - inn) * if left { -400.0 } else { 400.0 };
             let y = py + ph - ch - 14.0;
             caption(&mut u, x, y, cw, ch, 0.0);

@@ -180,7 +180,9 @@ impl Crew {
             let lost = 1.0 - a.hp / a.max_hp.max(1.0);
             act.hurt = if a.hp > act.hp + a.max_hp * 0.10 { lost } else { act.hurt.max(lost) };
             act.hp = a.hp;
-            let v = [(act.at.x - act.old.x) * a.face, act.at.y - act.old.y];
+            // A floor that moves does the walking for them, or undoes it.
+            let under = if a.y <= 0.5 && a.stop == 0 { w.belt(a.x, a.z) * M } else { 0.0 };
+            let v = [(act.at.x - act.old.x - under) * a.face, act.at.y - act.old.y];
             let about = act.side != a.face;
             act.side = a.face;
             let clip = a.clip.min(kit.clips.len() - 1);
@@ -570,7 +572,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         }
     }
 
-    crate::peril::draw(&mut v, w, t);
+    crate::peril::draw(&mut v, w, art, t, now);
     for (i, f) in w.fires.iter().enumerate() {
         let k = (f.ttl as f32 / 24.0).min(1.0);
         let n = (f.r / 3.4) as i32;

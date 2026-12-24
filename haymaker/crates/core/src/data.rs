@@ -588,6 +588,9 @@ pub struct Hazard {
     /// the train at ankle height while the fight is between `x` and `x + w`.
     /// `glare`: the great lamp at `x`, going round once in two times `every`;
     /// it hurts nobody, but the gang cannot see for `on` ticks after.
+    /// `belt`: a floor that carries everything on it along, at `speed`.
+    /// `press`: comes down on whoever is under it, and `makes` something of
+    /// the gang.
     pub kind: String,
     pub x: f32,
     pub z: f32,
@@ -598,9 +601,14 @@ pub struct Hazard {
     pub dmg: f32,
     /// Sleeps until this flag has been raised.
     pub when: String,
+    /// A belt's speed, in units a tick, and which way it runs: less than 0 is to
+    /// the left. A press sends out what it makes on that side.
+    pub speed: f32,
+    /// The item a press makes of somebody.
+    pub makes: String,
 }
 impl Hazard {
-    pub const KINDS: [&'static str; 5] = ["shock", "steam", "wave", "wire", "glare"];
+    pub const KINDS: [&'static str; 7] = ["shock", "steam", "wave", "wire", "glare", "belt", "press"];
     /// Ticks of warning before it bites.
     pub fn warning(&self) -> u32 {
         match self.kind.as_str() {
@@ -965,6 +973,9 @@ impl GameData {
         for (k, s) in &self.stages {
             if let Some(h) = s.hazards.iter().find(|h| !Hazard::KINDS.contains(&h.kind.as_str())) {
                 return Err(format!("stages/{k}: no hazard called \"{}\"", h.kind));
+            }
+            if let Some(h) = s.hazards.iter().find(|h| h.kind == "press" && !self.items.contains_key(&h.makes)) {
+                return Err(format!("stages/{k}: the press makes \"{}\", which is no item", h.makes));
             }
         }
         self.night.check(self)?;

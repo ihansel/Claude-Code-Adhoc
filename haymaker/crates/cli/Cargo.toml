@@ -14,5 +14,3 @@ haymaker-core.workspace = true
 haymaker-synth.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-png = "0.17"
-flate2 = "1"

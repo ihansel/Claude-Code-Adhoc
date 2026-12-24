@@ -6,6 +6,7 @@ use crate::look::{mat, Look};
 use crate::math::*;
 use crate::mesh::*;
 use crate::sdf::*;
+use crate::thin::{thin, Limits};
 use crate::skin::{mingle, seal, Bind};
 
 #[derive(Clone, Debug)]
@@ -162,6 +163,8 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
         }
         m.i.extend(t.iter().map(|i| map[*i as usize]));
     }
+    let face = part.mat == mat::FACE || part.mat == mat::EYE || part.mat == mat::LIP;
+    thin(&mut m, if face { Limits { drift: 0.00016 * s, edge: 0.016 * s, turn: 0.965 } } else { Limits { drift: 0.00045 * s, edge: 0.045 * s, turn: 0.90 } });
     m
 }
 

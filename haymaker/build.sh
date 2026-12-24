@@ -9,6 +9,4 @@ cargo build -q --profile $P --target wasm32-unknown-unknown -p haymaker-web & B=
 wait $A; wait $B
 H=./target/quick/haymaker
 $H check
-mkdir -p target/art web/dist
-$H pak target/art/art.pak
-$H dist web/dist target/art/art.pak target/wasm32-unknown-unknown/$P/haymaker_web.wasm
+$H dist web/dist target/wasm32-unknown-unknown/$P/haymaker_web.wasm

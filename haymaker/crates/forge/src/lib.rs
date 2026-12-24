@@ -15,6 +15,7 @@ pub mod scenery;
 pub mod sdf;
 pub mod sets;
 pub mod skin;
+pub mod thin;
 
 pub use look::Look;
 pub use model::Model;

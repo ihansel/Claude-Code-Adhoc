@@ -50,7 +50,7 @@ impl Bot {
             } else {
                 held |= btn::DODGE | if a.z > w.depth() * 0.5 { btn::UP } else { btn::DOWN };
             }
-        } else if let Some(food) = w.things.iter().find(|t| t.team == 9 && w.data.items.get(&t.item).is_some_and(|d| d.kind == "food") && a.hp < a.max_hp * 0.7) {
+        } else if let Some(food) = w.things.iter().find(|t| t.team == 9 && (t.x - w.cam - VIEW_W * 0.5).abs() < VIEW_W * 0.5 - 20.0 && w.data.items.get(&t.item).is_some_and(|d| d.kind == "food") && a.hp < a.max_hp * 0.7) {
             toward(food.x, food.z, 6.0, &mut held);
         } else if let Some(f) = foe {
             let reach = 40.0 + kit.half;

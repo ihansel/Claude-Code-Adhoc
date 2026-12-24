@@ -522,6 +522,9 @@ pub struct Mood {
     pub haze: String,
     pub haze_amount: f32,
     pub sky: Vec<String>,
+    /// The five colours the scenery is printed in: ink, cool wash, warm wash,
+    /// paper, spot. Left out, they are mixed from the light.
+    pub page: Vec<String>,
     pub rain: f32,
     pub wind: f32,
     pub wet: f32,

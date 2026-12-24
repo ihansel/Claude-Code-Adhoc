@@ -593,11 +593,13 @@ impl Fx {
                     c = [c[0] + l[0] * e, c[1] + l[1] * e, c[2] + l[2] * e];
                 }
             }
+            if i % 3 != 0 {
+                continue;
+            }
             let near = z > 4.0;
             let a = if near { 0.16 } else { 0.24 };
-            let mut p = Prim::on(Sh::Streak, at, if near { 0.20 } else { 0.13 }, if near { 0.0075 } else { 0.0055 }, [c[0].min(2.0), c[1].min(2.0), c[2].min(2.0), a]);
+            let mut p = Prim::on(Sh::Streak, at, if near { 0.34 } else { 0.21 }, if near { 0.0085 } else { 0.0060 }, [0.93, 0.92, 0.86, a * 3.4]);
             p.rot = std::f32::consts::FRAC_PI_2 - slant.atan() * 0.9;
-            p.add = 1.0;
             v.fx.push(p);
         }
         for i in 0..(amount * 26.0) as i32 {

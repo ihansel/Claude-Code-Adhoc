@@ -315,7 +315,8 @@ pub fn preload(art: &mut Art, w: &World) {
 
 /// A shape in the scene.
 fn glow(sh: Sh, at: V3, w: f32, h: f32, c: Rgb, a: f32) -> Prim {
-    Prim { add: 1.0, ..Prim::on(sh, at, w, h, [c[0], c[1], c[2], a]) }
+    // Flames and sparks are drawn, with ink round them; only haze adds light.
+    Prim { add: if matches!(sh, Sh::Flame | Sh::Zap) { 0.0 } else { 1.0 }, ..Prim::on(sh, at, w, h, [c[0], c[1], c[2], a]) }
 }
 
 /// The picture at `alpha` between the last tick and this one. `t` counts ticks

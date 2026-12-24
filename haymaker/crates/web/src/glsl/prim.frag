@@ -78,6 +78,13 @@ void main() {
     float h0 = hash(vec2(id * 1.3 + 1., floor(seed * 61.) + floor(life * 2.))), in0 = mix(pr, .80, h0);
     a = edge((r - in0) * 1.5 * (.35 + h0 * .65) - f) * step(.22, h0) * edge(1. - r);
   }
+  // Ink does not glow: halos and beams are cut shapes too, and only lift a wash one step.
+  if (uLens.z < .5) {
+    float br = noise(gl_FragCoord.xy * vec2(.012, .16)) - .5;
+    if (k == 0) a = smoothstep(.02, -.02, r - (add > .5 ? .62 : .70) + br * .16) * (add > .5 ? .30 : 1.);
+    else if (k == 7) a = smoothstep(.03, -.03, abs(u.x) - mix(pr, 1., .5 - u.y * .5) + br * .10) * .9;
+    hot = min(hot, .35);
+  }
   a *= vC.a;
   if (uLens.z < .5) {
     float z = far(gl_FragCoord.xy / uRes);

@@ -5,6 +5,7 @@
   "mood": {
     "key":"#ffd2a0","ambient":"#6a5a86","rim":"#ff9a5a","key_dir":[-0.5,0.62,0.6],"rim_dir":[0.88,0.28,-0.38],
     "haze":"#8a4a52","haze_amount":0.42,"sky":["#1a1433","#4a2a55","#a8485a","#f08a4a"],
+    "page":["#150a12","#8f586a","#d8743a","#f7dcae","#8fe3ea"],
     "rain":0.0,"wind":1.0,"wet":0.25,"saturation":1.12,"contrast":1.05,"drift":7.0
   },
   "sky": {"kit":"night","stars":0.15,"moon":0},

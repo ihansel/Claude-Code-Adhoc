@@ -55,3 +55,9 @@ vec3 bump(vec3 n, vec3 w, float h) {
   vec3 g = sign(det) * (hx * r1 + hy * r2);
   return normalize(abs(det) * n - g);
 }
+
+// The page. Scenery only decides a VALUE; grade.frag lays the washes.
+uniform vec3 uSpot;
+const float T[4] = float[4](0., .27, .46, .86);     // ink, dark wash, wash, paper
+float tv(float v) { return T[int(clamp(v, 0., 3.) + .5)]; }
+vec3 value(float t, float warm) { return pow(max(t, 0.), 2.2) * mix(vec3(1.), vec3(1.28, .97, .55), warm); }

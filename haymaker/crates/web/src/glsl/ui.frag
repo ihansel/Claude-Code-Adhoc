@@ -55,8 +55,8 @@ void main() {
     a *= smoothstep(.5, .1, abs(f)) * smoothstep(.62, 1., fract(v) ) * step(.35, h); c = vec4(vT.rgb, vT.a);
   } else if (k == 7) {
     // A bar of light: glossy, with an edge that burns.
-    float z = vU.y; c.rgb = mix(vT.rgb, vB.rgb, smoothstep(.15, .95, z)); c.rgb += .30 * smoothstep(.46, .40, z) * smoothstep(.0, .16, z);
-    c.rgb += p * vec3(1., .9, .7) * exp(-(1. - vU.x) * vS.x * .10);
+    float dry = noise(vec2(vU.x * vS.x * .035, vU.y * 7.)) - .5; c.rgb = vU.y > .66 + dry * .12 ? vB.rgb * .72 : mix(vT.rgb, vB.rgb, .55);
+    a *= smoothstep(0., .8, (1. - vU.x) * vS.x - (noise(vec2(vU.y * 9., 3.)) * 9.));
   }
   a *= c.a; if (a < .002) discard;
   oC = vec4(c.rgb * a, a);

@@ -5,6 +5,7 @@
   "mood": {
     "key":"#a9b8e0","ambient":"#4a527c","rim":"#9fd4ff","key_dir":[-0.4,0.7,0.6],"rim_dir":[0.80,0.40,-0.44],
     "haze":"#33507a","haze_amount":0.55,"sky":["#070b18","#121c38","#26406a","#4a6a8c"],
+    "page":["#0a0c14","#4b6886","#9aa6a8","#eef0ea","#ffc42e"],
     "rain":1.0,"wind":1.4,"wet":1.0,"storm":true,"saturation":1.05,"contrast":1.1
   },
   "sky": {"kit":"stormsky"},

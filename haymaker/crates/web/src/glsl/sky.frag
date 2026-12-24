@@ -9,7 +9,7 @@ layout(location=0) out vec4 oC;
 vec3 grad(float t) { t = clamp(t, 0., 1.) * 3.; return t < 1. ? mix(uS0, uS1, t) : t < 2. ? mix(uS1, uS2, t - 1.) : mix(uS2, uS3, t - 2.); }
 void main() {
   vec2 p = vec2(vU.x * 640., (1. - vU.y) * 360.);
-  if (uKind == 2) { float n = fbm(p * .006 + uCam * .02); oC = vec4(uS0 * (.6 + .8 * n), 1.); return; }
+  if (uKind == 2) { float n = fbm(p * .006 + uCam * .02); oC = vec4(vec3(.0), 0.); return; }
   float hz = uSea == 1 ? 142. : 214., y = p.y / hz;
   vec3 c = grad(y);
   bool storm = uKind == 1;
@@ -46,5 +46,13 @@ void main() {
     float b = exp(-df * df * 260.) * smoothstep(900., 0., r) * (.8 + .5 * noise(d * .02 + uT * .4)) + .8 * exp(-r * .06);
     c += vec3(1., .88, .58) * b * uBeam.w * 1.3;
   }
-  oC = vec4(c, 1.);
+  float dry = noise(p * vec2(.05, .55)) - .5, warm = smoothstep(.10, .30, (uS3.r - uS3.b) / max(uS3.r, .01)) * step(.62, y + dry * .16);
+  float t = .15 + .08 * floor(clamp(y + dry * .20, 0., .99) * 3.) + warm * .22;
+  t += step(.5, k + dry * .35) * (storm ? .10 : -.07) + step(.5, k) * step(.62, under + dry * .3) * .09;
+  if (uMoon.x > 0.) t = mix(t, .92, smoothstep(20.6, 20., length(p - uMoon)));
+  if (uSea == 1 && p.y > hz) t = lum(c) < .035 ? .12 : lum(c) < .16 ? .30 : .80;
+  float bl = lum(c) > .5 && uBeam.w > 0. ? .25 : 0.;
+  t = min(.95, t + bl + uFlash * .4);
+  oC = vec4(pow(t, 2.2) * mix(vec3(1.), vec3(1.28, .97, .55), max(warm, step(.01, bl))), 0.);
 }
+

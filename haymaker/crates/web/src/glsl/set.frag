@@ -8,10 +8,9 @@ layout(location=0) out vec4 oC;
 const int PANE = 4, NEON = 20, LAMP = 21, NEON2 = 27, GLASS = 31, METAL = 10, IRON = 11, STEEL = 16, RUST = 12;
 void main() {
   if (uCut.z > 0.) {
-    float d = length((gl_FragCoord.xy - uCut.xy) * vec2(1., .55)) / uCut.z;
-    // A regular screen, not noise, so the edge of the hole stays calm.
-    ivec2 g = ivec2(gl_FragCoord.xy) & 3; int b = (g.x ^ g.y) * 4 + g.y; float th = (float((b * 7) & 15) + .5) / 16.;
-    if (smoothstep(.72, 1., d) < th) discard;
+    // A torn hole, not a screen of dots.
+    vec2 c = (gl_FragCoord.xy - uCut.xy) * vec2(1., .55) / uCut.z;
+    if (length(c) < .92 + (noise(vec2(gl_FragCoord.x * .02, gl_FragCoord.y * .22)) - .5) * .30) discard;
   }
   vec3 n = normalize(vN), n0 = n, v = normalize(uEye - vW);
   int m = vT.x; float mat = float(m), row = vR.x;
@@ -21,50 +20,54 @@ void main() {
   float on = g > 0 ? uLamp[(g - 1) >> 2][(g - 1) & 3] : 1.;
   vec4 pt = uCheap > .5 ? vec4(0.) : pattern(vT.y, float(vT.z), vQ, n, px * .5);
   n = bump(n, vW, pt.x * 1.15);
-  // Age: grime under ledges and by the ground, streaks where water runs.
-  float wall = 1. - abs(n0.y);
-  float dirt = fbm(vec2(vW.x + vW.z * .7, vW.y) * 1.3), run = noise(vec2((vW.x + vW.z) * 9., vW.y * .55)) * noise(vec2((vW.x + vW.z) * 2.3, vW.y * .3 + 4.));
-  float grime = (smoothstep(.55, .0, vW.y + dirt * .5) * .75 + smoothstep(.34, .62, run) * .55) * wall + (dirt - .5) * .5;
-  float sh = shadowAt(vW, n0);
-  float brush = noise(vec2(vW.x + vW.z, vW.y) * 13.) - .5;
-  float ndl = dot(n, uKeyDir);
-  float k = ndl * .5 + .5; k = min(k, mix(.38, 1., sh));
-  float lit = smoothstep(.40, .80, k + brush * .07);
-  float edge = clamp(crease * 1.6 - .20, 0., 1.), fold = clamp(-crease * 1.4 - .10, 0., 1.);
-  float tone = 1.55 + lit * 1.55 + pt.y - grime * .85 + edge * .75 - fold * 1.1 + brush * .25;
-  vec3 alb = ramp(row, mat, tone);
-  alb = mix(alb, alb * vec3(.82, .95, 1.06), clamp(grime, 0., 1.) * .35);
-  float occ = open * open * .6 + open * .4;
-  float hemi = n.y * .5 + .5;
-  vec3 c = alb * (mix(uGround, uSky, hemi) * mix(.22, 1., occ) + uKey * lit * mix(.6, 1., open));
-  bool metal = m == METAL || m == IRON || m == STEEL || m == GLASS;
-  float wet = uWet * smoothstep(.1, .9, n.y + .35) ;
-  float shine = max(pr.x, wet * .7);
-  vec3 r = reflect(-v, n), hv = vec3(0.);
+  // ---- ink and wash: from here a wall is a value, not a surface ----
+  float keep = 1. - uCheap;
+  if (uCut.z > 0.) { oC = vec4(value(0., 0.), 0.); return; }   // whatever stands before the fight is solid ink
+  vec2 w = vec2(vW.x + vW.z * .7, vW.y);
+  float dry = (noise(w * vec2(3.1, 44.)) * .6 + noise(w * vec2(9., 110.)) * .4 - .5) * keep;   // a dry brush, dragged sideways
+  float big = fbm(w * .9 + 3.) - .5;
+  float loc = pow(lum(ramp(row, mat, 3.)), .4545);         // how light the thing itself is
+  // Light: two states only. The edge is torn by the brush, never blurred.
+  float K = dot(n0, uKeyDir) - .20 + dry * .22, ak = clamp(fwidth(K), .01, .12);
+  float sh = smoothstep(.38, .62, shadowFlat(vW + vec3(dry * .12, dry * .05, 0.), n0));
+  float lit = min(smoothstep(-ak, ak, K), sh);
+  float shut = smoothstep(.30, .24, open + dry * .12);
+  lit *= 1. - shut;
+  // Lamps are shapes cut into the black, and turn the wash warm.
+  float lamp = 0.;
   for (int i = 0; i < uN; i++) {
-    vec3 L = uL[i].xyz - vW; float d = length(L); L /= max(d, .001);
+    vec3 l = uL[i].xyz - vW; float d = length(l); l /= max(d, .001);
     float a = 1. - d / uL[i].w; if (a <= 0.) continue;
-    a *= a;
-    float cone = mix(1., smoothstep(.35, .75, L.y), uC[i].w);
-    float b = clamp(dot(n, L) * .8 + .28, 0., 1.) * mix(.35, 1., occ);
-    c += alb * uC[i].rgb * a * b * cone * 1.6;
-    if (uCheap < .5) hv += uC[i].rgb * a * cone * pow(max(0., dot(r, L)), mix(6., 46., shine));
+    lamp += lum(uC[i].rgb) * a * a * mix(1., smoothstep(.35, .75, l.y), uC[i].w) * clamp(dot(n0, l) + .35, 0., 1.);
   }
-  c += hv * shine * (metal ? ramp(row, mat, 4.5) * 1.5 : vec3(.55)) * mix(.3, 1., open);
-  if (metal) c += ramp(row, mat, 4.) * (smoothstep(.0, .7, r.y) * uSky * .55 + smoothstep(.6, .9, dot(r, uKeyDir)) * uKey * sh * .8) * pr.x;
-  if (m == GLASS) c += (uSky * .5 + uRim * .3) * smoothstep(.12, .16, fract((vW.x + vW.y * .6) * .55)) * smoothstep(.40, .34, fract((vW.x + vW.y * .6) * .55)) * .35;
-  // The street steps back so that the people stand out.
-  float back = smoothstep(.25, -.35, vW.z);
-  c = mix(c, vec3(lum(c)), .16 * back) * mix(1., .78, back);
-  float fr = 1. - max(0., dot(n, v));
-  c += uRim * smoothstep(.62, .9, fr) * .16 * open;
+  float bite = smoothstep(.24, .27, lamp + dry * .16 + big * .10);
+  // Three local values. Shadow drops everything to black but the palest things.
+  float v0 = 1. + step(.27, loc) + step(.62, loc);
+  float hi = tv(v0), lo = tv(v0 - (v0 > 2.5 ? 2. : 3.));
+  float t = mix(lo, hi, lit);
+  t = mix(t, max(t, tv(v0 - 1. * (1. - lit))), bite);
+  // The top of the page falls into solid black: a bed for the letters.
+  float drop = smoothstep(-.02, .02, vW.y - 2.04 - big * .60 - dry * .30) * keep * step(-1.2, vW.z);
+  t = mix(t, v0 > 2.5 ? T[1] : 0., drop);
+  // Joints and seams: drawn in patches only, a darker line in the wash, a lighter one in the black.
+  float patchy = smoothstep(.0, .05, abs(big) - .055 + dry * .05);
+  float joint = smoothstep(.55, .85, -pt.y) * patchy * keep;
+  t = mix(t, t > .2 ? max(0., t - .19) : T[1] * step(.10, lamp), joint * .9);
+  float fold = smoothstep(.30, .42, -crease * 1.4 - .10), edge = smoothstep(.45, .60, crease * 1.6 - .20);
+  t = mix(t, 0., fold);
+  t = max(t, edge * T[1] * step(t, .1) * (1. - drop));
+  // Air: far things are held in colour, never in black.
+  float air = (1. - exp(-max(0., (uFog.x - vW.z) / uFog.y))) * uFog.z;
+  t = mix(t, .33, clamp(step(.18, air) * .45 + step(.45, air) * .25, 0., 1.));
+  oC = vec4(value(t, bite), 0.);
+  // What is painted red is printed in the spot colour, light or no light.
+  if (m == 17 && t < 2.) oC = vec4(uSpot * mix(.20, 1., max(lit, bite)) * (1. - drop * .9), 1.);
   if (pr.y > 0.) {
-    vec3 e = ramp(row, mat, 3.6 + .6 * pt.y);
-    if (m == NEON || m == NEON2) { e = ramp(row, mat, 3.) * 2.6 + vec3(1.4) * pow(max(0., dot(n, v)), 3.); }
-    else if (m == LAMP) e *= 5.;
-    else e *= mix(.75, 1.35, noise(vW.xy * 1.7)) * mix(.45, 1., open);
-    c = mix(c, e * on, m == PANE ? pr.y : min(1., pr.y * 1.2) * mix(.25, 1., on));
+    float core = smoothstep(.90, .95, dot(n, v));
+    bool warmSpot = uSpot.g > .10 && uSpot.b < .10;                    // a stage whose spot is fire or lamplight
+    if (warmSpot && (m == LAMP || m == PANE) && on > .3) oC = vec4(uSpot, 1.);
+    else if (m == NEON || m == NEON2) oC = on > .3 ? vec4(mix(uSpot, vec3(.80, .76, .66), core * .80), 1.) : vec4(value(T[1], 0.), 0.);
+    else oC = vec4(value(on > .3 ? (m == PANE ? .74 : .95) : T[1], 1.), 0.);
   }
-  c += uFlash * alb * vec3(.7, .8, 1.) * (.35 + .5 * hemi) * open;
-  oC = vec4(fog(c, vW), 1.);
+  oC.rgb += uFlash * vec3(.35) * lit;
 }

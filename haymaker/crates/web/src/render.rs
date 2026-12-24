@@ -274,6 +274,10 @@ pub struct Tone {
     pub rain: f32,
     pub wind: f32,
     pub exposure: f32,
+    pub page: [[f32; 3]; 5],
+}
+fn lerp3(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
+    std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k)
 }
 impl Tone {
     pub fn of(m: &Mood) -> Tone {
@@ -289,7 +293,7 @@ impl Tone {
         let haze = h(&m.haze, "#304060");
         Tone {
             key: mul(h(&m.key, "#ffffff"), 1.05),
-            key_dir: dir(m.key_dir, [-0.4, 0.7, 0.6]),
+            key_dir: dir([m.key_dir[0] * 1.5, m.key_dir[1], m.key_dir[2] * 0.62], [-0.4, 0.7, 0.6]),
             sky_light: plus(mul(amb, 1.15), mul(sky(2), 0.30)),
             ground_light: plus(mul(amb, 0.62), mul(haze, 0.30)),
             rim: mul(h(&m.rim, "#80a0c0"), 1.35),
@@ -303,6 +307,19 @@ impl Tone {
             rain: m.rain,
             wind: m.wind,
             exposure: 1.0,
+            page: std::array::from_fn(|i| match m.page.get(i) {
+                Some(c) => hex(c),
+                None => {
+                    let (amb, key, rim) = (hex(&m.ambient), hex(&m.key), hex(&m.rim));
+                    match i {
+                        0 => lerp3([0.05, 0.04, 0.07], amb, 0.06),
+                        1 => lerp3(amb, [0.42, 0.50, 0.58], 0.35),
+                        2 => lerp3(key, [0.76, 0.48, 0.24], 0.65),
+                        3 => lerp3([0.94, 0.90, 0.80], key, 0.18),
+                        _ => rim,
+                    }
+                }
+            }),
         }
     }
 }
@@ -556,13 +573,14 @@ impl Gfx {
         p.f3("uKeyDir", t.key_dir);
         p.f3("uSky", t.sky_light);
         p.f3("uGround", t.ground_light);
-        p.f3("uRim", t.rim);
+        p.f3("uRim", mul(linear(t.page[3]), 0.85));
         p.f3("uRimDir", t.rim_dir);
         p.f3("uHaze", t.haze);
         p.f4("uFog", [0.6, 9.0, 0.62 * t.haze_amt, 0.16 * t.haze_amt]);
         p.f("uT", v.t);
         p.f("uFlash", v.flash);
         p.f("uFlip", 1.0);
+        p.f3("uSpot", linear(t.page[4]));
     }
     /// The lamps that matter most at a point.
     fn lamps(p: &Program, all: &[Light], at: V3, span: f32, most: usize) {
@@ -645,8 +663,7 @@ impl Gfx {
         // The world upside down, for wet ground.
         let shiny = v.plate.is_none() && v.floor.on && (t.wet > 0.05 || v.floor.kind == 3);
         if shiny {
-            let b = plus(mul(t.sky[1], 0.5), mul(t.haze, 0.5));
-            self.mirror.begin(Some([b[0], b[1], b[2], 1.0]), true);
+            self.mirror.begin(Some([0.05, 0.05, 0.05, 0.0]), true);
             self.sets(v, &l, &sets, true);
             self.bodies(v, &l, true);
         }
@@ -770,7 +787,7 @@ impl Gfx {
         self.light(p, v, l);
         p.f("uWind", v.tone.wind);
         for s in sets.iter().filter(|s| !s.front) {
-            p.f("uInk", 0.0075 * (l.eye.z - s.at.z) / 16.0);
+            p.f("uInk", 0.0105 * (l.eye.z - s.at.z) / 16.0);
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
             s.geo.draw();
         }
@@ -889,6 +906,9 @@ impl Gfx {
         p.tex("uBloom", 3, self.bloom[0].tex);
         p.tex("uDepth", 4, self.scene.depth);
         p.f2("uPx", [1.0 / self.scene.w, 1.0 / self.scene.h]);
+        for (i, n) in ["uPage[0]", "uPage[1]", "uPage[2]", "uPage[3]", "uPage[4]"].into_iter().enumerate() {
+            p.f3(n, v.tone.page[i]);
+        }
         p.f("uSat", v.tone.sat);
         p.f("uCon", (v.tone.con - 1.0) * 1.5 + 0.12);
         p.f("uExposure", v.tone.exposure);

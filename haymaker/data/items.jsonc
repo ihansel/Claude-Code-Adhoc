@@ -14,7 +14,7 @@
   "barrel": {"name":"BARREL","kind":"prop","model":"barrel","hp":2,"solid":true,"palette":{"wood":"#8d5c34 .2","metal":"#6e7684 .8"}},
   "drum":   {"name":"FUEL DRUM","kind":"prop","model":"drum","hp":3,"solid":true,"blast":118,"dmg":34,"palette":{"accent":"#c8372d .5","top":"#efe4c8","ink":"#2b2530"}},
   "pot":    {"name":"LOBSTER POT","kind":"prop","model":"pot","hp":1,"palette":{"ink":"#33413c","wood":"#a0784a","accent":"#e2643a .6"}},
-  "icebox": {"name":"ICE BOX","kind":"prop","model":"icebox","hp":2,"palette":{"top":"#dfe6e8 .4","glow":"#c6efff .9 .25","legs":"#4f86ad .7"}},
+  "icebox": {"name":"ICE BOX","kind":"prop","model":"icebox","hp":2,"palette":{"top":"#e6e0cc .3","glow":"#dff2f0 .6 .1","legs":"#b8413a .5"}},
   "bin":    {"name":"BIN","kind":"prop","model":"bin","hp":2,"palette":{"metal":"#7f8a92 .8"}},
 
   // Food and loot

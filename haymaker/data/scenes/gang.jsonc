@@ -2,7 +2,8 @@
 {
   "length": 900, "depth": 118, "pan": [60, 0, 620],
   "mood": {"key":"#8f9ad8","ambient":"#434a80","rim":"#d85a5a","key_dir":[-0.35,0.75,0.56],"rim_dir":[0.80,0.36,-0.46],"haze":"#3a2f58","haze_amount":0.6,
-    "sky":["#0c0c20","#241a40","#4a2a4c","#8a3a40"],"rain":0.8,"wind":0.5,"wet":0.95,"saturation":1.1,"contrast":1.12},
+    "sky":["#0c0c20","#241a40","#4a2a4c","#8a3a40"],
+    "page":["#12070a","#7c3036","#c8603a","#f0dcc4","#ff3a2e"],"rain":0.8,"wind":0.5,"wet":0.95,"saturation":1.1,"contrast":1.12},
   "sky": {"kit":"night","stars":0.1},
   "far": [{"kit":"skyline","seed":8,"color":"#2c2448","light":"#ff9a6a","height":110}],
   "mid": [{"kit":"harbor","seed":9,"color":"#1c1838","light":"#ff7a4a","height":150}],

@@ -104,34 +104,42 @@ void main() {
     ring = r.z; n = normalize(n + vec3(r.x, 0., r.y) * .55);
     off = n.xz * mix(.10, .055, pool) + vec2(sin(p.y * 9. + uT * 2.2) * .0012 * pool, 0.);
   }
-  float sh = shadowAt(vW, vec3(0., 1., 0.));
-  float damp = clamp(uWet * .75 + pool, 0., 1.);
-  float k = min(dot(n, uKeyDir) * .5 + .5, mix(.36, 1., sh)), lit = smoothstep(.42, .92, k);
-  vec3 alb = mix(tone(s + lit * .7 - .35), paint, pk) * mix(1., .50, damp) * mix(1., .55, pool * step(float(uKind), 2.5));
-  vec3 c = alb * (mix(uGround, uSky, .85) + uKey * lit);
-  vec3 hv = vec3(0.);
+  // ---- ink and wash ----
+  float dry = noise(p * vec2(2.6, 40.)) * .6 + noise(p * vec2(7., 95.)) * .4 - .5;
+  float sh = smoothstep(.38, .62, shadowFlat(vW + vec3(dry * .16, 0., dry * .03), vec3(0., 1., 0.)));
+  float t = .74, warm = 0.;                                  // the lightest big shape on the page
+  if (uKind == 3) t = s < .75 ? 0. : s < 1.9 ? T[1] : T[2];
+  else {
+    t = mix(t, .64, smoothstep(.0, .02, big - .52 + dry * .12));      // a second pass of the same wash
+    float as = clamp(fwidth(s), .02, .5);
+    float line = smoothstep(1.25 + as, 1.25 - as, s) * smoothstep(-.02, .06, mid - .50 + dry * .10);
+    t -= line * .30;
+  }
+  t = mix(t, .88, smoothstep(.45, .55, pk));
+  float lamp = 0.;
   for (int i = 0; i < uN; i++) {
     vec3 L = uL[i].xyz - vW; float d = length(L); L /= d;
     float a = 1. - d / (uL[i].w * 1.25); if (a <= 0.) continue;
-    a *= a;
-    float cone = mix(1., smoothstep(.45, .85, L.y), uC[i].w);
-    c += alb * uC[i].rgb * a * cone * clamp(dot(n, L) * .85 + .15, 0., 1.) * 2.0 * mix(.55, 1., sh);
-    // Lamps smear towards you across the wet.
-    vec3 r = reflect(-v, normalize(n * vec3(.55, 1., .55)));
-    vec3 q = r - L; float sp = exp(-(q.x * q.x * mix(60., 220., pool) + q.y * q.y * mix(5., 26., pool) + q.z * q.z * 5.));
-    hv += uC[i].rgb * a * sp;
+    lamp += lum(uC[i].rgb) * a * a * mix(1., smoothstep(.45, .85, L.y), uC[i].w);
   }
-  vec2 uv = gl_FragCoord.xy / uRes + off * vec2(1., -1.);
-  float blur = mix(.020, .0025, pool);
-  vec3 m = vec3(0.);
-  for (int i = -2; i <= 2; i++) m += texture(uMirror, uv + vec2((hash(gl_FragCoord.xy + float(i)) - .5) * blur * .35, float(i) * blur)).rgb;
-  m /= 5.;
-  float fr = .10 + .90 * pow(1. - max(0., dot(n, v)), 3.2);
-  float refl = mix(uWet * .34, .82, pool) * clamp(fr * 1.5, 0., 1.);
-  c = c * (1. - refl * .55) + m * refl * 1.25 + hv * mix(uWet * .35, .55, pool);
-  c += ring * (uSky * .5 + m * .6 + uKey * .15);
-  c += uFlash * alb * vec3(.7, .8, 1.);
-  // It gets darker towards the lens, which frames the fight.
-  c *= mix(1., .62, smoothstep(uDepthZ * .9, uDepthZ * 1.75, p.y));
-  oC = vec4(fog(c, vW), 1.);
+  warm = smoothstep(.52, .55, lamp + dry * .14);
+  t += warm * .04;
+  t = mix(t, T[1], (1. - sh) * step(.3, t));                 // cast shadows: one flat, brushed at the rim
+  // Wet ground keeps black shapes, not a mirror. Rows of the brush break them up.
+  float near = smoothstep(-.01, .01, p.y - uDepthZ * .74 + dry * .30);
+  float wetm = uKind == 3 ? 1. : smoothstep(.45, .55, pool + dry * .4) * mix(.0, 1., near);
+  if (wetm > .0) {
+    float rw = floor(p.y * 30.), j = noise(vec2(rw * 3.7, uT * 1.5)) - .5;
+    vec4 m = texture(uMirror, gl_FragCoord.xy / uRes + vec2(j * .010, 0.) + off * vec2(.5, -.3));
+    float mt = pow(lum(m.rgb), .4545);
+    float dash = smoothstep(.30, .36, noise(vec2(p.x * 1.6 + rw * 9., rw)) + .10);
+    float r = mt < .36 ? .0 : mt > .70 ? .90 : T[1];
+    r = mix(r, 0., m.a);                                     // people are always ink down there
+    t = mix(t, r, wetm * dash);
+    warm = mix(warm, step(.12, (m.r - m.b) / max(m.r, .01)), wetm * dash);
+  }
+  t = mix(t, .93, smoothstep(.55, .75, ring) * step(.5, pool));
+  // The foot of the page is ink, like the head of it.
+  t = mix(t, 0., smoothstep(-.01, .01, p.y - uDepthZ * 1.24 + (dry + big - .5) * .55));
+  oC = vec4(value(t, warm) + uFlash * .2, 0.);
 }

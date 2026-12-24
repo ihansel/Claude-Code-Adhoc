@@ -158,7 +158,6 @@ impl Hud {
         let boss = w.actors.iter().find(|a| a.id == self.boss.id && a.boss && !a.gone);
 
         // Night above, so the bars read over any sky.
-        u.fill(Fin::Plain, 0.0, 0.0, W, 74.0, al(NIGHT, 0.78), al(NIGHT, 0.0), 0.0, 0.0);
         // Lettering: slams in oversize, holds, and is cut.
         for s in &fx.shouts {
             let at = cam.project(s.at);
@@ -272,7 +271,7 @@ impl Hud {
                 if x < mf - 16.0 {
                     u.grad(mx(60.0 + x, 16.0) + shy, my, 16.0, 4.4, [1.0; 3], [1.0; 3], 0.85, LEAN);
                 }
-                u.scaled(Face::Head, mx(204.0, 0.0), 40.4, "SUPER!", side, duo([1.0; 3], lerp3(c, [1.0; 3], 0.3 * k)), 0.82);
+                u.scaled(Face::Head, mx(204.0, 0.0), 40.4, "SUPER!", side, ink(lerp3([0.97, 0.93, 0.84], c, k)), 0.82);
             } else {
                 bar(&mut u, mx(60.0, mf) + shy, my, mf, 4.4, lerp3(c, [1.0; 3], 0.35), lerp3(c, NIGHT, 0.2), 0.7);
             }

@@ -1,42 +1,59 @@
-// The last look: bloom, focus, colour, lens.
+// The last look: the colourist's table. Scenery arrives as values (alpha 0) and
+// is washed from the stage's five colours; people and spots (alpha 1) keep theirs.
 in vec2 vU;
 uniform sampler2D uScene, uBloom, uDepth;
 uniform vec2 uPx;
 uniform float uSat, uCon, uWhite, uDanger, uKick, uGrey, uT, uExposure, uFadeAmt, uFocus;
 uniform vec3 uTint, uFade, uShadowTint;
-uniform vec4 uLens;     // punch centre, strength, spare
+uniform vec3 uPage[5];  // as displayed: ink, wash 1, wash 2, paper, spot
+uniform vec4 uLens;
 layout(location=0) out vec4 oC;
 vec3 film(vec3 x) {
-  // A gentle shoulder that keeps hue in bright lamps.
   x = max(vec3(0.), x);
   float l = max(x.r, max(x.g, x.b));
   float m = l < .7 ? l : .7 + (1. - exp(-(l - .7) / .55)) * .32;
   vec3 c = x * (m / max(l, 1e-4));
   return mix(c, vec3(m), smoothstep(1.2, 7., l) * .75);
 }
+float val(vec3 c) { return pow(max(lum(c), 0.), .4545); }
+vec3 washes(float t, float warm) {
+  vec3 w = mix(uPage[1], uPage[2], warm);
+  return mix(mix(uPage[0], w, clamp(t / .50, 0., 1.)), uPage[3], smoothstep(.54, .90, t));
+}
 void main() {
-  vec2 u = vU, d = u - .5;
+  vec2 u = vU, d = u - .5, px = gl_FragCoord.xy;
+  float S = 1. / (uPx.y * 1080.);                 // canvas pixels to a pixel at 1080
   if (uLens.z != 0.) { vec2 q = u - uLens.xy; u -= q * uLens.z * exp(-dot(q, q) * 9.); }
-  vec3 c;
-  if (uKick > .001) {
-    vec2 o = d * uKick * .012;
-    c = vec3(texture(uScene, u + o).r, texture(uScene, u).g, texture(uScene, u - o).b);
-  } else c = texture(uScene, u).rgb;
-  c += texture(uBloom, u).rgb;
-  c *= uExposure;
+  vec4 s = texture(uScene, u);
+  vec3 g = s.rgb;
+  // Off-register plates on a heavy hit.
+  if (uKick > .001) { vec2 o = vec2(uKick * .004, 0.); g = vec3(texture(uScene, u + o).r, g.g, texture(uScene, u - o).b); }
+  // People: their own colours, a touch flatter.
+  vec3 own = film((g + texture(uBloom, u).rgb * .30) * uExposure);
+  own = pow(own, vec3(1. / 2.2));
+  own = mix(own, own * own * (3. - 2. * own), uCon);
+  // Scenery: value in, wash out.
+  float t = val(s.rgb), warm = smoothstep(.10, .24, (s.r - s.b) / max(s.r, .002));
+  // Pigment gathers where a wash stops against something lighter.
+  vec2 o = uPx * 2.6 * S; float hi = 0.;
+  hi = max(max(val(texture(uScene, u + vec2(o.x, 0.)).rgb), val(texture(uScene, u - vec2(o.x, 0.)).rgb)), max(val(texture(uScene, u + vec2(0., o.y)).rgb), val(texture(uScene, u - vec2(0., o.y)).rgb)));
+  float rim = clamp((hi - t) * 3., 0., 1.) * smoothstep(.10, .25, t);
+  vec2 q = px / S;
+  float mott = fbm(q * vec2(.0045, .009)) - .5, tooth = noise(q * .55) * .5 + noise(q * 1.15 + 9.) * .5 - .5;
+  vec3 c = washes(t + mott * .16 * smoothstep(.1, .3, t), warm);
+  c *= 1. - rim * .22;
+  c = mix(c, own, s.a);
   float l = lum(c);
-  c = mix(vec3(l), c, uSat * (1. - uGrey));
-  c *= uTint;
-  c = film(c);
-  c = pow(c, vec3(1. / 2.2));
-  l = lum(c);
-  c = mix(c, c * c * (3. - 2. * c), uCon);
-  c += uShadowTint * (1. - smoothstep(0., .5, l)) * .06;
-  float v = dot(d * vec2(1.1, 1.), d * vec2(1.1, 1.));
-  c *= 1. - smoothstep(.18, .75, v) * .55;
-  if (uDanger > 0.) { float e = smoothstep(.10, .50, v); c = mix(c, vec3(.75, .05, .08) * (.4 + l), e * uDanger); }
+  c = mix(vec3(l), c, uSat > 1. ? 1. : uSat);
+  c = mix(c, washes(l, 0.), uGrey);
+  // Paper: tooth bites the washes, and lets a little light through the black.
+  c *= 1. + tooth * .17 * smoothstep(.04, .30, l);
+  c += uPage[3] * (.012 + .05 * smoothstep(.22, .42, tooth)) * (1. - smoothstep(.0, .12, l));
+  if (uDanger > 0.) { float e = max(abs(d.x) * 1.02, abs(d.y) * 1.0) + (noise(q * .02) - .5) * .05; c = mix(c, vec3(.72, .05, .07), smoothstep(.455, .46, e) * uDanger); }
+  // The panel: paper gutter and a pen line that is not quite straight.
+  vec2 e = min(vU, 1. - vU) / uPx / S; float b = min(e.x, e.y) + (noise(q * .013) - .5) * 1.6;
+  c = mix(c, uPage[0], smoothstep(14.8, 13.8, b)); c = mix(c, uPage[3] * (1. + tooth * .06), smoothstep(10.5, 9.5, b));
   c += uWhite;
-  c += (hash(gl_FragCoord.xy + fract(uT) * 61.) - .5) * .018;
-  c = mix(c, uFade, uFadeAmt);
+  c = mix(c * uTint, uFade, uFadeAmt);
   oC = vec4(c, 1.);
 }

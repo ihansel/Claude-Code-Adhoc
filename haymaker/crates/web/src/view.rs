@@ -87,6 +87,8 @@ pub struct Act {
     clip: usize,
     /// How far through its stride a walking body is, in clip ticks.
     gait: f32,
+    /// How far in front of the crowd a player is drawn, in metres.
+    lead: f32,
 }
 
 /// The camera operator's own idea of a good picture, relative to the
@@ -153,13 +155,17 @@ impl Crew {
             let grab = self.grab(w, a, at);
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
-                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, grip: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0 });
+                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, grip: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0 });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
             act.old = act.at;
             act.at = at;
             act.side = a.face;
+            // Players are in front of whoever is beside them, except while
+            // somebody has a fist, or both hands, on them.
+            let shown = a.player.is_some() && !matches!(a.st, St::Hit | St::Fly | St::Held | St::Thrown | St::Hold | St::Stun);
+            act.lead += (if shown { 0.55 } else { 0.0 } - act.lead) * if shown { 0.12 } else { 0.5 };
             // The blow, felt.
             if a.hp < act.hp - 0.01 {
                 let name = kit.clips.get(a.clip).map(|c| c.name.as_str()).unwrap_or("");
@@ -179,6 +185,7 @@ impl Crew {
                 act.idle += 1.0;
             }
             let join = match a.st {
+                St::Attack if a.brace > 0.0 => 5.0,
                 St::Attack => 3.0,
                 St::Hit | St::Held | St::Thrown => 2.0,
                 St::Fly => 3.0,
@@ -201,7 +208,7 @@ impl Crew {
             act.p.step(
                 &who.bind,
                 &kit.tracks,
-                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, limp: matches!(a.st, St::Fly | St::Thrown), side: act.at.z - act.old.z, grab },
+                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, brace: if a.st == St::Attack { a.brace } else { 0.0 }, limp: matches!(a.st, St::Fly | St::Thrown), side: act.at.z - act.old.z, grab },
             );
             let k = &act.p.skel;
             let hand = k.arm_r.c + k.arm_r.end.y * (0.055 * k.s);
@@ -636,6 +643,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         if a.gone || !seen(at.x, 1.2) {
             continue;
         }
+        let glass = a.st == St::Reel && a.end == GLASS;
+        if glass {
+            at = pasted(&mut v, at, a, if a.stop > 0 { a.t as f32 } else { a.t as f32 + alpha - 1.0 });
+        }
         let who = art.who(&w.data, &kit.id);
         let pal = art.fighter_pal(&w.data, &kit.id, &a.tint);
         between(&act.p.was, &act.p.now, alpha, &mut ma, &mut mb);
@@ -648,6 +659,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         b.head = who.head;
         b.gaze = who.gaze;
         b.cast = who.cast;
+        b.lead = act.lead;
         b.smear = [if matches!(a.st, St::Fly | St::Thrown | St::Down | St::Dead) { 0.30 } else { 0.85 }, a.id as f32];
         let e = act.p.pose.0;
         // Eyes shut now and then, at nobody's convenience.
@@ -667,6 +679,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         if a.tell > 0 {
             let k = 0.45 + 0.55 * (a.tell as f32 * 0.55).sin().abs();
             b.glow = [2.2, 0.28, 0.12, 0.85 * k];
+        } else if a.st == St::Attack && a.team == 1 && a.brace > 0.0 {
+            // An ordinary blow on its way: one pale flash, gone before it lands.
+            b.glow = [2.0, 1.7, 1.0, 0.9 * (1.0 - a.brace * 1.6).max(0.0)];
         }
         if a.st == St::Dead {
             b.fade = 1.0 - a.fade;
@@ -704,6 +719,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             q.tint = b.tint;
             q.fade = b.fade;
             q.smear = [0.9, 3.0];
+            q.lead = b.lead;
             v.bodies.push(q);
             if let Some((c, r)) = d.and_then(|d| d.light.as_ref()) {
                 let tip = at + v3((g[0][3] + g[0][0] * 0.55) * b.side, g[1][3] + g[1][0] * 0.55, g[2][3] + 0.1);
@@ -715,7 +731,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         // A soft pool of shade to stand in, whatever the light is doing.
         let up = 1.0 / (1.0 + at.y.max(0.0) * 0.9);
         let wide = 0.36 * kit.half / 15.0;
-        if fx.plate.is_none() {
+        if glass {
+            b.shadow = false;
+        } else if fx.plate.is_none() {
             v.fx.push(Prim { flat: true, ..Prim::on(Sh::Halo, v3(at.x, 0.0, at.z), wide * 1.25, wide * 0.80, [0.0, 0.0, 0.02, 0.62 * up * b.fade]) });
         }
         v.bodies.push(b);
@@ -751,6 +769,39 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         v.grey = 0.0;
     }
     v
+}
+
+/// Somebody knocked out of the street and into the page: where they are, and
+/// what it does to the paper. They hit it, stick, and slide off the bottom.
+fn pasted(v: &mut View, from: V3, a: &Actor, t: f32) -> V3 {
+    let near = 8.0;
+    let hit = SPLAT as f32;
+    let k = clamp(t / hit, 0.0, 1.0);
+    let s = (t - hit).max(0.0);
+    let slip = 0.03 * s / 14.0 + ((s - 14.0).max(0.0) / 26.0).powi(2) * 2.1;
+    let mid = v.cam.pane(a.face * 0.52, -0.02 - slip, near);
+    let to = mid - v3(0.0, 0.95, 0.0);
+    if s > 0.0 {
+        // Cracks run out from the middle and stay where they are.
+        let c = v.cam.pane(a.face * 0.52, 0.06, near + 0.35);
+        let grow = (s / 3.0).min(1.0);
+        let gone = 1.0 - clamp((s - 30.0) / 10.0, 0.0, 1.0);
+        for i in 0..13 {
+            let out = i as f32 * 0.483 + hash2(i, 3, 9) * 0.35;
+            let mut p = c;
+            for j in 0..4 {
+                let l = (0.18 + 0.34 * hash2(i, j, 5)) * grow;
+                let an = out + if (i + j) % 2 == 0 { 0.5 } else { -0.5 } * (0.25 + 0.6 * hash2(i, j, 7));
+                let q = p + v3(an.cos(), an.sin(), 0.0) * l;
+                for (w, c) in [(0.034, [0.01, 0.01, 0.015, gone]), (0.017, [0.95, 0.90, 0.78, gone])] {
+                    let w = w * (1.0 - j as f32 * 0.24);
+                    v.fx.push(Prim { rot: an, ..Prim::on(Sh::Box, p.lerp(q, 0.5), l * 0.52, w, c) });
+                }
+                p = q;
+            }
+        }
+    }
+    from.lerp(to, k) + v3(0.0, (k * std::f32::consts::PI).sin() * 0.7, 0.0)
 }
 
 /// A line between two points: ink outside, hemp inside, sagging.

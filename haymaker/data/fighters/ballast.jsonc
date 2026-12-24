@@ -9,9 +9,9 @@
   "tints": {"tar": {"leather":"#e0a92e .3","hat":"#d2452b","legs":"#3a3f55 .5","legs2":"#2c3044","shoe":"#3a3f55 .6","skin":"#8b573b .4","beard":"#1f1a1a"}},
   "stats": {"hp":92,"walk":0.95,"run":2.9,"depth":0.6,"weight":2.0,"poise":13,"power":1.1,"score":500},
   "moves": {
-    "slap":   {"clip":"backfist","windup":14,"trail":"hand_l","cues":[{"at":4,"sfx":"whoosh"}],"hits":[{"at":5,"to":12,"joint":"hand_l","r":20,"dmg":9,"stun":24,"push":3.6,"stop":8,"sfx":"hit_mid"}]},
-    "belly":  {"clip":"dash_shoulder","windup":26,"tell":true,"armor":[0,26],"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":1,"to":24,"vx":5.2}],"hits":[{"at":4,"to":24,"joint":"chest","r":34,"z":18,"dmg":13,"push":6,"lift":4.6,"stop":10,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":5,"heavy":true}]},
-    "stomp":  {"clip":"pound","windup":20,"tell":true,"cues":[{"at":12,"sfx":"quake","fx":"quake"}],"hits":[{"at":11,"to":16,"joint":"around","r":84,"z":30,"dmg":12,"push":3,"lift":5,"stop":10,"react":"launch","sfx":"hit_heavy","heavy":true}]}
+    "slap":   {"clip":"palm","windup":14,"trail":"hand_r","cues":[{"at":4,"sfx":"whoosh"}],"hits":[{"at":5,"to":12,"joint":"hand_r","r":20,"dmg":9,"stun":24,"push":3.6,"stop":8,"sfx":"hit_mid"}]},
+    "belly":  {"clip":"belly_bump","windup":26,"tell":true,"armor":[0,26],"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":1,"to":24,"vx":5.2}],"hits":[{"at":4,"to":24,"joint":"chest","r":34,"z":18,"dmg":13,"push":6,"lift":4.6,"stop":10,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":5,"heavy":true}]},
+    "stomp":  {"clip":"shiko","windup":20,"tell":true,"cues":[{"at":12,"sfx":"quake","fx":"quake"}],"hits":[{"at":11,"to":16,"joint":"around","r":84,"z":30,"dmg":12,"push":3,"lift":5,"stop":10,"react":"launch","sfx":"hit_heavy","heavy":true}]}
   },
   "anims": {"poses":{"guard":{"hip":[0.05,0.88,0],"pel":[40,-12,0],"ch":[42,4,0],"hd":[34,8,0],"hr":[-0.34,-0.60,0.78],"hl":[0.86,-0.46,-0.52],"er":[-0.9,0.1,1],"el":[-0.2,0.1,-1],"fr":[-0.24,0,0.24],"fl":[0.26,0,-0.22],"tr":[0,28],"tl":[0,16],"gr":0.8,"gl":0.8,"face":[0,0,1],"wp":[60,0]}},
     "clips":{

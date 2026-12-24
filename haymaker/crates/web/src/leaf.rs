@@ -73,7 +73,7 @@ pub struct Shot {
     pub tick: u64,
     score: f32,
     /// What it was, for finding something to say about it: big, combo, super,
-    /// blast, boss, down or last.
+    /// blast, splat, boss, down or last.
     pub kind: &'static str,
     pub who: String,
     pub foe: String,
@@ -111,6 +111,12 @@ impl Album {
                 let h = near(*x, *z, false).map(|a| w.kits[a.kit].def.name.clone()).unwrap_or_default();
                 let f = near(*x, *z, true).map(|a| w.kits[a.kit].def.name.clone()).unwrap_or_default();
                 (shot("blast", 44.0, h, f, 0), [*x, y + 60.0, *z], 7)
+            }
+            // Out of the street and into the page is one for the album.
+            Ev::Splat(x) => {
+                let Some(v) = w.actors.iter().find(|a| a.st == haymaker_core::sim::St::Reel && a.end == haymaker_core::sim::GLASS) else { return };
+                let h = w.find(v.by).map(|i| w.kits[w.actors[i].kit].def.name.clone()).unwrap_or_default();
+                (shot("splat", 90.0, h, name(v.id), 0), [*x, 128.0, 70.0], 8)
             }
             Ev::BossIntro(id) => {
                 let Some(i) = w.find(*id) else { return };

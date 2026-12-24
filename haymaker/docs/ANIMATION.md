@@ -69,12 +69,22 @@ You pencil key poses. The engine turns them into motion, sixty poses a second:
   feet still slide.
 - **Hands hold on.** In a clinch and in a throw, hands go to the body they are holding, and whoever
   is held claws at the arms.
+- **Wind-ups strain.** While `windup` runs the body keeps going a little past the pose you drew,
+  and trembles just before it lets go. The pose held is the last one before the first hit.
 - **Held blows breathe.** During the freeze of a hit, both bodies creep on by about one tick.
 - **Hair and tails** hang on chains and are simulated.
 - **Coats and aprons** are woven sheets with pleats, a lining and a hem, hung on five chains that
   pull on each other. They swing with the body, lie over the thighs and show their lining when
   they fly.
 - **Hits** bend whoever takes them, at the place they were struck, on top of any clip.
+
+## Going down for good
+
+Somebody beaten without being sent flying goes down in one of five ways, never the same twice
+running: `crumple timber twirl sitdown splat`. The ticks on which the knees and then the rest
+reach the ground are in `ENDS` in `core/src/sim.rs`, for the sound and the dust: change a clip's
+timing and change them too. `splat` is the rare one, out of the street and into the page. In the
+browser's console, `HM.cmd({do:"ko",way:"timber"})` puts an enemy down that way.
 
 ## What makes a hit read
 

@@ -112,6 +112,9 @@ impl World {
             cam: 0.0,
             hush: 0,
             super_by: 0,
+            swung: 0,
+            last_end: 0,
+            since: 3,
             slow: 0,
             paused: false,
             calm: false,
@@ -709,17 +712,26 @@ impl World {
             }
             // What stays put bites now and then; what moves, as it passes.
             let moves = matches!(h.kind.as_str(), "wave" | "wire");
-            if p.on < 0.0 || !moves && self.tick % 12 != 0 || h.kind == "wave" && p.on > 0.55 {
+            if p.on < 0.0 || h.kind == "wave" && p.on > 0.55 {
                 continue;
             }
             for i in 0..self.actors.len() {
                 let v = &self.actors[i];
-                if v.id == 0 || !v.hittable() || v.y > p.top || matches!(v.st, St::Fly | St::Down | St::Enter | St::Held) {
+                // Knocked into it is another matter from standing in it.
+                let sent = v.st == St::Fly && v.team == 1 && v.fried == 0 && self.find(v.by).is_some_and(|k| self.actors[k].team == 0);
+                if v.id == 0 || !sent && !v.hittable() || v.y > p.top + if sent { 60.0 } else { 0.0 } {
                     continue;
                 }
-                if (v.x - p.x).abs() < p.w && (v.z - p.z).abs() < p.d {
+                if !sent && matches!(v.st, St::Fly | St::Down | St::Enter | St::Held) {
+                    continue;
+                }
+                if !sent && !moves && self.tick % 12 != 0 {
+                    continue;
+                }
+                let (w, d) = if sent { (p.w * 0.7, p.d + 14.0) } else { (p.w, p.d) };
+                if (v.x - p.x).abs() < w && (v.z - p.z).abs() < d {
                     let mut v = std::mem::take(&mut self.actors[i]);
-                    let away = if v.x >= p.x { 1.0 } else { -1.0 };
+                    let away = if sent && v.vx != 0.0 { v.vx.signum() } else if v.x >= p.x { 1.0 } else { -1.0 };
                     let (lift, push, dir, fx, sfx) = match h.kind.as_str() {
                         "steam" => (6.8, 0.7, away, "steam", "steam"),
                         "wave" => (3.6, 4.6, away, "wet", "splash"),
@@ -728,8 +740,29 @@ impl World {
                     };
                     let hit = Hit { react: React::Launch, lift, push, stop: 8, fx: fx.into(), sfx: sfx.into(), ..Hit::default() };
                     let by = if v.team == 1 { v.by } else { 0 };
-                    let at = (v.x, 30.0, v.z + 1.0);
-                    self.wound(&mut v, &hit, h.dmg, dir, by, 9, at);
+                    let at = (v.x, 30.0f32.max(v.y + 30.0), v.z + 1.0);
+                    // Bosses are to be beaten, not left to stand in the wet.
+                    let dmg = h.dmg * if v.boss { 0.35 } else if sent { 1.6 } else { 1.0 };
+                    self.wound(&mut v, &hit, dmg, dir, by, 9, at);
+                    v.fried = 40;
+                    if sent {
+                        v.stop = 16;
+                        v.flash = 6;
+                        v.vy = v.vy.max(lift * 1.15);
+                        let text = match h.kind.as_str() {
+                            "steam" => "STEAMED!",
+                            "wave" => "WASHED UP!",
+                            _ => "FRIED!",
+                        };
+                        self.events.push(Ev::Text { x: v.x, y: v.y + 158.0, z: v.z, text: text.into(), kind: 2 });
+                        self.events.push(Ev::Shake(7.0));
+                        if let Some(k) = self.find(by) {
+                            let a = &mut self.actors[k];
+                            a.stop = a.stop.max(8);
+                            a.score += 500;
+                            a.meter = (a.meter + 10.0).min(100.0);
+                        }
+                    }
                     self.actors[i] = v;
                 }
             }

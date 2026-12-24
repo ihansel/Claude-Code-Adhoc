@@ -206,6 +206,9 @@ pub struct Cue {
     pub ground: bool,
     /// Frozen by a hit.
     pub stop: bool,
+    /// How far through a wind-up, from 0 to 1: the pose that is held keeps
+    /// going the way it was going, and starts to shake.
+    pub brace: f32,
     /// Limp in the air.
     pub limp: bool,
     /// Metres a tick towards the viewer.
@@ -246,6 +249,7 @@ pub struct Puppet {
     grip: [(V3, f32); 2],
     /// How long this body has been frozen.
     held: f32,
+    shake: f32,
     face: f32,
     turn: f32,
     lean: Spring,
@@ -274,6 +278,7 @@ impl Puppet {
             heading: [1.0, 0.0],
             grip: [(V3::ZERO, 0.0); 2],
             held: 0.0,
+            shake: 0.0,
             face: 0.0,
             turn: 0.0,
             lean: Spring::default(),
@@ -305,6 +310,17 @@ impl Puppet {
         let mut p = tr.at(c.t + 1.1 * (1.0 - (-0.20 * (self.held - 1.0).max(0.0)).exp()));
         if tr.turn {
             p.0[3] = c.spin;
+        }
+        if c.brace > 0.0 {
+            // Further from the guard than the pencil went: hips, back and
+            // arms, never the feet.
+            let (rest, k) = (tracks[0].at(0.0), 0.30 * c.brace);
+            for i in 6..24 {
+                p.0[i] += (p.0[i] - rest.0[i]) * if i < 18 { k * 0.7 } else { k };
+            }
+            self.shake = if self.shake > 0.0 { -1.0 } else { 1.0 } * (c.brace - 0.45).max(0.0) * 0.05;
+            p.0[19] += self.shake;
+            p.0[22] -= self.shake;
         }
         // Join clips by carrying over the difference and the momentum, and
         // letting both die away: a fist on its way round keeps going round.

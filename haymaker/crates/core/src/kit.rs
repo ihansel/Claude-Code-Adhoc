@@ -28,6 +28,8 @@ const COMMON: &[&str] = &[
     "idle", "relax", "walk", "run", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "jack", "down", "bounce", "getup", "held", "stun",
 ];
 const HERO: &[&str] = &["dodge", "sidestep", "parry", "pickup", "victory", "taunt", "clinch", "eat"];
+/// What people do while it is somebody else's turn, and how they go down.
+const FOE: &[&str] = &["flinch", "jeer", "dare", "swipe", "crumple", "timber", "twirl", "sitdown", "splat"];
 
 #[derive(Clone, Debug)]
 pub struct Kit {
@@ -51,6 +53,8 @@ impl Kit {
         let mut want: Vec<String> = COMMON.iter().map(|s| s.to_string()).collect();
         if def.hero {
             want.extend(HERO.iter().map(|s| s.to_string()));
+        } else {
+            want.extend(FOE.iter().filter(|n| lib.clips.contains_key(**n)).map(|s| s.to_string()));
         }
         for m in def.moves.values() {
             want.push(m.clip.clone());

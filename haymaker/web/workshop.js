@@ -531,7 +531,7 @@
         q.pane[2] > 0 ? [nums('pane', ['Left', 'Top', 'Width', 'Height'], [[[0, 600, 2], [0, 330, 2], [30, 640, 2], [30, 360, 2]]]), nums('skew', ['Left side leans', 'Right side leans', 'Top slopes', 'Foot slopes'], [-60, 60, 1]), tap('Lay it out for me', () => { put(at('pane'), [0, 0, 0, 0]); show(); })]
           : tap('Place it by hand', () => { put(at('pane'), [12, 12, 300, 200]); show(); }));
     };
-    const MOMENT = { big: 'A big hit', combo: 'A long combo', super: 'A finisher', blast: 'An explosion', boss: 'A boss comes in', down: 'Somebody goes down', last: 'The last blow' };
+    const MOMENT = { big: 'A big hit', combo: 'A long combo', super: 'A finisher', blast: 'An explosion', splat: 'Somebody hits the page', boss: 'A boss comes in', down: 'Somebody goes down', last: 'The last blow' };
     return [
       box(null, word('Title', s.title, (v) => ed([f, 'title'], v.toUpperCase())), word('Tagline', s.subtitle, (v) => ed([f, 'subtitle'], v.toUpperCase())), pick('Opens with', s.start, to, (v) => ed([f, 'start'], v))),
       s.nodes.map((x, i) => { const p = (...a) => [f, 'nodes', i, ...a]; return h('section', { className: 'w-box w-node ' + x.kind },

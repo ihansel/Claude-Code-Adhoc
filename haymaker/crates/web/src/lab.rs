@@ -64,9 +64,12 @@ pub fn job(v: &Value) -> Value {
 
 impl App {
     /// Swaps in edited data without stopping the fight.
-    pub fn reload(&mut self) -> Result<Vec<String>, String> {
+    /// Whoever is the same as before keeps their clips, since compiling them is
+    /// most of the wait, unless the `shared` poses have changed under them.
+    pub fn reload(&mut self, shared: bool) -> Result<Vec<String>, String> {
         let g = GameData::load(&self.files)?;
-        let kits = build_kits(&g)?;
+        let kept = |k: &str, f: &Fighter| self.kits.iter().find(|o| !shared && o.id == k && o.def == *f).cloned();
+        let kits = g.fighters.iter().map(|(k, f)| kept(k, f).map_or_else(|| Kit::build(k, f, &g.anims), Ok)).collect::<Result<Vec<Kit>, String>>()?;
         // Poses may have shifted: put everyone back on the same clip by name.
         let old = self.kits.clone();
         let find = |k: &str| kits.iter().position(|x: &Kit| x.id == k);
@@ -121,15 +124,16 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         "write" => {
             // {"files":{name:text}}: all of them take, or none do.
             let old = a.files.0.clone();
-            let mut stage = false;
+            let (mut stage, mut shared) = (false, false);
             for (k, t) in v.get("files").and_then(|f| f.as_object()).into_iter().flatten() {
                 stage |= k.starts_with("stages/");
+                shared |= k.starts_with("anims");
                 match t.as_str() {
                     Some(t) => a.files.0.insert(k.clone(), t.to_string()),
                     None => a.files.0.remove(k),
                 };
             }
-            match a.reload() {
+            match a.reload(shared) {
                 Ok(stale) => {
                     if stage {
                         a.relay();
@@ -357,6 +361,21 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             a.song.clear();
             a.music(text(v, "name"));
             done
+        }
+        // One of the ways to go down for good, to look at.
+        "ko" => {
+            let way = haymaker_core::sim::ENDS.iter().position(|e| e.0 == text(v, "way")).unwrap_or(0) as u8;
+            match a.world.actors.iter().position(|f| f.team == 1 && f.alive() && !f.boss) {
+                Some(i) => {
+                    let mut f = std::mem::take(&mut a.world.actors[i]);
+                    f.hp = 0.0;
+                    let away = -f.face;
+                    a.world.go_down(&mut f, way, away * 2.0);
+                    a.world.actors[i] = f;
+                    json!({"ok":true})
+                }
+                None => json!({"err":"nobody to put down"}),
+            }
         }
         "move" => {
             // Performs a named move, to see an edit at once.

@@ -736,7 +736,7 @@ pub struct Story {
     /// The lead hero's own words where a scene line says `who: "lead"`.
     pub lead_lines: BTreeMap<String, BTreeMap<String, String>>,
     /// What the narrator says beside the moments kept from a fight, by what
-    /// they were: big, combo, super, blast, boss, down, last. `{who}`, `{foe}`
+    /// they were: big, combo, super, blast, splat, boss, down, last. `{who}`, `{foe}`
     /// and `{n}` are filled in.
     pub asides: BTreeMap<String, Vec<String>>,
 }

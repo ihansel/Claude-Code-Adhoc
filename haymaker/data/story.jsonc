@@ -80,6 +80,7 @@
     "combo": ["{n} hits. {foe} stopped counting at three.","{n} hits, and none of them sorry.","It went on for a while. {n}, somebody said.","{who} was only getting warm. {n} hits."],
     "super": ["{who} had been saving that one.","Nobody gets up from that. {foe} didn't.","For a moment the street belonged to {who}.","You only see {who} do that once."],
     "blast": ["Whoever stacks these drums should be ashamed.","The sun came up early on the Row.","Never stand next to the red ones."],
+    "splat": ["{foe} left the page.","{who} hit {foe} clean out of the story.","Mind the glass."],
     "boss": ["Then {foe} came out of the dark.","{foe} had been told about us.","And there was {foe}, between us and the Point."],
     "last": ["After that it was quiet.","{foe} went down, and the night let go.","{who} didn't look back. There was a boat to meet.","That was the end of {foe}. It was not the end of the night."]
   },

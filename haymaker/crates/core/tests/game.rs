@@ -1,7 +1,9 @@
 //! Whole-game checks: the shipped data, played headlessly.
 
 use haymaker_core::bot::Bot;
+use haymaker_core::data::{Hit, Spawn};
 use haymaker_core::kit::Kit;
+use haymaker_core::sim::St;
 use haymaker_core::stage::{Entry, Phase};
 use haymaker_core::*;
 use std::path::Path;
@@ -198,5 +200,46 @@ fn mistakes_are_named() {
         f.0.insert(name.into(), t.replacen(from, to, 1));
         let e = GameData::load(&f).err().unwrap_or_else(|| panic!("{to} was let into {name}"));
         assert!(e.contains(name.trim_end_matches(".jsonc").rsplit('/').next().unwrap()), "the message should name {name}: {e}");
+    }
+}
+
+/// Nobody gets hit out of nowhere: every blow an enemy can start gives at
+/// least a quarter of a second to see it coming.
+#[test]
+fn every_enemy_warns() {
+    let c = game();
+    for (id, f) in c.0.fighters.iter().filter(|(_, f)| !f.hero) {
+        for (name, m) in f.moves.iter().filter(|(_, m)| m.throw.is_none()) {
+            let first = m.hits.iter().map(|h| h.at).chain(m.shot.iter().map(|s| s.at)).min();
+            if let Some(at) = first {
+                assert!(m.windup + at >= 15, "{id}'s {name} lands after {} ticks", m.windup + at);
+            }
+        }
+    }
+}
+
+/// Going down for good is never the same twice running, and always ends.
+#[test]
+fn nobody_falls_the_same_way_twice() {
+    let c = game();
+    let mut w = world(&c, "fishmarket", &["rook"], 3);
+    w.calm = true;
+    let mut last = None;
+    for _ in 0..24 {
+        w.actors.retain(|a| a.team == 0);
+        w.spawn(&Spawn { who: "grit".into(), from: "right".into(), ..Spawn::default() });
+        let mut v = w.actors.pop().unwrap();
+        (v.st, v.y, v.hp) = (St::Idle, 0.0, 1.0);
+        let h = Hit { stop: 4, stun: 20, push: 1.0, ..Hit::default() };
+        let (x, z) = (v.x, v.z);
+        w.wound(&mut v, &h, 9.0, 1.0, w.actors[0].id, 0, (x, 60.0, z));
+        assert_eq!(v.st, St::Reel);
+        assert_ne!(Some(v.end), last);
+        last = Some(v.end);
+        w.actors.push(v);
+        for _ in 0..140 {
+            w.step(&[Input::default()]);
+        }
+        assert!(!w.actors.iter().any(|a| a.st == St::Reel), "still reeling");
     }
 }

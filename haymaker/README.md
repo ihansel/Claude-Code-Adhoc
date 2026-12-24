@@ -79,6 +79,7 @@ in the Files tab, save the text, and run:
     $H check                     # is the data sound? sculpts everybody and counts triangles
     $H play 12 0.7               # bots play every stage with every hero, 12 times each
     $H play 12 0.7 light         # only stages whose name contains "light"
+    $H crowd 40 0.6              # how readable is a fight with five in it? and how fair?
     $H songs read                # look for notes that clash with their chord
     $H songs folder              # render the music to WAV
     cargo test --profile quick   # every move, every stage, every road through the story

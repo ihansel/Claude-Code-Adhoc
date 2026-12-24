@@ -111,6 +111,125 @@ fn playtest(st: &str, h: &str, runs: u32, skill: f32) -> String {
     out
 }
 
+/// What a crowd looks like from the front, in stage units: how much of the
+/// hero is hidden, how much of everybody else, and what the hero is hit by.
+#[derive(Default, Clone, Copy)]
+struct Crowd {
+    ticks: u32,
+    /// Hero more than half behind other bodies, and the average share hidden.
+    lost: u32,
+    hidden: f32,
+    /// Ticks with three or more on their feet; how much of them is hidden.
+    thick: u32,
+    merged: f32,
+    pairs: u32,
+    /// The same, and it has been so for a third of a second.
+    stuck: u32,
+    swings: u32,
+    hits: u32,
+    blind: u32,
+    double: u32,
+    away: u32,
+}
+
+/// The outline of somebody on the page: left, right, top, bottom. The street
+/// is seen from above, so a step nearer is also a little lower.
+fn outline(w: &World, a: &Actor) -> [f32; 4] {
+    let k = &w.kits[a.kit];
+    let floor = a.z * 0.804;
+    match a.st {
+        St::Down | St::GetUp | St::Dead => [a.x - k.tall * 0.45, a.x + k.tall * 0.45, floor - 26.0, floor],
+        St::Fly | St::Thrown => {
+            let (lo, hi) = sim::lofted(a, k);
+            [a.x - k.half * 1.6, a.x + k.half * 1.6, floor - hi, floor - lo]
+        }
+        _ => [a.x - k.half * 1.3, a.x + k.half * 1.3, floor - a.y - k.tall, floor - a.y],
+    }
+}
+/// The share of `a` that is behind any of `over`.
+fn covered(a: [f32; 4], over: &[[f32; 4]]) -> f32 {
+    let (n, m) = (8, 14);
+    let mut c = 0;
+    for i in 0..n * m {
+        let x = a[0] + (a[1] - a[0]) * ((i % n) as f32 + 0.5) / n as f32;
+        let y = a[2] + (a[3] - a[2]) * ((i / n) as f32 + 0.5) / m as f32;
+        c += over.iter().any(|o| x > o[0] && x < o[1] && y > o[2] && y < o[3]) as u32;
+    }
+    c as f32 / (n * m) as f32
+}
+
+/// Bots play while somebody watches the picture. `lead` is how many units of
+/// depth the hero is drawn in front of where they stand.
+fn crowd(st: &str, h: &str, runs: u32, skill: f32, lead: f32) -> Crowd {
+    let g = Rc::new(load());
+    let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+    let mut c = Crowd::default();
+    for seed in 0..runs {
+        let e = Entry { fighter: h.into(), lives: 9, ..Entry::default() };
+        let mut w = World::new(g.clone(), kits.clone(), st, &[e], 77 + seed * 13);
+        let mut b = Bot::new(skill);
+        let mut hp = 0.0;
+        let mut since: std::collections::HashMap<u32, u32> = Default::default();
+        while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 8 {
+            let was = w.actors.iter().find(|a| a.player == Some(0)).map(|p| p.st).unwrap_or_default();
+            let i = b.play(&w, 0);
+            w.step(&[i]);
+            w.paused = false;
+            w.events.clear();
+            let Some(p) = w.actors.iter().find(|a| a.player == Some(0)) else { break };
+            if p.hp < hp - 0.01 {
+                c.hits += 1;
+                match w.foes().find(|f| f.id == p.by) {
+                    Some(f) => {
+                        let lead = w.kits[f.kit].moves.get(f.mv).map_or(0, |m| m.windup + m.hits.first().map_or(0, |h| h.at));
+                        // A throw is the end of a grab that was seen coming.
+                        let thrown = w.kits[f.kit].moves.get(f.mv).is_some_and(|m| m.throw.is_some());
+                        c.blind += (f.st == St::Attack && !thrown && lead < 14) as u32;
+                        c.away += (f.x < w.cam + 4.0 || f.x > w.cam + VIEW_W - 4.0) as u32;
+                    }
+                    None => {}
+                }
+                c.double += matches!(was, St::Hit | St::Fly | St::Stun | St::Down) as u32;
+            }
+            hp = p.hp;
+            if w.run.phase != Phase::Fight || !p.alive() || w.hush > 0 {
+                continue;
+            }
+            let foes: Vec<&Actor> = w.foes().filter(|f| f.alive()).collect();
+            if foes.is_empty() {
+                continue;
+            }
+            c.ticks += 1;
+            c.swings += foes.iter().filter(|f| f.st == St::Attack).count() as u32;
+            let front: Vec<[f32; 4]> = foes.iter().filter(|f| f.z > p.z + lead).map(|f| outline(&w, f)).collect();
+            let hid = covered(outline(&w, p), &front);
+            c.hidden += hid;
+            c.lost += (hid > 0.5) as u32;
+            let up: Vec<&&Actor> = foes.iter().filter(|f| !matches!(f.st, St::Down | St::GetUp | St::Fly | St::Thrown | St::Held)).collect();
+            if up.len() >= 3 {
+                c.thick += 1;
+                let mut sum = 0.0;
+                let (mut two, mut stuck) = (false, false);
+                for f in &up {
+                    let mut over: Vec<[f32; 4]> = up.iter().filter(|o| o.id != f.id && (o.z, o.id) > (f.z, f.id)).map(|o| outline(&w, o)).collect();
+                    let n = since.entry(f.id).or_default();
+                    *n = if covered(outline(&w, f), &over) > 0.6 { *n + 1 } else { 0 };
+                    two |= *n > 0;
+                    stuck |= *n > 20;
+                    if p.z + lead >= f.z {
+                        over.push(outline(&w, p));
+                    }
+                    sum += covered(outline(&w, f), &over);
+                }
+                c.merged += sum / up.len() as f32;
+                c.pairs += two as u32;
+                c.stuck += stuck as u32;
+            }
+        }
+    }
+    c
+}
+
 /// How far planted feet slide while each clip plays, from the idle and back to
 /// it, with the ground the move covers under them. Sum and worst tick, in cm.
 fn feet(id: &str, g: &GameData) -> Vec<(String, f32, f32, u32)> {
@@ -332,6 +451,22 @@ fn main() {
                 print!("{l}");
             }
         }
+        "crowd" => {
+            // Can you see your fighter? crowd [runs] [skill] [stage] [lead]
+            let runs: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(4);
+            let skill: f32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.6);
+            let only = a.get(4).cloned().unwrap_or_default();
+            let lead: f32 = a.get(5).and_then(|s| s.parse().ok()).unwrap_or(0.0);
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            let jobs: Vec<(String, String)> = g.stages.iter().filter(|(s, d)| s.contains(&only) && !d.encounters.is_empty()).flat_map(|(s, _)| heroes.iter().map(move |h| (s.clone(), h.clone()))).collect();
+            let all = parallel(&jobs, |(st, h)| crowd(st, h, runs, skill, lead));
+            println!("{:18} hero half hidden  hidden on average  three or more: hidden, two in one, for long  at once  hits a minute: no warning, in a row, off screen", "");
+            for ((st, h), c) in jobs.iter().zip(&all).map(|(j, c)| ((j.0.as_str(), j.1.as_str()), *c)).chain([(("everything", ""), all.iter().fold(Crowd::default(), |a, b| Crowd { ticks: a.ticks + b.ticks, lost: a.lost + b.lost, hidden: a.hidden + b.hidden, thick: a.thick + b.thick, merged: a.merged + b.merged, pairs: a.pairs + b.pairs, stuck: a.stuck + b.stuck, swings: a.swings + b.swings, hits: a.hits + b.hits, blind: a.blind + b.blind, double: a.double + b.double, away: a.away + b.away }))]) {
+                let (t, k) = (c.ticks.max(1) as f32, c.thick.max(1) as f32);
+                let m = t / 3600.0;
+                println!("{st:11} {h:6} {:15.1}% {:17.1}% {:20.1}% {:9.1}% {:7.1}% {:8.2} {:14.1}: {:9.1} {:9.1} {:9.1}", c.lost as f32 / t * 100.0, c.hidden / t * 100.0, c.merged / k * 100.0, c.pairs as f32 / k * 100.0, c.stuck as f32 / k * 100.0, c.swings as f32 / t, c.hits as f32 / m, c.blind as f32 / m, c.double as f32 / m, c.away as f32 / m);
+            }
+        }
         "feet" => {
             // Which clips slide their planted feet: feet [how many to list]
             let n: usize = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(30);
@@ -344,6 +479,6 @@ fn main() {
                 println!("{name:26} {sum:6.1} cm in all   worst tick {worst:5.1} cm at {when}");
             }
         }
-        x => eprintln!("unknown command {x}. Try: check, play, feet, apply, dist, songs, sounds"),
+        x => eprintln!("unknown command {x}. Try: check, play, crowd, feet, apply, dist, songs, sounds"),
     }
 }

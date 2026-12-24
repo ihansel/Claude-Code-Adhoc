@@ -9,7 +9,7 @@
   "hitstop": 0.9,        // multiplies every hit's freeze
   "shake": 1.0,
   "knockback": 1.0,
-  "hero_damage": 1.0,
+  "hero_damage": 1.15,
   "enemy_damage": 1.0,
   "enemy_hp": 1.0,
   "buffer": 12,          // ticks an early press is remembered
@@ -23,7 +23,7 @@
   "aggression": 0.5,
   "regain": 0.45,        // green health won back per point of damage dealt
   "depth_range": 15,
-  "room": 68,            // how far apart fighters stand until somebody swings
+  "room": 80,            // how far apart fighters stand until somebody swings
   "arm": 54,             // how far off a struck body is kept
   "slowmo_ko": 40
 }

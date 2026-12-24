@@ -89,6 +89,12 @@ impl Cam {
         }
         m
     }
+    /// The point `d` metres from the eye that lands at x, y on the page: -1 to 1,
+    /// up and to the right.
+    pub fn pane(&self, x: f32, y: f32, d: f32) -> V3 {
+        let f = FOCAL * self.zoom;
+        self.eye() + M3::rot_y(self.yaw).apply(v3(x * W / H * d / f, (y / f - self.slope) * d, -d))
+    }
     /// Where a point lands on the page, and page pixels per metre there.
     pub fn project(&self, p: V3) -> [f32; 3] {
         let m = self.matrix(W / H);
@@ -129,10 +135,13 @@ pub struct Body {
     /// Outline weight; 0 for none.
     pub ink: f32,
     pub shadow: bool,
+    /// Metres nearer to the eye than they stand, along the line of sight: the
+    /// picture stays the same and they are in front of whoever is beside them.
+    pub lead: f32,
 }
 impl Body {
     pub fn new(geo: Geo, pal: f32, row: usize, at: V3) -> Body {
-        Body { geo, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true }
+        Body { geo, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0 }
     }
 }
 /// Bone rows for one frame.
@@ -703,6 +712,24 @@ impl Gfx {
         p.f4("uMood", b.mood);
     }
 
+    /// Draws a body nearer and smaller by the same share, so that only what is
+    /// in front of what changes. Its shade still falls where it stands.
+    fn lead(&self, p: &Program, b: &Body, l: &Lit) {
+        let k = 1.0 - b.lead / (l.eye - b.at).len().max(1.0);
+        let at = l.eye + (b.at - l.eye) * k;
+        p.f4("uAt", [at.x, at.y, at.z, b.scale * k]);
+        // From there back to the real place, then into the light.
+        let (s, o) = (1.0 / k, b.at - at * (1.0 / k));
+        let mut m = l.shadow;
+        for r in 0..4 {
+            m[12 + r] += l.shadow[r] * o.x + l.shadow[4 + r] * o.y + l.shadow[8 + r] * o.z;
+            for c in 0..3 {
+                m[c * 4 + r] *= s;
+            }
+        }
+        p.m("uShadowM", &m);
+    }
+
     pub fn scene(&mut self, v: &View) {
         self.fit();
         let (w, h) = (self.size[0] as f32, self.size[1] as f32);
@@ -941,6 +968,10 @@ impl Gfx {
         for b in &v.bodies {
             solid(if flip(b) { Cull::Front } else { Cull::Back }, 0.0);
             self.place(p, b);
+            let ahead = b.lead > 0.0 && !mirror;
+            if ahead {
+                self.lead(p, b, l);
+            }
             p.f("uPalRow", b.pal);
             p.f("uFront", b.side);
             p.f("uFade", b.fade);
@@ -950,6 +981,9 @@ impl Gfx {
             p.f4("uGlow", b.glow);
             Gfx::lamps(p, &v.lights, b.at + v3(0.0, 1.0, 0.0), 0.3, if mirror { 3 } else { 8 });
             b.geo.level(if mirror { 2 } else { l.level(b) });
+            if ahead {
+                p.m("uShadowM", &l.shadow);
+            }
         }
         if mirror {
             return;
@@ -961,6 +995,9 @@ impl Gfx {
         for b in v.bodies.iter().filter(|b| b.ink > 0.0) {
             solid(if flip(b) { Cull::Back } else { Cull::Front }, 0.0);
             self.place(p, b);
+            if b.lead > 0.0 {
+                self.lead(p, b, l);
+            }
             let w = 0.0105 * b.ink * (l.eye - b.at).len().max(1.0) * 0.945 / 16.0 / b.scale / v.cam.zoom;
             p.f("uPalRow", b.pal);
             p.f("uFront", b.side);

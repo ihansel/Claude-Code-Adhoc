@@ -6,15 +6,15 @@
     "top":"bare","over":"coat","sleeve":1.0,"legs":"jeans","shoes":"boots","hands":"gloves","hair":"mane","face":["bigbeard","eyepatch","scar"],"gear":["belt","clasp","highcollar","long","tattoo","torn","epaulets","bands"],"mark":"undertow",
     "palette": {"over":"#1c1a24 .3","over2":"#b3122a .3","accent":"#c9a24a .7","legs":"#cfc6b2","legs2":"#a89f8c","shoe":"#141218 .7","glove":"#1c1a24 .4","hat":"#1c1a24 .4","ink":"#23303f","metal":"#d8dde6 1","leather":"#2a2632 .4","hair":"#eef0f4 .2","beard":"#eef0f4","skin":"#c79276 .2","lip":"#7a3a34","belt":"#8a0f1e .4","sole":"#0f0d12"}
   },
-  "stats": {"hp":540,"walk":1.4,"run":3.8,"depth":0.9,"weight":3.4,"poise":60,"power":0.96,"grab":false,"score":15000},
+  "stats": {"hp":510,"walk":1.4,"run":3.8,"depth":0.9,"weight":3.4,"poise":60,"power":0.82,"grab":false,"score":15000},
   "wields": "anchor",
   "moves": {
     "sweep":  {"clip":"swing","windup":22,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":5,"to":10,"vx":2.4}],"hits":[{"at":6,"to":14,"joint":"item","r":20,"z":24,"dmg":2,"push":6.4,"lift":4.4,"stop":13,"react":"launch","sfx":"hit_metal","fx":"bang","shake":7}]},
     "drop":   {"clip":"overhead","windup":26,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"},{"at":12,"sfx":"quake","fx":"quake"}],"glide":[{"at":6,"to":12,"vx":4}],"hits":[{"at":9,"to":17,"joint":"item","r":26,"z":30,"dmg":8,"push":3,"lift":7,"stop":15,"react":"launch","sfx":"hit_metal","fx":"bang","heavy":true,"shake":11}]},
     "whirl":  {"clip":"whirl","windup":24,"tell":true,"trail":"item","armor":[0,30],"glide":[{"at":4,"to":30,"vx":4.2,"home":1.4}],"cues":[{"at":5,"sfx":"whoosh"},{"at":14,"sfx":"whoosh"},{"at":23,"sfx":"whoosh"}],"hits":[{"at":5,"to":28,"joint":"around","r":112,"z":28,"dmg":17,"push":7,"lift":5,"stop":12,"react":"launch","sfx":"hit_metal","fx":"bang","heavy":true,"shake":8}]},
-    "gut":    {"clip":"knee","windup":10,"hits":[{"at":4,"to":11,"joint":"knee_r","r":26,"dmg":11,"stun":40,"push":1,"stop":9,"react":"low","sfx":"hit_heavy"}]},
+    "gut":    {"clip":"knee","windup":13,"hits":[{"at":4,"to":11,"joint":"knee_r","r":26,"dmg":11,"stun":40,"push":1,"stop":9,"react":"low","sfx":"hit_heavy"}]},
     "volley": {"clip":"toss","windup":20,"tell":true,"shot":{"at":9,"item":"flare","vx":4,"vy":5.4,"count":3,"lob":true}},
-    "rage":   {"clip":"power_up","armor":[0,40],"tell":true,"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":18,"joint":"around","r":110,"z":50,"dmg":8,"push":7,"lift":4,"stop":8,"react":"launch","heavy":true}]}
+    "rage":   {"clip":"power_up","windup":8,"armor":[0,40],"tell":true,"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":18,"joint":"around","r":110,"z":50,"dmg":8,"push":7,"lift":4,"stop":8,"react":"launch","heavy":true}]}
   },
   "anims": {"poses":{"guard":{"hip":[-0.02,0.95,0],"pel":[36,-3,0],"ch":[40,-6,0],"hd":[36,6,0],"hr":[-0.10,-0.46,0.66],"hl":[0.20,-0.88,-0.44],"er":[-0.8,-0.8,0.5],"el":[-0.6,-0.2,-1],"fr":[-0.24,0,0.18],"fl":[0.24,0,-0.16],"tr":[0,28],"tl":[0,16],"gr":1,"gl":1,"face":[0,0,1],"wp":[118,0]}},
     "clips":{
@@ -28,7 +28,7 @@
       {"p":"guard","hd":[30,-8,0],"hr":[-0.10,-0.34,0.68],"wp":[112,0],"d":8},
       {"p":"guard","+hip":[0,-0.012,0],"hr":[-0.10,-0.52,0.66],"wp":[119,0],"d":14}]}}},
   "brain": {"nerve":1.0,"ring":130,"boss":true,"runs":true,
-    "tactics":[{"move":"sweep","min":10,"max":128,"weight":3,"cool":64},{"move":"gut","max":54,"weight":2,"cool":50},{"move":"drop","min":40,"max":170,"weight":2.2,"cool":90},{"move":"volley","min":150,"max":420,"weight":2,"cool":120},{"move":"whirl","min":60,"max":300,"weight":2.6,"cool":140,"below":0.6},{"move":"rage","max":80,"weight":1.4,"cool":170,"below":0.7}],
+    "tactics":[{"move":"sweep","min":10,"max":128,"weight":3,"cool":74},{"move":"gut","max":54,"weight":2,"cool":50},{"move":"drop","min":40,"max":170,"weight":2.2,"cool":90},{"move":"volley","min":150,"max":420,"weight":2,"cool":120},{"move":"whirl","min":60,"max":300,"weight":2.6,"cool":140,"below":0.6},{"move":"rage","max":80,"weight":1.4,"cool":170,"below":0.7}],
     "cues":[[0.5,"page:wrath"]],
     "barks":[[0.75,"THE SEA TAKES WHAT IT WANTS."],[0.45,"PUT OUT THAT LIGHT!"],[0.2,"I AM THE TIDE!"]],
     "calls":[[0.6,"grit",2],[0.3,"slick",2]]}

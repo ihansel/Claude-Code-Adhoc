@@ -19,11 +19,17 @@
 
 ## Rules the engine keeps
 
-- **Enemies always warn.** Every enemy attack starts with a wind-up that flashes. If a hit
-  feels unfair, lengthen `windup` before you lower `dmg`.
+- **Enemies always warn.** Every enemy attack starts with a wind-up that flashes, and none lands
+  in under a quarter of a second. If a hit feels unfair, lengthen `windup` before you lower `dmg`.
+- **One from each side.** Enemies who are not attacking keep to posts around you, a body apart,
+  and pass behind your back, not through you. Two of them never start within half a second
+  of each other, and none starts on a hero who is in the air or dizzy. Bosses do as they like. Those who wait jeer, and flinch when a friend is hit.
+- **You are in front.** The hero is drawn before anybody standing at about the same depth.
 - **Your press counts.** A button pressed up to `buffer` ticks early still works.
 - **You can always leave.** Dodge cancels out of your own combo.
 - **Depth is forgiving.** You need to be within `depth_range` of the same line, not on it.
+- **The street is a weapon.** Knock somebody into steam, a wave or a live wire and it counts
+  for more than walking into it.
 - **The last enemy matters.** The final blow of a fight slows time.
 - **The music knows.** Each song has a walking half and a fighting half, and the second
   joins when a fight starts.

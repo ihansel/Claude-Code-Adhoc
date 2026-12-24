@@ -381,12 +381,15 @@ impl Fx {
         }
     }
     /// The wink that says: get out of the way.
-    pub fn glint(&mut self, x: f32, y: f32, z: f32) {
-        for (r, c, m) in [(30.0, hex("#ff4a3a"), 16.0), (17.0, WHITE, 12.0)] {
+    /// The spark that says a blow is coming: red for the ones no deflect
+    /// should be bet on, pale gold and smaller for the rest.
+    pub fn glint(&mut self, x: f32, y: f32, z: f32, red: bool) {
+        let (hue, k) = if red { (hex("#ff4a3a"), 1.0) } else { (hex("#ffd45a"), 0.72) };
+        for (r, c, m) in [(30.0 * k, hue, 16.0), (17.0 * k, WHITE, 12.0)] {
             let b = self.bit(Sh::Star, x, y, z, [0.0; 3], r, r, c, m);
             b.spin = 0.10;
         }
-        self.light(x, y, z, 90.0, hex("#ff5a4a"), 1.2, 14.0);
+        self.light(x, y, z, 90.0 * k, hue, 1.2 * k, 14.0);
     }
     pub fn embers(&mut self, x: f32, y: f32, z: f32, n: u32) {
         for _ in 0..n {

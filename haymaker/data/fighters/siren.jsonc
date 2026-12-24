@@ -11,8 +11,8 @@
   "moves": {
     "high":  {"clip":"roundhouse","windup":10,"trail":"foot_r","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":3,"to":8,"vx":2}],"hits":[{"at":6,"to":13,"joint":"foot_r","r":16,"dmg":9,"stun":24,"push":3,"stop":8,"sfx":"hit_mid"}]},
     "fly":   {"clip":"dash_kick","windup":15,"tell":true,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":2,"to":20,"vx":6}],"hits":[{"at":4,"to":21,"joint":"foot_r","r":16,"dmg":10,"push":4.4,"lift":4.2,"stop":8,"react":"launch","sfx":"hit_mid"}]},
-    "spin":  {"clip":"spin_kick","windup":9,"trail":"foot_r","cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":3,"to":14,"vx":2.6}],"hits":[{"at":5,"to":15,"joint":"around","r":46,"dmg":9,"push":4,"lift":3.6,"stop":8,"react":"launch","sfx":"hit_mid"}]},
-    "sweep": {"clip":"sweep","windup":10,"trail":"foot_r","hits":[{"at":5,"to":13,"joint":"foot_r","r":14,"dmg":7,"push":1,"lift":3.6,"stop":7,"react":"launch","sfx":"hit_mid"}]}
+    "spin":  {"clip":"spin_kick","windup":12,"trail":"foot_r","cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":3,"to":14,"vx":2.6}],"hits":[{"at":5,"to":15,"joint":"around","r":46,"dmg":9,"push":4,"lift":3.6,"stop":8,"react":"launch","sfx":"hit_mid"}]},
+    "sweep": {"clip":"sweep","windup":12,"trail":"foot_r","hits":[{"at":5,"to":13,"joint":"foot_r","r":14,"dmg":7,"push":1,"lift":3.6,"stop":7,"react":"launch","sfx":"hit_mid"}]}
   },
   "anims": {"poses":{"guard":{"hip":[-0.10,0.80,0],"pel":[70,-4,0],"ch":[72,-6,0],"hd":[36,6,0],"hr":[-0.40,0.26,0.66],"hl":[0.92,-0.16,-0.06],"er":[-1,0.2,0.4],"el":[0,-1,-0.3],"fr":[-0.34,0,0.14],"fl":[0.50,0,-0.12],"tr":[0,34],"tl":[26,8],"gr":0.15,"gl":0.15,"face":[0,0,0.8],"wp":[60,0]}},
     "clips":{

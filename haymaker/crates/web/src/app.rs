@@ -819,10 +819,15 @@ impl App {
                     if let Some(i) = self.world.find(id) {
                         let a = &self.world.actors[i];
                         let h = self.world.kits[a.kit].tall;
-                        self.fx.glint(a.x + a.face * 6.0, a.y + h * 0.92, a.z);
+                        self.fx.glint(a.x + a.face * 6.0, a.y + h * 0.92, a.z, true);
                         self.snd.play("tell", 0.8, pan(a.x));
                     }
                 }
+                Ev::Splat(x) => {
+                    self.fx.shouts.clear();
+                    self.fx.word(crate::render::world(x, -6.0, 60.0), "SPLAT!".into(), haymaker_forge::color::hex("#ffd23a"), 1.0, 26.0);
+                }
+                Ev::Warn { x, y, z } => self.fx.glint(x, y, z, false),
                 Ev::Last { by, who, x, y, z, boss } => {
                     // Only a person's own blow gets the page; fire and falls do not.
                     let near = |id| self.world.find(id).map(|i| (self.world.actors[i].x - x).abs() < 130.0).unwrap_or(false);

@@ -62,12 +62,22 @@ pub enum St {
     Dodge,
     Parry,
     Stun,
+    /// Beaten, and going down in their own time: see [`ENDS`].
+    Reel,
     Pickup,
     /// Walking on stage.
     Enter,
     Dead,
     Pose,
 }
+
+/// Ways to go down for good, for people who are not sent flying: the clip, the
+/// tick the knees (or the seat of the trousers) touch, and the tick the rest does.
+pub const ENDS: &[(&str, u32, u32)] = &[("crumple", 13, 32), ("timber", 0, 31), ("twirl", 0, 33), ("sitdown", 11, 45), ("splat", 0, SPLAT)];
+/// The last of them: out of the street and into the page.
+pub const GLASS: u8 = 4;
+/// Ticks from the blow to the page.
+pub const SPLAT: u32 = 16;
 
 #[derive(Clone, Debug, Default)]
 pub struct Held {
@@ -88,6 +98,9 @@ pub struct Mind {
     pub drift: f32,
     /// Ticks spent wanting to turn round: shields are heavy.
     pub turn: u32,
+    /// Ticks left of something done while waiting, and the clip of it.
+    pub act: u32,
+    pub play: usize,
     pub sack: Vec<String>,
     pub barked: usize,
     pub called: usize,
@@ -147,6 +160,12 @@ pub struct Actor {
     pub jolt: f32,
     pub flash: u32,
     pub tell: u32,
+    /// How far through a wind-up, from 0 to 1.
+    pub brace: f32,
+    /// Ticks until something on the stage can catch this one in the air again.
+    pub fried: u32,
+    /// Which of [`ENDS`] this is.
+    pub end: u8,
     pub inv: u32,
     pub hp: f32,
     pub max_hp: f32,
@@ -248,6 +267,10 @@ pub enum Ev {
     Flash(f32),
     Text { x: f32, y: f32, z: f32, text: String, kind: u8 },
     Tell(u32),
+    /// An ordinary blow is on its way, from here.
+    Warn { x: f32, y: f32, z: f32 },
+    /// Somebody has hit the page itself, at this x.
+    Splat(f32),
     Super(u32),
     /// A word for the page, said by an actor: which cue of the move, and how loud.
     Say { by: u32, n: usize, text: String, loud: f32 },
@@ -282,6 +305,12 @@ pub struct World {
     /// World ticks to hold everyone but `super_by` still.
     pub hush: u32,
     pub super_by: u32,
+    /// The tick somebody last began a swing at a hero.
+    pub swung: u64,
+    /// The last way somebody went down, and how many have since one of them
+    /// was knocked into the page.
+    pub last_end: u8,
+    pub since: u32,
     pub slow: u32,
     pub paused: bool,
     /// Nobody swings first: for practice.
@@ -409,6 +438,7 @@ impl World {
         a.mv = m;
         a.clip = self.kits[a.kit].clip(&mv.clip);
         a.done.clear();
+        a.brace = 0.0;
         a.linked = false;
         a.charge = if a.charge >= 1000 { 0 } else { a.charge };
         if !mv.air && a.grounded() {
@@ -432,6 +462,7 @@ impl World {
             return;
         }
         a.flash = a.flash.saturating_sub(1);
+        a.fried = a.fried.saturating_sub(1);
         a.tell = a.tell.saturating_sub(1);
         if a.stop > 0 {
             a.stop -= 1;
@@ -546,6 +577,38 @@ impl World {
                     }
                 } else if a.t > if a.team == 0 { 26 } else { 40 } {
                     self.go(a, St::GetUp, "getup");
+                }
+            }
+            St::Reel => {
+                a.vx *= 0.86;
+                a.ct += 1.0;
+                let (_, knees, flat) = ENDS[a.end as usize];
+                let glass = a.end == GLASS;
+                if a.t == knees && knees > 0 {
+                    self.sfx("thud_s", a.x);
+                    self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+                }
+                if a.t == flat {
+                    if glass {
+                        self.sfx("slam", a.x);
+                        self.sfx("hit_heavy", a.x);
+                        self.events.push(Ev::Shake(11.0));
+                        self.events.push(Ev::Splat(self.cam + 320.0 + a.face * 165.0));
+                    } else {
+                        self.sfx("thud", a.x);
+                        self.events.push(Ev::Dust { x: a.x - a.face * if a.end == 0 { -40.0 } else { 40.0 }, z: a.z, big: true });
+                        self.events.push(Ev::Shake(2.5));
+                    }
+                    self.fell(a);
+                }
+                let left = flat + if glass { 40 } else { 34 };
+                if a.t > left {
+                    a.fade = if glass { 0.0 } else { (a.t - left) as f32 / 26.0 };
+                    if a.t > left + 26 || glass {
+                        a.st = St::Dead;
+                        a.t = 0;
+                        a.gone = true;
+                    }
                 }
             }
             St::GetUp => {
@@ -829,11 +892,17 @@ impl World {
         if a.t <= windup {
             a.vx *= 0.7;
             a.vz *= 0.7;
-            if windup > 14 && a.t % 3 == 0 {
-                a.jolt = 1.6;
+            a.brace = a.t as f32 / windup as f32;
+            if a.t == 4 && a.team == 1 && !mv.tell {
+                // A spark on the fist that is coming.
+                let mut b = a.clone();
+                b.ct = cocked;
+                let [x, y] = mv.hits.first().and_then(|h| self.knuckle(&b, h)).unwrap_or([a.x, a.y + kit.tall * 0.8]);
+                self.events.push(Ev::Warn { x, y, z: a.z });
             }
             return;
         }
+        a.brace = 0.0;
         for (n, c) in mv.cues.iter().enumerate() {
             if over(c.at) {
                 self.sfx(&c.sfx, a.x);
@@ -1308,8 +1377,8 @@ impl World {
     // ---- strikes -----------------------------------------------------------------------
 
     /// Where a hit reaches: x range in facing direction, and height range.
-    /// Where the striking limb ends this instant, on stage. None for blows
-    /// that go all the way round and for things held, which reach past it.
+    /// Where the striking limb ends this instant, on stage, or the business
+    /// end of what is in the hand. None for blows that go all the way round.
     fn knuckle(&self, a: &Actor, h: &Hit) -> Option<[f32; 2]> {
         let j = self.kits[a.kit].clips[a.clip].at(a.ct);
         let p = match h.joint {
@@ -1321,7 +1390,11 @@ impl World {
             Joint::ElbowR => j.elbow_r,
             Joint::Head => j.head,
             Joint::Chest => j.chest,
-            Joint::Around | Joint::Item => return None,
+            Joint::Item => {
+                let (l, an) = (self.item_reach(a) * 0.7, (j.item as f32).to_radians());
+                return Some([a.x + a.face * (j.hand_r[0] as f32 + an.cos() * l), a.y + j.hand_r[1] as f32 + an.sin() * l]);
+            }
+            Joint::Around => return None,
         };
         Some([a.x + a.face * p[0] as f32, a.y + p[1] as f32])
     }
@@ -1367,12 +1440,15 @@ impl World {
             Joint::Around => return ([-h.r * long, h.r * long], [a.y, a.y + kit.tall]),
             Joint::Item => {
                 let an = (j.item as f32).to_radians();
-                let name = a.item.as_ref().map(|i| i.item.clone()).unwrap_or(kit.def.wields.clone());
-                let l = self.data.items.get(&name).map(|i| i.reach).unwrap_or(24.0);
+                let l = self.item_reach(a);
                 return self.span(a, j.hand_r[0] as f32 + an.cos() * l, j.hand_r[1] as f32 + an.sin() * l * 0.6, h.r * long);
             }
         };
         self.span(a, p[0] as f32, p[1] as f32, h.r * long)
+    }
+    fn item_reach(&self, a: &Actor) -> f32 {
+        let name = a.item.as_ref().map(|i| &i.item).unwrap_or(&self.kits[a.kit].def.wields);
+        self.data.items.get(name).map(|i| i.reach).unwrap_or(24.0)
     }
     fn span(&self, a: &Actor, x: f32, y: f32, r: f32) -> ([f32; 2], [f32; 2]) {
         // From the body out to the limb, so nobody hides inside a punch.
@@ -1600,6 +1676,14 @@ impl World {
                 self.seat(&mut v, t, face);
             }
             self.keep_in(&mut v);
+        } else if h.joint == Joint::Around && v.t == 0 && v.st == St::Fly && !flew {
+            // A blow all round clears a space: whoever is in it goes to the
+            // edge, one behind the other, and the striker stands in the middle.
+            let a = &self.actors[i];
+            let n = a.done.iter().filter(|d| d.0 == hi as u8).count() as f32;
+            let want = 34.0 + (h.r * 0.16).min(24.0) + (n - 1.0) * 14.0;
+            v.x += face * clamp(want - (v.x - a.x) * face, 0.0, 40.0);
+            self.keep_in(&mut v);
         }
         self.actors[k] = v;
         // Weapons wear out.
@@ -1769,6 +1853,7 @@ impl World {
             self.actors[i] = f;
         }
         v.mind.slot = false;
+        v.mind.act = 0;
         let w = 1.0 / (0.6 + 0.4 * kit.def.stats.weight);
         let push = h.push * t.knockback * w;
         let launch = dead || airborne || matches!(h.react, React::Launch | React::Slam);
@@ -1780,6 +1865,13 @@ impl World {
         if dir != 0.0 {
             v.face = -dir;
         }
+        if dead && first {
+            // The one that does it holds a moment longer.
+            v.stop = (v.stop + 3).min(18);
+            if v.team == 1 && !v.boss && !airborne && self.ending(v, h, dmg, dir, by, push) {
+                return;
+            }
+        }
         if launch {
             if v.item.is_some() && dmg > 8.0 {
                 let it = v.item.take().unwrap();
@@ -1787,6 +1879,9 @@ impl World {
             }
             let slam = h.react == React::Slam;
             let was = v.st == St::Fly;
+            if v.team == 1 && !was {
+                self.startle(v.x, v.z);
+            }
             v.st = St::Fly;
             v.t = 0;
             v.clip = kit.clip("tumble");
@@ -1846,6 +1941,49 @@ impl World {
             }
             v.vz = 0.0;
         }
+    }
+
+    /// Picks how somebody beaten on their feet goes down, never the same way
+    /// twice running. False when it is the ordinary way: through the air.
+    fn ending(&mut self, v: &mut Actor, h: &Hit, dmg: f32, dir: f32, by: u32, push: f32) -> bool {
+        self.since += 1;
+        let hard = matches!(h.react, React::Launch | React::Slam) || push > 4.2;
+        let hero = self.find(by).filter(|i| self.actors[*i].team == 0).map(|i| self.actors[i].x);
+        let pick = if hard {
+            // Now and then one of them leaves the street altogether.
+            let page = hero.is_some() && self.since > 7 && dmg > 9.0 && h.react == React::Launch && self.hush == 0 && self.rng.chance(0.4);
+            if !page { return false } else { GLASS }
+        } else {
+            let n = self.rng.int(4) as u8;
+            if n == self.last_end { (n + 1) % 4 } else { n }
+        };
+        if !self.kits[v.kit].clip_ix.contains_key(ENDS[pick as usize].0) {
+            return false;
+        }
+        if pick == GLASS {
+            self.since = 0;
+        } else {
+            self.last_end = pick;
+        }
+        self.go_down(v, pick, dir * push);
+        if pick == GLASS {
+            // On the side of the page the hero is not using.
+            v.face = if hero.unwrap_or(v.x) - self.cam > VIEW_W * 0.5 { -1.0 } else { 1.0 };
+        }
+        true
+    }
+    /// Starts one of [`ENDS`].
+    pub fn go_down(&mut self, v: &mut Actor, way: u8, push: f32) {
+        self.startle(v.x, v.z);
+        v.end = way;
+        v.st = St::Reel;
+        v.t = 0;
+        v.ct = 0.0;
+        v.y = 0.0;
+        v.vy = 0.0;
+        v.vz = 0.0;
+        v.vx = if way == GLASS { 0.0 } else { clamp(push, -2.6, 2.6) };
+        v.clip = self.kits[v.kit].clip(ENDS[way as usize].0);
     }
 
     /// Rewards for whoever did the hurting.
@@ -2272,34 +2410,57 @@ impl World {
         }
     }
 
-    /// Bodies on the same side keep a little room between them.
+    /// Bodies keep a little room between them, on the page above all: a step
+    /// deeper into the street hardly shows, a step to the side does.
     fn separate(&mut self) {
+        const WIDE: f32 = 56.0;
         for i in 0..self.actors.len() {
             for k in i + 1..self.actors.len() {
                 let (a, b) = (&self.actors[i], &self.actors[k]);
-                if a.team != b.team && a.id != 0 && b.id != 0 && a.free() && b.free() && a.grounded() && b.grounded() {
-                    // Fighters size each other up at arm's length. Only the
-                    // hero may close that gap, by walking into a hold.
+                if a.team != b.team && a.id != 0 && b.id != 0 && a.grounded() && b.grounded() {
                     let (h, f) = if a.team == 0 { (i, k) } else { (k, i) };
                     let (o, e) = (&self.actors[h], &self.actors[f]);
                     let (dx, dz) = (e.x - o.x, (e.z - o.z).abs());
-                    let gap = self.data.tuning.room + (self.kits[o.kit].half + self.kits[e.kit].half - 32.0) * 0.6 + e.bulwark(-e.face);
-                    if dx.abs() < gap && dz < 9.0 && o.vx * dx <= 0.1 {
-                        self.actors[f].x += if dx >= 0.0 { 1.0 } else { -1.0 } * (gap - dx.abs()).min(1.9);
+                    let away = if dx >= 0.0 { 1.0 } else { -1.0 };
+                    if o.free() && e.free() {
+                        // Fighters size each other up at arm's length. Only the
+                        // hero may close that gap, by walking into a hold.
+                        let gap = self.data.tuning.room + (self.kits[o.kit].half + self.kits[e.kit].half - 32.0) * 0.6 + e.bulwark(-e.face);
+                        if dx.abs() < gap && dz < 9.0 && o.vx * dx <= 0.1 {
+                            self.actors[f].x += away * (gap - dx.abs()).min(1.9);
+                        }
+                    } else if e.free() && matches!(o.st, St::Down | St::GetUp | St::Hit | St::Fly | St::Stun) && dx.abs() < 72.0 && dz < 34.0 {
+                        // Nobody stands on, or in front of, somebody who is down.
+                        self.actors[f].x += away * ((72.0 - dx.abs()) * 0.14).min(2.4);
                     }
                     continue;
                 }
-                if a.team != 1 || b.team != 1 || !a.free() || !b.free() {
+                // Two caught by the same fist drift apart as they reel.
+                let up = |o: &Actor| o.team == 1 && (o.free() || matches!(o.st, St::Hit | St::Stun) && o.stop == 0);
+                if !up(a) || !up(b) {
                     continue;
                 }
                 let (dx, dz) = (b.x - a.x, b.z - a.z);
-                if dx.abs() < 26.0 && dz.abs() < 10.0 {
-                    let s = if dx >= 0.0 { 0.45 } else { -0.45 };
-                    let q = if dz >= 0.0 { 0.35 } else { -0.35 };
-                    self.actors[i].x -= s;
-                    self.actors[k].x += s;
-                    self.actors[i].z = clamp(self.actors[i].z - q, 0.0, self.run.def.depth);
-                    self.actors[k].z = clamp(self.actors[k].z + q, 0.0, self.run.def.depth);
+                let wide = WIDE + (self.kits[a.kit].half + self.kits[b.kit].half - 32.0) * 0.8;
+                let near = 1.0 - dz.abs() / 96.0;
+                if dx.abs() < wide && near > 0.0 {
+                    // Whoever's turn it is walks on; the other makes way.
+                    let (p, q) = match (a.mind.slot, b.mind.slot) {
+                        (true, false) => (0.0, 1.0),
+                        (false, true) => (1.0, 0.0),
+                        _ => (0.5, 0.5),
+                    };
+                    let k0 = (1.0 - dx.abs() / wide) * near.max(0.3);
+                    let hard = if a.free() && b.free() { 3.4 } else { 1.5 };
+                    let s = if dx >= 0.0 { hard } else { -hard } * k0;
+                    let z = if dz >= 0.0 { 0.8 } else { -0.8 } * k0;
+                    let far = self.run.def.depth;
+                    let (lo, hi) = (self.cam + 22.0, self.cam + VIEW_W - 22.0);
+                    let push = |x: f32, d: f32| if d < 0.0 && x < lo || d > 0.0 && x > hi { x } else { x + d };
+                    self.actors[i].x = push(self.actors[i].x, -s * p);
+                    self.actors[k].x = push(self.actors[k].x, s * q);
+                    self.actors[i].z = clamp(self.actors[i].z - z * p, 0.0, far);
+                    self.actors[k].z = clamp(self.actors[k].z + z * q, 0.0, far);
                 }
             }
         }

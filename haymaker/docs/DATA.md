@@ -83,7 +83,7 @@ outer corners lift (below zero they droop), `brows` the weight of the brows and
 | Field | |
 |---|---|
 | `clip` `speed` | The animation, and how fast it plays |
-| `windup` | Ticks spent on the first pose before it starts. The warning an enemy gives |
+| `windup` | Ticks spent on the first pose before it starts. The warning an enemy gives: with the first hit's `at` it must come to 15 or more, and a test says so |
 | `hits` | Each has a window (`at` to `to`), a `joint` it follows, a radius `r`, and what it does |
 | `react` | `high` snaps back, `low` folds over, `launch` flies, `slam` spikes down, `stun` dizzies |
 | `stop` | Ticks both people freeze on contact. Most of the weight of a blow is in here |
@@ -127,6 +127,9 @@ distances they suit, a `weight`, and a `cool` rest after. `boss` ignores the que
 are lines shouted at health marks. `calls` brings friends. `cues`
 raises the same cues an encounter can, at a health mark: `[[0.5,"dark"]]`.
 
+`cargo run --release --bin haymaker -- crowd 40 0.6` has the bots play every stage and says how
+often the hero was hidden, how often enemies stood in one another, and how fair the blows were.
+
 ## `stages/<id>.jsonc`
 
 | Field | |
@@ -140,7 +143,7 @@ raises the same cues an encounter can, at a health mark: `[[0.5,"dark"]]`.
 | `wall` `front` | Scenery behind the fight, and in front of it |
 | `lamps` | Real lights: they light the fighters. `mode`: `steady buzz flame ember pulse` |
 | `props` | Things to break. `holds` is what falls out |
-| `hazards` | Trouble that hits both sides, on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it |
+| `hazards` | Trouble that hits both sides, on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it. An enemy knocked into any of them takes 1.6 times `dmg`, and whoever sent them gets points and meter. A boss takes a third |
 | `encounters` | The fights |
 | `bonus` | A round against the clock instead of fights |
 
@@ -189,7 +192,7 @@ else may be left out, and then the panels share the page among themselves:
 
 `asides` are the narrator's. While a stage is played the engine keeps pictures of its best
 moments, and the clear screen lays them out as a page with a line beside each. The kinds are
-`big combo super blast boss down last`; `{who}`, `{foe}` and `{n}` are filled in. No line is
+`big combo super blast splat boss down last`; `{who}`, `{foe}` and `{n}` are filled in. No line is
 used twice until all of its kind have been.
 
 ## `scenes/<id>.jsonc`
@@ -236,4 +239,6 @@ else is named by your stages.
 
 ## `anims.jsonc`
 
-See [ANIMATION.md](ANIMATION.md).
+See [ANIMATION.md](ANIMATION.md). Enemies use these if they are there, and a fighter's own `clips`
+can replace any of them: `flinch jeer dare` while they wait for a turn, `swipe` when a
+runaway takes what lies about, and `crumple timber twirl sitdown splat` to go down for good.

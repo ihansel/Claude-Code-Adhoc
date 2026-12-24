@@ -10,8 +10,8 @@
   "stats": {"hp":62,"walk":1.6,"run":3.6,"depth":0.95,"weight":0.95,"power":1.0,"score":500},
   "moves": {
     "cast":  {"name":"HAUL AWAY","clip":"heave","windup":22,"tell":true,"cues":[{"at":5,"sfx":"whoosh"}],"shot":{"at":7,"item":"harpoon","vx":9.4,"y":84}},
-    "gut":   {"clip":"knee","cues":[{"at":3,"sfx":"whoosh_s"}],"hits":[{"at":4,"to":10,"joint":"knee_r","r":22,"dmg":9,"push":2.2,"lift":5.2,"stop":10,"react":"launch","sfx":"hit_heavy","fx":"bang"}]},
-    "poke":  {"clip":"stab","trail":"item","cues":[{"at":4,"sfx":"whoosh_s"}],"hits":[{"at":6,"to":11,"joint":"item","r":10,"dmg":3,"stun":24,"push":2.6,"stop":7,"react":"low","sfx":"hit_blade","fx":"slash"}]}
+    "gut":   {"clip":"knee","windup":12,"cues":[{"at":3,"sfx":"whoosh_s"}],"hits":[{"at":4,"to":10,"joint":"knee_r","r":22,"dmg":9,"push":2.2,"lift":5.2,"stop":10,"react":"launch","sfx":"hit_heavy","fx":"bang"}]},
+    "poke":  {"clip":"stab","windup":12,"trail":"item","cues":[{"at":4,"sfx":"whoosh_s"}],"hits":[{"at":6,"to":11,"joint":"item","r":10,"dmg":3,"stun":24,"push":2.6,"stop":7,"react":"low","sfx":"hit_blade","fx":"slash"}]}
   },
   "anims": {"poses":{"guard":{"hip":[-0.06,0.84,0],"pel":[60,4,0],"ch":[74,6,0],"hd":[34,6,0],"hr":[-0.16,0.14,0.62],"hl":[0.90,-0.06,-0.10],"er":[-1,-0.1,0.6],"el":[0,-1,-0.35],"fr":[-0.44,0,0.18],"fl":[0.40,0,-0.14],"tr":[18,30],"tl":[0,12],"gr":1,"gl":0.3,"face":[0,0,0.9],"wp":[12,0]}},
     "clips":{

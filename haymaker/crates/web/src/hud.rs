@@ -487,8 +487,9 @@ impl Hud {
             match &c.kind {
                 CardKind::Stage(num, name, place, clock) => {
                     let k = ease((t0 / 16.0).min(1.0)) * ease(((170.0 - t0) / 14.0).clamp(0.0, 1.0));
-                    let y = 108.0;
                     crate::screens::gutter(&mut u, 30.0 * k, 30.0 * k);
+                    if !name.is_empty() {
+                    let y = 108.0;
                     let nw = ty.width(Face::Big, name) * 1.7;
                     let bw = (nw + 150.0).max(420.0);
                     u.fill(Fin::Brush, W / 2.0 - bw / 2.0, y - 58.0, bw * k, 98.0, al(DARK, 1.0), al(DARK, 1.0), 0.0, 0.0);
@@ -513,6 +514,19 @@ impl Hud {
                         crate::screens::caption(&mut u, W / 2.0 + nw / 2.0 - sw, y + 42.0, sw, 15.0, 0.1);
                         u.text(Face::Small, W / 2.0 + nw / 2.0 - sw * 0.5, y + 52.8, &s, Al::C, ink(INK).bare());
                     }
+                    out.push(Page::Flat(u.q));
+                    continue;
+                    }
+                    // The name itself stands in the street. This is the rest.
+                    let nw = ty.width(Face::Head, num) * 1.2;
+                    let s = format!("{place}    {clock}");
+                    let sw = ty.width(Face::Small, &s) + 22.0;
+                    let x = W - 30.0 - (nw + sw + 26.0) * k;
+                    let y = H - 66.0;
+                    u.fill(Fin::Brush, x - 12.0, y - 6.0, nw + 40.0, 27.0, al(BLOOD, 1.0), al(BLOOD, 1.0), 0.0, 0.0);
+                    u.scaled(Face::Head, x + 4.0, y + 13.4, num, Al::L, WHITE, 1.2);
+                    crate::screens::caption(&mut u, x + nw + 22.0, y - 1.0, sw, 17.0, 0.1);
+                    u.text(Face::Small, x + nw + 22.0 + sw * 0.5, y + 11.2, &s, Al::C, ink(INK).bare());
                 }
                 CardKind::Boss(id) => {
                     let Some(a) = w.actors.iter().find(|a| a.id == *id) else { continue };

@@ -76,6 +76,8 @@ pub struct Fx {
     pub last: bool,
     pub dark: crate::dark::Dark,
     pub lift: crate::lift::Lift,
+    /// The name of the stage, standing in the street.
+    pub bill: Option<crate::bill::Bill>,
     pub bits: Vec<Bit>,
     pub scraps: Vec<Scrap>,
     pub pops: Vec<Pop>,
@@ -113,6 +115,7 @@ impl Fx {
         Fx {
             dark: Default::default(),
             lift: Default::default(),
+            bill: None,
             last: false,
             bits: vec![],
             scraps: vec![],

@@ -420,7 +420,10 @@ impl App {
                 self.start_stage(&s, Mode::Story, 1 + self.clock as u32);
                 let d = &self.world.run.def;
                 self.camp.stages += d.bonus.is_none() as u32;
-                self.hud.card(CardKind::Stage(if d.bonus.is_some() { "BONUS ROUND".into() } else { format!("STAGE {}", self.camp.stages) }, d.name.clone(), d.place.clone(), d.clock.clone()));
+                self.hud.card(CardKind::Stage(if d.bonus.is_some() { "BONUS ROUND".into() } else { format!("STAGE {}", self.camp.stages) }, if d.bonus.is_some() { d.name.clone() } else { String::new() }, d.place.clone(), d.clock.clone()));
+                // Clear of whoever stands at the left, waiting to begin.
+                let (mid, wide) = if d.brink[1] > d.brink[0] { ((d.brink[0] + d.brink[1]) * 0.5 + 30.0, d.brink[1] - d.brink[0] - 60.0) } else { (376.0, 416.0) };
+                self.fx.bill = d.bonus.is_none().then(|| crate::bill::Bill::new(&d.name, (self.world.cam + mid) * crate::render::M, wide * crate::render::M));
                 self.music(&m);
             }
             Go::Tally => {
@@ -782,6 +785,12 @@ impl App {
             if s != "landing" {
                 self.fx.shake = self.fx.shake.max(7.0);
             }
+        }
+        if let Some(mut b) = self.fx.bill.take() {
+            for (s, k, x) in b.step(&self.world, &mut self.fx) {
+                self.snd.play(s, k, clamp((x - self.world.cam) / W * 2.0 - 1.0, -0.8, 0.8));
+            }
+            self.fx.bill = (!b.over()).then_some(b);
         }
         if let Some(s) = self.fx.dark.step(&self.world) {
             self.sfx(s);

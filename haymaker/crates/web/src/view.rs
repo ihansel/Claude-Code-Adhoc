@@ -640,6 +640,19 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         }
         v.bodies.push(b);
     }
+    if let Some(b) = &fx.bill {
+        // Paper faces, and sides in the one colour the stage has to spare.
+        let side = m.page.get(4).cloned().unwrap_or_else(|| "#d3151c".into());
+        let pal = art.pal(&format!("bill/{side}"), || {
+            haymaker_forge::color::Palette::build(|n| match n {
+                "top" => Some("#efe2c6 .0 .36".into()),
+                "accent" => Some(format!("{side} .0 .2")),
+                "ink" => Some("#0c0a12 .0".into()),
+                _ => None,
+            })
+        });
+        b.draw(&mut v, pal, alpha, |c| art.word(&c.to_string(), crate::bill::WEIGHT, 0.0));
+    }
     for s in &fx.scraps {
         if v.bones.n > 70 {
             break;

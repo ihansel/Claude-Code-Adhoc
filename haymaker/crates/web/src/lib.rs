@@ -4,6 +4,7 @@
 
 pub mod app;
 pub mod art;
+pub mod bill;
 pub mod bonus;
 pub mod env;
 pub mod fx;

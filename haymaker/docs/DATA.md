@@ -134,7 +134,7 @@ often the hero was hidden, how often enemies stood in one another, and how fair 
 
 | Field | |
 |---|---|
-| `name` `place` `clock` | The card at the start |
+| `name` `place` `clock` | The title. `name` is set in type and dropped into the street, in as many lines as make it biggest; its sides take the spot colour of `mood.page` |
 | `length` `depth` | Size of the walkable street |
 | `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move, `page`, and more sets of inks by name in `pages` |
 | `stark` | Print it in ink and paper, keeping only the hottest colours |

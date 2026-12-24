@@ -173,6 +173,8 @@ pub struct Actor {
     /// Which of [`ENDS`] this is.
     pub end: u8,
     pub inv: u32,
+    /// Inside the part of a move that nothing can touch.
+    pub safe: bool,
     pub hp: f32,
     pub max_hp: f32,
     pub green: f32,
@@ -223,9 +225,13 @@ impl Actor {
     pub fn grounded(&self) -> bool {
         self.y <= 0.0
     }
+    /// Mid-dodge, or in the part of a move that nothing can stop.
+    pub fn untouchable(&self) -> bool {
+        self.inv > 0 || self.safe && self.st == St::Attack
+    }
     /// Can be struck at all.
     pub fn hittable(&self) -> bool {
-        self.alive() && self.inv == 0 && !matches!(self.st, St::Thrown | St::GetUp | St::Pose)
+        self.alive() && !self.untouchable() && !matches!(self.st, St::Thrown | St::GetUp | St::Pose)
     }
 }
 
@@ -404,6 +410,7 @@ impl World {
         self.step_things();
         self.step_fires();
         self.separate();
+        self.furniture();
         self.step_stage();
         self.actors.retain(|a| !a.gone || a.team == 0);
         self.things.retain(|t| !t.gone);
@@ -449,6 +456,7 @@ impl World {
         a.mv = m;
         a.clip = self.kits[a.kit].clip(&mv.clip);
         a.done.clear();
+        a.safe = mv.invuln.is_some_and(|w| w[0] == 0);
         a.brake = 0.0;
         a.brace = 0.0;
         a.linked = false;
@@ -539,7 +547,10 @@ impl World {
                     self.idle(a);
                 }
             }
-            St::Attack => self.attacking(a, inp, kit),
+            St::Attack => {
+                self.attacking(a, inp, kit);
+                a.safe = a.st == St::Attack && kit.moves[a.mv].invuln.is_some_and(|w| (a.ct as u32) >= w[0] && (a.ct as u32) <= w[1]);
+            }
             St::Hold => self.holding(a, inp, kit),
             St::Held => {
                 a.ct += 1.0;
@@ -1212,7 +1223,7 @@ impl World {
             f.id != 0
                 && f.team != a.team
                 && f.alive()
-                && f.inv == 0
+                && !f.untouchable()
                 && f.grounded()
                 // Not through a shield, but round the back of it.
                 && (f.guard <= 0.0 || f.face * dx > 0.0 || f.st == St::Stun)
@@ -1602,7 +1613,7 @@ impl World {
                     if d + vk.half < rx[0] || d - vk.half > rx[1] || ry[1] < vy0 || ry[0] > vy1 {
                         continue;
                     }
-                    if v.inv > 0 {
+                    if v.untouchable() {
                         // Dodged through it with nothing to spare?
                         if v.st == St::Dodge && v.t < 10 && !v.perfect {
                             self.perfect_dodge(k);
@@ -2337,7 +2348,7 @@ impl World {
                     if (v.x - t.x).abs() > kk.half + 9.0 || (v.z - t.z).abs() > 14.0 || t.y > v.y + kk.tall || t.y < v.y - 4.0 {
                         continue;
                     }
-                    if v.inv > 0 {
+                    if v.untouchable() {
                         if v.st == St::Dodge && v.t < 10 && !v.perfect {
                             self.perfect_dodge(k);
                         }
@@ -2523,6 +2534,40 @@ impl World {
                     let who = self.actors.iter().find(|a| a.id != 0 && a.team == f.team).map(|a| a.id).unwrap_or(0);
                     self.wound(&mut v, &h, 5.0, 0.0, who, f.team, at);
                     self.actors[i] = v;
+                }
+            }
+        }
+    }
+
+    /// Nobody walks through a crate. A step deeper or nearer takes them round
+    /// it, whichever way is shorter and has room.
+    fn furniture(&mut self) {
+        let far = self.run.def.depth;
+        for k in 0..self.props.len() {
+            let p = &self.props[k];
+            if p.hp <= 0.0 || p.gone || !self.data.items.get(&p.item).is_some_and(|d| d.solid && d.half[0] <= 0.0) {
+                continue;
+            }
+            let (px, pz) = (p.x, p.z);
+            for i in 0..self.actors.len() {
+                let a = &self.actors[i];
+                if a.id == 0 || !a.grounded() || !(a.free() || a.st == St::Land) {
+                    continue;
+                }
+                let (rx, rz) = (14.0 + self.kits[a.kit].half * 0.5, 11.0);
+                let (dx, dz) = ((a.x - px) / rx, (a.z - pz) / rz);
+                let d = (dx * dx + dz * dz).sqrt();
+                if d >= 1.0 {
+                    continue;
+                }
+                let side = if pz < rz + 2.0 { 1.0 } else if pz > far - rz - 2.0 { -1.0 } else if dz.abs() > 0.05 { dz.signum() } else if pz > far * 0.5 { -1.0 } else { 1.0 };
+                let z = pz + side * rz * (1.0 - dx * dx).max(0.0).sqrt();
+                let (step, into) = (clamp(z - a.z, -1.7, 1.7), a.vx * (px - a.x) > 0.0);
+                let a = &mut self.actors[i];
+                a.z = clamp(a.z + step, 0.0, far);
+                if into && (z - a.z).abs() > 3.0 {
+                    // Not round it yet: no further until they are.
+                    a.x -= a.vx * 0.85;
                 }
             }
         }

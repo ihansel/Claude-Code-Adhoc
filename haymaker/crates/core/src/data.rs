@@ -108,12 +108,11 @@ pub struct Stats {
     /// Can be clinched.
     pub grab: bool,
     /// Can clinch by walking in.
-    pub grabs: bool,
     pub score: u32,
 }
 impl Default for Stats {
     fn default() -> Self {
-        Stats { hp: 100.0, walk: 1.7, depth: 1.15, run: 3.7, jump: 6.6, power: 1.0, weight: 1.0, poise: 0.0, guard: 0.0, grab: true, grabs: false, score: 100 }
+        Stats { hp: 100.0, walk: 1.7, depth: 1.15, run: 3.7, jump: 6.6, power: 1.0, weight: 1.0, poise: 0.0, guard: 0.0, grab: true, score: 100 }
     }
 }
 

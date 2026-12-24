@@ -323,3 +323,79 @@ fn nobody_falls_the_same_way_twice() {
         assert!(!w.actors.iter().any(|a| a.st == St::Reel), "still reeling");
     }
 }
+
+/// "invuln" means it: for as long as a move says so, a blast next to it does
+/// nothing, and the moment it is over a blast does.
+#[test]
+fn what_cannot_be_hit_is_not_hit() {
+    let c = game();
+    let mut seen = 0;
+    for id in heroes(&c.0) {
+        for (name, m) in &c.0.fighters[&id].moves {
+            let Some(safe) = m.invuln.filter(|_| m.throw.is_none()) else { continue };
+            let mut w = world(&c, "fishmarket", &[&id], 1);
+            for _ in 0..40 {
+                w.step(&[Input::default()]);
+            }
+            w.actors.retain(|a| a.team == 0);
+            w.actors[0].hp = 60.0;
+            w.actors[0].meter = 100.0;
+            assert!(w.start(&mut w.actors[0].clone(), name), "{id} cannot start {name}");
+            let mut a = std::mem::take(&mut w.actors[0]);
+            w.start(&mut a, name);
+            w.actors[0] = a;
+            for _ in 0..260 {
+                let a = &w.actors[0];
+                if a.st != St::Attack {
+                    break;
+                }
+                let (inside, hp, x, z) = ((a.ct as u32) >= safe[0] && (a.ct as u32) <= safe[1], a.hp, a.x, a.z);
+                if inside {
+                    w.blast(x + 20.0, z, 80.0, 5.0, 0);
+                    assert_eq!(w.actors[0].hp, hp, "{id} was hurt during {name} at {}", w.actors[0].ct);
+                    seen += 1;
+                }
+                w.step(&[Input::default()]);
+            }
+            let (x, z) = (w.actors[0].x, w.actors[0].z);
+            for _ in 0..200 {
+                w.step(&[Input::default()]);
+            }
+            let hp = w.actors[0].hp;
+            w.blast(x, z, 200.0, 5.0, 0);
+            assert!(w.actors[0].hp < hp, "{id} is still safe long after {name}");
+        }
+    }
+    assert!(seen > 200);
+}
+
+/// Walk at a crate from anywhere and you end up past it, not in it.
+#[test]
+fn crates_are_solid_and_no_trap() {
+    let c = game();
+    for id in heroes(&c.0) {
+        for dz in [-9.0f32, -3.0, 0.0, 2.0, 8.0] {
+            for pz in [4.0f32, 50.0, 112.0] {
+                let mut w = world(&c, "fishmarket", &[&id], 1);
+                for _ in 0..40 {
+                    w.step(&[Input::default()]);
+                }
+                w.actors.retain(|a| a.team == 0);
+                w.props.truncate(1);
+                let x = w.actors[0].x + 90.0;
+                (w.props[0].item, w.props[0].x, w.props[0].z, w.props[0].hp) = ("crate".into(), x, pz, 2.0);
+                w.actors[0].z = pz + dz;
+                let mut deepest = 9.0f32;
+                for _ in 0..200 {
+                    w.step(&[Input { held: 2, ..Input::default() }]);
+                    let a = &w.actors[0];
+                    if (a.x - x).abs() < 5.0 {
+                        deepest = deepest.min((a.z - pz).abs());
+                    }
+                }
+                assert!(w.actors[0].x > x + 30.0, "{id} is stuck on a crate at {pz} from {dz}");
+                assert!(deepest > 5.0, "{id} walks through a crate at {pz} from {dz}: {deepest}");
+            }
+        }
+    }
+}

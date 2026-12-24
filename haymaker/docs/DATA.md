@@ -107,7 +107,7 @@ outer corners lift (below zero they droop), `brows` the weight of the brows and
 | `push` `lift` | Speed given to whoever is hit |
 | `glide` | Steps and leaps: velocity over a window |
 | `cancel` | From this tick on, a landed hit can flow into the next move |
-| `armor` `invuln` | Windows in which blows do not stop it, or do not touch it |
+| `armor` `invuln` | Windows, in clip ticks, in which blows do not stop it, or nothing touches it at all: no blow, blast, fire or hazard |
 | `cost_hp` `cost_meter` | Specials and supers |
 | `throw` | For throws: the path the body takes (`[tick, x, y, angle]`), when it is let go, how fast |
 | `shot` | Something thrown or fired: an item, and how |

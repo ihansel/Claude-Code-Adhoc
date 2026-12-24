@@ -87,7 +87,7 @@ void main() {
     q = mix(q, uStark.y, far);
     // Outside the light a body is only its edge.
     if (uGloom.y > .5) {
-      vec2 k = uPx * 1.7 * S; float a = min(min(texture(uScene, u + vec2(k.x, 0.)).a, texture(uScene, u - vec2(k.x, 0.)).a), min(texture(uScene, u + vec2(0., k.y)).a, texture(uScene, u - vec2(0., k.y)).a));
+      vec2 k = uPx * max(2.3 * S, 1.5); float a = min(min(texture(uScene, u + vec2(k.x, 0.)).a, texture(uScene, u - vec2(k.x, 0.)).a), min(texture(uScene, u + vec2(0., k.y)).a, texture(uScene, u - vec2(0., k.y)).a));
       q = mix(step(.6, s.a) * max(1. - a, smoothstep(.74, .82, v)), q, inside);
     }
     float mx = max(own.r, max(own.g, own.b)), sat = (mx - min(own.r, min(own.g, own.b))) / max(mx, .01);

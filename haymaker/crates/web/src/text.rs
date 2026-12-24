@@ -391,13 +391,6 @@ impl<'a> Ui<'a> {
         }
         w
     }
-    /// A dark plate with a lit edge.
-    pub fn panel(&mut self, x: f32, y: f32, w: f32, h: f32, edge: Rgb) {
-        self.fill(Fin::Soft, x - 10.0, y - 6.0, w + 20.0, h + 20.0, [0.0, 0.0, 0.0, 0.6], [0.0, 0.0, 0.0, 0.6], 0.0, 0.0);
-        self.grad(x - 1.2, y - 1.2, w + 2.4, h + 2.4, edge, [edge[0] * 0.35, edge[1] * 0.35, edge[2] * 0.35], 1.0, 0.0);
-        self.grad(x, y, w, h, [0.075, 0.085, 0.18], [0.03, 0.03, 0.085], 0.97, 0.0);
-        self.fill(Fin::Dots, x, y, w, h, [edge[0], edge[1], edge[2], 0.20], [edge[0], edge[1], edge[2], 0.0], 0.0, 5.0);
-    }
 }
 pub fn cap(f: Face) -> f32 {
     match f {

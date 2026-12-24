@@ -699,29 +699,35 @@ impl App {
     fn d_choice(&mut self, sel: usize, out: &mut Vec<Page>) {
         let Some(n) = self.node(&self.camp.node).cloned() else { return };
         let mut u = Ui::new(&self.ty);
-        u.grad(0.0, 0.0, W, 46.0, NIGHT, NIGHT, 0.88, 0.0);
-        u.rect(0.0, 46.0, W, 2.0, TEAL, 1.0);
-        u.text(Face::Big, W / 2.0, 34.0, &n.title, Al::C, GOLD);
-        let cw = 292.0;
+        let aw = self.ty.width(Face::Head, &n.title) * 1.15 + 30.0;
+        caption(&mut u, 18.0, 14.0, aw, 24.0, 0.12);
+        u.scaled(Face::Head, 18.0 + aw * 0.5, 31.2, &n.title, Al::C, ink(INK).bare(), 1.15);
+        let (cw, h, lean) = (284.0, 88.0, 0.10);
         for (i, (text, to)) in n.choices.iter().enumerate() {
             let on = i == sel;
-            let x = W / 2.0 + (i as f32 - n.choices.len() as f32 / 2.0) * (cw + 12.0) + 6.0;
-            let y = if on { 256.0 } else { 268.0 };
-            let c = if on { TEAL } else { [0.25, 0.28, 0.42] };
-            u.grad(x - 2.0, y - 2.0, cw + 4.0, 86.0, c, lerp3(c, NIGHT, 0.6), 1.0, 0.0);
-            u.grad(x, y, cw, 82.0, if on { [0.08, 0.16, 0.30] } else { [0.06, 0.06, 0.14] }, NIGHT, 0.96, 0.0);
+            let inn = ease(((self.t - i as f32 * 5.0) / 14.0).clamp(0.0, 1.0));
+            let x = W / 2.0 + (i as f32 - n.choices.len() as f32 / 2.0) * (cw + 20.0) + 6.0;
+            let y = if on { 246.0 } else { 256.0 } + (1.0 - inn) * 130.0;
             let (head, body) = text.split_once(':').unwrap_or((text, ""));
-            u.text(Face::Head, x + 14.0, y + 22.0, head, Al::L, if on { GOLD } else { DIM });
             let mut s = body.trim().to_string();
             if let Some(f) = s.get(0..1) {
                 s = f.to_uppercase() + &s[1..] + ".";
             }
-            for (j, l) in self.ty.wrap(Face::Small, &s, cw - 28.0).iter().enumerate() {
-                u.text(Face::Small, x + 14.0, y + 40.0 + j as f32 * 13.0, l, Al::L, if on { WHITE } else { DIM });
+            // The road picked is on paper, the other still in the dark.
+            let (field, word) = if on { (PAPER, ink(INK).bare()) } else { ([0.17, 0.15, 0.19], DIM) };
+            panel(&mut u, x, y, cw, h, field, lean, if on { 4.0 } else { 0.0 });
+            if on {
+                let hw = self.ty.width(Face::Big, head) * 0.95 + 44.0;
+                u.fill(Fin::Brush, x - 12.0, y - 13.0, hw, 34.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
+            }
+            u.scaled(Face::Big, x + 14.0, y + 13.0, head, Al::L, if on { WHITE } else { DIM }, 0.95);
+            for (j, l) in self.ty.wrap(Face::Small, &s, cw - 34.0).iter().enumerate() {
+                u.text(Face::Small, x + 17.0, y + 41.0 + j as f32 * 13.0, l, Al::L, word);
             }
             if let Some(st) = self.node(to).and_then(|n| self.data.stages.get(&n.stage)) {
-                u.text(Face::Small, x + 14.0, y + 71.0, &st.name, Al::L, ink(if on { TEAL } else { [0.4, 0.45, 0.6] }));
-                u.text(Face::Small, x + cw - 14.0, y + 71.0, &st.clock, Al::R, DIM);
+                let z = ((cw - 76.0) / self.ty.width(Face::Head, &st.name)).min(1.0);
+                u.scaled(Face::Head, x + 13.0, y + 75.0, &st.name, Al::L, if on { ink(BLOOD).bare() } else { DIM.alpha(0.6) }, z);
+                u.text(Face::Small, x + cw - 10.0, y + 75.0, &st.clock, Al::R, word);
             }
         }
         out.push(Page::Flat(u.q));
@@ -731,9 +737,12 @@ impl App {
         let mut u = Ui::new(&self.ty);
         let h = self.camp.heroes.get(who).cloned().unwrap_or_default();
         let name = self.data.fighters.get(&h.e.fighter).map(|f| f.name.clone()).unwrap_or_default();
-        u.text(Face::Big, W / 2.0, 42.0, "LEARN A TRICK", Al::C, GOLD);
-        u.text(Face::Small, W / 2.0, 58.0, &format!("{name} picks one. It lasts all night."), Al::C, WHITE);
-        let cw = 178.0;
+        let ask = "LEARN A TRICK";
+        let aw = self.ty.width(Face::Head, ask) * 1.3 + 30.0;
+        caption(&mut u, 18.0, 14.0, aw, 27.0, 0.12);
+        u.scaled(Face::Head, 18.0 + aw * 0.5, 33.6, ask, Al::C, ink(INK).bare(), 1.3);
+        u.text(Face::Small, 18.0 + aw + 16.0, 31.0, &format!("{name} picks one. It lasts all night."), Al::L, WHITE);
+        let (cw, ch, lean) = (172.0, 226.0, 0.08);
         let mut halos = vec![];
         let mut charms = vec![];
         for (i, id) in picks.iter().enumerate() {
@@ -741,18 +750,22 @@ impl App {
             let c = hex(&p.color);
             let on = i == sel;
             let inn = ease(((self.t - 4.0 - i as f32 * 6.0) / 20.0).clamp(0.0, 1.0));
-            let mut y = if on { 78.0 } else { 88.0 } + (1.0 - inn) * 300.0;
+            let mut y = if on { 66.0 } else { 80.0 } + (1.0 - inn) * 300.0;
             if done > 0.0 && !on {
                 y += (done * 0.8).powi(2);
             }
-            let x = W / 2.0 + (i as f32 - 1.5) * (cw + 14.0) + 7.0;
-            let edge = if on { c } else { lerp3(c, NIGHT, 0.65) };
-            u.grad(x - 2.0, y - 2.0, cw + 4.0, 236.0, lerp3(edge, [1.0; 3], if on { 0.25 } else { 0.0 }), lerp3(edge, NIGHT, 0.4), 1.0, 0.0);
-            u.grad(x, y, cw, 232.0, lerp3(c, NIGHT, if on { 0.70 } else { 0.86 }), NIGHT, 1.0, 0.0);
-            u.grad(x, y + 122.0, cw, 26.0, edge, lerp3(edge, NIGHT, 0.5), 1.0, 0.0);
-            u.text(Face::Head, x + cw / 2.0, y + 141.0, &p.name, Al::C, WHITE);
-            for (j, l) in self.ty.wrap(Face::Small, &p.text, cw - 26.0).iter().enumerate() {
-                u.text(Face::Small, x + cw / 2.0, y + 168.0 + j as f32 * 14.0, l, Al::C, if on { WHITE } else { DIM });
+            let x = W / 2.0 + (i as f32 - 1.5) * (cw + 22.0) + 2.0;
+            // The picture, a stroke with the name, and what it does on paper.
+            let field = if on { lerp3(c, INK, 0.08) } else { lerp3(c, [0.17, 0.15, 0.19], 0.80) };
+            panel(&mut u, x, y, cw, ch, field, lean, if on { 9.0 } else { 0.0 });
+            let foot = 82.0;
+            let paper = if on { PAPER } else { lerp3(PAPER, INK, 0.55) };
+            u.grad(x, y + ch - foot, cw, foot, paper, paper, 1.0, lean);
+            u.fill(Fin::Brush, x - 12.0, y + ch - foot - 17.0, cw + 34.0, 31.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
+            let nz = ((cw - 8.0) / self.ty.width(Face::Head, &p.name)).min(1.25);
+            u.scaled(Face::Head, x + cw / 2.0 + 6.0, y + ch - foot + 5.0, &p.name, Al::C, if on { ink(lerp3(c, [1.0; 3], 0.35)) } else { DIM }, nz);
+            for (j, l) in self.ty.wrap(Face::Small, &p.text, cw - 24.0).iter().enumerate() {
+                u.text(Face::Small, x + cw / 2.0 + 2.0, y + ch - foot + 30.0 + j as f32 * 14.0, l, Al::C, ink(INK).bare());
             }
             let geo = self.art.thing(&format!("i_{}", p.icon));
             let pal = self.art.pal(&format!("c/{}", p.color), || {
@@ -766,10 +779,7 @@ impl App {
             });
             let sp = if done > 0.0 && on { 0.22 } else if on { 0.05 } else { 0.012 };
             let bob = if on { (self.clock * 0.08).sin() * 4.0 } else { 0.0 };
-            let (cx, cy) = (x + cw / 2.0, y + 62.0 + bob);
-            let mut p1 = Prim::new(Sh::Halo, cx, cy, if on { 82.0 } else { 50.0 }, if on { 74.0 } else { 46.0 }, [c[0], c[1], c[2], if on { 0.55 } else { 0.2 }]);
-            p1.add = 1.0;
-            halos.push(p1);
+            let (cx, cy) = (x + cw / 2.0 + 12.0, y + 66.0 + bob);
             if done > 0.0 && on {
                 let k = done / 46.0;
                 let mut r = Prim::new(Sh::Ring, cx, cy, 30.0 + 300.0 * ease(k), 30.0 + 300.0 * ease(k), [c[0], c[1], c[2], 1.0 - k]);
@@ -890,67 +900,100 @@ impl App {
         let run = self.world.run.time;
         let sec = run / 60;
         let par = 150 + 30 * self.camp.stages;
+        // A bonus round is marked on the job, not on the fighting.
+        let job = self.world.run.def.bonus.clone().map(|b| (self.world.run.won, self.world.run.clock / 60, b));
         let grade = |a: &haymaker_core::sim::Actor| {
+            if let Some((won, left, b)) = &job {
+                return if !won { "C" } else if *left as f32 > b.seconds * 0.40 { "S" } else if *left as f32 > b.seconds * 0.15 { "A" } else { "B" };
+            }
             let q = a.best as f32 * 1.6 + (300.0 - a.taken).max(0.0) * 0.18 + (par as f32 + 60.0 - sec as f32).max(0.0) * 0.18 - (3 - a.lives.min(3)) as f32 * 14.0;
             if q > 88.0 { "S" } else if q > 62.0 { "A" } else if q > 38.0 { "B" } else { "C" }
         };
-        let ranks: Vec<_> = self.world.actors.iter().filter(|a| a.team == 0).map(grade).collect();
+        let heroes: Vec<_> = self.world.actors.iter().filter(|a| a.team == 0).cloned().collect();
+        let two = heroes.len() > 1;
         let r = ((t - 120.0) / 7.0).clamp(0.0, 1.0);
-        let ranks: Vec<_> = ranks
-            .into_iter()
-            .map(|w| {
+        let marks: Vec<_> = heroes
+            .iter()
+            .map(|a| {
+                let w = grade(a);
                 let lamps = vec![Light { at: v3((self.clock * 0.045).sin() * 1.2, 0.9, 1.0), r: 2.6, c: [2.4, 2.0, 1.3], cone: 0.0 }];
-                self.word(w, 74.0, [(self.clock * 0.05).sin() * 0.35, 0.0], [1.0, 0.6, 0.2], lamps, 1.0 - r)
+                (w, self.word(w, 74.0, [(self.clock * 0.05).sin() * 0.35, 0.0], [1.0, 0.6, 0.2], lamps, 1.0 - r))
             })
             .collect();
+        // Alone, the hero stands beside the page and has an opinion of the mark.
+        let face = (!two && !heroes.is_empty()).then(|| {
+            let a = &heroes[0];
+            let kit = &self.kits[a.kit];
+            let c = trail_color(&kit.def);
+            let mood = if t < 122.0 { Mood::Calm } else { match marks[0].0 { "S" | "A" => Mood::Laugh, "B" => Mood::Calm, _ => Mood::Hurt } };
+            let id = kit.id.clone();
+            (self.studio.star(&mut self.art, &self.data, &self.kits, &id, &a.tint, "tally", mood, "idle", false, c, Framing::bust(1.0), 268.0, 268.0), c)
+        });
         let mut u = Ui::new(&self.ty);
-        let two = self.camp.heroes.len() > 1;
-        u.text(Face::Big, W / 2.0, 46.0, &self.world.run.def.name, Al::C, GOLD.alpha(k));
-        let heroes: Vec<_> = self.world.actors.iter().filter(|a| a.team == 0).cloned().collect();
+        let (pw, ph) = (if two { 292.0 } else { 372.0 }, 232.0);
+        let name = self.world.run.def.name.clone();
+        let nw = self.ty.width(Face::Head, &name) * 1.3 + 30.0;
+        caption(&mut u, 18.0 - (1.0 - k) * (nw + 40.0), 14.0, nw, 27.0, 0.12);
+        u.scaled(Face::Head, 18.0 - (1.0 - k) * (nw + 40.0) + nw * 0.5, 33.6, &name, Al::C, ink(INK).bare(), 1.3);
+        if let Some((pic, c)) = face {
+            u.fill(Fin::Brush, -30.0, 132.0, 330.0 * k, 190.0, al4(c, 1.0), al4(c, 1.0), 0.0, 0.0);
+            u.pic(&pic, -14.0 - (1.0 - k) * 120.0, H - 268.0, 268.0, 268.0, [1.0; 3], 1.0, [0.0; 4]);
+        }
+        let (dark, red) = (ink(INK).bare(), ink(BLOOD).bare());
         for (p, a) in heroes.iter().enumerate().take(2) {
             let kit = self.kits[a.kit].clone();
             let c = trail_color(&kit.def);
-            let pw = if two { 300.0 } else { 420.0 };
-            let x = if two { 14.0 + 312.0 * p as f32 } else { (W - pw) / 2.0 };
-            let y = 66.0 + (1.0 - k) * 60.0;
-            u.grad(x, y, pw, 236.0, lerp3(c, NIGHT, 0.80), NIGHT, 0.94 * k, 0.0);
-            u.rect(x, y, pw * k, 2.0, c, 1.0);
-            u.text(Face::Head, x + 16.0, y + 24.0, &kit.def.name, Al::L, ink(c));
-            let rows: [(&str, String, u32); 5] = [
-                ("TIME", format!("{}:{:02}", sec / 60, sec % 60), par.saturating_sub(sec) * 40),
-                ("KNOCKOUTS", a.kos.to_string(), a.kos * 60),
-                ("BEST COMBO", a.best.to_string(), a.best * 50),
-                ("DAMAGE TAKEN", (a.taken as i32).to_string(), (300.0 - a.taken).max(0.0) as u32 * 10),
-                ("LIVES LEFT", a.lives.max(0).to_string(), a.lives.max(0) as u32 * 500),
-            ];
+            let x = if two { 20.0 + 308.0 * p as f32 } else { W - pw - 26.0 };
+            let y = 74.0 + (1.0 - k) * 300.0;
+            panel(&mut u, x, y, pw, ph, PAPER, 0.0, 0.0);
+            let hw = self.ty.width(Face::Big, &kit.def.name) * 0.9 + 42.0;
+            u.fill(Fin::Brush, x - 12.0, y - 12.0, hw * k, 36.0, al4(c, 1.0), al4(c, 1.0), 0.0, 0.0);
+            u.scaled(Face::Big, x + 14.0, y + 15.0, &kit.def.name, Al::L, WHITE, 0.9);
+            let rows: Vec<(&str, String, u32)> = match &job {
+                Some((won, left, b)) => vec![
+                    ("THE JOB", if *won { "DONE".into() } else { "NOT TODAY".into() }, if *won { b.score } else { 0 }),
+                    ("TIME LEFT", format!("{left} S"), if *won { left * b.spare } else { 0 }),
+                ],
+                None => vec![
+                    ("TIME", format!("{}:{:02}", sec / 60, sec % 60), par.saturating_sub(sec) * 40),
+                    ("KNOCKOUTS", a.kos.to_string(), a.kos * 60),
+                    ("BEST COMBO", a.best.to_string(), a.best * 50),
+                    ("DAMAGE TAKEN", (a.taken as i32).to_string(), (300.0 - a.taken).max(0.0) as u32 * 10),
+                    ("LIVES LEFT", a.lives.max(0).to_string(), a.lives.max(0) as u32 * 500),
+                ],
+            };
+            let gap = if job.is_some() { 32.0 } else { 21.0 };
             let mut total = 0;
             for (i, (n, v, pts)) in rows.iter().enumerate() {
                 let r = ((t - 20.0 - i as f32 * 14.0) / 26.0).clamp(0.0, 1.0);
                 if r <= 0.0 {
                     continue;
                 }
-                let yy = y + 50.0 + i as f32 * 21.0;
-                u.rect(x + 14.0, yy + 5.0, pw - 28.0, 1.0, [0.2, 0.22, 0.36], 0.8);
-                u.text(Face::Small, x + 16.0, yy, n, Al::L, DIM);
-                u.text(Face::Head, x + pw * 0.60, yy + 2.0, v, Al::R, WHITE);
-                u.text(Face::Small, x + pw - 16.0, yy, &format!("+{}", (*pts as f32 * r) as u32), Al::R, GOLD);
+                let yy = y + 48.0 + i as f32 * gap;
+                u.rect(x + 14.0, yy + 5.5, pw - 28.0, 1.0, INK, 0.22);
+                u.text(Face::Small, x + 16.0, yy, n, Al::L, dark);
+                u.text(Face::Head, x + pw * 0.66, yy + 2.0, v, Al::R, dark);
+                u.text(Face::Small, x + pw - 16.0, yy, &format!("+{}", (*pts as f32 * r) as u32), Al::R, red);
                 total += (*pts as f32 * r) as u32;
             }
-            u.text(Face::Head, x + 16.0, y + 180.0, "SCORE", Al::L, WHITE);
-            u.text(Face::Head, x + 16.0, y + 198.0, &(a.score + total).to_string(), Al::L, GOLD);
+            // The round paid for itself as it ended.
+            if job.is_some() {
+                total = 0;
+            }
+            u.text(Face::Head, x + 16.0, y + 186.0, "SCORE", Al::L, dark);
+            u.scaled(Face::Big, x + 15.0, y + 214.0, &(a.score + total).to_string(), Al::L, red, 0.9);
             if t > 120.0 {
-                let (pic, w, h) = ranks[p];
+                let (pic, w, h) = marks[p].1;
                 let z = 1.0 + (1.0 - ease(r)) * 2.0;
-                u.fill(Fin::Brush, x + pw - 150.0, y + 168.0, 140.0 * r, 44.0, [0.95, 0.45, 0.10, 0.8], [0.6, 0.1, 0.1, 0.6], 0.0, 0.0);
-                u.pic(&pic, x + pw - 74.0 - w * z / 2.0, y + 190.0 - h * z / 2.0, w * z, h * z, [1.0; 3], r, [0.0; 4]);
-                u.text(Face::Small, x + pw - 74.0, y + 229.0, "RANK", Al::C, DIM);
+                u.fill(Fin::Brush, x + pw - 150.0, y + 166.0, 146.0 * r, 52.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
+                u.pic(&pic, x + pw - 70.0 - w * z / 2.0, y + 190.0 - h * z / 2.0, w * z, h * z, [1.0; 3], r, [0.0; 4]);
             }
             if done == 0.0 && t == 125.0 {
                 self.camp.heroes.get_mut(p).map(|h| h.e.score = a.score + total);
             }
         }
         if t > 140.0 && (self.clock / 24.0) as i32 % 3 != 2 {
-            u.text(Face::Small, W / 2.0, 322.0, "PRESS HIT TO GO ON", Al::C, WHITE);
+            u.text(Face::Small, W - 26.0, 330.0, "PRESS HIT TO GO ON", Al::R, WHITE);
         }
         out.push(Page::Flat(u.q));
     }
@@ -979,17 +1022,21 @@ impl App {
             self.word("THE LIGHT IS ON", 46.0, [sway * 0.08, 0.0], [0.3, 0.6, 0.9], lamps, 0.0)
         });
         let mut u = Ui::new(&self.ty);
-        u.rect(0.0, 0.0, W, 26.0, [0.0; 3], 1.0);
-        u.rect(0.0, H - 34.0, W, 34.0, [0.0; 3], 1.0);
+        gutter(&mut u, 26.0, 34.0);
         if let Some(id) = self.roll().get(i) {
             let f = self.data.fighters.get(id).cloned().unwrap_or_default();
             let k = ease(((self.t % 170.0 - 14.0) / 18.0).clamp(0.0, 1.0));
             let x = 300.0 + (1.0 - k) * 300.0;
             let c = if f.hero { trail_color(&f) } else { hex("#e8453a") };
-            u.grad(x - 30.0, 118.0, 420.0, 74.0, lerp3(c, NIGHT, 0.4), NIGHT, 0.88, 0.4);
-            u.text(Face::Small, x + 12.0, 132.0, if f.hero { "STARRING" } else if f.brain.boss { "AND THE BOSS OF THE NIGHT" } else { "WITH" }, Al::L, DIM);
-            u.text(Face::Big, x + 8.0, 164.0, &f.name, Al::L, duo([1.0; 3], c));
-            u.text(Face::Head, x + 6.0, 183.0, &f.title, Al::L, GOLD);
+            let role = if f.hero { "STARRING" } else if f.brain.boss { "AND THE BOSS OF THE NIGHT" } else { "WITH" };
+            let wide = (self.ty.width(Face::Big, &f.name) * 1.3).max(self.ty.width(Face::Head, &f.title)) + 70.0;
+            u.fill(Fin::Brush, x - 34.0, 118.0, wide * k, 56.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
+            u.fill(Fin::Brush, x - 18.0, 168.0, (wide - 20.0) * k, 26.0, al4(lerp3(c, INK, 0.12), 1.0), al4(lerp3(c, INK, 0.12), 1.0), 0.0, 0.0);
+            let rw = self.ty.width(Face::Small, role) + 18.0;
+            caption(&mut u, x - 8.0, 106.0, rw, 15.0, 0.1);
+            u.text(Face::Small, x - 8.0 + rw * 0.5, 116.8, role, Al::C, ink(INK).bare());
+            u.scaled(Face::Big, x + 4.0, 161.0, &f.name, Al::L, WHITE, 1.3);
+            u.text(Face::Head, x + 4.0, 187.0, &f.title, Al::L, WHITE);
         } else {
             let k = k1;
             u.grad(0.0, 26.0, W, 120.0, NIGHT, NIGHT, 0.55 * k, 0.0);
@@ -1002,7 +1049,7 @@ impl App {
                 u.text(Face::Small, W / 2.0, 134.0, &format!("SCORE {}    BEST COMBO {}    TIME {}:{:02}    CONTINUES {}", h.e.score, h.best, s / 60, s % 60, self.camp.credits), Al::C, WHITE.alpha(k));
             }
         }
-        u.text(Face::Small, W / 2.0, H - 13.0, "TIDEBREAKERS runs on HAYMAKER, a beat-em-up engine written from scratch in Rust.", Al::C, DIM);
+        u.text(Face::Small, W / 2.0, H - 13.0, "TIDEBREAKERS runs on HAYMAKER, a beat-em-up engine written from scratch in Rust.", Al::C, ink(INK).bare());
         out.push(Page::Flat(u.q));
     }
 
@@ -1048,7 +1095,7 @@ impl App {
                 for (i, t) in PAUSE.iter().enumerate() {
                     let y = 140.0 + i as f32 * 26.0;
                     if i == s {
-                        u.grad(W / 2.0 - 116.0, y - 17.0, 226.0, 22.0, TEAL, [0.10, 0.45, 0.62], 0.95, 0.3);
+                        u.fill(Fin::Brush, W / 2.0 - 122.0, y - 19.0, 244.0, 27.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
                     }
                     u.text(Face::Head, W / 2.0, y, t, Al::C, if i == s { WHITE } else { DIM });
                 }
@@ -1063,34 +1110,39 @@ impl App {
             }
             Menu::Moves(p) => {
                 let name = self.camp.heroes.get(p).map(|h| self.data.fighters[&h.e.fighter].name.clone()).unwrap_or_default();
-                u.panel(96.0, 30.0, 448.0, 300.0, TEAL);
-                u.text(Face::Big, 118.0, 66.0, &name, Al::L, GOLD);
-                u.text(Face::Small, 526.0, 62.0, "J hit   K jump   L special   I dodge   U super", Al::R, DIM);
+                // A page of the book, held up to the street.
+                let (dark, red) = (ink(INK).bare(), ink(BLOOD).bare());
+                panel(&mut u, 96.0, 30.0, 448.0, 300.0, PAPER, 0.0, 0.0);
+                let nw = self.ty.width(Face::Big, &name) + 52.0;
+                u.fill(Fin::Brush, 84.0, 34.0, nw, 42.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
+                u.text(Face::Big, 112.0, 66.0, &name, Al::L, WHITE);
+                u.text(Face::Small, 526.0, 62.0, "J hit   K jump   L special   I dodge   U super", Al::R, dark);
                 for (i, (k, n)) in self.move_rows(p).iter().enumerate() {
                     let y = 90.0 + i as f32 * 15.0;
                     if i % 2 == 0 {
-                        u.rect(106.0, y - 10.0, 428.0, 15.0, [0.14, 0.16, 0.30], 0.5);
+                        u.rect(106.0, y - 10.5, 428.0, 15.0, INK, 0.09);
                     }
-                    u.text(Face::Small, 118.0, y, n, Al::L, WHITE);
-                    u.text(Face::Small, 526.0, y, k, Al::R, ink([0.55, 0.92, 0.9]));
+                    u.text(Face::Small, 118.0, y, n, Al::L, dark);
+                    u.text(Face::Small, 526.0, y, k, Al::R, red);
                 }
                 let y = 90.0 + 12.0 * 15.0 + 8.0;
                 for (i, l) in ["Tap DODGE as a blow lands to deflect it. Hold a direction to roll.", "Specials turn health green. Land hits to win it back.", "Walk into someone to grab them. Hold HIT to wind up a big one."].iter().enumerate() {
-                    u.text(Face::Small, 118.0, y + i as f32 * 13.0, l, Al::L, DIM);
+                    u.text(Face::Small, 118.0, y + i as f32 * 13.0, l, Al::L, dark.alpha(0.75));
                 }
             }
             Menu::Options(s, _) => {
-                u.panel(150.0, 62.0, 340.0, 236.0, TEAL);
-                u.text(Face::Big, W / 2.0, 98.0, "OPTIONS", Al::C, GOLD);
+                panel(&mut u, 150.0, 62.0, 340.0, 232.0, PAPER, 0.0, 0.0);
+                u.fill(Fin::Brush, 138.0, 66.0, 214.0, 42.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
+                u.text(Face::Big, 172.0, 98.0, "OPTIONS", Al::L, GOLD);
                 let o = &self.opts;
                 let on = |b: bool| if b { "ON".to_string() } else { "OFF".to_string() };
                 let vals = [LEVELS[o.level].to_string(), String::new(), String::new(), String::new(), on(o.flash), ["AUTO", "FAST", "GOOD", "BEST"][o.quality.min(3)].to_string(), String::new()];
                 for (i, t) in OPTIONS.iter().enumerate() {
                     let y = 130.0 + i as f32 * 24.0;
                     if i == s {
-                        u.grad(162.0, y - 16.0, 312.0, 21.0, TEAL, [0.10, 0.45, 0.62], 0.9, 0.3);
+                        u.fill(Fin::Brush, 158.0, y - 18.0, 324.0, 26.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
                     }
-                    let k = if i == s { WHITE } else { DIM };
+                    let k = if i == s { WHITE } else { ink(INK).bare() };
                     u.text(Face::Head, 176.0, y, t, Al::L, k);
                     if let Some(v) = match i {
                         1 => Some(o.music),
@@ -1100,7 +1152,7 @@ impl App {
                     } {
                         for j in 0..10 {
                             let lit = j < v;
-                            u.grad(358.0 + j as f32 * 10.0, y - 11.0, 8.0, 11.0, if lit { [1.0, 0.85, 0.4] } else { [0.12, 0.13, 0.24] }, if lit { [0.95, 0.5, 0.15] } else { [0.10, 0.10, 0.20] }, 1.0, 0.25);
+                            u.grad(358.0 + j as f32 * 10.0, y - 11.0, 8.0, 11.0, if i == s { PAPER } else { INK }, if i == s { PAPER } else { INK }, if lit { 1.0 } else { 0.16 }, 0.25);
                         }
                     } else {
                         u.text(Face::Head, 460.0, y, &vals[i], Al::R, k);
@@ -1118,6 +1170,18 @@ pub fn caption(u: &mut Ui, x: f32, y: f32, w: f32, h: f32, slant: f32) {
     u.grad(x + 2.6, y + 3.0, w, h, INK, INK, 1.0, slant);
     u.grad(x - 1.6, y - 1.6, w + 3.2, h + 3.2, INK, INK, 1.0, slant);
     u.grad(x, y, w, h, PAPER, PAPER, 1.0, slant);
+}
+/// A frame on the page: paper gutter, ink rule, a flat field with a screen of
+/// dots in its shade and, if asked, rows of speed.
+#[allow(clippy::too_many_arguments)]
+pub fn panel(u: &mut Ui, x: f32, y: f32, w: f32, h: f32, field: Rgb, lean: f32, dots: f32) {
+    for (g, c) in [(5.5, PAPER), (2.0, INK)] {
+        u.grad(x - g - g * lean, y - g, w + g * 2.0, h + g * 2.0, c, c, 1.0, lean);
+    }
+    u.grad(x, y, w, h, field, field, 1.0, lean);
+    if dots > 0.0 {
+        u.fill(Fin::Dots, x, y, w, h, al4(lerp3(field, INK, if dots > 5.0 { 0.42 } else { 0.14 }), 0.9), al4(field, 0.0), lean, dots);
+    }
 }
 /// Paper above and below, so that the picture becomes a wide panel.
 pub fn gutter(u: &mut Ui, top: f32, foot: f32) {

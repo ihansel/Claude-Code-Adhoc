@@ -394,7 +394,7 @@ impl Hud {
             _ => m,
         });
         for q in &mut u.q[first..] {
-            q.at[1] += if q.at[1] > H * 0.5 { 70.0 } else { -70.0 } * away;
+            q.at[1] += if q.at[1] > H * 0.5 { 70.0 } else { -70.0 } * away + if q.at[1] > H * 0.5 { 0.0 } else { 3.5 };
         }
         out.push(Page::Flat(u.q));
         self.cards(w, art, st, ty, t, out);

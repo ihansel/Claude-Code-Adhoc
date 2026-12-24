@@ -124,7 +124,7 @@ void main() {
   }
   warm = smoothstep(.52, .55, lamp + dry * .14);
   t += warm * .04;
-  t = mix(t, T[1], (1. - sh) * step(.3, t));                 // cast shadows: one flat, brushed at the rim
+  t = mix(t, 0., (1. - sh) * step(.3, t));                 // cast shadows: one flat, brushed at the rim
   // Wet ground keeps black shapes, not a mirror. Rows of the brush break them up.
   float near = smoothstep(-.01, .01, p.y - uDepthZ * .74 + dry * .30);
   float wetm = uKind == 3 ? 1. : smoothstep(.45, .55, pool + dry * .4) * mix(.0, 1., near);

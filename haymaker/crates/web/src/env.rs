@@ -11,6 +11,8 @@ extern "C" {
     fn mus_soon(p: *const u8, n: usize);
     fn mus_level(battle: f32, muffle: f32);
     fn mus_duck(by: f32);
+    fn pad_rumble(who: u32, strong: f32, weak: f32, ms: f32);
+    fn keys_ask(tab: u32, act: u32);
     fn snd_mix(sfx: f32, music: f32);
 }
 pub fn log(s: &str) {
@@ -35,6 +37,15 @@ pub fn song(name: &str, fade: f32) {
 /// Songs that may be asked for before long, likeliest first, so they are ready.
 pub fn songs_ahead(names: &str) {
     unsafe { mus_soon(names.as_ptr(), names.len()) }
+}
+/// A knock in a player's hands.
+pub fn rumble(who: usize, strong: f32, weak: f32, ms: f32) {
+    unsafe { pad_rumble(who as u32, strong, weak, ms) }
+}
+/// The next key or button pressed is to do `act`; past the last, the whole
+/// page goes back to how it came.
+pub fn ask_key(tab: usize, act: usize) {
+    unsafe { keys_ask(tab as u32, act as u32) }
 }
 /// The music makes room for a moment.
 pub fn music_duck(by: f32) {

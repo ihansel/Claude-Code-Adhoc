@@ -29,7 +29,9 @@ You need Rust with the `wasm32-unknown-unknown` target, and a browser with WebGL
 | Super | U or B, or attack + special | U, and ' or numpad 5 |
 | Pause | Enter or Esc | |
 
-Gamepads and touch work too. Double-tap to run. Walk into somebody to grab
+Gamepads and touch work too. Every key and button can be changed under
+Options, Controls, and pads knock in your hands as blows land (Options, Rumble).
+Double-tap to run. Walk into somebody to grab
 them. Tap dodge just before a blow lands to deflect it. A special costs health
 that you win back by hitting people straight after. The move list is in the pause
 menu.

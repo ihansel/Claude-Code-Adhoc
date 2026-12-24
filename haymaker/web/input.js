@@ -2,37 +2,73 @@
 'use strict';
 const BTN = { left: 1, right: 2, up: 4, down: 8, hit: 16, jump: 32, special: 64, dodge: 128, super: 256, start: 512 };
 
-const KEYS = {
-  one: {
-    ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down',
-    KeyJ: 'hit', KeyZ: 'hit', KeyK: 'jump', KeyX: 'jump', Space: 'jump', KeyL: 'special', KeyC: 'special', KeyI: 'dodge', KeyV: 'dodge', ShiftLeft: 'dodge', ShiftRight: 'dodge', KeyU: 'super', KeyB: 'super', Enter: 'start', Escape: 'start',
-  },
-  left: { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down', KeyJ: 'hit', KeyK: 'jump', Space: 'jump', KeyL: 'special', KeyI: 'dodge', KeyU: 'super', Enter: 'start', Escape: 'start' },
-  right: { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', Numpad1: 'hit', Numpad2: 'jump', Numpad3: 'special', Numpad5: 'dodge', Numpad6: 'super', Comma: 'hit', Period: 'jump', Slash: 'special', Semicolon: 'dodge', Quote: 'super', NumpadEnter: 'start', Backslash: 'start' },
-};
+const ACTS = ['up', 'down', 'left', 'right', 'hit', 'jump', 'special', 'dodge', 'super', 'start'];
 
-function makeInput(stage) {
-  const down = new Set();
+// What does what until somebody changes it: one player on the keyboard, the
+// left and the right half of it for two, and a pad.
+const STOCK = {
+  one: { up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'], left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], hit: ['KeyJ', 'KeyZ'], jump: ['KeyK', 'KeyX', 'Space'], special: ['KeyL', 'KeyC'], dodge: ['KeyI', 'KeyV', 'ShiftLeft', 'ShiftRight'], super: ['KeyU', 'KeyB'], start: ['Enter', 'Escape'] },
+  left: { up: ['KeyW'], down: ['KeyS'], left: ['KeyA'], right: ['KeyD'], hit: ['KeyJ'], jump: ['KeyK', 'Space'], special: ['KeyL'], dodge: ['KeyI'], super: ['KeyU'], start: ['Enter', 'Escape'] },
+  right: { up: ['ArrowUp'], down: ['ArrowDown'], left: ['ArrowLeft'], right: ['ArrowRight'], hit: ['Numpad1', 'Comma'], jump: ['Numpad2', 'Period'], special: ['Numpad3', 'Slash'], dodge: ['Numpad5', 'Semicolon'], super: ['Numpad6', 'Quote'], start: ['NumpadEnter', 'Backslash'] },
+  pad: { up: [12], down: [13], left: [14], right: [15], hit: [2], jump: [0], special: [1], dodge: [4, 5, 7], super: [3, 6], start: [9] },
+};
+const TABS4 = ['one', 'left', 'right', 'pad'];
+const PADS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'BACK', 'START', 'LEFT STICK', 'RIGHT STICK', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'GUIDE'];
+const SAID = { Space: 'SPACE', Enter: 'ENTER', Escape: 'ESC', NumpadEnter: 'NUM ENTER', Backslash: '\\', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`' };
+
+function makeInput(stage, { load = () => null, save = () => {}, told = () => {} } = {}) {
+  const down = new Set(), mute = new Set();
+  let maps = {}, back = {}, layout = null, asking = null, held = [];
+  const copy = (o) => JSON.parse(JSON.stringify(o));
+  const settle = () => {
+    for (const t of TABS4) { maps[t] = maps[t] || copy(STOCK[t]); if (!maps[t].start.length) maps[t].start = STOCK[t].start.slice(-1); back[t] = {}; for (const a of ACTS) for (const c of maps[t][a] || []) back[t][c] = a; }
+  };
+  try { const o = JSON.parse(load() || '{}'); for (const t of TABS4) if (o[t] && ACTS.every((a) => Array.isArray(o[t][a]))) maps[t] = o[t]; } catch (e) { /* somebody else's file */ }
+  settle();
+  const say = (t, c) => t === 'pad' ? PADS[c] || `${c}` : SAID[c] || (layout && layout.get(c) || '').toUpperCase() || c.replace(/^(Key|Digit)/, '').replace(/^Numpad/, 'NUM ').replace(/(.)(Left|Right)$/, (m, x) => (c.startsWith('Arrow') ? m : x)).replace(/^Arrow/, '').toUpperCase() || c.toUpperCase();
+  const names = () => TABS4.map((t) => ACTS.map((a) => [...new Set((maps[t][a] || []).slice(0, 2).map((c) => say(t, c)))].join(' / ')));
+  // The letters printed on this keyboard, where the browser will say.
+  if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then((m) => { layout = m; told(names(), false); }).catch(() => {});
+  const give = (code) => {
+    const { t, a, late } = asking; asking = null; clearTimeout(late);
+    if (code !== null) {
+      // A key does one thing: whoever had it before gives it up.
+      for (const q of t === 'pad' ? ['pad'] : t === 'one' ? ['one'] : ['left', 'right']) for (const b of ACTS) maps[q][b] = maps[q][b].filter((c) => c !== code);
+      maps[t][a] = [code, ...maps[t][a].slice(0, 1)];
+      settle(); save(JSON.stringify(maps));
+    }
+    told(names(), true);
+  };
   let players = 1, touched = 0;
   const typing = (e) => e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
   addEventListener('keydown', (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && (e.code === 'Enter' || e.code === 'Space')) return;
-    if (KEYS.one[e.code] || KEYS.right[e.code]) { e.preventDefault(); if (!e.repeat) down.add(e.code); }
+    if (asking && asking.t !== 'pad' && !e.repeat) { e.preventDefault(); mute.add(e.code); give(e.code === 'Escape' && asking.a !== 'start' ? null : e.code); return; }
+    if (asking && e.code === 'Escape') { mute.add(e.code); give(null); return; }
+    if (TABS4.some((t) => t !== 'pad' && back[t][e.code])) { e.preventDefault(); if (!e.repeat) down.add(e.code); }
   });
-  addEventListener('keyup', (e) => down.delete(e.code));
+  addEventListener('keyup', (e) => { down.delete(e.code); mute.delete(e.code); });
   addEventListener('blur', () => { down.clear(); touched = 0; });
 
-  const read = (map) => { let b = 0; for (const c of down) if (map[c]) b |= BTN[map[c]]; return b; };
-  const PAD = { 0: 'jump', 1: 'special', 2: 'hit', 3: 'super', 4: 'dodge', 5: 'dodge', 6: 'super', 7: 'dodge', 9: 'start', 12: 'up', 13: 'down', 14: 'left', 15: 'right' };
+  const read = (t) => { let b = 0; for (const c of down) if (back[t][c] && !mute.has(c)) b |= BTN[back[t][c]] | (back[t][c] === 'start' ? c === 'Escape' ? 1024 : 2048 : 0); return b; };
+  let seen = [];
   const pads = () => {
     const out = [];
     let list = [];
     try { list = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { /* not allowed here */ }
+    seen = [];
     for (const p of list) {
       if (!p || !p.connected) continue;
       let b = 0;
-      for (const k in PAD) if (p.buttons[k] && p.buttons[k].pressed) b |= BTN[PAD[k]];
+      seen.push(p);
+      const was = held[p.index] || new Set(), now = held[p.index] = new Set();
+      p.buttons.forEach((q, k) => { if (q.pressed) now.add(k); });
+      for (const k of now) {
+        if (asking && asking.t === 'pad' && !was.has(k)) { mute.add('p' + k); give(k); }
+        if (back.pad[k] && !mute.has('p' + k)) b |= BTN[back.pad[k]];
+      }
+      for (const k of was) if (!now.has(k)) mute.delete('p' + k);
       const [x, y] = p.axes;
       if (x < -0.45) b |= 1; if (x > 0.45) b |= 2; if (y < -0.45) b |= 4; if (y > 0.45) b |= 8;
       out.push(b);
@@ -80,8 +116,26 @@ function makeInput(stage) {
     poll(n) {
       players = n;
       const g = pads();
-      if (players < 2) return [read(KEYS.one) | thumbs() | g.reduce((a, b) => a | b, 0), read(KEYS.right) & BTN.start && 0];
-      return g.length > 1 ? [read(KEYS.left) | thumbs() | g[0], read(KEYS.right) | g[1]] : g.length === 1 ? [read(KEYS.left) | read(KEYS.right) & 0 | thumbs(), read(KEYS.right) | g[0]] : [read(KEYS.left) | thumbs(), read(KEYS.right)];
+      if (asking) return [0, 0];
+      if (players < 2) return [read('one') | thumbs() | g.reduce((a, b) => a | b, 0), 0];
+      return g.length > 1 ? [read('left') | thumbs() | g[0], read('right') | g[1]] : [read('left') | thumbs(), read('right') | (g[0] || 0)];
+    },
+    /// Waits for the next key or button, which from then on does this. No
+    /// action at all puts a whole page back as it was.
+    ask(t, a) {
+      t = TABS4[t];
+      if (ACTS[a]) { asking = { t, a: ACTS[a], late: setTimeout(() => { if (asking) give(null); }, 8000) }; return; }
+      maps[t] = null; settle(); save(JSON.stringify(maps)); told(names(), true);
+    },
+    names,
+    /// A knock in the hands: the pad's two motors, or the phone.
+    rumble(who, strong, weak, ms) {
+      const p = players < 2 ? seen : seen.length > 1 ? [seen[who]] : who === 1 ? seen : [];
+      for (const q of p) {
+        const m = q && q.vibrationActuator;
+        if (m && m.playEffect) m.playEffect('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong), weakMagnitude: Math.min(1, weak) }).catch(() => {});
+      }
+      if (!ui.hidden && who === 0 && strong > 0.3 && navigator.vibrate) { try { navigator.vibrate(Math.round(Math.min(70, ms * 0.45))); } catch (e) { /* not here */ } }
     },
     join() { return down.has('Backslash') || down.has('NumpadEnter'); },
     touch(on) { ui.hidden = !on; },

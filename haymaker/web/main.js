@@ -84,6 +84,8 @@ const HM = self.HM = { ready: null };
     mus_soon: (p, n) => audio.soon(S(p, n).split(' ').filter(Boolean)),
     mus_level: (b, m) => audio.setLevel(b, m),
     mus_duck: (k) => audio.duck(k),
+    pad_rumble: (who, strong, weak, ms) => HM.input.rumble(who, strong, weak, ms),
+    keys_ask: (tab, act) => { setTimeout(() => HM.input.ask(tab, act)); },
     snd_mix: (s, m) => audio.setMix(s, m),
   };
   const put = (bytes) => { const p = ex.alloc(bytes.length); new Uint8Array(ex.memory.buffer, p, bytes.length).set(bytes); return p; };
@@ -100,7 +102,7 @@ const HM = self.HM = { ready: null };
   };
   HM.fit = fit;
 
-  const input = HM.input = makeInput(stage);
+  const input = HM.input = makeInput(stage, { load: () => store.get('keys'), save: (s) => store.set('keys', s), told: (names, done) => { if (ex) HM.cmd({ do: 'keys', names, done }); } });
   let last = 0, joined = false;
   const loop = (now) => {
     if (failed) return;
@@ -152,6 +154,7 @@ const HM = self.HM = { ready: null };
     await Promise.race([all, new Promise((r) => { HM.go = r; }), new Promise((r) => setTimeout(r, 12000))]);
     ex.open();
     if (failed) return;
+    HM.cmd({ do: 'keys', names: input.names() });
     show(1);
     try { const e = JSON.parse(store.get('edits') || '{}'); if (Object.keys(e).length) HM.saved = e; } catch (e) { /* nothing worth keeping */ }
     $('#load').hidden = true;

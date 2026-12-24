@@ -20,6 +20,10 @@ pub mod btn {
     pub const DODGE: u16 = 128;
     pub const SUPER: u16 = 256;
     pub const START: u16 = 512;
+    /// Which start key it was, for menus: the one that leaves, or the one that
+    /// chooses. A pad's is neither.
+    pub const ESC: u16 = 1024;
+    pub const ENTER: u16 = 2048;
 }
 const B_HIT: usize = 0;
 const B_JUMP: usize = 1;

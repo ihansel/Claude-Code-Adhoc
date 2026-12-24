@@ -27,6 +27,7 @@ pub struct Opts {
     /// Picture quality: 0 looks after itself, 1 to 3 are fixed.
     pub quality: usize,
     pub shake: u32,
+    pub rumble: u32,
     pub flash: bool,
     pub hi: u32,
     pub cleared: u32,
@@ -35,7 +36,7 @@ pub struct Opts {
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { sfx: 8, music: 7, level: 1, quality: 0, shake: 10, flash: true, hi: 50000, cleared: 0, night: 0 }
+        Opts { sfx: 8, music: 7, level: 1, quality: 0, shake: 10, rumble: 8, flash: true, hi: 50000, cleared: 0, night: 0 }
     }
 }
 pub const LEVELS: [&str; 3] = ["EASY", "NORMAL", "HARD"];
@@ -93,6 +94,8 @@ pub enum Menu {
     None,
     Pause(usize),
     Options(usize, bool),
+    /// Which row, whose page, where from, and whether it waits for a key.
+    Keys(usize, usize, bool, bool),
     Moves(usize),
 }
 
@@ -166,6 +169,10 @@ pub struct App {
     pub dlg: Option<Dialog>,
     pub menu: Menu,
     pub bots: Vec<Bot>,
+    /// What is written on the keys for each action: four pages of ten.
+    pub keys: Vec<Vec<String>>,
+    /// How long each player was frozen by the last blow they had a hand in.
+    felt: [u32; 2],
     /// Up and down the street by itself, so that somebody can watch: whether at
     /// a run, and since when. Any button ends it.
     pub pacing: Option<(bool, u32)>,
@@ -259,6 +266,8 @@ impl App {
             dlg: None,
             menu: Menu::None,
             bots: vec![],
+            keys: vec![],
+            felt: [0; 2],
             pacing: None,
             hold: 0.0,
             beam: 0.0,
@@ -941,11 +950,29 @@ impl App {
         }
         self.hud.step(&self.world);
         self.events();
+        self.knock();
         let hot = match self.world.run.phase {
             Phase::Fight => 1.0,
             _ => 0.0,
         };
         env::music_level(self.heat.unwrap_or(hot), 0.0);
+    }
+
+    /// Blows are felt as well as seen: as long as the freeze, as hard as the
+    /// blow, and harder by whoever takes it.
+    fn knock(&mut self) {
+        let k = self.opts.rumble as f32 / 10.0;
+        for p in 0..2 {
+            let Some(a) = self.world.actors.iter().find(|a| a.player == Some(p)) else { continue };
+            let (was, stop) = (std::mem::replace(&mut self.felt[p], a.stop), a.stop);
+            if stop <= was || k <= 0.0 {
+                continue;
+            }
+            let took = matches!(a.st, St::Hit | St::Fly | St::Stun | St::Reel | St::Down);
+            let hard = (stop as f32 / 12.0).min(1.3);
+            let (s, w) = if took { (0.35 + 0.65 * hard, 0.5) } else { (0.85 * hard * hard, 0.18 + 0.45 * hard) };
+            env::rumble(p, (s * k).min(1.0), (w * k).min(1.0), 34.0 + stop as f32 * if took { 22.0 } else { 12.0 });
+        }
     }
 
     fn events(&mut self) {
@@ -976,7 +1003,14 @@ impl App {
                         }
                     }
                 }
-                Ev::Shake(k) => self.fx.shake = self.fx.shake.max(k * self.opts.shake as f32 / 10.0),
+                Ev::Shake(k) => {
+                    self.fx.shake = self.fx.shake.max(k * self.opts.shake as f32 / 10.0);
+                    if k >= 8.0 && self.opts.rumble > 0 {
+                        for p in 0..self.camp.heroes.len().min(2) {
+                            env::rumble(p, (k / 14.0).min(1.0) * self.opts.rumble as f32 / 10.0, 0.4, 60.0 + 16.0 * k);
+                        }
+                    }
+                }
                 Ev::Slow(n) => self.world.slow = self.world.slow.max(n),
                 Ev::Flash(k) => self.fx.white = self.fx.white.max(if self.opts.flash { 0.75 * k } else { 0.2 }),
                 Ev::Text { x, y, z, text, kind } => self.fx.pops.push(crate::fx::Pop { x, y, z, text, kind, t: 0.0 }),

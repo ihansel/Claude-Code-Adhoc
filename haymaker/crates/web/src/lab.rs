@@ -456,6 +456,16 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             a.world.jump(v.get("x").and_then(|x| x.as_f64()).unwrap_or(0.0) as f32);
             done
         }
+        "keys" => {
+            if let Some(n) = v.get("names").and_then(|n| serde_json::from_value(n.clone()).ok()) {
+                a.keys = n;
+            }
+            if let (Menu::Keys(s, tab, from, _), true) = (a.menu.clone(), v.get("done").is_some_and(|x| x == true)) {
+                a.menu = Menu::Keys(s, tab, from, false);
+                a.sfx("stamp");
+            }
+            done
+        }
         "pace" => {
             let run = v.get("run").is_some_and(|x| x == true);
             if a.pacing.is_none_or(|p| p.0 != run) {

@@ -5,6 +5,7 @@
 use crate::math::*;
 use crate::mesh::*;
 use crate::sdf::*;
+use crate::thin::{levels, thin, Limits};
 use crate::sets::{sm, Piece};
 
 /// Longest side of a quad, metres.
@@ -323,6 +324,10 @@ pub fn mesh(parts: &[Part], way: Way) -> Mesh {
         out.i.truncate(tri);
         out.i.extend(keep);
     }
+    // Things are seen up close; walls are not.
+    let k = if way.thing { 1.0 } else { 2.2 };
+    thin(&mut out, Limits { drift: 0.0007 * k, edge: 0.25 * k, turn: 0.93, fuss: 1.0 });
+    levels(&mut out, &[Limits { drift: 0.0030 * k, edge: 0.6 * k, turn: 0.4, fuss: 0.0 }]);
     out
 }
 

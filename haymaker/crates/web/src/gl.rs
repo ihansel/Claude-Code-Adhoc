@@ -24,7 +24,7 @@ extern "C" {
     fn gl_resolve(t: u32, depth: i32);
     fn gl_state(blend: i32, depth: i32, write: i32, cull: i32, bias: f32);
     fn gl_geo(v: *const u8, vl: usize, i: *const u32, il: usize) -> u32;
-    fn gl_geo_draw(g: u32);
+    fn gl_geo_draw(g: u32, from: u32, n: u32);
     fn gl_geo_free(g: u32);
     fn gl_mesh(stride: i32, attrs: *const u8, n: usize, instanced: i32) -> u32;
     fn gl_draw(mesh: u32, p: *const f32, len: usize, verts: i32, inst: i32);
@@ -205,23 +205,38 @@ impl Program {
 
 /// A solid on the graphics card.
 #[derive(Clone, Copy, Default, PartialEq, Debug)]
-pub struct Geo(u32);
+pub struct Geo {
+    id: u32,
+    /// Where each level of detail starts, and where the last one ends.
+    at: [u32; 4],
+    levels: u32,
+}
 impl Geo {
     pub fn new(m: &mesh::Mesh) -> Geo {
         if m.i.is_empty() {
-            return Geo(0);
+            return Geo::default();
         }
         let b = m.bytes();
-        Geo(unsafe { gl_geo(b.as_ptr(), b.len(), m.i.as_ptr(), m.i.len()) })
+        let mut at = [m.i.len() as u32; 4];
+        at[0] = 0;
+        for (a, c) in at[1..3].iter_mut().zip(&m.cuts) {
+            *a = *c;
+        }
+        Geo { id: unsafe { gl_geo(b.as_ptr(), b.len(), m.i.as_ptr(), m.i.len()) }, at, levels: m.cuts.len().min(2) as u32 }
     }
     pub fn draw(&self) {
-        if self.0 != 0 {
-            unsafe { gl_geo_draw(self.0) }
+        self.level(0);
+    }
+    /// Draws a coarser version: 0 is the finest, and past the last is the last.
+    pub fn level(&self, k: u32) {
+        let k = k.min(self.levels) as usize;
+        if self.id != 0 {
+            unsafe { gl_geo_draw(self.id, self.at[k], self.at[k + 1] - self.at[k]) }
         }
     }
     pub fn free(&self) {
-        if self.0 != 0 {
-            unsafe { gl_geo_free(self.0) }
+        if self.id != 0 {
+            unsafe { gl_geo_free(self.id) }
         }
     }
 }

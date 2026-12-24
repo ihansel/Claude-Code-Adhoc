@@ -190,14 +190,15 @@ fn main() {
             let bodies = parallel(&looks, |(l, fine)| {
                 let t = std::time::Instant::now();
                 let m = Model::new(l, *fine);
-                (m.mesh.v.len(), m.mesh.i.len() / 3, t.elapsed())
+                let c = &m.mesh.cuts;
+                (m.mesh.v.len(), [c[0] / 3, (c[1] - c[0]) / 3, m.mesh.i.len() as u32 / 3 - c[1] / 3], t.elapsed())
             });
             for (k, (v, tris, t)) in ids.iter().zip(&bodies) {
                 let kit = Kit::build(k, &g.fighters[k], &g.anims).unwrap_or_else(|e| {
                     eprintln!("{e}");
                     std::process::exit(1)
                 });
-                println!("{k:10} {:3} clips  {v:6} vertices  {tris:6} triangles  sculpted in {t:.0?}", kit.clips.len());
+                println!("{k:10} {:3} clips  {v:6} vertices  {:6} {:6} {:6} triangles  sculpted in {t:.0?}", kit.clips.len(), tris[0], tris[1], tris[2]);
             }
             println!("{} fighters in {:.0?}; {} stages, {} items, {} perks. All good.", ids.len(), t0.elapsed(), g.stages.len(), g.items.len(), g.perks.len());
         }

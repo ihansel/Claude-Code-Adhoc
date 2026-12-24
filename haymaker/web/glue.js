@@ -155,9 +155,9 @@ function makeGL(canvas, mem) {
       at(0, 3, gl.FLOAT, false, 0); at(1, 4, gl.BYTE, true, 12); at(2, 4, gl.UNSIGNED_BYTE, false, 16);
       at(3, 4, gl.UNSIGNED_BYTE, false, 20); at(4, 4, gl.UNSIGNED_BYTE, true, 24); at(5, 4, gl.SHORT, true, 28); at(6, 4, gl.BYTE, true, 36);
       on(null);
-      return slot(geos, { va, vb, ib, n: il });
+      return slot(geos, { va, vb, ib });
     },
-    gl_geo_draw(g) { const o = geos[g]; if (!o) return; on(o.va); gl.drawElements(gl.TRIANGLES, o.n, gl.UNSIGNED_INT, 0); stat.calls++; stat.tris += o.n / 3; },
+    gl_geo_draw(g, from, n) { const o = geos[g]; if (!o) return; on(o.va); gl.drawElements(gl.TRIANGLES, n, gl.UNSIGNED_INT, from * 4); stat.calls++; stat.tris += n / 3; },
     gl_geo_free(g) { const o = geos[g]; if (!o) return; on(null); gl.deleteVertexArray(o.va); gl.deleteBuffer(o.vb); gl.deleteBuffer(o.ib); geos[g] = null; },
     // Streams of floats, sent every frame.
     gl_mesh(stride, attrs, n, inst) {

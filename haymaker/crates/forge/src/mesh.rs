@@ -30,7 +30,10 @@ pub struct Vtx {
 #[derive(Clone, Debug, Default)]
 pub struct Mesh {
     pub v: Vec<Vtx>,
+    /// Triangles; coarser versions follow the full one, over the same vertices.
     pub i: Vec<u32>,
+    /// Where each coarser version begins.
+    pub cuts: Vec<u32>,
 }
 impl Mesh {
     pub fn bytes(&self) -> &[u8] {

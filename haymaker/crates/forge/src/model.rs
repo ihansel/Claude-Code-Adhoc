@@ -6,7 +6,7 @@ use crate::look::{mat, Look};
 use crate::math::*;
 use crate::mesh::*;
 use crate::sdf::*;
-use crate::thin::{thin, Limits};
+use crate::thin::{levels, thin, Limits};
 use crate::skin::{mingle, seal, Bind};
 
 #[derive(Clone, Debug)]
@@ -164,7 +164,7 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
         m.i.extend(t.iter().map(|i| map[*i as usize]));
     }
     let face = part.mat == mat::FACE || part.mat == mat::EYE || part.mat == mat::LIP;
-    thin(&mut m, if face { Limits { drift: 0.00016 * s, edge: 0.016 * s, turn: 0.965 } } else { Limits { drift: 0.00045 * s, edge: 0.045 * s, turn: 0.90 } });
+    thin(&mut m, if face { Limits { drift: 0.00016 * s, edge: 0.016 * s, turn: 0.965, fuss: 1.0 } } else { Limits { drift: 0.00045 * s, edge: 0.045 * s, turn: 0.90, fuss: 1.0 } });
     m
 }
 
@@ -177,6 +177,8 @@ impl Model {
         for i in 0..parts.len() {
             mesh.join(&part_mesh(&parts, i, &bind, detail));
         }
+        let s = bind.skel.s;
+        levels(&mut mesh, &[Limits { drift: 0.0013 * s, edge: 0.080 * s, turn: 0.76, fuss: 0.4 }, Limits { drift: 0.0036 * s, edge: 0.130 * s, turn: 0.30, fuss: 0.0 }]);
         Model::wrap(mesh, bind, l)
     }
     pub fn wrap(mesh: Mesh, bind: Bind, l: &Look) -> Model {
@@ -191,18 +193,21 @@ impl Mesh {
     pub fn pack(&self, out: &mut Vec<u8>) {
         out.extend((self.v.len() as u32).to_le_bytes());
         out.extend((self.i.len() as u32).to_le_bytes());
+        out.extend((self.cuts.len() as u32).to_le_bytes());
+        out.extend(self.cuts.iter().flat_map(|i| i.to_le_bytes()));
         out.extend(self.bytes());
         out.extend(self.i.iter().flat_map(|i| i.to_le_bytes()));
     }
     pub fn unpack(b: &[u8]) -> Option<Mesh> {
         let n = |at: usize| Some(u32::from_le_bytes(b.get(at..at + 4)?.try_into().ok()?) as usize);
-        let (nv, ni) = (n(0)?, n(4)?);
+        let (nv, ni, nc) = (n(0)?, n(4)?, n(8)?);
+        let words = |b: &[u8]| b.chunks(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect::<Vec<u32>>();
+        let (cuts, b) = b.get(12..)?.split_at_checked(nc * 4)?;
         let size = std::mem::size_of::<Vtx>();
-        let v = b.get(8..8 + nv * size)?;
-        let i = b.get(8 + nv * size..8 + nv * size + ni * 4)?;
-        let mut m = Mesh { v: vec![Vtx::default(); nv], i: i.chunks(4).map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect() };
+        let v = b.get(..nv * size)?;
+        let mut m = Mesh { v: vec![Vtx::default(); nv], i: words(b.get(nv * size..nv * size + ni * 4)?), cuts: words(cuts) };
         // Vtx is plain old data: any bytes make one.
         unsafe { std::ptr::copy_nonoverlapping(v.as_ptr(), m.v.as_mut_ptr() as *mut u8, v.len()) };
-        m.i.iter().all(|i| (*i as usize) < nv).then_some(m)
+        (m.i.iter().all(|i| (*i as usize) < nv) && m.cuts.iter().all(|c| *c as usize <= ni)).then_some(m)
     }
 }

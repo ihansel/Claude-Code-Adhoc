@@ -441,6 +441,13 @@ struct Lit {
     /// Metres to a pixel, a metre away.
     px: f32,
 }
+impl Lit {
+    /// How finely somebody needs to be drawn: full detail only when a
+    /// millimetre of them is a third of a pixel or more.
+    fn level(&self, b: &Body) -> u32 {
+        (self.px * (self.eye - b.at).len() / b.scale > 0.0030) as u32
+    }
+}
 
 pub struct Gfx {
     p_sky: Program,
@@ -652,7 +659,7 @@ impl Gfx {
         for b in v.bodies.iter().filter(|b| b.shadow && b.fade > 0.4) {
             solid(if b.side < 0.0 { Cull::Front } else { Cull::Back }, 1.5);
             self.place(p, b);
-            b.geo.draw();
+            b.geo.level(2);
         }
         solid(Cull::Back, 1.5);
         let p = &self.p_set_d;
@@ -664,7 +671,7 @@ impl Gfx {
         p.f("uInk", 0.0);
         for s in sets.iter().filter(|s| !s.front) {
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
-            s.geo.draw();
+            s.geo.level(1);
         }
 
         // The world upside down, for wet ground.
@@ -786,7 +793,7 @@ impl Gfx {
             }
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
             Gfx::lamps(p, &v.lights, v3((s.x[0] + s.x[1]) * 0.5, 1.5, s.at.z), (s.x[1] - s.x[0]) * 0.5, if mirror { 6 } else { 12 });
-            s.geo.draw();
+            s.geo.level(mirror as u32);
         }
         if mirror {
             return;
@@ -798,7 +805,7 @@ impl Gfx {
         for s in sets.iter().filter(|s| !s.front) {
             p.f("uInk", 0.0105 * (l.eye.z - s.at.z) / 16.0);
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
-            s.geo.draw();
+            s.geo.level(1);
         }
     }
 
@@ -850,7 +857,7 @@ impl Gfx {
             p.f4("uTint", b.tint);
             p.f4("uGlow", b.glow);
             Gfx::lamps(p, &v.lights, b.at + v3(0.0, 1.0, 0.0), 0.3, if mirror { 3 } else { 8 });
-            b.geo.draw();
+            b.geo.level(if mirror { 2 } else { l.level(b) });
         }
         if mirror {
             return;
@@ -871,16 +878,16 @@ impl Gfx {
             p.f("uInk", w * 0.62);
             p.f("uBehind", 0.0);
             p.f("uLine", 0.0);
-            b.geo.draw();
+            b.geo.level(l.level(b));
             // Then the light behind them, a line between two lines.
             p.f("uInk", w * 1.15);
             p.f("uBehind", 0.40);
             p.f("uLine", 1.0);
-            b.geo.draw();
+            b.geo.level(l.level(b) + 1);
             p.f("uInk", w * 1.75);
             p.f("uBehind", 0.46);
             p.f("uLine", 2.0);
-            b.geo.draw();
+            b.geo.level(l.level(b) + 1);
         }
     }
 
@@ -969,7 +976,7 @@ impl Gfx {
             for b in &t.v.bodies {
                 solid(if b.side < 0.0 { Cull::Front } else { Cull::Back }, 1.5);
                 self.place(p, b);
-                b.geo.draw();
+                b.geo.level(1);
             }
             // The same, seen from the whole sheet.
             let mut q = m;

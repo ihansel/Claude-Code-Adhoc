@@ -120,7 +120,7 @@ impl World {
         let st = &kit.def.stats;
         let far = gx.abs() > 150.0;
         let run = br.runs && far;
-        let sp = if run { st.run * 0.85 } else { st.walk * if a.mind.slot { 1.0 } else { 0.72 } } * a.mind.drift.max(1.0);
+        let sp = if run { st.run * 0.85 } else { st.walk * if a.mind.slot { 1.0 } else { 0.72 } } * a.mind.drift.max(1.0) * (0.5 + 0.5 * self.data.tuning.pace);
         let still = gx.abs() < 5.0 && gz.abs() < 4.0;
         if still {
             a.vx = 0.0;

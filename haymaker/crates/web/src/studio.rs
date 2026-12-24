@@ -230,4 +230,43 @@ impl Studio {
         self.takes.push(Take { win, v: View { cam, tone: tone(light, 0.9), t: self.clock / 60.0, bodies: vec![b], lights: lamps, ..View::default() } });
         pic
     }
+
+    /// Films a clip as a strip: the join from idle, the move, and the way
+    /// back. Returns each frame's window and its tick.
+    #[allow(clippy::too_many_arguments)]
+    pub fn strip(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, clip: &str, from: i32, step: i32, n: usize, light: Rgb, w: f32, h: f32) -> Vec<(Pic, i32)> {
+        let Some(kit) = kits.iter().find(|k| k.id == who) else { return vec![] };
+        let body = art.who(g, who);
+        let pal = art.fighter_pal(g, who, tint);
+        let (idle, act) = (kit.clip("idle"), kit.clip(clip));
+        let info = &kit.clips[act];
+        let speed = kit.moves.iter().find(|m| m.clip == clip).map(|m| m.speed).unwrap_or(1.0);
+        let end = if info.looped { i32::MAX } else { (info.total as f32 / speed) as i32 };
+        let mut p = Puppet::new(&body.bind);
+        let mut out = vec![];
+        let last = from + step * (n as i32 - 1);
+        for t in -20..=last {
+            let on = t >= 0 && t < end;
+            let cue = Cue { clip: if on { act } else { idle }, t: if on { t as f32 * speed } else { (t + 20) as f32 }, join: if on { 3.0 } else { 9.0 }, face: 1.0, ground: true, spin: if on { t as f32 * 14.0 } else { 0.0 }, ..Cue::default() };
+            p.step(&body.bind, &kit.tracks, &cue);
+            if t < from || (t - from) % step != 0 {
+                continue;
+            }
+            let row = self.bones.push(&p.now, &p.was);
+            let mut b = Body::new(body.geo, pal, row, V3::ZERO);
+            let e = p.pose.0;
+            b.head = body.head;
+            b.gaze = body.gaze;
+            b.mood = [e[50], e[51], e[52], 0.0];
+            b.smear = [0.8, 1.0];
+            let tall = 3.05 * g.fighters[who].look.build.height / 1.82;
+            let mut cam = Cam::new(v3(0.36, tall * 0.42, 0.0), 16.0);
+            cam.slope = 0.2;
+            cam.zoom = 2.0 * 16.0 / (crate::render::FOCAL * tall);
+            let (win, pic) = self.window(w, h);
+            self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies: vec![b], ..View::default() } });
+            out.push((pic, t));
+        }
+        out
+    }
 }

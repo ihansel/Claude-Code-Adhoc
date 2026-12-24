@@ -454,8 +454,9 @@ impl World {
                 }
                 if a.team == 0 {
                     let (dx, dz) = inp.axis();
-                    a.vx = clamp(a.vx + dx * 0.12, -kit.def.stats.run * 1.05, kit.def.stats.run * 1.05);
-                    a.vz = dz * kit.def.stats.depth * 0.7;
+                    let top = kit.def.stats.run * 1.05 * self.data.tuning.pace;
+                    a.vx = clamp(a.vx + dx * 0.17, -top, top);
+                    a.vz = dz * kit.def.stats.depth * 0.7 * self.data.tuning.pace;
                     self.hero_air(a, inp, kit);
                 }
                 self.fall(a, g);
@@ -498,8 +499,9 @@ impl World {
             St::Fly => {
                 a.spin += a.spin_v;
                 let heavy = 1.0 + a.jug as f32 * self.data.tuning.juggle_weight;
-                a.vy -= g * heavy * (0.85 + 0.15 * kit.def.stats.weight);
-                a.y += a.vy;
+                let k = self.data.tuning.air_speed;
+                a.vy -= g * heavy * (0.85 + 0.15 * kit.def.stats.weight) * k;
+                a.y += a.vy * k;
                 self.walls(a);
                 // A tumbling body turns about its middle, so it lands lower.
                 let floor = if a.bounced { 0.0 } else { -kit.tall * 0.36 };
@@ -608,7 +610,7 @@ impl World {
         }
         if a.buf[B_JUMP] > 0 {
             a.buf[B_JUMP] = 0;
-            a.vx = dx * if a.st == St::Run { kit.def.stats.run } else { kit.def.stats.walk * 1.15 };
+            a.vx = dx * self.data.tuning.pace * if a.st == St::Run { kit.def.stats.run } else { kit.def.stats.walk * 1.15 };
             a.vz = 0.0;
             self.go(a, St::Squat, "crouch");
             self.set_clip(a, "land");
@@ -645,13 +647,13 @@ impl World {
             a.tap = (dx, 15);
         }
         a.tap.1 = a.tap.1.saturating_sub(1);
-        let sp = a.mods.get("speed");
+        let sp = a.mods.get("speed") * self.data.tuning.pace;
         if a.st == St::Run && (dx == 0.0 || dx != a.face) {
             a.st = St::Walk;
         }
         if a.st == St::Run {
             a.vx = dx * kit.def.stats.run * sp;
-            a.vz = dz * kit.def.stats.depth * 1.25;
+            a.vz = dz * kit.def.stats.depth * 1.25 * sp;
             self.set_clip(a, "run");
             if a.t % 14 == 0 {
                 self.sfx("step", a.x);
@@ -788,7 +790,7 @@ impl World {
 
     fn attacking(&mut self, a: &mut Actor, inp: Input, kit: &Kit) {
         let mv = &kit.moves[a.mv];
-        let sp = if mv.speed > 0.0 { mv.speed } else { 1.0 };
+        let sp = if mv.speed > 0.0 { mv.speed } else { 1.0 } * if a.team == 0 { self.data.tuning.tempo } else { self.data.tuning.enemy_tempo };
         // The wind-up holds the first pose: that is the player's warning.
         let (t0, t1) = if a.t <= mv.windup { (0.0, 0.5) } else { (if a.t == mv.windup + 1 { 0.0 } else { a.ct }, a.ct + sp) };
         a.ct = t1;
@@ -843,8 +845,9 @@ impl World {
         if airborne {
             // A hit in the air holds you up for a moment.
             let g = self.data.tuning.gravity * if a.linked && a.vy < 1.0 { 0.55 } else { 1.0 };
-            a.vy -= g;
-            a.y += a.vy;
+            let k = self.data.tuning.air_speed;
+            a.vy -= g * k;
+            a.y += a.vy * k;
             if a.y <= 0.0 && a.vy < 0.0 {
                 a.y = 0.0;
                 a.vy = 0.0;
@@ -898,7 +901,7 @@ impl World {
                     // Jump-cancel out of anything that landed: launchers want following.
                     a.buf[B_JUMP] = 0;
                     let (dx, _) = inp.axis();
-                    a.vx = dx * kit.def.stats.walk * 1.3;
+                    a.vx = dx * kit.def.stats.walk * 1.3 * self.data.tuning.pace;
                     self.go(a, St::Squat, "land");
                     return;
                 }
@@ -926,8 +929,9 @@ impl World {
     }
 
     fn fall(&mut self, a: &mut Actor, g: f32) {
-        a.vy -= g;
-        a.y += a.vy;
+        let k = self.data.tuning.air_speed;
+        a.vy -= g * k;
+        a.y += a.vy * k;
         if a.y <= 0.0 && a.vy < 0.0 {
             a.y = 0.0;
             a.vy = 0.0;
@@ -1595,6 +1599,11 @@ impl World {
             v.clip = kit.clip(if h.react == React::Low { "hit_low" } else { "hit_high" });
             v.ct = 0.0;
             v.vx = dir * push;
+            // Blows land at the end of an arm, not chest to chest.
+            if let Some(i) = self.find(by) {
+                let d = (v.x - self.actors[i].x) * dir;
+                v.vx += dir * clamp(t.arm - d, 0.0, 30.0) * 0.16;
+            }
             v.vz = 0.0;
         }
     }

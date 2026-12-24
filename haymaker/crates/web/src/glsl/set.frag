@@ -53,6 +53,9 @@ void main() {
   c += hv * shine * (metal ? ramp(row, mat, 4.5) * 1.5 : vec3(.55)) * mix(.3, 1., open);
   if (metal) c += ramp(row, mat, 4.) * (smoothstep(.0, .7, r.y) * uSky * .55 + smoothstep(.6, .9, dot(r, uKeyDir)) * uKey * sh * .8) * pr.x;
   if (m == GLASS) c += (uSky * .5 + uRim * .3) * smoothstep(.12, .16, fract((vW.x + vW.y * .6) * .55)) * smoothstep(.40, .34, fract((vW.x + vW.y * .6) * .55)) * .35;
+  // The street steps back so that the people stand out.
+  float back = smoothstep(.25, -.35, vW.z);
+  c = mix(c, vec3(lum(c)), .16 * back) * mix(1., .78, back);
   float fr = 1. - max(0., dot(n, v));
   c += uRim * smoothstep(.62, .9, fr) * .16 * open;
   if (pr.y > 0.) {

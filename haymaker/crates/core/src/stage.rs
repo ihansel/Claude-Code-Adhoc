@@ -235,7 +235,7 @@ impl World {
         a.face = if d >= 0.0 { 1.0 } else { -1.0 };
         let run = a.team == 1 && kit.def.brain.runs;
         self.set_clip(a, if run { "run" } else { "walk" });
-        a.x += a.face * if run { kit.def.stats.run * 0.85 } else { kit.def.stats.walk * 1.1 };
+        a.x += a.face * if run { kit.def.stats.run * 0.85 } else { kit.def.stats.walk * 1.1 } * self.data.tuning.pace;
         a.vx = 0.0;
         if d.abs() < 6.0 {
             a.st = St::Idle;

@@ -180,6 +180,11 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         // Films somebody, or a piece of scenery, over the whole canvas for the
         // page to copy.
         "portrait" => json!({"ok":a.still(text(v, "who"), text(v, "tint"))}),
+        // {"who","clip","from","step","n","cols"}: a clip, frame by frame.
+        "strip" => {
+            let num = |k: &str, d: i64| v.get(k).and_then(|x| x.as_i64()).unwrap_or(d) as i32;
+            json!({"ok":a.strip(text(v, "who"), text(v, "tint"), text(v, "clip"), num("from", 0), num("step", 2), num("n", 16) as usize, num("cols", 8) as usize)})
+        }
         "scenery" => {
             let Ok(p) = serde_json::from_value::<Piece>(v.get("piece").cloned().unwrap_or_default()) else { return json!({"err":"not a piece"}) };
             json!({"ok":a.still_piece(&p)})
@@ -277,7 +282,13 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 return json!({"err":format!("nobody called \"{who}\"")});
             }
             for i in 0..n {
-                a.world.spawn(&Spawn { who: who.clone(), tint: text(v, "tint").into(), from: text(v, "from").into(), x: 420.0 + i as f32 * 30.0, z: 40.0 + (i * 27 % 80) as f32, ..Spawn::default() });
+                let id = a.world.spawn(&Spawn { who: who.clone(), tint: text(v, "tint").into(), from: text(v, "from").into(), x: 420.0 + i as f32 * 30.0, z: 40.0 + (i * 27 % 80) as f32, ..Spawn::default() });
+                // "near": straight into the hero's face, for trying things out.
+                if let (Some(d), Some(k)) = (v.get("near").and_then(|x| x.as_f64()), a.world.find(id)) {
+                    let h = a.world.actors.iter().find(|x| x.player == Some(0)).map(|h| (h.x, h.z, h.face)).unwrap_or((320.0, 60.0, 1.0));
+                    let x = &mut a.world.actors[k];
+                    (x.x, x.z, x.y, x.face, x.st) = (h.0 + h.2 * (d as f32 + i as f32 * 26.0), h.1 + i as f32 * 3.0, 0.0, -h.2, haymaker_core::sim::St::Idle);
+                }
             }
             done
         }

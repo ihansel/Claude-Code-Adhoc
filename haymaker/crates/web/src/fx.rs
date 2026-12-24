@@ -69,6 +69,9 @@ pub struct Fx {
     /// A tilt of the head, radians.
     pub roll: f32,
     pub kick: f32,
+    /// A shove of the camera: metres along the street, up, and closer.
+    pub shove: [haymaker_forge::anim::Spring; 3],
+    way: f32,
     pub white: f32,
     pub bolt: f32,
     next_bolt: f32,
@@ -92,6 +95,8 @@ impl Fx {
             shake: 0.0,
             roll: 0.0,
             kick: 0.0,
+            shove: Default::default(),
+            way: 0.6,
             white: 0.0,
             bolt: 0.0,
             next_bolt: 120.0,
@@ -172,6 +177,12 @@ impl Fx {
     }
 
     pub fn hit(&mut self, w: &World, x: f32, y: f32, z: f32, dir: f32, fx: &str, power: f32) {
+        // The camera takes the punch too.
+        self.shove[0].v += dir * power * 0.034;
+        self.shove[2].v += power * 0.016;
+        if power > 0.5 {
+            self.shove[1].v -= power * 0.012;
+        }
         let gold = hex("#ffc24a");
         let hot = hex("#ff7a3a");
         let cyan = hex("#7fe9ff");
@@ -415,7 +426,11 @@ impl Fx {
             }
         }
         self.trails.retain(|_, t| !t.pts.is_empty());
-        self.shake *= 0.86;
+        self.shake *= 0.87;
+        self.way += 0.13;
+        for (s, w) in self.shove.iter_mut().zip([0.42, 0.46, 0.34]) {
+            s.step(0.0, w, 0.55);
+        }
         self.roll *= 0.84;
         self.kick *= 0.82;
         self.white *= 0.80;
@@ -436,8 +451,9 @@ impl Fx {
         if self.shake < 0.4 {
             return [0.0, 0.0];
         }
-        let a = self.rng.range(0.0, 6.28);
-        [a.cos() * self.shake, a.sin() * self.shake * 0.7]
+        // A struck bell, not static: one line, swinging, slowly turning.
+        let (s, j) = ((self.t * 2.3).sin(), self.rng.range(-0.25, 0.25));
+        [(self.way.cos() * s + j) * self.shake, (self.way.sin() * s - j) * self.shake * 0.8]
     }
 
     pub fn draw(&self, v: &mut View) {

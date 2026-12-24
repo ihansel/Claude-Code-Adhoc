@@ -1,6 +1,6 @@
 in vec3 vW, vN, vQ, vH, vM;
 flat in ivec3 vT;
-uniform float uPalRow, uFade, uWet;
+uniform float uPalRow, uFade, uWet, uFront;   // uFront: which way the body looks
 uniform vec4 uTint;     // hit flash or status: colour, amount
 uniform vec4 uGlow;     // aura: colour, amount
 uniform vec4 uMood;     // shut, open, anger, talk
@@ -110,10 +110,15 @@ void main() {
   if (m == SKIN && pt.z < 0.) { PUT(ramp(row, 22., 2.4), -pt.z * .82); }
 
   // ---- light ----
+  // People are lit like people in a comic: the key swings round to the side
+  // they are looking, whatever the street lamps say, and faces never go black.
+  vec3 kd = normalize(vec3(mix(uKeyDir.x, uFront * abs(uKeyDir.x), .8), uKeyDir.y, uKeyDir.z + .18));
+  if (m == FACE) kd = normalize(vec3(uFront * .50, .42, .76));
+  vec3 key = mix(uKey, vec3(lum(uKey)), .30) * 1.32;
   float sh = shadowAt(vW, normalize(vN));
-  if (m == FACE) sh = mix(sh, 1., .60);
+  sh = mix(sh, 1., m == FACE ? .85 : .30);
   float brush = noise3(vQ * 34.) - .5;
-  float ndl = dot(n, uKeyDir);
+  float ndl = dot(n, kd);
   float occ = mix(.42, 1., smoothstep(.02, .80, open));
   float k = (ndl * .5 + .5) * mix(.62, 1., open) + brush * .05;
   k = min(k, mix(.40, 1., sh));
@@ -135,8 +140,8 @@ void main() {
   }
   alb = mix(alb, over, ink);
   float hemi = n.y * .5 + .5;
-  vec3 amb = mix(uGround, uSky, hemi) * mix(.50, 1., occ);
-  vec3 c = alb * (amb + uKey * lit * (.92 + .22 * hot));
+  vec3 amb = mix(uGround, uSky, hemi) * mix(.50, 1., occ) * 1.16;
+  vec3 c = alb * (amb + key * lit * (.92 + .22 * hot));
 
   // Lamps.
   vec3 hv = vec3(0.);
@@ -155,22 +160,22 @@ void main() {
   float rim = smoothstep(.56, .68, fr * smoothstep(.28, .86, side) * 1.18) * mix(.35, 1., open);
   c += uRim * rim * (.30 + .75 * alb) * (1. - ink * .7);
   // Gloss.
-  vec3 h = normalize(uKeyDir + v);
+  vec3 h = normalize(kd + v);
   float nh = max(0., dot(n, h));
   if (m == HAIR || m == BEARD) {
     float band = 1. - abs(dot(n, normalize(v + vec3(0., .85, .15))) - .90) / .10;
     band = smoothstep(.25, .70, band * (.55 + .8 * pt.w)) * mix(.3, 1., lit);
-    c += ramp(row, mat, 4.8) * band * (.25 + shine) * (amb + uKey * .8);
+    c += ramp(row, mat, 4.8) * band * (.25 + shine) * (amb + key * .8);
   } else if (m == METAL) {
     vec3 r = reflect(-v, n);
     float e = smoothstep(.02, .10, r.y) * .55 + smoothstep(.55, .62, r.y) * .8 - smoothstep(-.10, -.02, -abs(r.y + .06)) * .3;
-    c = c * .62 + ramp(row, mat, 4.2) * max(0., e) * (amb * .8 + uKey * mix(.35, 1., sh)) * .85;
-    c += uKey * smoothstep(.80, .88, pow(nh, 40.)) * 1.6 * sh + hv * 1.1;
+    c = c * .62 + ramp(row, mat, 4.2) * max(0., e) * (amb * .8 + key * mix(.35, 1., sh)) * .85;
+    c += key * smoothstep(.80, .88, pow(nh, 40.)) * 1.6 * sh + hv * 1.1;
   } else {
     float s = max(shine, uWet * .55 * (.4 + .6 * noise3(vQ * 60.)));
     float g = smoothstep(.55, .68, pow(nh, mix(14., 60., s))) * sh * lit;
-    c += (uKey * g * .55 + hv * .45) * s * mix(vec3(1.), alb * 2., .35) * (1. - ink);
-    c += uKey * gloss * pow(nh, 30.) * .8;
+    c += (key * g * .55 + hv * .45) * s * mix(vec3(1.), alb * 2., .35) * (1. - ink);
+    c += key * gloss * pow(nh, 30.) * .8;
     if (m == INKM && shine > .5) { vec3 r = reflect(-v, n); c += uSky * smoothstep(.25, .32, r.y) * .8 + uRim * smoothstep(.72, .76, r.x * uRimDir.x) * .5; }
   }
   if (glow > 0.) c += ramp(row, mat, 4.) * glow * 2.6 * (.75 + .25 * fr);

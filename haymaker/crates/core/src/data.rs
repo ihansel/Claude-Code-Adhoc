@@ -17,6 +17,13 @@ fn one() -> f32 {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Tuning {
+    /// How fast everybody gets about.
+    pub pace: f32,
+    /// How fast heroes swing, and how fast the gang does.
+    pub tempo: f32,
+    pub enemy_tempo: f32,
+    /// How fast time runs for anything off the ground. Arcs keep their shape.
+    pub air_speed: f32,
     pub gravity: f32,
     /// Multiplies every hit's freeze.
     pub hitstop: f32,
@@ -42,11 +49,17 @@ pub struct Tuning {
     /// Share of dealt damage that wins back spent (green) health.
     pub regain: f32,
     pub depth_range: f32,
+    /// How far off a struck body is kept.
+    pub arm: f32,
     pub slowmo_ko: u32,
 }
 impl Default for Tuning {
     fn default() -> Self {
         Tuning {
+            pace: 1.0,
+            tempo: 1.0,
+            enemy_tempo: 1.0,
+            air_speed: 1.0,
             gravity: 0.34,
             hitstop: 1.0,
             shake: 1.0,
@@ -65,6 +78,7 @@ impl Default for Tuning {
             aggression: 0.5,
             regain: 0.45,
             depth_range: 15.0,
+            arm: 54.0,
             slowmo_ko: 40,
         }
     }

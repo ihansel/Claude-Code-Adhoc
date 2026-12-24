@@ -806,6 +806,7 @@ impl Gfx {
             solid(if flip(b) { Cull::Front } else { Cull::Back }, 0.0);
             self.place(p, b);
             p.f("uPalRow", b.pal);
+            p.f("uFront", b.side);
             p.f("uFade", b.fade);
             p.f4("uGaze", b.gaze);
             p.f4("uTint", b.tint);
@@ -824,6 +825,7 @@ impl Gfx {
             self.place(p, b);
             p.f("uInk", 0.0105 * b.ink * (l.eye - b.at).len().max(1.0) * 0.945 / 16.0 / b.scale / v.cam.zoom);
             p.f("uPalRow", b.pal);
+            p.f("uFront", b.side);
             p.f("uFade", b.fade);
             p.f4("uTint", b.tint);
             p.f4("uGlow", b.glow);

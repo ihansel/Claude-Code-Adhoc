@@ -52,7 +52,9 @@ void main() {
     if (l > .045) {
       float back = max(0., -dot(n, d / l));
       float s = fract(sin(dot(floor(aP.yz * 46.) + uSmear.y, vec2(12.98, 78.2))) * 43758.5);
-      q -= d * back * uSmear.x * smoothstep(.045, .16, l) * (.45 + .9 * s);
+      // Limbs smear; heads and ribs barely.
+      float limb = max(smoothstep(.20, .34, abs(aP.z)), smoothstep(.54, .40, aP.y / max(uHead.y, .1)));
+      q -= d * back * uSmear.x * mix(.18, 1., limb) * smoothstep(.045, .16, l) * (.45 + .9 * s);
     }
   }
 #endif

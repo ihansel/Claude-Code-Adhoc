@@ -79,6 +79,8 @@ pub struct Act {
     grip: [Mat; 2],
     seen: u32,
     idle: f32,
+    /// How far through its stride a walking body is, in clip ticks.
+    gait: f32,
 }
 
 /// The camera operator's own idea of a good picture, relative to the
@@ -125,7 +127,7 @@ impl Crew {
             let who = art.who(&w.data, &kit.id);
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
-                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, grip: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0 });
+                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, grip: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, gait: 0.0 });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
@@ -154,10 +156,22 @@ impl Crew {
                 St::Air | St::Dodge | St::Parry => 3.0,
                 _ => 9.0,
             };
+            // Feet are driven by the ground they cover.
+            let tr = &kit.tracks[clip];
+            if tr.stride > 0.0 && !still {
+                let b = &who.bind.build;
+                let legs = 0.90 * b.height / 1.82 * b.leg_len * tr.stride;
+                let dz = (act.at.z - act.old.z).abs() * 1.1;
+                let way = if v[0] < -0.004 { -1.0 } else { 1.0 };
+                act.gait += way * (v[0] * v[0] + dz * dz).sqrt() / legs * tr.p.len() as f32;
+            } else if tr.stride == 0.0 {
+                act.gait = 0.0;
+            }
+            let t = if tr.stride > 0.0 { act.gait } else { a.ct + act.idle };
             act.p.step(
                 &who.bind,
                 &kit.tracks,
-                &Cue { clip, t: a.ct + act.idle, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, limp: matches!(a.st, St::Fly | St::Thrown) },
+                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, limp: matches!(a.st, St::Fly | St::Thrown) },
             );
             let k = &act.p.skel;
             let hand = k.arm_r.c + k.arm_r.end.y * (0.055 * k.s);
@@ -207,8 +221,8 @@ impl Crew {
             }
             return;
         }
-        let mut want = Shot { base, zoom: 1.03, slide: 0.0, up: 0.0, roll: 0.0 };
-        let mut speed = 0.035;
+        let mut want = Shot { base, zoom: 1.13, slide: 0.0, up: -0.04, roll: 0.0 };
+        let mut speed = 0.045;
         let on = |a: &&Actor| a.alive() && !a.gone && (a.x - w.cam - 320.0).abs() < 330.0;
         let heroes: Vec<&Actor> = w.actors.iter().filter(on).filter(|a| a.team == 0).collect();
         if let Some(a) = w.actors.iter().find(|a| w.hush > 0 && a.id == w.super_by) {
@@ -230,8 +244,11 @@ impl Crew {
             let near = w.actors.iter().filter(on).filter(|a| a.team == 0 || (a.x - hx).abs() < 420.0);
             let (lo, hi) = near.fold((f32::MAX, f32::MIN), |(l, h), a| (l.min(a.x), h.max(a.x)));
             let span = hi - lo + 250.0;
-            want.zoom = clamp(695.0 / span, 1.03, 1.20);
+            want.zoom = clamp(700.0 / span, 1.04, 1.34);
             want.slide = ((lo + hi) * 0.5 * M - base) * clamp((want.zoom - 1.0) / 0.20, 0.0, 1.0) * 0.8;
+        } else if !heroes.is_empty() {
+            let hx = heroes.iter().map(|a| a.x + a.face * 46.0).sum::<f32>() / heroes.len() as f32;
+            want.slide = (hx * M - base) * 0.6;
         }
         // Nobody may be cut off by a clever shot.
         let room = 4.34 * (1.0 - 1.0 / want.zoom) + 0.05;
@@ -312,6 +329,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     let seen = |x: f32, r: f32| (x - mid).abs() < 5.2 + r;
     v.shake = fx.shake_xy();
     v.cam.roll += fx.roll;
+    v.cam.at.x += fx.shove[0].x;
+    v.cam.at.y += fx.shove[1].x;
+    v.cam.zoom *= 1.0 + fx.shove[2].x;
     v.flash = fx.bolt * 0.9;
     v.white = fx.white;
     v.kick = fx.kick;

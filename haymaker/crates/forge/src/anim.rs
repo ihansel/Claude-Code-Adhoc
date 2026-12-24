@@ -22,6 +22,8 @@ pub struct Track {
     pub looped: bool,
     pub turn: bool,
     pub wind: [f32; 2],
+    /// How far one loop carries the body, in leg lengths; 0 when it does not.
+    pub stride: f32,
 }
 
 impl Track {
@@ -66,6 +68,7 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
     let looped = v.get("loop").and_then(|x| x.as_bool()).unwrap_or(false);
     let num = |k: &serde_json::Value, n: &str, d: f32| k.get(n).and_then(|x| x.as_f64()).map(|x| x as f32).unwrap_or(d);
     let wind = v.get("wind").and_then(|w| w.as_array()).map(|a| [a[0].as_f64().unwrap_or(0.0) as f32, a.get(1).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32]).unwrap_or([0.0; 2]);
+    let stride = num(v, "stride", 0.0);
     let (mut pose, mut span) = (vec![], vec![]);
     let mut cur = Pose::default();
     for k in keys {
@@ -78,7 +81,7 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
         span.push((num(k, "d", 6.0).max(1.0), k.get("n").and_then(|x| x.as_u64()).unwrap_or(0) > 0 || !e.is_empty(), e.to_string()));
     }
     if v.get("turn").is_some() {
-        return Ok(Track { p: vec![pose[0]], looped, turn: true, wind });
+        return Ok(Track { p: vec![pose[0]], looped, turn: true, wind, stride });
     }
     let n = pose.len();
     let start: Vec<f32> = span.iter().scan(0.0, |a, s| { let r = *a; *a += s.0; Some(r) }).collect();
@@ -113,8 +116,8 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
             // Wait, then go. Longer keys leave later.
             let w = (d * 0.62).min(2.6 + 0.16 * span[next].0).max(1.0).min(*d);
             let q = clamp((t - start[i] - (d - w)) / w, 0.0, 1.0);
-            // A trace of drift keeps a held pose alive.
-            let drift = 0.05 * u;
+            // A held pose is never still: it creeps the way it is going.
+            let drift = 0.11 * u * (d / 6.0).min(1.0);
             drift + (1.0 - drift) * q * q * (1.6 - 0.6 * q)
         };
         out = pose[i].mix(&pose[next], k);
@@ -169,7 +172,7 @@ pub fn compile(lib: &Library, name: &str) -> Result<Track, String> {
             }
         }
     }
-    Ok(Track { p: out, looped, turn: false, wind })
+    Ok(Track { p: out, looped, turn: false, wind, stride })
 }
 
 /// A damped spring with a velocity that can be kicked.
@@ -221,6 +224,7 @@ pub struct Puppet {
     hit: [Spring; 3],
     pub squash: Spring,
     air: bool,
+    flail: f32,
     hair: Vec<(Vec<V3>, Vec<V3>)>,
     pub skel: Skel,
     pub now: Vec<Mat>,
@@ -244,6 +248,7 @@ impl Puppet {
             hit: [Spring::default(); 3],
             squash: Spring::default(),
             air: false,
+            flail: 0.0,
             hair: bind.chains.iter().map(|c| (c.1.clone(), c.1.clone())).collect(),
             skel: bind.skel,
             now: vec![],
@@ -281,6 +286,10 @@ impl Puppet {
             }
             self.age = 0.0;
             self.len = c.join.max(1.0);
+            // A blow lands on the first frame of the freeze, not after it.
+            if c.stop {
+                self.age = self.len;
+            }
         }
         self.clip = c.clip;
         self.t = c.t;
@@ -307,6 +316,13 @@ impl Puppet {
                 for v in s.0.iter_mut().chain(s.1.iter_mut()) {
                     v.x = -v.x;
                 }
+            }
+        }
+        if c.stop {
+            // Frozen flesh still shivers.
+            for h in &mut self.hit {
+                h.x += h.v * 0.35;
+                h.v *= -0.55;
             }
         }
         if !c.stop {
@@ -337,6 +353,26 @@ impl Puppet {
         p.0[14] += self.hit[2].x;
         p.0[17] += self.hit[2].x * 1.4;
         p.0[53] = clamp(p.0[53] + self.squash.x, 0.80, 1.22);
+        // A body with nobody in it: limbs trail the way it flies.
+        if c.limp && !c.stop {
+            self.flail += 1.0;
+        } else if !c.limp {
+            self.flail = 0.0;
+        }
+        if self.flail > 0.0 {
+            let (a, k) = (self.flail * 0.31, (self.flail / 6.0).min(1.0));
+            let r = p.0[3].to_radians();
+            // Air rushing past, seen from inside the tumbling body.
+            let (x, y) = (-c.v[0] * 5.0, -c.v[1] * 5.0);
+            let (x, y) = (clamp(x * r.cos() - y * r.sin(), -0.6, 0.6) * k, clamp(x * r.sin() + y * r.cos(), -0.6, 0.6) * k);
+            for (i, (s, ph, g)) in [(18, 0.0f32, 1.0f32), (21, 2.1, 1.0), (30, 1.0, 0.5), (33, 3.4, 0.6)].into_iter().enumerate() {
+                p.0[s] += x * g + (a + ph).sin() * 0.16 * k * g;
+                p.0[s + 1] += y * g + (a * 1.3 + ph).cos() * 0.16 * k * g;
+                p.0[s + 2] += (a * 0.8 + ph + i as f32).sin() * 0.10 * k;
+            }
+            p.0[16] += (a * 0.9).sin() * 12.0 * k;
+            p.0[13] += (a * 0.7 + 1.0).sin() * 9.0 * k;
+        }
         let k = solve(&bind.build, &p);
         self.skel = k;
         self.hang(bind, &k, c, tr.wind);

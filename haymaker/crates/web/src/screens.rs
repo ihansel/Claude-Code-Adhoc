@@ -1055,6 +1055,27 @@ impl App {
         self.gfx.page(&pages, 0.0);
         true
     }
+    /// A clip as a strip of frames.
+    #[allow(clippy::too_many_arguments)]
+    pub fn strip(&mut self, who: &str, tint: &str, clip: &str, from: i32, step: i32, n: usize, cols: usize) -> bool {
+        let Some(f) = self.data.fighters.get(who) else { return false };
+        let c = trail_color(f);
+        let rows = n.div_ceil(cols.max(1)).max(1);
+        let (w, h) = (W / cols.max(1) as f32, H / rows as f32);
+        self.studio.begin(self.clock, self.gfx.out[0] / W);
+        let mut u = Ui::new(&self.ty);
+        u.grad(0.0, 0.0, W, H, [0.30, 0.32, 0.38], [0.20, 0.21, 0.27], 1.0, 0.0);
+        for (i, (p, t)) in self.studio.strip(&mut self.art, &self.data, &self.kits, who, tint, clip, from, step.max(1), n, c, w, h).into_iter().enumerate() {
+            let (x, y) = ((i % cols) as f32 * w, (i / cols) as f32 * h);
+            u.pic(&p, x, y, w, h, [1.0; 3], 1.0, [0.0; 4]);
+            u.rect(x, y + h * 0.938, w - 1.0, 0.4, [0.1; 3], 0.6);
+            u.text(Face::Small, x + 3.0, y + 10.0, &if i == 0 { format!("{clip} {t}") } else { t.to_string() }, Al::L, DIM);
+        }
+        let pages = [Page::Flat(u.q)];
+        self.gfx.film(&self.studio);
+        self.gfx.page(&pages, 0.0);
+        true
+    }
     pub fn still_piece(&mut self, p: &Piece) -> bool {
         let mut def = Stage { wall: vec![Piece { x: 0.0, ..p.clone() }], ..Stage::default() };
         def.mood = self.data.stages.values().next().map(|s| s.mood.clone()).unwrap_or_default();

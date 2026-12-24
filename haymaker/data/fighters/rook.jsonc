@@ -21,7 +21,7 @@
     "jab":   {"clip":"jab","cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":7,"joint":"hand_l","dmg":5,"stun":18,"push":1.2,"stop":5,"sfx":"hit_light"}],"cancel":7},
     "cross": {"clip":"cross","trail":"hand_r","cues":[{"at":2,"sfx":"whoosh_s"}],"glide":[{"at":2,"to":6,"vx":1.6}],"hits":[{"at":3,"to":8,"joint":"hand_r","dmg":6,"stun":20,"push":1.6,"stop":6,"sfx":"hit_mid"}],"cancel":8},
     "hook":  {"clip":"hook","trail":"hand_l","cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":3,"to":7,"vx":1.6}],"hits":[{"at":4,"to":10,"joint":"hand_l","r":18,"dmg":8,"stun":24,"push":1.4,"stop":8,"sfx":"hit_mid","fx":"spark"}],"cancel":10},
-    "haymaker": {"name":"SIXTH ROUND","clip":"overhead","trail":"hand_r","speed":1.25,"cues":[{"at":8,"sfx":"whoosh"}],"glide":[{"at":8,"to":14,"vx":3.4}],
+    "haymaker": {"name":"SIXTH ROUND","clip":"haymaker","trail":"hand_r","speed":1.25,"cues":[{"at":8,"sfx":"whoosh"}],"glide":[{"at":8,"to":14,"vx":3.4}],
               "hits":[{"at":9,"to":15,"joint":"hand_r","r":20,"dmg":16,"push":7.2,"lift":4.4,"stop":12,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":5,"bowl":true}]},
     "upper": {"name":"BELL RINGER","clip":"uppercut","trail":"hand_r","speed":1.1,"cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":13,"joint":"hand_r","r":20,"dmg":12,"push":0.9,"lift":8.0,"stop":11,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":4}]},
     "backfist": {"name":"HECKLER","clip":"backfist","trail":"hand_l","glide":[],"hits":[{"at":5,"to":12,"joint":"around","r":44,"dmg":9,"push":3.4,"lift":3.6,"stop":8,"react":"launch","sfx":"hit_mid"}]},

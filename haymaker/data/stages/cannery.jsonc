@@ -2,7 +2,7 @@
 // and what it does with people who ask about either.
 {
   "name": "THE CANNERY", "place": "CALDER CANNING CO.", "clock": "3:05 AM",
-  "length": 2140, "depth": 112, "music": "rails", "boss_music": "boss",
+  "length": 2140, "depth": 112, "music": "works", "boss_music": "boss",
   "mood": {
     "key":"#ffe9a8","ambient":"#4a4a56","rim":"#ffd23a","key_dir":[-0.42,0.74,0.52],"rim_dir":[0.86,0.30,-0.40],
     "haze":"#5a5320","haze_amount":0.35,"sky":["#0c0b08","#1a180e","#2a2610","#3a3414"],

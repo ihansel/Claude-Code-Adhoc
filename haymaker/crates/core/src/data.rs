@@ -871,6 +871,8 @@ pub struct Perk {
     /// and the tick of it that says it best. Tick 0 lets it run.
     pub act: String,
     pub at: u32,
+    /// What is put in their hand for it, if they have nothing of their own.
+    pub item: String,
     /// power, hp, speed, meter, regain, throw, weapon, reach
     pub stat: BTreeMap<String, f32>,
     /// shock_finish, burn_air, blast_throw, slow_dodge, echo_parry, thorns

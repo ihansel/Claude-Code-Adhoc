@@ -1161,7 +1161,8 @@ impl App {
                 u.fill(Fin::Speed, at, y, cw, ph, al4(INK, 0.9), [0.0, 0.0, 0.0, 0.4], lean, 17.0);
             }
             let (clip, beat) = match hero.binds.named(&p.act).and_then(|m| hero.moves.get(m)) {
-                Some(m) => (m.clip.clone(), m.hits.first().map_or(12, |h| h.at as i32 + 2)),
+                Some(m) if p.at == 0 => (m.clip.clone(), m.hits.first().map_or(12, |h| h.at as i32 + 2)),
+                Some(m) => (m.clip.clone(), p.at as i32),
                 None => (p.act.clone(), p.at as i32),
             };
             let now = self.clock as i32;
@@ -1173,7 +1174,7 @@ impl App {
             let tall = hero.look.build.height * if on { 0.92 } else { 0.98 };
             let f = Framing { tall, up: 0.10, across: 0.14, yaw: 0.34, side: 1.0 };
             let fw = cw + ph * lean;
-            let pic = self.studio.figure(&mut self.art, &self.data, &self.kits, &id, &h.e.tint, &clip, t, c, f, false, fw, ph);
+            let pic = self.studio.figure(&mut self.art, &self.data, &self.kits, &id, &h.e.tint, &clip, t, &p.item, c, f, false, fw, ph);
             u.pic_in(&pic, at, y, cw, ph, lean, [1.0; 3], 1.0, [0.0; 4]);
             u.inked(if on { 0.0 } else { 1.0 });
             // A stroke with the name, and what it does on paper.
@@ -1757,7 +1758,7 @@ impl App {
         let full = |yaw: f32| Framing { tall: high * 1.24, up: 0.0, across: 0.10, yaw, side: 1.0 };
         let head = |yaw: f32| Framing { tall: 0.50, up: -0.03, across: 0.0, yaw, side: 1.0 };
         let put = |u: &mut Ui, st: &mut crate::studio::Studio, art: &mut crate::art::Art, clip: &str, t: i32, fr: Framing, close: bool, r: [f32; 4]| {
-            let p = st.figure(art, &self.data, &self.kits, who, tint, clip, t, c, fr, close, r[2], r[3]);
+            let p = st.figure(art, &self.data, &self.kits, who, tint, clip, t, "", c, fr, close, r[2], r[3]);
             u.pic(&p, r[0], r[1], r[2], r[3], [1.0; 3], 1.0, [0.0; 4]);
         };
         put(&mut u, &mut self.studio, &mut self.art, "idle", 0, full(0.0), false, [0.0, 0.0, 250.0, 360.0]);

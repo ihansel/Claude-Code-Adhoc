@@ -685,7 +685,7 @@
     const hero = get('fighter', n.fighters.find((x) => x.hero).id);
     return box('Tricks won between stages', pick('Trick', S.perk, Object.entries(all).map(([id, x]) => ({ id, name: x.name })), (v) => { S.perk = v; show(); look(); }), h('div', { className: 'w-bar' }, tap('Show its card', look, 'go')),
       word('Name', q.name, (v) => put('name', v.toUpperCase())), word('Words', q.text, (v) => put('text', v), true), colour('Colour', q.color, (c) => put('color', c)),
-      pick('Shown doing', q.act, [...new Set([...Object.entries(hero.binds).filter(([, v]) => v && typeof v === 'string').map(([k]) => k), ...n.clips, q.act])].filter(Boolean), (v) => put('act', v)), slider('Caught at', q.at, [0, 60, 1], (v) => put('at', v), '0 lets it run'),
+      pick('Shown doing', q.act, [...new Set([...Object.entries(hero.binds).filter(([, v]) => v && typeof v === 'string').map(([k]) => k), ...n.clips, q.act])].filter(Boolean), (v) => put('act', v)), slider('Caught at', q.at, [0, 60, 1], (v) => put('at', v), '0 lets it run'), pick('With', q.item || '', ['', ...n.items.filter((x) => x.kind === 'weapon').map((x) => x.id)], (v) => put('item', v)),
       Object.entries(GAIN).map(([k, [l, ...r]]) => slider(l, q.stat[k] ?? 1, r, (v) => { const s = { ...q.stat, [k]: v }; if (v === 1) delete s[k]; q.stat = s; put('stat', s); })),
       Object.entries(KNACK).map(([k, l]) => flip(l, q.flags.includes(k), (v) => { q.flags = q.flags.filter((x) => x !== k).concat(v ? [k] : []); put('flags', q.flags); })));
   };

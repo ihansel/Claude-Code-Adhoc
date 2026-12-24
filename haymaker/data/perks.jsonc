@@ -11,6 +11,6 @@
   "slow_tide":   {"name":"SLOW TIDE","text":"A perfect dodge slows the world down.","icon":"clock","color":"#5a7be0","act":"dodge","at":9,"flags":["slow_dodge"]},
   "breakwater":  {"name":"BREAKWATER","text":"Deflecting a blow sends a shock through the crowd.","icon":"shield","color":"#52c7c0","act":"parry","at":6,"flags":["echo_parry"]},
   "barnacle":    {"name":"BARNACLE","text":"Whoever hits you is hurt back.","icon":"spike","color":"#8a9a5a","act":"block","at":10,"flags":["thorns"]},
-  "salvager":    {"name":"SALVAGER","text":"Weapons do 50% more damage.","icon":"pipe","color":"#c9763a","act":"swing","stat":{"weapon":1.5}},
+  "salvager":    {"name":"SALVAGER","text":"Weapons do 50% more damage.","icon":"pipe","color":"#c9763a","act":"swing","at":22,"item":"pipe","stat":{"weapon":1.5}},
   "second_wind": {"name":"SECOND WIND","text":"Win back spent health twice as fast.","icon":"wind","color":"#7fd08a","act":"getup","at":14,"stat":{"regain":2.0}}
 }

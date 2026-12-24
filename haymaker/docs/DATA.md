@@ -318,7 +318,7 @@ How the whole game feels. Every value has a slider in the Workshop.
 Weapons, food, money, things to break, things that are thrown. Tricks multiply stats
 (`power hp speed meter throw weapon regain`) or switch on a rule (`shock_finish burn_air
 blast_throw slow_dodge echo_parry thorns`). A trick's `act` is what the hero is seen doing on its card:
-one of their `binds`, or a clip with the tick `at` which it is held.
+one of their `binds`, held as it lands, or a clip; `at` is the tick to hold it at instead; `item` puts something in their hand.
 
 An item with `"reels": true` flies on a line. It drags whoever it catches back to the thrower,
 unless the thrower is hit first. Deflect it and the line works the other way round.

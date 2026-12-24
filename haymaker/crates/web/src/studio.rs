@@ -342,7 +342,7 @@ impl Studio {
     /// One frame of one clip, filmed from wherever `f` says. `up` counts from
     /// the ground in body heights when `f.tall` shows the whole figure.
     #[allow(clippy::too_many_arguments)]
-    pub fn figure(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, clip: &str, t: i32, light: Rgb, f: Framing, close: bool, w: f32, h: f32) -> Pic {
+    pub fn figure(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, clip: &str, t: i32, item: &str, light: Rgb, f: Framing, close: bool, w: f32, h: f32) -> Pic {
         let Some(kit) = kits.iter().find(|k| k.id == who) else { return Pic::default() };
         let body = art.who(g, who);
         let now = art.shape(&g.fighters[who], who, 0, 1.0);
@@ -367,7 +367,8 @@ impl Studio {
         cam.zoom = 2.0 * 7.0 / (crate::render::FOCAL * f.tall);
         let (win, pic) = self.window(w, h);
         let [hand, back] = holds(&p.skel);
-        let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, V3::ZERO);
+        let it = if kit.def.wields.is_empty() { item } else { &kit.def.wields };
+        let mut bodies = art.carried(g, who, tint, it, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, V3::ZERO);
         bodies.iter_mut().for_each(|q| q.side = f.side);
         bodies.push(b);
         self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies, ..View::default() } });

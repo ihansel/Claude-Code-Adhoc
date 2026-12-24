@@ -25,7 +25,7 @@ impl ClipInfo {
 
 /// Clips every fighter needs whatever its moves are.
 const COMMON: &[&str] = &[
-    "idle", "relax", "walk", "run", "jump_up", "jump_down", "land", "hit_high", "hit_low", "tumble", "blown", "jack", "down", "bounce", "getup", "held", "stun",
+    "idle", "relax", "walk", "run", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "jack", "down", "bounce", "getup", "held", "stun",
 ];
 const HERO: &[&str] = &["dodge", "sidestep", "parry", "pickup", "victory", "taunt", "clinch", "eat"];
 

@@ -211,6 +211,16 @@ pub struct Cue {
     pub at: u32,
     pub sfx: String,
     pub fx: String,
+    /// A word drawn across the picture, and how loud it is (1 is a shout).
+    pub say: String,
+    pub loud: f32,
+    /// Turns the fighter round.
+    pub turn: bool,
+    /// Ticks for which everybody else holds still.
+    pub hold: u32,
+    /// A camera angle, kept until the next one or the end of the move:
+    /// closeness (1 is the street), tilt in degrees, metres up.
+    pub shot: Option<[f32; 3]>,
 }
 
 /// Where a thrown body is, relative to the thrower: tick, x, y, spin angle.
@@ -224,6 +234,10 @@ pub struct Throw {
     pub vy: f32,
     /// Radius of the shock where the body lands, 0 for none.
     pub quake: f32,
+    /// What the right and the left hand have hold of until the release: nape,
+    /// neck, chest, back, belt, waist, thigh, ankle_r, ankle_l, wrist_r,
+    /// wrist_l. Anything else leaves that hand to the clip.
+    pub grip: [String; 2],
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -270,6 +284,11 @@ pub struct Move {
     pub then: Option<String>,
     /// Uses gravity while playing, ends on landing.
     pub air: bool,
+    /// The page is black and white for as long as it lasts.
+    pub ink: bool,
+    /// Clip tick at which the feet are back on the ground. A leap waits just
+    /// short of it and goes on from there the moment it lands. 0 for none.
+    pub land: u32,
 }
 
 /// Which move answers which input.

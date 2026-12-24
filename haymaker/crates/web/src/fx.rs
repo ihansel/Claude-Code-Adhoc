@@ -57,11 +57,12 @@ pub struct Pop {
 /// A word drawn on the picture itself.
 pub struct Shout {
     pub at: V3,
-    pub text: &'static str,
+    pub text: String,
     pub c: Rgb,
     pub size: f32,
     pub lean: f32,
     pub t: f32,
+    pub max: f32,
 }
 
 struct Trail {
@@ -218,8 +219,23 @@ impl Fx {
         if self.shouts.iter().any(|s| s.t < 9.0) {
             return;
         }
+        self.word(world(x, y, z), text.into(), c, size, 17.0);
+    }
+    /// Speed lines behind somebody going too fast to see.
+    pub fn rush(&mut self, at: V3, dx: f32, tall: f32, c: Rgb) {
+        for i in 0..5 {
+            let y = self.rng.range(-1.0, 1.0) * tall;
+            let l = self.rng.range(34.0, 78.0);
+            let k = if i == 0 { INK } else { c };
+            let (m, w) = (self.rng.range(7.0, 13.0), self.rng.range(1.2, 3.4));
+            let b = self.bit(Sh::Streak, at.x / M - dx.signum() * l * 0.5, (at.y + y) / M, at.z / DEPTH, [dx.signum() * 1.5, 0.0, 0.0], l, w, k, m);
+            b.drag = 0.8;
+        }
+    }
+    /// Lettering that was written for this very moment.
+    pub fn word(&mut self, at: V3, text: String, c: Rgb, size: f32, max: f32) {
         let lean = self.rng.range(-0.16, 0.10);
-        self.shouts.push(Shout { at: world(x, y, z), text, c, size, lean, t: 0.0 });
+        self.shouts.push(Shout { at, text, c, size, lean, t: 0.0, max });
     }
 
     pub fn hit(&mut self, w: &World, x: f32, y: f32, z: f32, dir: f32, fx: &str, power: f32) {
@@ -480,7 +496,7 @@ impl Fx {
         for p in &mut self.shouts {
             p.t += 1.0;
         }
-        self.shouts.retain(|p| p.t < 17.0);
+        self.shouts.retain(|p| p.t < p.max);
         self.plate_wait -= 1.0;
         if let Some(p) = &mut self.plate {
             p.0 -= 1.0;

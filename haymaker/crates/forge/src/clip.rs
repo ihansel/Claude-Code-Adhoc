@@ -65,7 +65,13 @@ impl Library {
                 }
             }
         }
-        r.clips.extend(o.clips.clone());
+        for (k, v) in &o.clips {
+            let v = match v.get("like").and_then(|x| x.as_str()).and_then(|b| self.clips.get(b)) {
+                Some(b) => restyle(b, v),
+                None => v.clone(),
+            };
+            r.clips.insert(k.clone(), v);
+        }
         r
     }
     pub fn pose(&self, name: &str, depth: u32) -> Result<Pose, String> {
@@ -77,6 +83,36 @@ impl Library {
         p.apply(v).map_err(|e| format!("pose {name}: {e}"))?;
         Ok(p)
     }
+}
+
+/// Somebody's own way of doing what everybody does: `"like"` names a clip,
+/// `"add"` changes every key of it, `"sway"` leans one way on one foot and the
+/// other way on the other, `"bob"` does it on every step. Anything else
+/// written beside them (`"stride"`, `"wind"`) replaces the original's.
+fn restyle(base: &Value, own: &Value) -> Value {
+    let mut out = base.as_object().cloned().unwrap_or_default();
+    for (k, v) in own.as_object().into_iter().flatten() {
+        if !matches!(k.as_str(), "like" | "add" | "sway" | "bob") {
+            out.insert(k.clone(), v.clone());
+        }
+    }
+    let Some(keys) = out.get_mut("keys").and_then(|k| k.as_array_mut()) else { return Value::Object(out) };
+    let n = keys.len().max(1) as f64;
+    for (i, key) in keys.iter_mut().enumerate() {
+        let Some(key) = key.as_object_mut() else { continue };
+        let a = i as f64 / n * std::f64::consts::TAU;
+        for (name, k) in [("add", 1.0), ("sway", a.cos()), ("bob", (a * 2.0).cos())] {
+            for (ch, d) in own.get(name).and_then(|x| x.as_object()).into_iter().flatten() {
+                // On top of whatever the key says, whichever way it says it.
+                let bare = ch.trim_start_matches('+');
+                let at = if key.contains_key(bare) { bare.to_string() } else { format!("+{bare}") };
+                let was: Vec<f64> = key.get(&at).and_then(|x| x.as_array()).map(|v| v.iter().map(|x| x.as_f64().unwrap_or(0.0)).collect()).unwrap_or_default();
+                let sum: Vec<Value> = d.as_array().into_iter().flatten().enumerate().map(|(j, x)| (was.get(j).unwrap_or(&0.0) + x.as_f64().unwrap_or(0.0) * k).into()).collect();
+                key.insert(at, Value::Array(sum));
+            }
+        }
+    }
+    Value::Object(out)
 }
 
 #[derive(Clone, Debug)]

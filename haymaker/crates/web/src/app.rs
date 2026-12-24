@@ -763,6 +763,21 @@ impl App {
                     self.hud.cut_id = id;
                     self.sfx("super");
                 }
+                Ev::Say { by, n, text, loud } => {
+                    if let Some(i) = self.world.find(by) {
+                        let a = &self.world.actors[i];
+                        let kit = &self.world.kits[a.kit];
+                        // Words land left, right and in between, never twice in one place.
+                        let count = text.chars().count() < 3;
+                        let (dx, dy) = [(0.0, 0.0), (74.0, 20.0), (-58.0, 34.0), (30.0, 46.0), (104.0, -10.0)][n % 5];
+                        // A count is one number changing; a leap needs its own space.
+                        let (dx, dy) = if count { (84.0, 26.0) } else if a.vy > 2.0 { (150.0, 10.0) } else { (dx, dy) };
+                        self.fx.shouts.retain(|s| s.text.chars().count() > 2);
+                        let at = crate::render::world(a.x + a.face * (26.0 + dx), a.y.min(70.0) + kit.tall * 0.95 + 26.0 + dy * 0.8, a.z);
+                        self.fx.word(at, text, crate::view::trail_color(&kit.def), 0.78 * loud, if loud > 1.4 { 34.0 } else { 20.0 });
+                    }
+                }
+                Ev::Shot(id, s) => self.crew.angle(id, s),
                 Ev::Ring { x, y, z, r } => self.fx.ring(x, y, z, r, [1.0, 0.9, 0.7], 16.0, y < 8.0),
                 Ev::Burst { x, y, z, r } => {
                     if r < 4.0 {

@@ -184,10 +184,23 @@ impl Hud {
         for s in &fx.shouts {
             let at = cam.project(s.at);
             let z = s.size * 1.55 * [1.55, 1.28, 1.08, 1.0][(s.t as usize).min(3)];
-            let half = ty.width(Face::Big, s.text) * z * 0.5 + 8.0;
+            let half = ty.width(Face::Big, &s.text) * z * 0.5 + 8.0;
             let x = clamp(at[0], half, W - half);
-            // Never cut by the edge, never over the bars.
-            let y = at[1].max(58.0 + 11.0 * z);
+            // Never cut by the edge, never over the bars or the count of hits:
+            // a word steps aside for them, and only then steps down.
+            let tall = 36.0 * s.size * 1.55;
+            let mut y = at[1].max(14.0 + tall);
+            let mut x = x;
+            let count = self.combo.iter().any(|c| c.0 >= 2 && c.2 > 0.0);
+            for (edge, top, foot, on) in [(244.0, 0.0, 62.0, true), (150.0, 88.0, 156.0, count)] {
+                if on && x - half < edge && y - tall < foot && y > top {
+                    if edge + half * 2.0 < W - 8.0 {
+                        x = edge + half;
+                    } else {
+                        y = foot + tall + 4.0;
+                    }
+                }
+            }
             let n = s.text.chars().count() as f32;
             // Each letter sits on a tilted, uneven line.
             let mut cx = x - half + 8.0;
@@ -409,8 +422,9 @@ impl Hud {
             let c = trail_color(&kit.def);
             let k = 1.0 - self.cutin / 27.0;
             let open = ease((k * 7.0).min(1.0)) * ease(((1.0 - k) * 7.0).min(1.0));
-            let h = 118.0 * open;
-            let y = 186.0 - h / 2.0;
+            let h = 112.0 * open;
+            // Across the top: whoever it is winds up in the picture below.
+            let y = 82.0 - h / 2.0;
             let right = a.face > 0.0;
             let mut u = Ui::new(ty);
             for (g, q) in [(7.0, INK), (5.0, PAPER), (1.6, INK)] {
@@ -439,11 +453,11 @@ impl Hud {
                 let room = 300.0;
                 match name.rsplit_once(' ').filter(|_| ty.width(Face::Big, &name) * z > room) {
                     Some((a1, b1)) => {
-                        u.scaled(Face::Big, nx, 182.0, a1, al2, GOLD.alpha(open), z);
-                        u.scaled(Face::Big, nx + 22.0 * a.face, 218.0, b1, al2, GOLD.alpha(open), z);
+                        u.scaled(Face::Big, nx, 78.0, a1, al2, GOLD.alpha(open), z);
+                        u.scaled(Face::Big, nx + 22.0 * a.face, 114.0, b1, al2, GOLD.alpha(open), z);
                     }
                     None => {
-                        u.scaled(Face::Big, nx, 200.0, &name, al2, GOLD.alpha(open), z);
+                        u.scaled(Face::Big, nx, 96.0, &name, al2, GOLD.alpha(open), z);
                     }
                 }
             }

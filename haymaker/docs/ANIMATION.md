@@ -39,6 +39,20 @@ A clip is a list of keys:
 - `"stride"` is how far one loop carries the body, in leg lengths. Feet that know it never slide.
 - `"loop":true` goes round. `"wind":[x,y]` pulls hair and cloth, in metres a second.
 
+### Your own way of walking
+
+A fighter can have their own version of a shared clip without copying it:
+
+    "walk": {"like":"walk", "stride":1.16,
+             "add":{"+ch":[0,6,0]}, "sway":{"+hip":[0,0,0.06],"+ch":[0,0,9]}, "bob":{"+hip":[0,0.02,0]}}
+
+`like` names the shared clip. `add` changes every key of it. `sway` leans one way on one foot and the
+other way on the other: a waddle, a swagger, a limp. `bob` comes with every step. Anything else,
+such as `stride` or `wind`, replaces the original's.
+
+An `idle` can be as long as you like. Give it a few breaths and then one thing only this person
+does: a knife trick, a look over the shoulder, a pat on the belly.
+
 ## What the engine adds
 
 You pencil key poses. The engine turns them into motion, sixty poses a second:
@@ -47,8 +61,15 @@ You pencil key poses. The engine turns them into motion, sixty poses a second:
   still land on the tick you wrote.
 - **Springs.** Each part chases its track on a spring of its own, so a stop settles instead of
   freezing.
-- **Joins.** Going from one clip to another carries the difference over and lets it die away.
-  You never write a transition.
+- **Joins.** Going from one clip to another carries the difference and the momentum over and lets
+  them die away. A fist on its way round keeps going round. You never write a transition.
+- **Feet stay where they are put.** A foot on the ground is nailed to it, whatever the body above
+  does. When the pose wants it more than a hand's width away it lifts and steps there. Any foot
+  written lower than 0.035 counts as down. `cargo run -p haymaker-cli -- feet` lists the clips whose
+  feet still slide.
+- **Hands hold on.** In a clinch and in a throw, hands go to the body they are holding, and whoever
+  is held claws at the arms.
+- **Held blows breathe.** During the freeze of a hit, both bodies creep on by about one tick.
 - **Hair and tails** hang on chains and are simulated.
 - **Coats and aprons** are woven sheets with pleats, a lining and a hem, hung on five chains that
   pull on each other. They swing with the body, lie over the thighs and show their lining when

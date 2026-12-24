@@ -208,6 +208,25 @@ pub struct Cue {
     pub stop: bool,
     /// Limp in the air.
     pub limp: bool,
+    /// Metres a tick towards the viewer.
+    pub side: f32,
+    /// Somebody else's body to take hold of, for each hand: a point in this
+    /// body's own space, in metres.
+    pub grab: [Option<V3>; 2],
+}
+
+/// A foot that knows where it stood. Poses say where feet should be; the
+/// ground says where they are. When the two drift apart, the foot steps.
+#[derive(Clone, Copy, Debug, Default)]
+struct Sole {
+    /// Where the foot is, forward and across, in leg lengths.
+    at: [f32; 2],
+    /// Where the step it is taking began.
+    from: [f32; 2],
+    /// Ticks into that step, and how many it takes.
+    t: f32,
+    n: f32,
+    down: bool,
 }
 
 /// One body on stage.
@@ -216,9 +235,17 @@ pub struct Puppet {
     clip: usize,
     t: f32,
     pub pose: Pose,
-    off: [f32; SLOTS],
-    age: f32,
+    /// What is left of the last clip: how far off the new one, and how fast
+    /// it was going.
+    off: [(f32, f32); SLOTS],
+    vel: [f32; SLOTS],
     len: f32,
+    soles: [Sole; 2],
+    /// Which way the legs carry the body: forward, and towards the viewer.
+    heading: [f32; 2],
+    grip: [(V3, f32); 2],
+    /// How long this body has been frozen.
+    held: f32,
     face: f32,
     turn: f32,
     lean: Spring,
@@ -240,9 +267,13 @@ impl Puppet {
             clip: usize::MAX,
             t: 0.0,
             pose: Pose::default(),
-            off: [0.0; SLOTS],
-            age: 0.0,
+            off: [(0.0, 0.0); SLOTS],
+            vel: [0.0; SLOTS],
             len: 1.0,
+            soles: Default::default(),
+            heading: [1.0, 0.0],
+            grip: [(V3::ZERO, 0.0); 2],
+            held: 0.0,
             face: 0.0,
             turn: 0.0,
             lean: Spring::default(),
@@ -268,41 +299,54 @@ impl Puppet {
     }
     pub fn step(&mut self, bind: &Bind, tracks: &[Track], c: &Cue) {
         let Some(tr) = tracks.get(c.clip) else { return };
-        let mut p = tr.at(c.t);
+        // A frozen blow keeps leaning in, by about one tick's worth: a held
+        // drawing breathes, a stopped film does not.
+        self.held = if c.stop { self.held + 1.0 } else { 0.0 };
+        let mut p = tr.at(c.t + 1.1 * (1.0 - (-0.20 * (self.held - 1.0).max(0.0)).exp()));
         if tr.turn {
             p.0[3] = c.spin;
         }
-        // Join clips by carrying the difference and letting it fade.
+        // Join clips by carrying over the difference and the momentum, and
+        // letting both die away: a fist on its way round keeps going round.
         let jump = c.clip != self.clip || (!tr.looped && c.t + 1.5 < self.t);
         if self.fresh {
-            self.off = [0.0; SLOTS];
+            self.off = [(0.0, 0.0); SLOTS];
         } else if jump {
+            let next = tr.at(c.t + 1.0);
             for i in 0..SLOTS {
-                self.off[i] = self.pose.0[i] - p.0[i];
-            }
-            for i in 3..6 {
-                self.off[i] -= (self.off[i] / 360.0).round() * 360.0;
-                if tr.turn {
-                    self.off[i] *= 0.4;
+                let mut d = self.pose.0[i] - p.0[i];
+                let mut v = self.vel[i] - (next.0[i] - p.0[i]);
+                if (3..6).contains(&i) {
+                    d -= (d / 360.0).round() * 360.0;
+                    v = 0.0;
+                    if tr.turn {
+                        d *= 0.4;
+                    }
                 }
+                self.off[i] = (d, v);
             }
-            self.age = 0.0;
             self.len = c.join.max(1.0);
             // A blow lands on the first frame of the freeze, not after it.
             if c.stop {
-                self.age = self.len;
+                self.off = [(0.0, 0.0); SLOTS];
             }
         }
         self.clip = c.clip;
         self.t = c.t;
-        if !c.stop {
-            self.age += 1.0;
+        let w = 5.0 / self.len;
+        let fade = (-w).exp();
+        for i in 0..SLOTS {
+            let (x, v) = &mut self.off[i];
+            if !c.stop {
+                // Critically damped, one tick at a time.
+                let k = *v + w * *x;
+                (*x, *v) = ((*x + k) * fade, (*v - w * k) * fade);
+            }
+            p.0[i] += *x;
         }
-        let k = 1.0 - clamp(self.age / self.len, 0.0, 1.0);
-        let k = k * k * (3.0 - 2.0 * k);
-        if k > 0.0 {
+        if !c.stop {
             for i in 0..SLOTS {
-                p.0[i] += self.off[i] * k;
+                self.vel[i] = if self.fresh { 0.0 } else { p.0[i] - self.pose.0[i] };
             }
         }
         self.pose = p;
@@ -314,6 +358,9 @@ impl Puppet {
         if c.face != self.face {
             self.face = c.face;
             self.turn = 1.0;
+            for f in &mut self.soles {
+                (f.at[0], f.from[0]) = (-f.at[0], -f.from[0]);
+            }
             for s in &mut self.hair {
                 for v in s.0.iter_mut().chain(s.1.iter_mut()) {
                     v.x = -v.x;
@@ -375,6 +422,8 @@ impl Puppet {
             p.0[16] += (a * 0.9).sin() * 12.0 * k;
             p.0[13] += (a * 0.7 + 1.0).sin() * 9.0 * k;
         }
+        self.stand(bind, &mut p, c, tr.stride, jump);
+        self.take(bind, &mut p, c);
         let k = solve(&bind.build, &p);
         self.skel = k;
         self.hang(bind, &k, c, tr.wind);
@@ -396,6 +445,128 @@ impl Puppet {
             self.was = self.now.clone();
         }
         self.fresh = false;
+    }
+
+    /// Keeps feet where they were put down. A foot the pose wants elsewhere
+    /// stays until it is too far off, and then takes a step to get there.
+    fn stand(&mut self, bind: &Bind, p: &mut Pose, c: &Cue, stride: f32, jump: bool) {
+        let b = &bind.build;
+        let s = b.height / 1.82;
+        let leg = 0.90 * s * b.leg_len;
+        // Legs scissor the way the body goes, not always the way it faces.
+        let go = (c.v[0] * c.v[0] + c.side * c.side).sqrt();
+        if stride > 0.0 && go > 0.002 && !c.stop {
+            let way = if c.v[0] < -0.004 { -1.0 } else { 1.0 };
+            let to = [(c.v[0] / go).abs(), way * c.side / go];
+            for i in 0..2 {
+                self.heading[i] += (to[i] - self.heading[i]) * 0.22;
+            }
+        }
+        let yaw = M3::body(p.0[4], 0.0, 0.0);
+        let upright = p.0[3].abs() < 14.0 && p.0[5].abs() < 14.0;
+        let hop = c.ground && !c.limp && upright;
+        let moved = if self.fresh { [0.0; 2] } else { [c.v[0] / leg, c.side / leg] };
+        let other = [self.soles[1].t > 0.0, self.soles[0].t > 0.0];
+        for (i, q) in [(0usize, 30usize), (1, 33)] {
+            let tq = if i == 0 { 42 } else { 44 };
+            if stride > 0.0 {
+                let x = p.0[q];
+                p.0[q] = x * self.heading[0];
+                p.0[q + 2] += x * self.heading[1] * 0.85;
+            }
+            let want = yaw.apply(v3(p.0[q], 0.0, p.0[q + 2]));
+            let want = [want.x + p.0[0], want.z + p.0[2]];
+            let f = &mut self.soles[i];
+            if self.fresh {
+                *f = Sole { at: want, ..Sole::default() };
+            }
+            let (mut lift, mut toe) = (0.0f32, 0.0f32);
+            if !hop || p.0[q + 1] > 0.035 {
+                // Off the ground: whatever is left of the old place fades.
+                (f.t, f.down) = (0.0, false);
+                let k = if c.stop && !jump { 1.0 } else { (-3.4 / self.len.min(6.0)).exp() };
+                for n in 0..2 {
+                    f.at[n] = want[n] + (f.at[n] - want[n]) * k;
+                }
+            } else {
+                if c.stop && jump {
+                    // Struck: the picture that is held is the one that was drawn.
+                    *f = Sole { at: want, down: true, ..Sole::default() };
+                } else {
+                    for n in 0..2 {
+                        f.at[n] -= moved[n];
+                        f.from[n] -= moved[n];
+                    }
+                }
+                let e = ((f.at[0] - want[0]).powi(2) + (f.at[1] - want[1]).powi(2)).sqrt();
+                // How far this leg can stretch before the foot has to come.
+                let (hx, hy) = (p.0[6] + p.0[0], p.0[7] + p.0[1] - 0.10);
+                let far = (0.94f32.powi(2) - hy * hy).max(0.04).sqrt();
+                let over = (f.at[0] - hx).abs() > far.max((want[0] - hx).abs() + 0.02);
+                let slack = if stride > 0.0 { 0.20 } else if other[i] { 0.24 } else { 0.10 };
+                if f.t == 0.0 && !c.stop && (e > slack || over && e > 0.05) {
+                    *f = Sole { from: f.at, t: 0.0, n: clamp(2.6 + e * 7.0, 3.0, 6.0), ..*f };
+                    f.t = 0.01;
+                }
+                if f.t > 0.0 {
+                    if !c.stop {
+                        f.t += 1.0;
+                    }
+                    let u = clamp(f.t / f.n, 0.0, 1.0);
+                    let k = u * u * (3.0 - 2.0 * u);
+                    let arc = (u * std::f32::consts::PI).sin();
+                    lift = arc * clamp(0.03 + e * 0.30, 0.04, 0.12);
+                    toe = (1.0 - u) * arc * 46.0;
+                    for n in 0..2 {
+                        f.at[n] = mix(f.from[n], want[n], k);
+                    }
+                    if u >= 1.0 {
+                        f.t = 0.0;
+                    }
+                }
+                f.down = f.t == 0.0;
+                // Never further than a leg is long: the last resort is a drag.
+                let lim = far + 0.10;
+                f.at[0] = clamp(f.at[0], hx - lim.max(hx - want[0]), hx + lim.max(want[0] - hx));
+            }
+            let l = yaw.unapply(v3(f.at[0] - p.0[0], 0.0, f.at[1] - p.0[2]));
+            (p.0[q], p.0[q + 2]) = (l.x, l.z);
+            p.0[q + 1] = p.0[q + 1].max(lift);
+            // A leg left behind comes up on its toes.
+            if hop && p.0[q + 1] < 0.05 {
+                let back = p.0[6] - p.0[q] - 0.34;
+                toe = toe.max(clamp(back * 130.0, 0.0, 60.0));
+            }
+            p.0[tq] = p.0[tq].max(toe);
+        }
+    }
+
+    /// Puts hands on what they are holding.
+    fn take(&mut self, bind: &Bind, p: &mut Pose, c: &Cue) {
+        for (g, to) in self.grip.iter_mut().zip(c.grab) {
+            match to {
+                Some(t) => *g = (if g.1 < 0.05 { t } else { g.0.lerp(t, 0.85) }, g.1 + (1.0 - g.1) * 0.55),
+                None => g.1 *= if c.stop { 1.0 } else { 0.45 },
+            }
+        }
+        if self.grip.iter().all(|g| g.1 < 0.02) {
+            return;
+        }
+        let b = &bind.build;
+        let s = b.height / 1.82;
+        let (leg, arm) = (0.90 * s * b.leg_len, 0.58 * s * b.arm_len);
+        let k = solve(b, p);
+        let pivot = v3(0.0, leg * 0.98, 0.0);
+        let o = p.v(0) * leg;
+        let back = |v: V3| k.root.unapply(v - pivot - o) + pivot;
+        let neck = back(k.neck);
+        for ((g, w), q, fist) in [(self.grip[0], 18usize, 46usize), (self.grip[1], 21, 47)] {
+            let h = (back(g) - neck) * (1.0 / arm);
+            for (n, v) in [h.x, h.y, h.z].into_iter().enumerate() {
+                p.0[q + n] = mix(p.0[q + n], v, w);
+            }
+            p.0[fist] = mix(p.0[fist], 0.75, w);
+        }
     }
 
     /// The same person in a body that has just been sculpted anew: keeps the

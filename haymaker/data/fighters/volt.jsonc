@@ -16,7 +16,16 @@
     "kick":  {"clip":"roundhouse","windup":10,"trail":"foot_r","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":13,"joint":"foot_r","r":18,"dmg":10,"push":5,"lift":4,"stop":9,"react":"launch","sfx":"hit_mid"}]}
   },
   "anims": {"poses":{"guard":{"hip":[-0.02,0.95,0],"pel":[58,-6,0],"ch":[50,-8,0],"hd":[34,2,0],"hr":[-0.46,0.36,0.72],"hl":[0.84,0.02,-0.26],"er":[-1,-0.3,0.6],"el":[0,-1,-0.6],"fr":[-0.22,0,0.12],"fl":[0.30,0,-0.12],"tr":[0,34],"tl":[0,6],"gr":1,"gl":0.15,"face":[0,0,0.8],"wp":[66,0]}},
-    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":20,"n":2,"e":"io"},{"p":"guard","+hip":[0.03,-0.015,0],"+hr":[0.06,-0.14,-0.04],"+hl":[0.02,0.08,0],"wp":[40,0],"d":20,"n":2,"e":"io"}]}}},
+    "clips":{
+    "walk":{"like":"walk","add":{"+hip":[0,0.02,0],"+ch":[0,-3,0]},"sway":{"+hl":[-0.16,0,0]},"stride":1.34},
+    "idle":{"loop":true,"keys":[
+      {"p":"guard","d":20},
+      {"p":"guard","+hip":[0.03,-0.015,0],"+hr":[0.06,-0.14,-0.04],"+hl":[0.02,0.06,0],"wp":[40,0],"d":20},
+      {"p":"guard","d":14},
+      {"p":"guard","hr":[-0.30,0.10,0.50],"wp":[128,0],"hl":[0.44,0.06,0.02],"hd":[20,14,0],"d":14},
+      {"p":"guard","hr":[-0.28,0.02,0.50],"wp":[136,0],"hl":[0.44,0.07,0.02],"hd":[20,16,0],"d":7},
+      {"p":"guard","hr":[-0.30,0.10,0.50],"wp":[126,0],"hl":[0.44,0.06,0.02],"hd":[22,12,0],"d":7},
+      {"p":"guard","hr":[-0.28,0.02,0.50],"wp":[136,0],"hd":[34,-4,0],"d":16}]}}},
   "brain": {"nerve":0.9,"ring":150,"boss":true,"evade":0.7,"runs":true,
     "tactics":[{"move":"tap","min":10,"max":86,"weight":3,"cool":56},{"move":"kick","min":10,"max":66,"weight":2,"cool":60},{"move":"lunge","min":90,"max":270,"weight":3,"cool":84},{"move":"spark","min":140,"max":420,"weight":2,"cool":110},{"move":"storm","max":90,"weight":2.4,"cool":150,"below":0.6}],
     "barks":[[0.66,"TICKETS, PLEASE."],[0.33,"END OF THE LINE!"]],

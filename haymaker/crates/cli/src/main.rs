@@ -5,6 +5,8 @@ use haymaker_core::bot::Bot;
 use haymaker_core::kit::Kit;
 use haymaker_core::stage::{Entry, Phase};
 use haymaker_core::*;
+use haymaker_forge::anim::{Cue, Puppet};
+use haymaker_forge::skin::Bind;
 use haymaker_forge::Model;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -106,6 +108,61 @@ fn playtest(st: &str, h: &str, runs: u32, skill: f32) -> String {
     }
     let r = runs as f32;
     let _ = writeln!(out, "{st:11} {h:6} cleared {clear}/{runs}  avg {:>4.0}s  lives lost {:.1}  taken {:>4.0}  best combo {best}  lost at {}", time as f32 / r / 60.0, deaths as f32 / r, dealt / r, falls.iter().map(|(k, n)| format!("{k} x{n}")).collect::<Vec<_>>().join(", "));
+    out
+}
+
+/// How far planted feet slide while each clip plays, from the idle and back to
+/// it, with the ground the move covers under them. Sum and worst tick, in cm.
+fn feet(id: &str, g: &GameData) -> Vec<(String, f32, f32, u32)> {
+    let f = &g.fighters[id];
+    let kit = Kit::build(id, f, &g.anims).unwrap();
+    let bind = Bind::new(&f.look.build, vec![]);
+    let b = &f.look.build;
+    let s = b.height / 1.82;
+    let idle = kit.clip_ix["idle"];
+    let mut out = vec![];
+    for (n, c) in kit.clips.iter().enumerate() {
+        let name = c.name.as_str();
+        if ["thrown", "tumble", "fly", "down", "blown", "jump_up", "jump_down", "ko"].contains(&name) {
+            continue;
+        }
+        let mv = kit.def.moves.values().find(|m| m.clip == name);
+        let stride = kit.tracks[n].stride * 0.90 * s * b.leg_len;
+        let mut p = Puppet::new(&bind);
+        let (mut x, mut was): (f32, Option<[Option<f32>; 2]>) = (0.0, None);
+        let (mut sum, mut worst, mut when) = (0.0f32, 0.0f32, 0u32);
+        let len = if c.looped { c.total * 2 } else { c.total };
+        for t in 0..14 + len + 24 {
+            let on = t >= 14 && t < 14 + len;
+            let ct = t.saturating_sub(14) as f32;
+            let mut v = 0.0;
+            if on {
+                v += mv.into_iter().flat_map(|m| &m.glide).filter(|q| ct >= q.at as f32 && ct < q.to as f32).map(|q| q.vx).sum::<f32>() / 80.0;
+                v += if stride > 0.0 { stride / c.total as f32 } else { 0.0 };
+            }
+            x += v;
+            let cue = Cue { clip: if on { n } else { idle }, t: if on { ct } else { t as f32 }, join: if !on { 9.0 } else if mv.is_some() { 3.0 } else { 7.0 }, v: [v, 0.0], face: 1.0, ground: true, ..Cue::default() };
+            p.step(&bind, &kit.tracks, &cue);
+            let toe = |l: &haymaker_forge::rig::Limb| {
+                let q = l.c + l.end.x * (0.13 * s * b.feet) - l.end.y * (0.075 * s * b.feet);
+                (q.y < 0.025 && p.skel.root.y.y > 0.8).then_some(x + q.x)
+            };
+            let now = [toe(&p.skel.leg_r), toe(&p.skel.leg_l)];
+            if let Some(w) = was.filter(|_| t >= 14) {
+                for (a, z) in w.iter().zip(&now) {
+                    if let (Some(a), Some(z)) = (a, z) {
+                        let d = (z - a).abs() * 100.0;
+                        sum += if d > 0.4 { d } else { 0.0 };
+                        if d > worst {
+                            (worst, when) = (d, t - 14);
+                        }
+                    }
+                }
+            }
+            was = Some(now);
+        }
+        out.push((format!("{id} {name}"), sum, worst, when));
+    }
     out
 }
 
@@ -275,6 +332,18 @@ fn main() {
                 print!("{l}");
             }
         }
-        x => eprintln!("unknown command {x}. Try: check, play, apply, dist, songs, sounds"),
+        "feet" => {
+            // Which clips slide their planted feet: feet [how many to list]
+            let n: usize = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(30);
+            let ids: Vec<String> = g.fighters.keys().cloned().collect();
+            let mut all: Vec<_> = parallel(&ids, |k| feet(k, &load())).into_iter().flatten().collect();
+            all.sort_by(|a, b| b.1.total_cmp(&a.1));
+            let mean = all.iter().map(|c| c.1).sum::<f32>() / all.len().max(1) as f32;
+            println!("{} clips, on average {mean:.1} cm of sliding each", all.len());
+            for (name, sum, worst, when) in all.iter().take(n) {
+                println!("{name:26} {sum:6.1} cm in all   worst tick {worst:5.1} cm at {when}");
+            }
+        }
+        x => eprintln!("unknown command {x}. Try: check, play, feet, apply, dist, songs, sounds"),
     }
 }

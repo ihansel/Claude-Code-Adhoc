@@ -294,6 +294,7 @@
   // ---- moves ----------------------------------------------------------------
   const JOINTS = ['hand_r', 'hand_l', 'foot_r', 'foot_l', 'knee_r', 'elbow_r', 'head', 'chest', 'around', 'item'], REACT = ['high', 'low', 'launch', 'slam', 'stun'];
   const FX = ['spark', 'bang', 'super', 'slash', 'ice', 'zap', 'fire', 'grab', 'slam', 'wood', 'block'];
+  const GRIP = [{ id: '', name: 'nothing' }, { id: 'nape', name: 'the nape' }, { id: 'neck', name: 'the throat' }, { id: 'chest', name: 'the collar' }, { id: 'back', name: 'the back' }, { id: 'belt', name: 'the belt' }, { id: 'waist', name: 'the waist' }, { id: 'thigh', name: 'a thigh' }, { id: 'ankle_r', name: 'the near ankle' }, { id: 'ankle_l', name: 'the far ankle' }, { id: 'wrist_r', name: 'the near wrist' }, { id: 'wrist_l', name: 'the far wrist' }];
   const HIT = { dmg: ['Damage', 0, 60, 1], r: ['Reach', 4, 120, 1], push: ['Push', -10, 14, 0.2], lift: ['Lift', -6, 14, 0.2], stop: ['Freeze', 0, 30, 1], stun: ['Stagger', 0, 60, 1], shake: ['Shake', 0, 20, 1], z: ['Depth reach', 0, 80, 1] };
   const BINDS = { back: 'Back + hit', dash: 'Run, hit', charge: 'Hold hit', finish_lift: 'Finish, up held', finish_push: 'Finish, forward held', air: 'Jump, hit', air_neutral: 'Jump straight up, hit', air_down: 'Jump, down + hit', special: 'Special', special_dir: 'Forward + special', special_air: 'Jump, special', superm: 'Super', pummel: 'Clinch, hit', throw_fwd: 'Clinch, forward + hit', throw_back: 'Clinch, back + hit', swing: 'Swing a weapon', stab: 'Stab with a weapon', toss: 'Throw a weapon' };
   let head = null, frames = [];
@@ -361,7 +362,21 @@
         slider('Flows on from', mv.cancel, [0, 60, 1], (v) => put(['cancel'], v), 'First frame at which the next move may cut in after a hit'),
         slider('Costs health', mv.cost_hp, [0, 40, 1], (v) => put(['cost_hp'], v)), slider('Costs super', mv.cost_meter, [0, 100, 5], (v) => put(['cost_meter'], v)),
         h('div', { className: 'w-bar' }, tap('Add a step', () => { ed([...path, 'glide', mv.glide.length], { at: 2, to: 8, vx: 3 }); show(); }), !mv.invuln && tap('Add safety', () => { ed([...path, 'invuln'], [0, 10]); show(); }), !mv.armor && tap('Add armour', () => { ed([...path, 'armor'], [0, 14]); show(); })),
-        mv.glide.map((g, i) => box(`Step ${i + 1}`, slider('Forward', g.vx, [-10, 14, 0.2], (v) => put(['glide', i, 'vx'], v)), slider('Up', g.vy, [-10, 12, 0.2], (v) => put(['glide', i, 'vy'], v)), tap('Remove', () => { cut([...path, 'glide', i]); show(); })))),
+        mv.glide.map((g, i) => box(`Step ${i + 1}`, slider('Forward', g.vx, [-10, 14, 0.2], (v) => put(['glide', i, 'vx'], v)), slider('Up', g.vy, [-10, 12, 0.2], (v) => put(['glide', i, 'vy'], v)), tap('Remove', () => { cut([...path, 'glide', i]); show(); }))),
+        mv.throw && ['right', 'left'].map((side, i) => pick(`The ${side} hand holds`, (mv.throw.grip || [])[i] || '', GRIP, (v) => put(['throw', 'grip'], [0, 1].map((k) => (k === i ? v : (mv.throw.grip || [])[k] || '')))))),
+      fold(`Staging (${mv.cues.length})`, false,
+        h('p', { className: 'w-note' }, 'What the page does while the move plays: sounds, words, silence and camera angles.'),
+        h('div', { className: 'w-flips' }, flip('Black and white throughout', mv.ink, (v) => put(['ink'], v))),
+        slider('Feet land on frame', mv.land, [0, 200, 1], (v) => put(['land'], v), 'For moves that leap: the clip waits just before this frame until the ground is reached. 0 for none'),
+        mv.cues.map((c, i) => { const cp = ['cues', i]; return box(`Frame ${c.at}${c.say ? `: ${c.say}` : ''}`,
+          slider('Frame', c.at, [0, Math.max(T, c.at), 1], (v) => put([...cp, 'at'], v)),
+          pick('Sound', c.sfx, ['', ...N().sounds], (v) => { put([...cp, 'sfx'], v); if (v) cmd({ do: 'sound', name: v }); }), pick('Effect', c.fx, ['', 'dust', 'quake', 'burst'], (v) => put([...cp, 'fx'], v)),
+          word('Shouts', c.say, (v) => put([...cp, 'say'], v)), c.say && slider('Loudness', c.loud || 1, [0.5, 3, 0.05], (v) => put([...cp, 'loud'], v)),
+          slider('Silence', c.hold, [0, 60, 1], (v) => put([...cp, 'hold'], v), 'Frames for which everybody else stands still'),
+          c.shot && ['Closeness', 'Tilt', 'Height'].map((l, k) => slider(l, c.shot[k], [[0.8, 2.4, 0.02], [-14, 14, 1], [-0.5, 1, 0.02]][k], (v) => put([...cp, 'shot', k], v))),
+          h('div', { className: 'w-flips' }, flip('Turns round', c.turn, (v) => put([...cp, 'turn'], v)), flip('Camera angle', !!c.shot, (on) => { if (on) put([...cp, 'shot'], [1.3, 0, 0]); else cut([...path, ...cp, 'shot']); show(); })),
+          tap('Remove', () => { cut([...path, ...cp]); show(); })); }),
+        h('div', { className: 'w-bar' }, tap('Add a moment', () => { ed([...path, 'cues', mv.cues.length], { at: hit ? hit.at : 2, sfx: 'whoosh' }); show(); }))),
       fold('All moves', true, h('div', { className: 'w-moves' }, frames.map((x) => h('button', { type: 'button', className: x.move === S.move ? 'on' : '', onclick: () => { S.move = x.move; S.hit = 0; show(); rehearse(); } },
         h('b', {}, x.name || nice(x.move)), h('small', {}, (keys[x.move] || []).join(', ')), h('span', { className: 'w-mini', style: { width: `${(x.total / max) * 100}%` } }, x.startup != null && h('i', { style: { left: `${(x.startup / x.total) * 100}%`, width: `${(x.active / x.total) * 100}%` } })), h('em', {}, x.damage ? `${trim(x.damage)}` : ''))))),
       (d.hero || (d.binds.chain || []).length > 0) && fold('Buttons', false,

@@ -17,7 +17,16 @@
     "rage":   {"clip":"power_up","armor":[0,40],"tell":true,"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":18,"joint":"around","r":110,"z":50,"dmg":8,"push":7,"lift":4,"stop":8,"react":"launch","heavy":true}]}
   },
   "anims": {"poses":{"guard":{"hip":[-0.02,0.95,0],"pel":[36,-3,0],"ch":[40,-6,0],"hd":[36,6,0],"hr":[-0.10,-0.46,0.66],"hl":[0.20,-0.88,-0.44],"er":[-0.8,-0.8,0.5],"el":[-0.6,-0.2,-1],"fr":[-0.24,0,0.18],"fl":[0.24,0,-0.16],"tr":[0,28],"tl":[0,16],"gr":1,"gl":1,"face":[0,0,1],"wp":[118,0]}},
-    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":30,"n":2,"e":"io"},{"hip":[-0.01,0.935,0],"ch":[42,-2,0],"hr":[-0.09,-0.49,0.66],"wp":[116,0],"d":30,"n":2,"e":"io"}]}}},
+    "clips":{
+    "walk":{"like":"walk","add":{"+hip":[0,0.02,0],"+ch":[0,-3,0]},"stride":1.18},
+    "idle":{"loop":true,"keys":[
+      {"p":"guard","d":34},
+      {"p":"guard","+hip":[0,-0.015,0],"+ch":[2,4,0],"+hr":[0.01,-0.03,0],"wp":[116,0],"d":34},
+      {"p":"guard","+ch":[-2,-4,0],"hd":[30,-10,0],"d":26},
+      {"p":"guard","hd":[30,-8,0],"hr":[-0.10,-0.32,0.68],"wp":[112,0],"d":10},
+      {"p":"guard","+hip":[0,-0.012,0],"hr":[-0.10,-0.52,0.66],"wp":[119,0],"d":6},
+      {"p":"guard","hd":[30,-8,0],"hr":[-0.10,-0.34,0.68],"wp":[112,0],"d":8},
+      {"p":"guard","+hip":[0,-0.012,0],"hr":[-0.10,-0.52,0.66],"wp":[119,0],"d":14}]}}},
   "brain": {"nerve":1.0,"ring":130,"boss":true,"runs":true,
     "tactics":[{"move":"sweep","min":10,"max":128,"weight":3,"cool":64},{"move":"gut","max":54,"weight":2,"cool":50},{"move":"drop","min":40,"max":170,"weight":2.2,"cool":90},{"move":"volley","min":150,"max":420,"weight":2,"cool":120},{"move":"whirl","min":60,"max":300,"weight":2.6,"cool":140,"below":0.6},{"move":"rage","max":80,"weight":1.4,"cool":170,"below":0.7}],
     "barks":[[0.75,"THE SEA TAKES WHAT IT WANTS."],[0.45,"PUT OUT THAT LIGHT!"],[0.2,"I AM THE TIDE!"]],

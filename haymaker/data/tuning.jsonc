@@ -1,12 +1,12 @@
 // Global feel. Start here when the whole game should hit harder, float more
 // or play kinder. Every value can be dragged live in the Workshop.
 {
-  "pace": 1.25,          // how fast everybody gets about
-  "tempo": 1.18,         // how fast heroes swing
+  "pace": 1.32,          // how fast everybody gets about
+  "tempo": 1.24,         // how fast heroes swing
   "enemy_tempo": 1.06,
   "air_speed": 1.14,     // time runs faster off the ground; arcs keep their shape
   "gravity": 0.34,
-  "hitstop": 1.0,        // multiplies every hit's freeze
+  "hitstop": 0.9,        // multiplies every hit's freeze
   "shake": 1.0,
   "knockback": 1.0,
   "hero_damage": 1.0,

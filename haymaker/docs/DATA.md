@@ -85,8 +85,29 @@ outer corners lift (below zero they droop), `brows` the weight of the brows and
 | `throw` | For throws: the path the body takes (`[tick, x, y, angle]`), when it is let go, how fast |
 | `shot` | Something thrown or fired: an item, and how |
 | `then` | A move that follows by itself if this one lands |
+| `cues` | What happens on the way: sounds, words, camera. See below |
+| `ink` | `true` keeps the page black and white until the move is over |
+| `land` | For moves that leap: the clip tick on which the feet touch down. The clip waits just before it for as long as the fall takes |
 
 Joints: `hand_r hand_l foot_r foot_l knee_r elbow_r head chest around item`.
+
+A throw's `"grip":["back","belt"]` says what the right and the left hand have hold of until
+the release: `nape neck chest back belt waist thigh ankle_r ankle_l wrist_r wrist_l`. The hands go
+there whatever size the two bodies are. Leave one empty and the clip moves it.
+
+A cue goes off at clip tick `at`. It can have any of these:
+
+| Field | |
+|---|---|
+| `sfx` `fx` | A sound. An effect: `dust`, `quake` or `burst` |
+| `say` `loud` | A word drawn on the picture, and its size (1 is a shout, 2 fills the page). One or two characters count up in one place, for a referee's count |
+| `turn` | `true` turns the fighter round |
+| `hold` | Everybody else stands still for this many ticks |
+| `shot` | A camera angle, `[closeness, tilt in degrees, height in metres]`, kept until the next one or the end of the move. 1 is the usual street. Whoever is in the fight stays in the picture |
+
+A move that costs 100 `cost_meter` is a super. It opens with 27 ticks in which nobody else moves and
+its name goes across the top of the page, so give its clip a wind-up of about 34 ticks. Rook's
+`lastround`, Juno's `express` and Bosun's `landfall` use everything above.
 
 ### Brains
 

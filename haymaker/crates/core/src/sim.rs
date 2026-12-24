@@ -248,6 +248,10 @@ pub enum Ev {
     Text { x: f32, y: f32, z: f32, text: String, kind: u8 },
     Tell(u32),
     Super(u32),
+    /// A word for the page, said by an actor: which cue of the move, and how loud.
+    Say { by: u32, n: usize, text: String, loud: f32 },
+    /// A camera angle asked for by a move.
+    Shot(u32, [f32; 3]),
     Ring { x: f32, y: f32, z: f32, r: f32 },
     Burst { x: f32, y: f32, z: f32, r: f32 },
     Bark(u32, String),
@@ -342,8 +346,11 @@ impl World {
         }
         if self.hush > 0 {
             self.hush -= 1;
-            if let Some(i) = self.find(self.super_by) {
-                self.actors[i].ct += 0.0;
+            // Only whoever called for silence moves in it.
+            if let Some(i) = self.find(self.super_by).filter(|&i| self.actors[i].st == St::Attack) {
+                let mut a = std::mem::take(&mut self.actors[i]);
+                self.step_actor(&mut a, Input::default());
+                self.actors[i] = a;
             }
             return;
         }
@@ -826,9 +833,22 @@ impl World {
             }
             return;
         }
-        for c in &mv.cues {
+        for (n, c) in mv.cues.iter().enumerate() {
             if over(c.at) {
                 self.sfx(&c.sfx, a.x);
+                if !c.say.is_empty() {
+                    self.events.push(Ev::Say { by: a.id, n, text: c.say.clone(), loud: if c.loud > 0.0 { c.loud } else { 1.0 } });
+                }
+                if let Some(s) = c.shot {
+                    self.events.push(Ev::Shot(a.id, s));
+                }
+                if c.turn {
+                    a.face = -a.face;
+                }
+                if c.hold > 0 {
+                    self.hush = self.hush.max(c.hold);
+                    self.super_by = a.id;
+                }
                 match c.fx.as_str() {
                     "" => {}
                     "dust" => self.events.push(Ev::Dust { x: a.x, z: a.z, big: true }),
@@ -899,6 +919,13 @@ impl World {
                     self.go(a, St::Land, "land");
                     return;
                 }
+                if mv.land > 0 {
+                    // Feet down: whoever was holding their breath lets it go.
+                    a.ct = a.ct.max(mv.land as f32);
+                    self.hush = 0;
+                }
+            } else if mv.land > 0 {
+                a.ct = a.ct.min(mv.land as f32 - 0.5);
             }
         }
         if let Some(s) = &mv.shot {
@@ -1803,7 +1830,12 @@ impl World {
             v.st = St::Hit;
             v.t = 0;
             v.touch = h.stun;
-            v.clip = kit.clip(if h.react == React::Low { "hit_low" } else { "hit_high" });
+            // Folded by a body blow, spun by whatever comes round the side.
+            v.clip = kit.clip(match (h.react, h.joint) {
+                (React::Low, _) => "hit_low",
+                (_, Joint::HandL | Joint::Around) if h.stop >= 5 => "hit_turn",
+                _ => "hit_high",
+            });
             v.ct = 0.0;
             v.vx = dir * push;
             // Blows land at the end of an arm, not chest to chest.

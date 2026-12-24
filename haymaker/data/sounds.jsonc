@@ -44,6 +44,8 @@
   "pickup":   {"gain":0.5,"once":true,"layers":[{"wave":"tri","f":[523,523],"d":0.05,"amp":0.7},{"wave":"tri","f":[784,784],"at":0.05,"d":0.09,"amp":0.7}]},
   "eat":      {"gain":0.6,"once":true,"layers":[{"wave":"noise","bp":[1800,900],"q":1.8,"d":0.03,"amp":0.9,"rep":[2,0.10,0.9]},{"wave":"sine","f":[523,523],"at":0.20,"d":0.08,"amp":0.5,"fm":[2,1,0]},{"wave":"sine","f":[659,659],"at":0.27,"d":0.08,"amp":0.5,"fm":[2,1,0]},{"wave":"sine","f":[784,784],"at":0.34,"d":0.20,"amp":0.5,"fm":[2,1,0]}],"room":[0.2,0.4]},
   "coin":     {"gain":0.45,"once":true,"layers":[{"wave":"square","f":[988,988],"d":0.03,"hold":0.03,"amp":0.5},{"wave":"square","f":[1319,1319],"at":0.06,"hold":0.06,"d":0.14,"amp":0.5}],"room":[0.15,0.4]},
+  // A ringside bell: struck brass over a wooden board.
+  "bell":     {"gain":0.8,"layers":[{"wave":"metal","f":[1190,1184],"d":0.75,"amp":0.7,"hp":500},{"wave":"sine","f":[784,782],"d":0.9,"amp":0.55,"fm":[2.76,2.2,0.5],"fk":0.05},{"wave":"noise","hp":2600,"d":0.02,"amp":0.9},{"wave":"sine","f":[420,220],"fk":0.02,"d":0.05,"amp":0.7}],"room":[0.35,0.9]},
   "clink":    {"gain":0.35,"layers":[{"wave":"sine","f":[2900,2850],"d":0.06,"amp":0.6,"fm":[1.9,2,0.3],"rep":[2,0.09,0.5]},{"wave":"noise","hp":3000,"d":0.015,"amp":0.5}],"room":[0.2,0.4]},
   "splash":   {"gain":0.8,"layers":[{"wave":"noise","bp":[600,2200],"q":0.8,"a":0.03,"d":0.24,"fk":0.2,"amp":1.3,"wide":0.9},{"wave":"sine","f":[90,160],"fk":0.1,"d":0.1,"amp":0.8},{"wave":"noise","hp":3500,"at":0.12,"d":0.2,"amp":0.4,"wide":1.0}],"room":[0.3,0.7]},
   "swell":    {"gain":0.8,"layers":[{"wave":"noise","lp":[90,700],"a":0.7,"hold":0.15,"d":0.25,"fk":0.7,"amp":1.8,"wide":0.8},{"wave":"sine","f":[34,58],"fk":0.8,"a":0.6,"d":0.3,"amp":1.2}],"room":[0.3,0.9]},

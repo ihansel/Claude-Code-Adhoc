@@ -66,7 +66,7 @@ pub struct Look {
     /// bigbeard, mask, kerchief, gasmask, shades, goggles, eyepatch, scar,
     /// lipstick, warpaint, stripesface
     pub face: Vec<String>,
-    /// Any of: belt, sash, rope, chain, scarf, suspenders, bandolier,
+    /// Any of: belt (with disc, clasp, studs or title for a buckle), sash, rope, chain, scarf, suspenders, bandolier,
     /// satchel, pouches, pockets, backpack, tank (air bottle), apron, padr
     /// (near pauldron), padl, epaulets, armband, bracers, kneepads,
     /// longwraps, rings, earrings, badge, tattoo, stripe, stripes, plaid,

@@ -49,7 +49,10 @@ You pencil key poses. The engine turns them into motion, sixty poses a second:
   freezing.
 - **Joins.** Going from one clip to another carries the difference over and lets it die away.
   You never write a transition.
-- **Cloth, hair and tails** hang on chains and are simulated.
+- **Hair and tails** hang on chains and are simulated.
+- **Coats and aprons** are woven sheets with pleats, a lining and a hem, hung on five chains that
+  pull on each other. They swing with the body, lie over the thighs and show their lining when
+  they fly.
 - **Hits** bend whoever takes them, at the place they were struck, on top of any clip.
 
 ## What makes a hit read

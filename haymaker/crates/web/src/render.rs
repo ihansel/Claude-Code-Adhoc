@@ -188,6 +188,10 @@ pub enum Sh {
     Slash = 15,
     /// Speed lines closing on a point.
     Rays = 16,
+    /// Falling water.
+    Fall = 17,
+    /// A wave breaking against something.
+    Crest = 18,
 }
 /// A flat shape that faces the lens. In the scene, places and sizes are metres;
 /// on the page they are page pixels and depth is ignored.

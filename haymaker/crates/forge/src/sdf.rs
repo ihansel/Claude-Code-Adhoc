@@ -390,7 +390,58 @@ impl Part {
         }
         if d == f32::MAX { d } else { self.trim(p, d) }
     }
+    /// The two surfaces that meet nearest to `p` where a cut goes through
+    /// the form, or through another cut: distances and directions.
+    fn meet(&self, near: &[u16], p: V3) -> [(f32, V3); 2] {
+        let far = (f32::MIN, V3::ZERO);
+        let mut top = [self.grad_with(near, p, false), far];
+        for c in &self.cuts {
+            let e = match c {
+                Cut::Plane(n, k) => (n.dot(p) - k, *n),
+                Cut::Inside(q) => q.grad(p),
+                Cut::Outside(q) => {
+                    let (e, f) = q.grad(p);
+                    (-e, -f)
+                }
+                Cut::Carve(..) => continue,
+            };
+            if e.0 > top[0].0 {
+                top = [e, top[0]];
+            } else if e.0 > top[1].0 {
+                top[1] = e;
+            }
+        }
+        top
+    }
+    /// The nearest point on a cut edge, if there is one within `reach`.
+    pub fn edge(&self, near: &[u16], p: V3, reach: f32) -> Option<V3> {
+        if self.cuts.is_empty() {
+            return None;
+        }
+        let mut q = p;
+        for i in 0..4 {
+            let [(d, g), (e, f)] = self.meet(near, q);
+            if e < -reach * 1.5 {
+                return None;
+            }
+            let c = g.dot(f);
+            // Surfaces that all but line up have no edge between them.
+            if c.abs() > 0.985 {
+                return None;
+            }
+            let k = 1.0 / (1.0 - c * c);
+            let m = g * ((c * e - d) * k) + f * ((c * d - e) * k);
+            if i == 0 && m.len() > reach * 1.6 {
+                return None;
+            }
+            q += m;
+        }
+        ((q - p).len() < reach).then_some(q)
+    }
     pub fn grad_of(&self, near: &[u16], p: V3) -> (f32, V3) {
+        self.grad_with(near, p, true)
+    }
+    fn grad_with(&self, near: &[u16], p: V3, cut: bool) -> (f32, V3) {
         let (mut d, mut g) = (f32::MAX, V3::ZERO);
         for i in near {
             let q = &self.prims[*i as usize];
@@ -422,7 +473,7 @@ impl Part {
                 }
                 Cut::Carve(..) => continue,
             };
-            if e > d {
+            if cut && e > d {
                 (d, g) = (e, f);
             }
         }

@@ -397,8 +397,7 @@ pub fn receive(a: &mut App, b: Vec<u8>) -> usize {
     if !a.art.receive(&a.data, &id, key, m) {
         return 0;
     }
-    a.crew.clear();
-    a.crew.calm = !matches!(a.scr, Scr::Play(_));
+    a.crew.redress(&a.world, &mut a.art, &id);
     a.studio.clear();
     1
 }

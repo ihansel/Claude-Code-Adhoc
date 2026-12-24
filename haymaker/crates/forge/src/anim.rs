@@ -396,6 +396,47 @@ impl Puppet {
         self.fresh = false;
     }
 
+    /// The same person in a body that has just been sculpted anew: keeps the
+    /// pose, hangs the cloth afresh.
+    pub fn dress(&mut self, bind: &Bind) {
+        let k = solve(&bind.build, &self.pose);
+        self.hair = bind.chains.iter().map(|(spec, rest)| {
+            let (a, d) = spec.root(&k);
+            let p: Vec<V3> = (0..rest.len()).map(|i| a + d * (spec.len * k.s * i as f32)).collect();
+            (p.clone(), p)
+        }).collect();
+        self.skel = k;
+        let pts: Vec<Vec<V3>> = self.hair.iter().map(|h| h.0.clone()).collect();
+        self.now.clear();
+        skin(bind, &k, &pts, &mut self.now);
+        self.was = self.now.clone();
+    }
+
+    /// Neighbouring chains of one coat pull on each other, as the cloth
+    /// between them does.
+    fn weave(&mut self, bind: &Bind) {
+        let coat: Vec<usize> = bind.chains.iter().enumerate().filter(|(_, c)| c.0.kind == ChainKind::Coat).map(|(i, _)| i).collect();
+        if coat.len() != 5 {
+            return;
+        }
+        let ring = [coat[3], coat[0], coat[1], coat[2], coat[4]];
+        for _ in 0..2 {
+            for w in ring.windows(2) {
+                for i in 1..self.hair[w[0]].0.len() {
+                    let rest = (bind.chains[w[0]].1[i] - bind.chains[w[1]].1[i]).len();
+                    let (p, q) = (self.hair[w[0]].0[i], self.hair[w[1]].0[i]);
+                    let d = q - p;
+                    let l = d.len().max(1e-4);
+                    // Cloth folds up freely but does not stretch.
+                    let want = clamp(l, rest * 0.55, rest * 1.06);
+                    let m = d * ((l - want) / l * 0.5);
+                    self.hair[w[0]].0[i] = p + m;
+                    self.hair[w[1]].0[i] = q - m;
+                }
+            }
+        }
+    }
+
     /// Hair, scarves and coat tails: a few linked points each.
     fn hang(&mut self, bind: &Bind, k: &Skel, c: &Cue, wind: [f32; 2]) {
         let b = &bind.build;
@@ -403,7 +444,10 @@ impl Puppet {
         for _ in 0..rounds {
             for (i, (spec, _)) in bind.chains.iter().enumerate() {
                 let (pts, old) = &mut self.hair[i];
-                step_chain(spec, b, k, pts, old, [c.v[0] * 60.0 + wind[0] * 0.5, c.v[1] * 60.0 + wind[1] * 0.3], c.stop, self.t);
+                step_chain(spec, b, k, pts, old, [c.v[0] * 60.0 + wind[0] * 0.5, c.v[1] * 60.0 + wind[1] * 0.3], c.stop, self.t + i as f32 * 1.7);
+            }
+            if !c.stop {
+                self.weave(bind);
             }
         }
     }
@@ -414,7 +458,8 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
     let dt = 1.0 / 60.0f32;
     let (a, d) = c.root(k);
     let seg = c.len * k.s;
-    let light = if c.kind == ChainKind::Cloth { 0.55 } else { 1.0 };
+    let sheet = matches!(c.kind, ChainKind::Coat | ChainKind::Apron);
+    let light = match c.kind { ChainKind::Cloth => 0.55, ChainKind::Coat => 0.80, _ => 1.0 };
     let n = pts.len();
     if stop {
         // Frozen with the body, but never off its peg.
@@ -425,9 +470,10 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
         return;
     }
     for i in 1..n {
-        let v = (pts[i] - old[i]) * 0.90;
+        let v = (pts[i] - old[i]) * if sheet { 0.93 } else { 0.90 };
         old[i] = pts[i];
-        let gust = (t * 0.11 + i as f32 * 0.7).sin() * 0.5;
+        // A wave that travels down the cloth, stronger the faster it is dragged.
+        let gust = (t * 0.13 - i as f32 * 0.8).sin() * (0.5 + 0.10 * (air[0].abs() + air[1].abs()).min(9.0));
         let drag = v3(-air[0] + gust * light, -air[1], gust * 0.4) * (2.9 / light);
         pts[i] += v + (v3(0.0, -9.8 * light, 0.0) + drag) * (dt * dt);
     }
@@ -456,8 +502,19 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
                     }
                 }
             } else {
+                if c.kind == ChainKind::Coat {
+                    // Nobody sits through his own coat.
+                    for z in [0.068f32, -0.068] {
+                        let o = k.pelvis + k.rp.apply(v3(-0.050, -0.050, z * b.hips) * k.s);
+                        let q = pts[i] - o;
+                        let r = 0.124 * k.s;
+                        if q.len() < r {
+                            pts[i] = o + q.norm() * r;
+                        }
+                    }
+                }
                 for l in [&k.leg_r, &k.leg_l] {
-                    for (m, r) in [(l.a.lerp(l.b, 0.45), 0.118), (l.a.lerp(l.b, 0.85), 0.098), (l.b.lerp(l.c, 0.3), 0.088)] {
+                    for (m, r) in [(l.a.lerp(l.b, 0.12), 0.126), (l.a.lerp(l.b, 0.45), 0.118), (l.a.lerp(l.b, 0.85), 0.098), (l.b.lerp(l.c, 0.3), 0.088)] {
                         let q = pts[i] - m;
                         let r = r * k.s;
                         if q.len() < r {
@@ -470,6 +527,10 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
                 pts[i].y = 0.02;
             }
             dir = (pts[i] - pts[i - 1]).norm();
+            if sheet {
+                // Cloth leaves the waist the way it was cut, then just hangs.
+                dir = dir.lerp(v3(0.0, -1.0, 0.0), 0.35).norm();
+            }
         }
     }
 }

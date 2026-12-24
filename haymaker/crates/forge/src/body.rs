@@ -108,10 +108,16 @@ pub fn chains(l: &Look) -> Vec<ChainSpec> {
     }
     if l.over == "coat" || l.over == "robe" {
         // Hung clear of the hips, so that nothing pokes through.
-        let q = l.build.hips.max(1.0) * (1.0 + 0.10 * l.build.belly);
-        let len = if l.has("long") { 0.162 } else if l.over == "robe" { 0.084 } else { 0.128 };
-        for (x, z) in [(-0.142, 0.112), (-0.166, 0.0), (-0.142, -0.112), (0.050, 0.168), (0.050, -0.168)] {
-            add(ChainKind::Coat, Anchor::Pelvis, v3(x, 0.055, z * q), v3(x * 2.6 - 0.05, -1.0, z * 2.2), 5, len, 0.16, 0.040);
+        // The skirt is cut in one with the body: it leaves the waist where the
+        // bodice ends, and its front edges sweep back off the leading leg.
+        let b = &l.build;
+        let (wx, wz) = if b.belly > 0.0 { ((0.094 * b.waist).max(0.100 + 0.040 * b.belly), (0.114 * b.waist).max(0.140 + 0.050 * b.belly)) } else { (0.094 * b.waist, 0.114 * b.waist) };
+        // Clear of the seat and of whatever trousers go under it.
+        let ease = 0.022 + match l.legs.as_str() { "cargo" | "overalls" => 0.014, "baggy" => 0.024, "tights" => 0.0, _ => 0.008 };
+        let (wx, wz) = (wx.max(0.092) + ease, wz.max(0.112) + ease);
+        let len = if l.has("long") { 0.172 } else if l.over == "robe" { 0.108 } else { 0.138 };
+        for (x, z, d) in [(-0.74, 0.74, v3(-0.30, -1.0, 0.44)), (-1.0, 0.0, v3(-0.38, -1.0, 0.0)), (-0.74, -0.74, v3(-0.30, -1.0, -0.44)), (0.88, 0.66, v3(0.14, -1.0, 0.34)), (0.88, -0.66, v3(0.14, -1.0, -0.34))] {
+            add(ChainKind::Coat, Anchor::Pelvis, v3(x * wx, 0.100, z * wz), d, 6, len * 5.0 / 6.0, 0.10, 0.040);
         }
     }
     v
@@ -427,7 +433,7 @@ impl Tailor<'_> {
             let pat = self.top_pattern();
             let v = match l.top.as_str() {
                 "tee" => sleeve(mat::TOP, 0.30, 0.012, pat.unwrap_or(folds(0.6)), 0.004),
-                "longsleeve" => sleeve(mat::TOP, if l.hands == "gauntlets" { 0.64 } else { 0.98 }, 0.009, pat.unwrap_or(folds(0.6)), 0.006),
+                "longsleeve" => sleeve(mat::TOP, if l.hands == "gauntlets" { 0.64 } else { 0.98 }, 0.009 + 0.016 * (ar - 1.0).max(0.0), pat.unwrap_or(folds(0.6)), 0.006),
                 "hoodie" => sleeve(mat::TOP, 0.98, 0.018, pat.unwrap_or(folds(0.8)), 0.009),
                 "shirt" => sleeve(mat::TOP, 0.74, 0.014, pat.unwrap_or(folds(0.8)), 0.007),
                 _ => vec![],
@@ -643,8 +649,9 @@ impl Tailor<'_> {
             // Bolted boiler plate over a leather harness.
             let p = self.neckline(self.cloth(mat::METAL, 0.022), 0.030).cut(self.armhole(1.0, 0.070)).cut(self.armhole(-1.0, 0.070));
             self.put(p.cut(self.above(c.y - 0.080 * s)).group(44));
+            // Hoops below it, each tucked under the one above and riveted flush.
             for (i, y) in [-0.100, -0.140, -0.180].iter().enumerate() {
-                let q = self.cloth(mat::METAL, 0.017 - 0.002 * i as f32).slab(self.ch(0.0, *y, 0.0), v3(0.0, 1.0, 0.0), -0.018 * s, 0.022 * s);
+                let q = self.cloth(mat::METAL, 0.0215).slab(self.ch(0.0, *y, 0.0), v3(0.0, 1.0, 0.0), -0.018 * s, 0.022 * s);
                 self.put(q.group(45 + (i as u8 & 1)));
             }
             for sd in [1.0f32, -1.0] {
@@ -873,7 +880,38 @@ impl Tailor<'_> {
             self.put(self.cloth(mat::BELT, grow).slab(v3(0.0, y, 0.0), v3(0.0, 1.0, 0.0), -0.022 * s, 0.018 * s).group(73).zone(zone::HIPS).cell(0.010 * s));
             let x = 0.106 * b.waist.max(0.95) + grow + if b.belly > 0.0 { 0.046 * b.belly } else { 0.0 };
             let bk = v3(x * s, y - 0.002 * s, 0.0);
+            if l.has("title") {
+                // The champion's plate: a gold shield and two bars beside it.
+                let mut q = Part::new(mat::METAL).add(er(bk + self.v(0.006, 0.006, 0.0), self.v(0.016, 0.058, 0.066), M3::ID, 0.0)).add(block(bk + self.v(0.004, 0.006, 0.0), self.v(0.010, 0.040, 0.066), 0.010 * s, M3::ID, 0.008 * s));
+                q.prims.push(ring(bk + self.v(0.018, 0.006, 0.0), v3(1.0, 0.0, 0.0), 0.030 * s, 0.006 * s, 0.003 * s));
+                self.put(q.zone(zone::HIPS).group(74).cell(0.0060 * s));
+                for sd in [1.0f32, -1.0] {
+                    let q = self.cloth(mat::METAL, grow + 0.012).slab(v3(0.0, y, 0.0), v3(0.0, 1.0, 0.0), -0.030 * s, 0.030 * s).slab(v3(0.0, 0.0, 0.098 * s * sd), v3(0.0, 0.0, 1.0), -0.020 * s, 0.020 * s).cut(Cut::Plane(v3(-1.0, 0.0, 0.0), 0.0));
+                    self.put(q.zone(zone::HIPS).group(76).cell(0.007 * s));
+                }
+            }
+            if l.has("disc") {
+                // A ship's button the size of a fist.
+                let q = Part::new(mat::METAL).add(er(bk + self.v(0.002, 0.0, 0.0), self.v(0.014, 0.036, 0.036), M3::ID, 0.0));
+                self.put(q.zone(zone::HIPS).group(74).cell(0.0055 * s));
+                self.put(Part::new(mat::METAL).add(ring(bk + self.v(0.008, 0.0, 0.0), v3(1.0, 0.0, 0.0), 0.034 * s, 0.0065 * s, 0.0)).zone(zone::HIPS).group(76).cell(0.0055 * s));
+            } else if l.has("clasp") {
+                // Two leaves that hook into each other.
+                for sd in [1.0f32, -1.0] {
+                    let c = bk + self.v(0.002, 0.0, 0.024 * sd);
+                    self.put(Part::new(mat::METAL).add(er(c, self.v(0.012, 0.030, 0.027), M3::ID, 0.0)).add(block(c + self.v(-0.004, 0.0, 0.026 * sd), self.v(0.008, 0.013, 0.024), 0.005 * s, M3::ID, 0.006 * s)).zone(zone::HIPS).group(if sd > 0.0 { 74 } else { 76 }).cell(0.0055 * s));
+                }
+            } else if l.has("studs") {
+                let mut q = Part::new(mat::METAL).zone(zone::HIPS).group(74).cell(0.0050 * s);
+                for i in 0..9 {
+                    let (sn, cs) = ((i as f32 - 4.0) * 0.36).sin_cos();
+                    let at = self.onto(v3(0.0, y - 0.002 * s, 0.0) + v3(cs, 0.0, sn) * (0.4 * s), v3(-cs, 0.0, -sn), grow + 0.004);
+                    q.prims.push(e(at, self.v(0.010, 0.010, 0.010), 0.0));
+                }
+                self.put(q);
+            } else if !l.has("title") {
             self.put(Part::new(mat::METAL).add(block(bk, self.v(0.012, 0.027, 0.036), 0.007 * s, M3::ID, 0.0)).cut(Cut::Outside(block(bk + self.v(0.012, 0.0, 0.0), self.v(0.008, 0.015, 0.022), 0.003 * s, M3::ID, 0.0))).zone(zone::HIPS).group(74).cell(0.0055 * s));
+            }
             for z in [0.062f32, -0.062, 0.115, -0.115] {
                 let q = self.cloth(mat::LEGS, grow + 0.003).slab(v3(0.0, y, 0.0), v3(0.0, 1.0, 0.0), -0.030 * s, 0.022 * s).slab(v3(0.0, 0.0, z * s), v3(0.0, 0.0, 1.0), -0.007 * s, 0.007 * s);
                 self.put(q.zone(zone::HIPS).group(75).cell(0.007 * s));
@@ -932,8 +970,8 @@ impl Tailor<'_> {
         p = p.cut(Cut::Plane(-lo, -(g.c.dot(lo) - lf * top)));
         self.put(p.zone(z).bump(if soft { Bump::None } else { Bump::Folds(0.4, 22.0) }, M3::ID, g.c).group(67 + i).cell(0.0095 * fs));
         // Sole with a heel.
-        let mut q = Part::new(mat::SOLE).add(block(at(0.094, -0.0640, 0.002), v3(0.080, 0.0105, 0.045 * wf) * fs, 0.007 * fs, *f, 0.0));
-        q.prims.push(block(at(-0.022, -0.054, 0.0), v3(0.040, 0.0220, 0.042 * wf) * fs, 0.006 * fs, *f, 0.004 * fs));
+        let mut q = Part::new(mat::SOLE).add(block(at(0.095, -0.0615, 0.002), v3(0.084, 0.0150, 0.049 * wf) * fs, 0.007 * fs, *f, 0.0));
+        q.prims.push(block(at(-0.024, -0.053, 0.0), v3(0.044, 0.0235, 0.046 * wf) * fs, 0.006 * fs, *f, 0.004 * fs));
         if soft {
             q.prims.push(block(at(0.050, -0.063, 0.0), v3(0.060, 0.014, 0.048) * fs, 0.010 * fs, *f, 0.008 * fs));
         }
@@ -1547,17 +1585,19 @@ impl Tailor<'_> {
                 let c = h(-0.006, 0.010, 0.0);
                 let w = c + r(0.118, 0.0, 0.0);
                 add.push(hat(mat::METAL).add(e(c, r(0.150, 0.155, 0.145), 0.0)).cut(Cut::Outside(e(w, r(0.060, 0.062, 0.062), 0.0))).cell(0.0090 * s));
-                add.push(hat(mat::METAL).add(Prim::new(Shape::Torus(0.066 * s, 0.014 * s), M3::rot_z(1.5708), w + r(0.004, 0.0, 0.0), 0.0)).group(116));
+                add.push(hat(mat::METAL).add(Prim::new(Shape::Torus(0.066 * s, 0.0155 * s), M3::rot_z(1.5708), w + r(0.014, 0.0, 0.0), 0.0)).group(116));
                 add.push(hat(mat::GLOW).add(e(w - r(0.018, 0.0, 0.0), r(0.030, 0.060, 0.060), 0.0)).group(117));
                 for i in 0..2 {
                     let y = [-0.022, 0.022][i];
-                    add.push(hat(mat::METAL).add(cone(w + r(0.010, y, -0.060), w + r(0.010, y, 0.060), 0.0055 * s, 0.0055 * s, 0.0)).group(118).cell(0.006 * s));
+                    add.push(hat(mat::METAL).add(cone(w + r(0.018, y, -0.060), w + r(0.018, y, 0.060), 0.0055 * s, 0.0055 * s, 0.0)).group(118).cell(0.006 * s));
                 }
-                add.push(hat(mat::METAL).add(ring(h(-0.010, -0.135, 0.0), v3(0.0, 1.0, 0.0), 0.120 * s, 0.024 * s, 0.0)).group(119).cell(0.0090 * s));
+                // The rim the helmet locks into, and under it one bronze collar
+                // that lies on the shoulders like a bell.
+                add.push(hat(mat::METAL).add(ring(h(-0.010, -0.128, 0.0), v3(0.0, 1.0, 0.0), 0.112 * s, 0.021 * s, 0.0)).group(119).cell(0.0090 * s));
                 let c = self.k.neck + self.v(-0.004, 0.004, 0.0);
-                // The corselet follows the shoulders and stands clear of the plate.
-                let bib = Part::new(mat::METAL).shell(&self.torso, 0.040 * self.s).cut(self.above(c.y - 0.092 * self.s));
-                self.put(bib.zone(zone::CHEST).group(120).cell(0.0100 * self.s));
+                let base = c - self.v(0.0, 0.026, 0.0);
+                let bell = Part::new(mat::METAL).add(cone(base, h(-0.010, -0.150, 0.0), 0.150 * self.s, 0.106 * s, 0.05 * self.s)).shell(&self.torso, 0.040 * self.s).cut(self.above(c.y - 0.092 * self.s)).cut(self.below(h(0.0, -0.140, 0.0).y));
+                self.put(bell.zone(zone::CHEST).group(120).cell(0.0100 * self.s));
                 let mut nuts = Part::new(mat::ACCENT).zone(zone::CHEST).group(121).cell(0.0060 * self.s);
                 for i in 0..5 {
                     let (sn, cs) = ((i as f32 - 2.0) * 0.72).sin_cos();
@@ -1579,8 +1619,6 @@ impl Tailor<'_> {
 
     fn hang(&mut self, chain: &[(ChainSpec, Vec<V3>)]) {
         let s = self.s;
-        let mut coat: Vec<&Vec<V3>> = vec![];
-        let mut apron: Vec<&Vec<V3>> = vec![];
         for (i, (spec, pts)) in chain.iter().enumerate() {
             let z = zone::CHAIN + i as u8;
             let n = pts.len() - 1;
@@ -1589,14 +1627,8 @@ impl Tailor<'_> {
             p.free = true;
             let r0 = spec.r * s;
             match spec.kind {
-                ChainKind::Coat => {
-                    coat.push(pts);
-                    continue;
-                }
-                ChainKind::Apron => {
-                    apron.push(pts);
-                    continue;
-                }
+                // Woven, not sculpted: see `cloth`.
+                ChainKind::Coat | ChainKind::Apron => continue,
                 ChainKind::Hair => {
                     // Three twisting strands that part at the tip.
                     for q in 0..5 {
@@ -1655,50 +1687,6 @@ impl Tailor<'_> {
                     self.put(q.zone(z));
                 }
             }
-        }
-        // Sheets: a coat wraps round from the near front edge to the far one.
-        for (chains, order, m, g) in [(coat, vec![3usize, 0, 1, 2, 4], mat::OVER, 44), (apron, vec![0, 1, 2], mat::LEATHER, 82)] {
-            if chains.len() < order.len() {
-                continue;
-            }
-            let mut p = Part::new(m).group(g).cell(0.0115 * s);
-            p.free = true;
-            for w in order.windows(2) {
-                let (a, b) = (chains[w[0]], chains[w[1]]);
-                for j in 0..=3 {
-                    let t = j as f32 / 3.0;
-                    for i in 0..a.len() - 1 {
-                        let (p0, p1) = (a[i].lerp(b[i], t), a[i + 1].lerp(b[i + 1], t));
-                        let side = (b[i] - a[i]).norm();
-                        let d = p1 - p0;
-                        let last = i + 2 == a.len();
-                        let nrm = side.cross(d).norm();
-                        if last && m == mat::OVER && self.l.has("torn") {
-                            // The hem hangs in tatters, no two alike.
-                            let mut g = Rng::new(17 + j as u32 * 7 + (a[0].x * 900.0).abs() as u32);
-                            for h in 0..2 {
-                                let tt = (j as f32 + (h as f32 - 0.5) * 0.5) / 3.0;
-                                let (q0, q1) = (a[i].lerp(b[i], tt), a[i + 1].lerp(b[i + 1], tt));
-                                let l = if (h + j) & 1 == 0 { g.range(1.0, 1.35) } else { g.range(0.35, 0.65) };
-                                let wid = (b[i + 1] - a[i + 1]).len() * 0.135;
-                                blade(&mut p.prims, q0.lerp(q1, -0.35), q0.lerp(q1, l), nrm, wid, 0.012 * s, 0.012 * s);
-                            }
-                            continue;
-                        }
-                        let wid = (b[i + 1] - a[i + 1]).len() * 0.26;
-                        p.prims.push(er(p0.lerp(p1, 0.5), v3(0.011 * s, d.len() * 0.75, wid), M3::along(d, nrm), 0.020 * s));
-                    }
-                }
-            }
-            if m == mat::OVER && !self.l.has("torn") {
-                // A hem that was sewn, not bitten.
-                let y = chains.iter().map(|c| c[c.len() - 1].y).fold(f32::MIN, f32::max);
-                p = p.cut(self.above(y + 0.006 * s));
-            }
-            for q in &mut p.prims {
-                q.zone = if m == mat::OVER { 255 } else { 254 };
-            }
-            self.put(p.bump(Bump::Folds(1.0, 10.0), M3::ID, self.k.pelvis));
         }
     }
 }

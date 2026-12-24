@@ -53,7 +53,15 @@ void main() {
       PUT(line, tick * b * .75 * smoothstep(.0022, .0010, aa));
     }
     // The hollow of the cheek: one slash under the bone, and strokes off it.
-    if (!fem || old) {
+    if (has(256)) {
+      // Round cheeks: a jowl that hangs beside the mouth, and a fold under it.
+      float t = clamp((-.018 - y) / .066, 0., 1.);
+      PUT(line, smoothstep(aa, -aa, abs(z - .0300 - .0290 * sin(t * 2.5)) - .0024 * sin(t * PI)) * step(.001, t) * step(t, .999));
+      PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0420, -.0900), vec2(.0120, -.1000), .0030, .0002)));
+    } else if (!fem && !old) {
+      // A hard young face: the bone catches the light, two strokes beneath.
+      for (int i = 0; i < 3; i++) { float k = float(i); PUT(line, smoothstep(aa, -aa, seg(sp, vec2(.012 + .011 * k, -.0330 - .0030 * k), vec2(.026 + .011 * k, -.0540 + .0010 * k), .0021 - .0004 * k, .0001)) * step(.028, z)); }
+    } else if (!fem) {
       float sl = seg(sp, vec2(.000, -.024), vec2(.052, -.052), .0062, .0002);
       for (int i = 1; i < 4; i++) { float k = float(i); sl = min(sl, seg(sp, vec2(.002 + .010 * k, -.0290 - .0052 * k), vec2(.020 + .010 * k, -.0480 - .0040 * k), .0016, .0001)); }
       PUT(line, smoothstep(aa, -aa, sl + (has(128) ? .0 : .0016)) * step(.028, z));
@@ -163,10 +171,16 @@ void main() {
   float base = dot(f, kd);
   bool girl = m == FACE && has(1);
   float L = mix(base, dot(n, kd), girl ? .30 : m == FACE ? .75 : flesh ? .42 : hard ? .8 : .32);
-  L += (mane ? -.26 : m == FACE ? (girl ? .22 : .12) : flesh ? -.10 : hard ? .05 : mix(-.13, .02, dark));
+  // Pale hair is drawn in line; only dark hair is spotted black.
+  float pale = smoothstep(.18, .45, lum(local));
+  L += (mane ? mix(-.26, .10, pale) : m == FACE ? (girl ? .22 : .12) : flesh ? -.10 : hard ? .05 : mix(-.13, .02, dark));
   L -= (1. - smoothstep(.05, .50, open)) * (m == FACE ? .40 : .52);
   L += edge * .10 - fold * .50;
   L -= (1. - sh) * (m == FACE ? .0 : .16);
+  // The skirts of a coat hang behind the light; they stay in colour, and the
+  // black goes to the pleats.
+  float skirt = float(vT.y == 20);
+  L += .24 * skirt;
   // The far arm and the far leg go into the dark: one big shape, and the near
   // side reads.
   L -= .42 * smoothstep(-.01, -.17, vW.z - uAt.z) * smoothstep(-.10, -.22, vH.y);
@@ -181,7 +195,7 @@ void main() {
   st = pow(st, 2.4);
   float env = smoothstep(.25, .55, noise(vec2(y / (w0 * 8.), 2.7))) * (.45 + .55 * noise(vec2(y / w0 * 1.1, 9.)));
   float gr = max(length(vec2(dFdx(base), dFdy(base))), 1e-4);
-  float len = hard ? 0. : min(.62, (m == FACE ? 10. : mane ? 34. : 26.) * gr) * env;
+  float len = hard ? 0. : min(.62, (m == FACE ? 10. : mane ? 34. : 26.) * gr) * env * (1. - .7 * skirt);
   float aa = clamp(fwidth(L) * .75, .006, .10), Lk = L - len * st, ab_ = clamp(fwidth(Lk) * .75, .006, .30);
   float black = 1. - smoothstep(-ab_, ab_, Lk);
   // Seams, straps and hems get a line of their own, thinner in the light.
@@ -249,7 +263,9 @@ void main() {
 
   // Black, then the light behind them cut out of it: a sliver of even width,
   // on the outside of the big form only.
-  float line = smoothstep(.36, .62, fold) * (m == FACE ? .5 : mane ? 0. : .9);
+  // Ink is black or it is not there: a grey crease looks like dirt.
+  float fk = fold * (m == FACE ? .72 : mane ? 0. : 1.), af = clamp(fwidth(fk) * .7, .01, .25);
+  float line = smoothstep(.47 - af, .47 + af, fk);
   black = max(max(black * (1. - bite), line), seam * (m == EYE ? 0. : 1.));
   if (m == FACE) black *= 1. - ink;
   c = mix(c, vec3(.0060, .0052, .0090), black);

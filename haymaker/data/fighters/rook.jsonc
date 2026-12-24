@@ -5,8 +5,8 @@
   "power": 3, "speed": 3, "reach": 3,
   "look": {
     "build": {"height":1.88,"shoulders":1.32,"chest":1.18,"arms":1.36,"forearms":1.42,"hands":1.26,"waist":0.94,"hips":0.98,"thighs":1.1,"calves":1.08,"feet":1.12,"neck":1.38,"head":0.99,"jaw":1.14,"nose":1.2,"brow":1.2,"gaunt":0.25,"muscle":1.12},
-    "top":"bare","over":"robe","sleeve":0.0,"legs":"jeans","shoes":"boots","hands":"wraps","hair":"short","face":["stubble"],"gear":["belt","longwraps"],
-    "palette": {"skin":"#dc9a68 .2","over":"#c8102e .2","over2":"#e9e1cf .1","top":"#e9e1cf","legs":"#56698c .1","hair":"#1d171b .3","beard":"#8f6a55","glove":"#e9e1cf","shoe":"#4a2f26 .4","belt":"#3a2620 .4","leather":"#2a1f20 .4","sole":"#1a1518","legs2":"#44547a"}
+    "top":"bare","over":"robe","sleeve":0.0,"legs":"jeans","shoes":"boots","hands":"wraps","hair":"short","face":["stubble"],"gear":["belt","title","longwraps"],
+    "palette": {"skin":"#dc9a68 .2","over":"#c8102e .2","over2":"#e9e1cf .1","top":"#e9e1cf","legs":"#56698c .1","hair":"#1d171b .3","beard":"#8f6a55","glove":"#e9e1cf","shoe":"#4a2f26 .4","belt":"#3a2620 .4","leather":"#2a1f20 .4","sole":"#b89a6a","metal":"#f2b531 .9","legs2":"#44547a"}
   },
   "tints": {"p2": {"over":"#2f6d5e .15","legs":"#54505e","hair":"#b98343 .3","glove":"#d8503c","beard":"#a9764a"}},
   "stats": {"hp":116,"walk":1.75,"run":3.8,"jump":6.6,"power":1.0},
@@ -17,6 +17,7 @@
     "special":"whirl","special_dir":"flurry","special_air":"meteor","superm":"lastround",
     "pummel":"knee","throw_fwd":"toss_over","throw_back":"suplex","swing":"swing","stab":"stab","toss":"toss"
   },
+  "anims": {"poses":{"guard":{"hip":[-0.05,0.84,0],"pel":[58,8,0],"ch":[66,24,0],"hd":[34,14,0],"hr":[0.26,-0.22,0.40],"hl":[0.94,0.02,-0.10],"er":[-0.8,-1,0.25],"el":[0,-1,-0.30],"fr":[-0.42,0,0.17],"fl":[0.36,0,-0.15],"tr":[24,34],"tl":[0,12],"gr":1,"gl":1,"face":[0,0,1],"wp":[75,0]}}},
   "moves": {
     "jab":   {"clip":"jab","cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":7,"joint":"hand_l","dmg":5,"stun":18,"push":1.2,"stop":5,"sfx":"hit_light"}],"cancel":7},
     "cross": {"clip":"cross","trail":"hand_r","cues":[{"at":2,"sfx":"whoosh_s"}],"glide":[{"at":2,"to":6,"vx":1.6}],"hits":[{"at":3,"to":8,"joint":"hand_r","dmg":6,"stun":20,"push":1.6,"stop":6,"sfx":"hit_mid"}],"cancel":8},

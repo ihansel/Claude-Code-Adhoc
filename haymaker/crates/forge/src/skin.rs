@@ -331,26 +331,6 @@ impl Bind {
         let j = (i + 1).min(n - 1);
         [(base + i as u8, 1.0 - t), (base + j as u8, t), (0, 0.0), (0, 0.0)]
     }
-    /// Sheets hung from several chains: share between the two nearest.
-    pub fn drape(&self, p: V3, kind: ChainKind) -> Option<W> {
-        let mut near: Vec<(f32, W)> = vec![];
-        let mut base = CHAIN;
-        for (c, pts) in &self.chains {
-            if c.kind == kind {
-                let d = pts.windows(2).map(|q| {
-                    let e = q[1] - q[0];
-                    let t = clamp((p - q[0]).dot(e) / e.dot(e), 0.0, 1.0);
-                    (q[0] + e * t - p).len()
-                });
-                near.push((d.fold(f32::MAX, f32::min), Self::along(pts, base, p)));
-            }
-            base += c.segs as u8;
-        }
-        near.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap());
-        let (a, b) = (near.first()?, near.get(1).or(near.first())?);
-        let t = a.0 / (a.0 + b.0).max(1e-5);
-        Some([(a.1[0].0, a.1[0].1 * (1.0 - t)), (a.1[1].0, a.1[1].1 * (1.0 - t)), (b.1[0].0, b.1[0].1 * t), (b.1[1].0, b.1[1].1 * t)])
-    }
 }
 /// Adds one set of weights to another.
 pub fn mingle(a: &mut Vec<(u8, f32)>, w: &W, k: f32) {

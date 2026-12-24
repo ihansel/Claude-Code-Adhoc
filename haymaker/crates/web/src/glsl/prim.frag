@@ -64,7 +64,29 @@ void main() {
     float y = u.y * .5 + .5, n = fbm(vec2(u.x * 1.7 + seed * 9., y * 1.9 - uT * 2.2 + seed * 5.));
     float w = (1. - y) * .95 + .05, e = abs(u.x + (n - .5) * .9 * y) / w + y * .75 - n * 1.05 + .1;
     a = edge(.66 - e) * smoothstep(0., .03, y);
-    c = mix(vec3(1., .90, .55) * 1.35, c, edge(e + .08)); c = mix(c, c * vec3(.86, .30, .22), edge(e - .34)); c = mix(c, INKC, edge(e - .59));
+    c = mix(vec3(1., .86, .34), c, edge(e + .04)); c = mix(c, c * vec3(.80, .26, .20), edge(e - .34)); c = mix(c, INKC, edge(e - .57)); hot = 0.;
+  }
+  else if (k == 17) {
+    // Falling water: paper, with washes and pen strokes running down it.
+    float t = floor(uT * 15.), y = u.y * .5 + .5, wob = (noise(vec2(y * 5. + t * .9, seed * 9.)) - .5) * .22 * (1.2 - y);
+    float x = u.x + wob, w = mix(1., .70, y);
+    a = edge(w - abs(x) + (noise(vec2(y * 14. + t * 2.1, sign(u.x) * 3. + seed)) - .5) * .20) * edge(y - .05 * noise(vec2(u.x * 9., t)));
+    float s1 = noise(vec2(x * 4.5 + seed * 7., y * 1.3 + t * .31)), s2 = noise(vec2(x * 13. + seed * 3., y * .8 + t * .47));
+    c = mix(uSheet, uWash, edge(s1 - .56)); c = mix(c, INKC, max(edge(s2 - .80), edge(abs(x) - w + .13))); hot = 0.;
+  }
+  else if (k == 18) {
+    // A wave breaking on the wall: fingers of foam that reach, curl and tear.
+    float t = floor(life * 9.) / 9., y = u.y * .5 + .5, up = sin(min(1., .16 + t * 1.05) * 3.14159);
+    float x = u.x * (1.12 - .30 * y) - .30 * y * y + .05 * sin(y * 11. + u.x * 7. + seed * 40.), q = x * 7. + seed * 31. + .35 * sin(x * 9.), id = floor(q), f = abs(fract(q) - .5) * 2.;
+    float len = .50 + .50 * hash(vec2(id, floor(seed * 97.))), body = pow(max(0., 1. - x * x), .55);
+    float top = up * body * mix(.46 + .16 * noise(vec2(x * 5., seed * 7.)), len, sqrt(max(0., 1. - f * f * 1.25))), e = top - y;
+    float tear = noise(vec2(x * 7. + seed * 5., y * 9. - t * 4.)) - (t * 1.25 - .30) * (.35 + y);
+    a = edge(e) * edge(tear);
+    // Drops thrown clear of it.
+    vec2 g = vec2(x * 9., y * 9. - t * 3.) + seed * 13., gi = floor(g), gp = fract(g) - .5; float hh = hash(gi);
+    a = max(a, edge(.12 + .20 * hh - length(gp - (vec2(hash(gi + 7.), hash(gi + 3.)) - .5) * .5)) * step(.80, hh) * edge(up * body * 1.05 - y) * edge(y - .1));
+    c = mix(uSheet, uWash, edge(noise(vec2(x * 8. - y * 3., seed * 9. + y * 3.)) - .60)); 
+    c = mix(c, INKC, max(edge(.030 - e) * step(0., e), edge(.05 - tear) * step(0., tear))); hot = 0.;
   }
   else if (k == 12) { float e = abs(u.x) + abs(u.y); a = smoothstep(1., 1. - aa * 2., e); }
   else if (k == 13) {

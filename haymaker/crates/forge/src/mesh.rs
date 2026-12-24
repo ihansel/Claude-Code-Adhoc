@@ -198,6 +198,8 @@ pub fn net(part: &Part, cell: f32) -> (Vec<V3>, Vec<V3>, Vec<u32>, Vec<Lump>, f3
     let reach = B as f32 * cell * 0.5 * 1.7321;
     let (mut pos, mut nor): (Vec<V3>, Vec<V3>) = (vec![], vec![]);
     let mut cells: Vec<[usize; 3]> = vec![];
+    // Vertices that sit on a cut edge.
+    let mut sharp: Vec<bool> = vec![];
     let mut lumps = vec![];
     let mut close: Vec<u16> = vec![];
     for bz in (0..nz).step_by(B) {
@@ -244,6 +246,17 @@ pub fn net(part: &Part, cell: f32) -> (Vec<V3>, Vec<V3>, Vec<u32>, Vec<Lump>, f3
                                 let (d, g) = part.grad_of(&close, p);
                                 p = p - g * clamp(d, -cell * 0.6, cell * 0.6);
                             }
+                            // Where a cut passes through this square of the grid,
+                            // the vertex goes exactly onto its edge: a hem is a
+                            // clean line, not a row of teeth.
+                            let rim = part.edge(&close, p, cell).filter(|q| {
+                                let l = *q - at(x, y, z);
+                                [l.x, l.y, l.z].iter().all(|v| *v > -0.12 * cell && *v < 1.12 * cell)
+                            });
+                            if let Some(q) = rim {
+                                p = q;
+                            }
+                            sharp.push(rim.is_some());
                             // Across a sharp cut the normal is shared out, which
                             // reads as a small bevel.
                             let e = cell * 0.22;
@@ -270,7 +283,9 @@ pub fn net(part: &Part, cell: f32) -> (Vec<V3>, Vec<V3>, Vec<u32>, Vec<Lump>, f3
         }
         let q = if flip { [q[3], q[2], q[1], q[0]] } else { q };
         let l = |a: u32, b: u32| (pos[a as usize] - pos[b as usize]).len();
-        if l(q[0], q[2]) <= l(q[1], q[3]) {
+        let on = |a: u32, b: u32| sharp[a as usize] && sharp[b as usize];
+        let (first, other) = (on(q[0], q[2]), on(q[1], q[3]));
+        if if first == other { l(q[0], q[2]) <= l(q[1], q[3]) } else { first } {
             idx.extend([q[0], q[1], q[2], q[0], q[2], q[3]]);
         } else {
             idx.extend([q[1], q[2], q[3], q[1], q[3], q[0]]);

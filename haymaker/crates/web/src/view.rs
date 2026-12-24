@@ -110,6 +110,15 @@ impl Crew {
     pub fn clear(&mut self) {
         *self = Crew::default();
     }
+    /// Somebody's body has been sculpted anew; everyone stays where they are.
+    pub fn redress(&mut self, w: &World, art: &mut Art, id: &str) {
+        let who = art.who(&w.data, id);
+        for a in self.acts.values_mut() {
+            if w.kits.get(a.kit).is_some_and(|k| k.id == id) {
+                a.p.dress(&who.bind);
+            }
+        }
+    }
     pub fn act(&self, id: u32) -> Option<&Act> {
         self.acts.get(&id)
     }
@@ -400,18 +409,26 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
     if v.sea.is_some() && v.floor.kind != 3 {
         for i in 0..4 {
-            let per = 210.0 + i as f32 * 37.0;
+            let per = 190.0 + i as f32 * 37.0;
             let c = (t / per + i as f32 * 0.31).floor();
-            let ph = (t / per + i as f32 * 0.31).fract() * 3.2;
+            let ph = (t / per + i as f32 * 0.31).fract() * 3.4;
             let x = mid - 5.0 + hash2(c as i32, i, 3) * 10.0;
             if ph < 1.0 {
-                for k in 0..11 {
-                    let a = (k as f32 - 5.0) * 0.20;
-                    let h = (ph * std::f32::consts::PI).sin() * (1.35 - a.abs() * 0.55) * (0.8 + 0.4 * hash2(k, i, 8));
-                    let r = 0.10 + 0.22 * ph + (k % 3) as f32 * 0.04;
-                    let q = Prim::on(Sh::Puff, v3(x + a * 0.9 * (0.6 + ph), 0.55 + h, WALL_Z - 0.4), r, r * 1.25, [0.86, 0.94, 1.0, 1.0]);
-                    v.fx.push(Prim { life: ph * 0.9, seed: (k as f32 * 0.17 + i as f32 * 0.3).fract(), ..q });
-                }
+                let big = 0.8 + 0.6 * hash2(c as i32, i, 4);
+                let q = Prim::on(Sh::Crest, v3(x, 0.76 + big * 0.80, WALL_Z - 0.62), 1.05 * big, 0.80 * big, [1.0; 4]);
+                v.fx.push(Prim { life: ph, seed: hash2(c as i32, i, 5), ..q });
+            }
+        }
+    }
+    // Water from the storm drains.
+    for p in def.wall.iter().filter(|p| p.kit == "tunnel" && p.flag("grate")) {
+        let x = (p.x + p.w * 0.25) * M;
+        if seen(x, 1.0) {
+            v.fx.push(Prim { seed: 0.3, ..Prim::on(Sh::Fall, v3(x, 0.63, WALL_Z - 0.42), 0.24, 0.63, [1.0; 4]) });
+            for k in 0..3 {
+                let ph = (t * 0.045 + k as f32 / 3.0).fract();
+                let q = Prim::on(Sh::Puff, v3(x + (k as f32 - 1.0) * 0.17 * (0.6 + ph), 0.06 + ph * 0.10, WALL_Z - 0.38), 0.10 + ph * 0.10, 0.08 + ph * 0.07, [0.86, 0.94, 1.0, 1.0]);
+                v.fx.push(Prim { life: ph, seed: k as f32 * 0.3, ..q });
             }
         }
     }

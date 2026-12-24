@@ -125,12 +125,7 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
                 let (p, n) = (pos[k], nor[k]);
                 let mut w = vec![];
                 if zones.len() == 1 {
-                    let q = match zones[0] {
-                        255 => bind.drape(p, crate::body::ChainKind::Coat),
-                        254 => bind.drape(p, crate::body::ChainKind::Apron),
-                        _ => None,
-                    };
-                    mingle(&mut w, &q.unwrap_or_else(|| bind.weigh(p, zones[0].min(200))), 1.0);
+                    mingle(&mut w, &bind.weigh(p, zones[0]), 1.0);
                 } else {
                     let mut d: Vec<f32> = vec![f32::MAX; zones.len()];
                     for q in &part.prims {
@@ -177,6 +172,7 @@ impl Model {
         for i in 0..parts.len() {
             mesh.join(&part_mesh(&parts, i, &bind, detail));
         }
+        mesh.join(&crate::cloth::sheets(l, &bind));
         let s = bind.skel.s;
         levels(&mut mesh, &[Limits { drift: 0.0013 * s, edge: 0.080 * s, turn: 0.76, fuss: 0.4 }, Limits { drift: 0.0036 * s, edge: 0.130 * s, turn: 0.30, fuss: 0.0 }]);
         Model::wrap(mesh, bind, l)

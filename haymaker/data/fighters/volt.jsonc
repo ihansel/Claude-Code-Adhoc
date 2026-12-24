@@ -3,8 +3,8 @@
   "name": "THE CONDUCTOR", "title": "HIS LINE, HIS RULES", "order": 11,
   "look": {
     "build": {"height":2.06,"shoulders":1.1,"chest":0.94,"waist":0.72,"hips":0.9,"arms":0.92,"forearms":1.0,"hands":1.18,"thighs":0.86,"calves":0.92,"neck":0.86,"jaw":0.98,"nose":1.5,"leg_len":1.16,"muscle":0.8,"head":0.97,"gaunt":1.2,"brow":1.2,"feet":1.05},
-    "top":"longsleeve","over":"coat","sleeve":1.0,"legs":"tights","shoes":"boots","hands":"gloves","hair":"slick","hat":"captain","face":["handlebar"],"gear":["belt","highcollar"],
-    "palette": {"over":"#23253a .3","over2":"#343859 .4","top":"#e9e1cf","legs":"#1b1c28 .2","shoe":"#17151d .7","glove":"#e9e1cf","hat":"#23253a .3","ink":"#121118 .5","metal":"#c9ccd6 .9","leather":"#343859 .4","hair":"#dfe2ea .4","beard":"#dfe2ea","skin":"#e6bfa4 .2","glow":"#5fe9ff .5 1","belt":"#e9e1cf .4","accent":"#5fe9ff","sole":"#121014"}
+    "top":"longsleeve","over":"coat","sleeve":1.0,"legs":"tights","shoes":"boots","hands":"gloves","hair":"slick","hat":"captain","face":["handlebar"],"gear":["belt","clasp","highcollar","stripe"],
+    "palette": {"over":"#234a80 .3","over2":"#d8a93a .4","top":"#e9e1cf","legs":"#1b1c28 .2","legs2":"#5fe9ff","shoe":"#17151d .7","glove":"#e9e1cf","hat":"#234a80 .3","ink":"#121118 .5","metal":"#c9ccd6 .9","leather":"#343859 .4","hair":"#dfe2ea .4","beard":"#dfe2ea","skin":"#e6bfa4 .2","glow":"#5fe9ff .5 1","belt":"#e9e1cf .4","accent":"#5fe9ff","sole":"#121014"}
   },
   "stats": {"hp":460,"walk":1.7,"run":4.6,"depth":1.1,"weight":1.8,"poise":44,"grab":false,"score":7000},
   "wields": "baton",
@@ -15,8 +15,8 @@
     "storm": {"clip":"power_up","windup":10,"tell":true,"armor":[0,40],"cues":[{"at":10,"sfx":"zap","fx":"burst"}],"hits":[{"at":10,"to":28,"joint":"around","r":104,"z":50,"dmg":13,"push":5,"lift":6,"stop":10,"react":"launch","fx":"zap","sfx":"zap","heavy":true,"shake":7}]},
     "kick":  {"clip":"roundhouse","windup":10,"trail":"foot_r","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":13,"joint":"foot_r","r":18,"dmg":10,"push":5,"lift":4,"stop":9,"react":"launch","sfx":"hit_mid"}]}
   },
-  "anims": {"poses":{"guard":{"hip":[-0.03,0.93,0],"pel":[60,-2,0],"ch":[24,-2,0],"hd":[34,0,0],"hr":[0.78,-0.34,0.30],"hl":[-0.18,-0.50,-0.42],"er":[-0.3,-1,0.5],"el":[-1,-0.3,-0.4],"fr":[-0.24,0,0.12],"fl":[0.26,0,-0.12],"tr":[0,66],"tl":[0,6],"gr":1,"gl":0.8,"face":[0,0,0.8],"wp":[36,0]}},
-    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":20,"n":2,"e":"io"},{"hip":[0,0.915,0],"hr":[0.80,-0.42,0.30],"wp":[46,0],"d":20,"n":2,"e":"io"}]}}},
+  "anims": {"poses":{"guard":{"hip":[-0.02,0.95,0],"pel":[58,-6,0],"ch":[50,-8,0],"hd":[34,2,0],"hr":[-0.46,0.36,0.72],"hl":[0.84,0.02,-0.26],"er":[-1,-0.3,0.6],"el":[0,-1,-0.6],"fr":[-0.22,0,0.12],"fl":[0.30,0,-0.12],"tr":[0,34],"tl":[0,6],"gr":1,"gl":0.15,"face":[0,0,0.8],"wp":[66,0]}},
+    "clips":{"idle":{"loop":true,"keys":[{"p":"guard","d":20,"n":2,"e":"io"},{"p":"guard","+hip":[0.03,-0.015,0],"+hr":[0.06,-0.14,-0.04],"+hl":[0.02,0.08,0],"wp":[40,0],"d":20,"n":2,"e":"io"}]}}},
   "brain": {"nerve":0.9,"ring":150,"boss":true,"evade":0.7,"runs":true,
     "tactics":[{"move":"tap","min":10,"max":86,"weight":3,"cool":56},{"move":"kick","min":10,"max":66,"weight":2,"cool":60},{"move":"lunge","min":90,"max":270,"weight":3,"cool":84},{"move":"spark","min":140,"max":420,"weight":2,"cool":110},{"move":"storm","max":90,"weight":2.4,"cool":150,"below":0.6}],
     "barks":[[0.66,"TICKETS, PLEASE."],[0.33,"END OF THE LINE!"]],

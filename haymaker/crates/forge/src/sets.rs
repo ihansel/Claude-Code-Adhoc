@@ -890,7 +890,6 @@ fn tunnel(b: &mut B, p: &Piece) {
     let tx = nw + if w > 3.0 { 0.0 } else { 0.3 };
     b.rod(IRON, v(tx, 1.62, 0.16), v(tx, 1.80, 0.34), 0.03);
     b.push(Part::new(IRON).add(Prim::bone(v(tx, 1.72, 0.36), v(tx, 1.90, 0.36), 0.05, 0.10, 0.0)));
-    b.push(Part::new(LAMP).add(Prim::bone(v(tx, 1.95, 0.36), v(tx + 0.01, 2.18, 0.36), 0.085, 0.02, 0.0)));
     let x0 = nw * 0.5;
     let x1 = nw * 1.5;
     if p.flag("grate") {
@@ -903,10 +902,7 @@ fn tunnel(b: &mut B, p: &Piece) {
         }
         b.push(Part::new(STONE).add(Prim::new(Shape::Torus(0.32, 0.07), M3::rot_x(90.0 * DEG), v(x0, 1.35, -0.55), 0.0)));
         b.push(Part::new(VOID).add(Prim::new(Shape::Cyl(0.03, 0.30, 0.0), M3::rot_x(90.0 * DEG), v(x0, 1.35, -0.58), 0.0)));
-        for i in 0..5 {
-            let x = x0 - 0.16 + i as f32 * 0.08;
-            b.push(Part::new(ICE).add(Prim::bone(v(x, 1.18, -0.50), v(x + 0.01, 0.0, -0.34), 0.05, 0.065, 0.04))).line_group = 250;
-        }
+        // The water itself is drawn live, from the mouth of the pipe.
     } else if p.flag("stash") {
         b.crate_at(x0 - 0.42, 0.0, -0.10, 0.74);
         b.crate_at(x0 + 0.38, 0.0, -0.14, 0.66);

@@ -4,13 +4,13 @@
   "look": {
     "build": {"height":1.8,"shoulders":1.2,"chest":1.06,"arms":1.12,"forearms":1.24,"hands":1.22,"waist":0.94,"muscle":0.85,"neck":1.1,"head":1.0,"jaw":1.12,"feet":1.08,"thighs":1.0,"nose":1.05,"gaunt":0.6},
     "top":"tank","legs":"cargo","shoes":"boots","hands":"bare","hair":"bald","hat":"beanie","face":["stubble"],"gear":["stripes","belt"],
-    "palette": {"top":"#e9e1cf","top2":"#17141c","legs":"#85734c","legs2":"#6b5c3c","hat":"#d2452b","skin":"#cf9069 .2","beard":"#8a6650","hair":"#2a1c1a","shoe":"#3a2620 .4","sole":"#141216","belt":"#4a2f26 .4","leather":"#4a2f26 .4"}
+    "palette": {"top":"#e9e1cf","top2":"#17141c","legs":"#85734c","legs2":"#6b5c3c","hat":"#d2452b","skin":"#cf9069 .2","beard":"#8a6650","hair":"#2a1c1a","shoe":"#3a2620 .4","sole":"#a5835a","belt":"#4a2f26 .4","leather":"#4a2f26 .4"}
   },
   "tints": {
     "silt": {"top":"#c9b48a","top2":"#7c3b2a","legs":"#3f4a4c","legs2":"#333c3e","hat":"#3a5a4e","skin":"#8f5a3c .3","beard":"#5f3c2a"},
     "brack": {"top":"#3a3f4c","top2":"#b8402e","legs":"#6a4a3a","legs2":"#563b2e","hat":"#d8a02e","skin":"#e0ab84 .3","beard":"#a9764a"}
   },
-  "anims": {"poses":{"guard":{"hip":[0.02,0.735,0],"pel":[42,20,0],"ch":[34,34,0],"hd":[30,-6,0],"hr":[0.50,-0.26,0.44],"hl":[0.66,-0.18,-0.40],"er":[-0.6,-0.4,1],"el":[-0.2,-0.5,-1],"fr":[-0.40,0,0.24],"fl":[0.38,0,-0.22],"tr":[30,52],"tl":[0,20],"gr":0.55,"gl":0.55,"face":[0,0,1],"wp":[60,0]}}},
+  "anims": {"poses":{"guard":{"hip":[0.02,0.76,0],"pel":[46,18,0],"ch":[52,34,0],"hd":[30,-4,0],"hr":[-0.06,-0.40,0.62],"hl":[0.84,-0.04,-0.20],"er":[-1,0.1,0.5],"el":[0,-1,-0.6],"fr":[-0.42,0,0.20],"fl":[0.36,0,-0.18],"tr":[24,34],"tl":[0,14],"gr":1,"gl":0.7,"face":[0,0,1],"wp":[60,0]}}},
   "stats": {"hp":46,"walk":1.25,"run":2.9,"depth":0.85,"score":200},
   "moves": {
     "jab":  {"clip":"jab","windup":9,"cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":7,"joint":"hand_l","dmg":5,"stun":18,"push":1.6,"stop":5}]},

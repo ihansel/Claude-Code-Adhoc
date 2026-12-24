@@ -41,9 +41,10 @@ clothes sculpt the body again.
 | `shoes` | `boots ankle sneakers waders bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets boxing` |
 | `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface` |
-| `gear` | Any of `belt sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight long torn nofringe` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight long torn nofringe` |
 
-`padr` and `padl` are shoulder plates. `highcollar`, `long` and `torn` shape a coat, `turtle` and
+`disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
+shoulder plates. `highcollar`, `long` and `torn` shape a coat, `turtle` and
 `tight` a top, `longwraps` the bandages, and `nofringe` sweeps tied hair back.
 
 ### Moves

@@ -3,19 +3,20 @@
 A side-scrolling beat-'em-up engine written from scratch in Rust and compiled to
 WebAssembly, with **Tidebreakers**, a complete short game, to play on it.
 
-There are no image files and no audio files in this folder. Every character is
-sculpted, posed and photographed into pixel art by the engine; every sound and
-song is synthesised by it. That is what makes the characters editable while the
-game runs: change a haircut and all of a fighter's frames are redrawn in a few
-seconds.
+It looks like an animated comic: hard black shadows, flat colour, five inks a page.
+
+There are no image files and no audio files in this folder. Every character and
+street is sculpted by the engine from a page of numbers when the game starts, then
+moved, lit and inked live; every sound and song is synthesised. That is what makes
+the characters editable while the game runs: change a haircut and the body is
+sculpted again, mid-fight, in a second or two.
 
 ## Play it
 
     ./build.sh
     python3 -m http.server -d web/dist
 
-You need Rust with the `wasm32-unknown-unknown` target. The first build draws
-about 1,900 sprites and takes a minute or so. Later ones only redraw what changed.
+You need Rust with the `wasm32-unknown-unknown` target, and a browser with WebGL 2.
 `QUICK=1 ./build.sh` compiles faster and runs slightly slower.
 
 | | Player 1 | Both on one keyboard |
@@ -43,7 +44,7 @@ Press **Workshop**, top right, at any moment. The game keeps running next to it.
   is safe, and watch it land on a dummy.
 - **Fighters**: colours, clothes, build, numbers, temper. Make somebody new from anyone.
 - **Stages**: drag scenery, lamps, crates and fights along the street. Build waves.
-  Set the rain, the light and the sky.
+  Set the rain, the light, the sky and the five inks.
 - **Story**: pages, forks in the road, conversations.
 - **Sound**: every effect layer by layer, every song's two halves.
 - **Feel**: hit freeze, gravity, juggling, difficulty, and four presets that turn it
@@ -61,10 +62,10 @@ in the Files tab, save the text, and run:
 |---|---|
 | `data/` | The game: everything Tidebreakers is made of, as commented JSON |
 | `crates/core` | The fight itself. No graphics, no clock, no browser. Same inputs, same result, to the bit |
-| `crates/forge` | The art department: sculpts, rigs, poses, lights and bakes sprites and scenery |
+| `crates/forge` | The art department: sculpts, rigs and animates people, builds scenery |
 | `crates/synth` | The band and the sound effects |
-| `crates/web` | The WebGL renderer, screens, HUD, effects, and the Workshop's engine side |
-| `crates/cli` | The bench: checks, bot playtests, contact sheets, packing |
+| `crates/web` | The WebGL renderer and its inks, screens, HUD, effects, and the Workshop's engine side |
+| `crates/cli` | The bench: checks, bot playtests, music, packing |
 | `web/` | The page: input, mixing, the Workshop panel |
 
 [docs/DATA.md](docs/DATA.md) covers every file you can edit.
@@ -74,11 +75,9 @@ in the Files tab, save the text, and run:
 ## The bench
 
     H=./target/quick/haymaker
-    $H check                     # is the data sound?
+    $H check                     # is the data sound? sculpts everybody and counts triangles
     $H play 12 0.7               # bots play every stage with every hero, 12 times each
     $H play 12 0.7 light         # only stages whose name contains "light"
-    $H sheet out.png rook jab    # a contact sheet of a move
-    $H lineup out.png            # everybody, in every colour
     $H songs read                # look for notes that clash with their chord
     $H songs folder              # render the music to WAV
     cargo test --profile quick   # every move, every stage, every road through the story

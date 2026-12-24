@@ -4,7 +4,8 @@ Everything is JSON with `//` comments. A field you leave out takes its default. 
 engine does not know is refused, with the file and line, so a typo cannot hide. In the
 Workshop the game keeps running on the last version that made sense.
 
-Lengths are pixels at 640 x 360. Times are ticks, 60 a second. Speeds are pixels a tick.
+Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. Times are ticks,
+60 a second. Speeds are units a tick.
 
 ## `fighters/<id>.jsonc`
 
@@ -26,7 +27,24 @@ Lengths are pixels at 640 x 360. Times are ticks, 60 a second. Speeds are pixels
 
 Palette colours are `"#c2452f"`, or `"#c2452f .3"` for a shine from 0 to 1, or
 `"#ffd84a .9 .6"` to glow as well. Colour changes are instant. Changes to `build` or
-clothes redraw the fighter.
+clothes sculpt the body again.
+
+### Looks
+
+| Field | Takes |
+|---|---|
+| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long mane curly afro dreads` |
+| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver` |
+| `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
+| `over` | `none vest jacket coat robe lifevest plate`; `sleeve` sets its length, 0 to 1 |
+| `legs` | `jeans cargo baggy camo shorts trunks tights overalls` |
+| `shoes` | `boots ankle sneakers waders bare` |
+| `hands` | `bare wraps gloves fingerless gauntlets boxing` |
+| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface` |
+| `gear` | Any of `belt sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight long torn nofringe` |
+
+`padr` and `padl` are shoulder plates. `highcollar`, `long` and `torn` shape a coat, `turtle` and
+`tight` a top, `longwraps` the bandages, and `nofringe` sweeps tied hair back.
 
 ### Moves
 
@@ -67,7 +85,8 @@ are lines shouted at health marks. `calls` brings friends.
 |---|---|
 | `name` `place` `clock` | The card at the start |
 | `length` `depth` | Size of the walkable street |
-| `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move |
+| `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move, and `page` |
+| `stark` | Print it in ink and paper, keeping only the hottest colours |
 | `floor` `sky` | `asphalt deck flags water void`, and `night stormsky` |
 | `far` `mid` | Scrolling backdrops: `skyline harbor sea rooftops` |
 | `wall` `front` | Scenery behind the fight, and in front of it |
@@ -75,6 +94,11 @@ are lines shouted at health marks. `calls` brings friends.
 | `props` | Things to break. `holds` is what falls out |
 | `hazards` | `shock steam wave`, on for `on` ticks out of `every` |
 | `encounters` | The fights |
+
+`mood.page` is what gives a stage its look. Scenery is not coloured piece by piece: it is
+printed in five colours, `["ink", "cool wash", "warm wash", "paper", "spot"]`, and lamps push the
+washes from cool to warm. The spot colour is for neon, graffiti and lifebuoys. People and effects
+keep their own colours, which is why they stand out. Leave `page` out and it is mixed from the light.
 
 Scenery kits: `shop alley warehouse icehouse tramcab boxcar rail tunnel parapet hut lighthouse
 post nets bollards arch ferry reef beacon`. Each takes `x`, `w` and a `color`. Many take a
@@ -96,8 +120,8 @@ says it their own way.
 
 ## `scenes/<id>.jsonc`
 
-The painted pictures: a stage file with a `cast` of posed figures, a slow `pan`, and a
-lighthouse `beam`.
+The story's panels: a stage file with a `cast` of posed figures, a slow `pan`, a lighthouse
+`beam`, and a `lens` (`[zoom, right, up]`, in metres) that frames the picture.
 
 ## `tuning.jsonc`
 

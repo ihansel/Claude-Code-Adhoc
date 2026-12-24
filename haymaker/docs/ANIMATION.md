@@ -32,11 +32,25 @@ A clip is a list of keys:
       {"p":"guard","d":4}]}
 
 - `d` is how long the key lasts, in ticks. There are 60 a second.
-- `n` draws that many inbetweens on the way to the next key. **Leave it out for a punch.**
-  Classic brawlers hit hard because the fist is either back or out, never in between.
-- `e` eases the inbetweens: `in`, `out`, `io`, `snap`.
+- `n` glides to the next key instead of snapping. **Leave it out for a punch.** A key without it
+  is left late and arrived at hard, which is why a fist looks thrown.
+- `e` eases the glide: `in`, `out`, `io`, `snap`.
 - A key starts from the key before it unless it names a pose.
+- `"stride"` is how far one loop carries the body, in leg lengths. Feet that know it never slide.
 - `"loop":true` goes round. `"wind":[x,y]` pulls hair and cloth, in metres a second.
+
+## What the engine adds
+
+You pencil key poses. The engine turns them into motion, sixty poses a second:
+
+- **Lead and follow.** Hips go first, then the chest, then the hands. The head trails. Hands
+  still land on the tick you wrote.
+- **Springs.** Each part chases its track on a spring of its own, so a stop settles instead of
+  freezing.
+- **Joins.** Going from one clip to another carries the difference over and lets it die away.
+  You never write a transition.
+- **Cloth, hair and tails** hang on chains and are simulated.
+- **Hits** bend whoever takes them, at the place they were struck, on top of any clip.
 
 ## What makes a hit read
 
@@ -46,6 +60,4 @@ A clip is a list of keys:
 4. **Lift a heel.** `tr` 40 to 55 on the back foot sells the weight.
 5. **Come back slower than you went.**
 
-Look at a move as a contact sheet while you work:
-
-    ./target/quick/haymaker sheet out.png rook jab cross uppercut
+The Workshop's Moves tab plays a move over and over while you change it, at any speed.

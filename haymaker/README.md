@@ -39,7 +39,7 @@ menu.
 Press **Workshop**, top right, at any moment. The game keeps running next to it.
 
 - **Play**: any stage, hero, spot or story scene. Slow motion, one frame at a time,
-  hit areas, bots. Play as any enemy or boss.
+  hit areas, bots. Play as any enemy or boss. A speed gauge, and a test of your machine.
 - **Moves**: every move as a timeline. Drag when it hits, how far it steps, when it
   is safe, and watch it land on a dummy.
 - **Fighters**: colours, clothes, build, numbers, temper. Make somebody new from anyone.

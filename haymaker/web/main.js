@@ -89,20 +89,8 @@ const HM = self.HM = { ready: null };
   HM.cmd = (o) => { const b = te.encode(JSON.stringify(o)); reply = null; ex.cmd(put(b), b.length); return JSON.parse(reply); };
 
   // ---- the picture ----
-  // Fewer pixels before fewer frames: a machine that cannot keep up draws a
-  // smaller picture and stretches it.
-  let share = Math.min(1, Math.max(0.4, +store.get('share') || 1)), slow = 0, seen = 0;
-  const pace = (dt) => {
-    // One long frame is a hiccup (a tab waking up); many are a slow machine.
-    if (dt > 1500) return;
-    dt = Math.min(dt, 100);
-    slow += (dt - slow) * 0.04; seen++;
-    if (seen > (slow > 40 ? 24 : 90) && slow > 19.5 && share > 0.4) { share = Math.max(0.4, share * Math.max(0.7, Math.min(0.92, Math.sqrt(16.7 / slow)))); store.set('share', share.toFixed(2)); seen = 0; slow = 16; fit(); }
-    // Fast for a whole minute: try a little more.
-    else if (seen > 3600 && slow < 17.2 && share < 1) { share = Math.min(1, share * 1.12); store.set('share', share.toFixed(2)); seen = 0; fit(); }
-  };
   const fit = () => {
-    const r = stage.getBoundingClientRect(), d = Math.min(self.devicePixelRatio || 1, 3) * share;
+    const r = stage.getBoundingClientRect(), d = Math.min(self.devicePixelRatio || 1, 3);
     let w = r.width, h = w * 9 / 16;
     if (h > r.height) { h = r.height; w = h * 16 / 9; }
     canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
@@ -117,12 +105,13 @@ const HM = self.HM = { ready: null };
     if (failed) return;
     requestAnimationFrame(loop);
     if (document.hidden) { last = now; return; }
-    const dt = last ? now - last : 16.7; last = now; pace(dt);
+    const dt = last ? now - last : 16.7; last = now;
     try {
       const n = ex.players(), [a, b] = input.poll(n);
       ex.input(0, a);
       ex.input(1, n < 2 ? (input.join() ? BTN.start : 0) : b);
-      ex.frame(dt, canvas.width, canvas.height);
+      HM.gauge.frame(dt, () => ex.frame(dt, canvas.width, canvas.height));
+      if (HM.gauge.show) HM.gauge.tick(dt, `${canvas.width} × ${canvas.height}${ex.share() < 0.995 ? `, drawn at ${Math.round(ex.share() * 100)}%` : ''}`);
       if (HM.each) HM.each(now);
     } catch (e) { fail(e); }
   };
@@ -145,7 +134,7 @@ const HM = self.HM = { ready: null };
     note.textContent = 'Sculpting the cast';
     const mod = await WebAssembly.compile(wasm);
     const gl = makeGL(canvas, mem);
-    HM.stat = gl.stat;
+    HM.stat = gl.stat; HM.gauge = gl.gauge;
     ex = (await WebAssembly.instantiate(mod, { env, gl })).exports;
     code = mod;
     try { spare = URL.createObjectURL(new Blob([await (await fetch('worker.js')).text()], { type: 'text/javascript' })); } catch (e) { /* the address alone, then */ }
@@ -192,6 +181,7 @@ const HM = self.HM = { ready: null };
   stage.addEventListener('pointerdown', awake);
   stage.addEventListener('pointermove', awake); awake();
 
+  addEventListener('keydown', (e) => { if (e.code === 'Backquote' && HM.gauge && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) HM.gauge.open(); });
   $('#full').addEventListener('click', () => {
     const go = document.fullscreenElement ? document.exitFullscreen() : stage.requestFullscreen && stage.requestFullscreen({ navigationUI: 'hide' });
     if (go && go.then) go.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {});

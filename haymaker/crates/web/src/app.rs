@@ -92,45 +92,6 @@ pub enum Menu {
     Moves(usize),
 }
 
-/// Keeps the picture smooth by trading sharpness for speed.
-#[derive(Default)]
-pub struct Pace {
-    slow: f32,
-    good: f32,
-    wait: f32,
-    /// The scale that proved too much.
-    top: f32,
-}
-impl Pace {
-    fn watch(&mut self, dt: f64, scale: f32) -> f32 {
-        if self.top == 0.0 {
-            self.top = 1.0;
-        }
-        // Loading a stage or coming back to the page is not slowness.
-        if dt > 120.0 {
-            self.wait = 60.0;
-        }
-        if self.wait > 0.0 {
-            self.wait -= 1.0;
-            return scale;
-        }
-        self.slow = self.slow * 0.94 + if dt > 19.5 { 0.06 } else { 0.0 };
-        self.good = if dt < 18.5 { self.good + 1.0 } else { 0.0 };
-        if self.slow > 0.45 && scale > 0.42 {
-            self.slow = 0.0;
-            self.wait = 40.0;
-            self.top = scale;
-            return (scale * 0.84).max(0.40);
-        }
-        if self.good > 900.0 && scale * 1.12 < self.top {
-            self.good = 0.0;
-            self.wait = 30.0;
-            return (scale * 1.10).min(1.0);
-        }
-        scale
-    }
-}
-
 /// Where a wipe leads.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Go {
@@ -185,7 +146,7 @@ pub struct App {
     pub heat: Option<f32>,
     /// When each player last changed their mind on the select screen.
     pub moved: [f32; 2],
-    pace: Pace,
+    pace: haymaker_core::pace::Pace,
     pub stage_id: String,
     pub demo_n: u32,
 }
@@ -261,7 +222,7 @@ impl App {
             boxes: false,
             heat: None,
             moved: [0.0; 2],
-            pace: Pace::default(),
+            pace: Default::default(),
             stage_id: String::new(),
             demo_n: 0,
         };
@@ -558,7 +519,8 @@ impl App {
     pub fn frame(&mut self, dt: f64, w: f32, h: f32) {
         self.gfx.out = [w, h];
         if self.opts.quality == 0 {
-            self.gfx.scale = self.pace.watch(dt, self.gfx.scale);
+            self.pace.watch(dt as f32);
+            self.gfx.scale = self.pace.scale;
         }
         // Displays near 60 Hz get exactly one tick a frame, and faster ones
         // see the moments in between.

@@ -33,6 +33,15 @@ html, body { height: 100%; margin: 0; background: var(--night); color: var(--ink
 @media (pointer: coarse) { #tools { right: 70px; } #tools button { min-height: 44px; } #stage:not(.awake) #tools { pointer-events: none; } }
 @media (max-width: 760px) and (orientation: portrait) { #touch .zone { height: 46%; } #stage { align-items: flex-start; padding-top: 72px; } }
 
+#gauge { position: absolute; left: 10px; bottom: 10px; width: 264px; padding: 9px 12px 10px; background: rgba(14, 11, 16, .90); border: 2px solid var(--ink); font-size: 11.5px; line-height: 1.5; pointer-events: none; }
+#gauge b { font: italic 900 17px/1.2 inherit; font-family: inherit; color: var(--lamp); }
+#gauge canvas { display: block; width: 240px; height: 44px; }
+#gauge p { margin: 4px 0; white-space: pre-line; color: var(--dim); }
+#gauge i { font-style: normal; font-weight: 700; }
+#gauge span { position: relative; display: flex; justify-content: space-between; padding: 0 4px; z-index: 0; }
+#gauge u { position: absolute; left: 0; top: 2px; bottom: 2px; background: #7a2a1c; z-index: -1; }
+#gauge em { font-style: normal; font-variant-numeric: tabular-nums; }
+
 /* The Workshop */
 #lab { width: min(460px, 46vw); display: flex; flex-direction: column; background: #141015; border-left: 1px solid var(--edge); min-height: 0; }
 #lab button, #lab input, #lab select, #lab textarea { font: inherit; color: var(--ink); }

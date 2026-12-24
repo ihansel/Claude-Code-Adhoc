@@ -24,3 +24,19 @@
 - **The last enemy matters.** The final blow of a fight slows time.
 - **The music knows.** Each song has a walking half and a fighting half, and the second
   joins when a fight starts.
+
+## Speed
+
+Press the key above Tab at any time for the gauge: what the rules, the drawing orders and
+each part of the picture cost, on your own machine. **Workshop → Play → Speed → Measure
+this machine** fills the pier with thirteen fighters and writes down the result.
+
+- The scene is drawn from the front to the back, so nothing is painted that somebody then
+  stands in front of.
+- The page is told only what changed since the last order it was given, and reads numbers
+  where they lie in the engine's memory. Hardly anything is left to sweep up.
+- People come in three finenesses, picked by how many pixels a millimetre of them gets.
+- When frames run long the picture is drawn smaller, as a trial. If that did not make them
+  shorter the picture goes back to full size: a 50 Hz screen, a phone saving its battery or
+  a busy processor is not helped by a blur. `crates/core/src/pace.rs` has the reasoning and
+  the imaginary machines it is tested on.

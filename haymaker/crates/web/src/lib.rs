@@ -82,6 +82,11 @@ pub extern "C" fn paint(w: f32, h: f32) {
         a.draw(1.0);
     }
 }
+/// How much of the full picture is being drawn, along each side.
+#[no_mangle]
+pub extern "C" fn share() -> f32 {
+    app().map(|a| a.gfx.scale).unwrap_or(1.0)
+}
 /// How many players' controls the page should listen for.
 #[no_mangle]
 pub extern "C" fn players() -> u32 {

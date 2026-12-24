@@ -8,6 +8,10 @@ function makeGL(canvas, mem) {
   // Without float targets the picture still works, with flatter highlights.
   const hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
   const progs = [null], locs = [], texs = [null], targets = [null], meshes = [null], geos = [null];
+  // One view of the engine's memory each, made again only when it grows.
+  let f32 = new Float32Array(0), u8 = new Uint8Array(0);
+  const F = () => (f32.length && f32.buffer === mem().buffer ? f32 : f32 = new Float32Array(mem().buffer));
+  const B = () => (u8.length && u8.buffer === mem().buffer ? u8 : u8 = new Uint8Array(mem().buffer));
   const td = new TextDecoder();
   const str = (p, n) => td.decode(new Uint8Array(mem().buffer, p, n));
   const quad = gl.createBuffer();
@@ -47,8 +51,11 @@ function makeGL(canvas, mem) {
   };
   const on = (v) => { if (v !== vao) { gl.bindVertexArray(v); vao = v; } };
   const slot = (list, o) => { for (let i = 1; i < list.length; i++) if (!list[i]) { list[i] = o; return i; } list.push(o); return list.length - 1; };
+  gl.stat = stat;
+  const gauge = makeGauge(gl);
   return {
-    stat,
+    stat, gauge,
+    gl_mark: gauge.mark,
     gl_program(v, vl, f, fl) {
       const p = gl.createProgram(), vs = str(v, vl), fs = str(f, fl);
       const a = shader(gl.VERTEX_SHADER, vs), b = shader(gl.FRAGMENT_SHADER, fs);
@@ -65,17 +72,16 @@ function makeGL(canvas, mem) {
       if (p !== prog) { gl.useProgram(o.p); prog = p; }
     },
     gl_loc(p, n, l) { const u = gl.getUniformLocation(progs[p].p, str(n, l)); if (!u) return -1; locs.push(u); return locs.length - 1; },
-    gl_f(l, n, a, b, c, d) { if (l < 0) return; const u = locs[l]; n === 1 ? gl.uniform1f(u, a) : n === 2 ? gl.uniform2f(u, a, b) : n === 3 ? gl.uniform3f(u, a, b, c) : gl.uniform4f(u, a, b, c, d); },
+    gl_f(l, n, p) { const u = locs[l], d = F(), at = p >> 2; if (n === 1) gl.uniform1fv(u, d, at, 1); else if (n === 4) gl.uniform4fv(u, d, at, 4); else if (n === 3) gl.uniform3fv(u, d, at, 3); else gl.uniform2fv(u, d, at, 2); },
     gl_i(l, v) { if (l >= 0) gl.uniform1i(locs[l], v); },
-    gl_v4(l, p, n) { if (l >= 0) gl.uniform4fv(locs[l], new Float32Array(mem().buffer, p, n * 4)); },
-    gl_m4(l, p) { if (l >= 0) gl.uniformMatrix4fv(locs[l], false, new Float32Array(mem().buffer, p, 16)); },
+    gl_v4(l, p, n) { if (l >= 0) gl.uniform4fv(locs[l], F(), p >> 2, n * 4); },
+    gl_m4(l, p) { if (l >= 0) gl.uniformMatrix4fv(locs[l], false, F(), p >> 2, 16); },
     gl_tex: newTex,
     gl_put(t, x, y, layer, w, h, p) {
-      const o = texs[t], [, f, ty] = FMT[o.fmt], n = w * h * (o.fmt === 4 ? 1 : 4);
-      const px = o.fmt === 1 ? new Float32Array(mem().buffer, p, n) : new Uint8Array(mem().buffer, p, n);
+      const o = texs[t], f = FMT[o.fmt][1], ty = FMT[o.fmt][2], fl = o.fmt === 1, px = fl ? F() : B(), at = fl ? p >> 2 : p;
       gl.activeTexture(gl.TEXTURE15); gl.bindTexture(o.kind, o.t);
-      if (o.kind === gl.TEXTURE_2D_ARRAY) gl.texSubImage3D(o.kind, 0, x, y, layer, w, h, 1, f, ty, px);
-      else gl.texSubImage2D(o.kind, 0, x, y, w, h, f, ty, px);
+      if (o.kind === gl.TEXTURE_2D_ARRAY) gl.texSubImage3D(o.kind, 0, x, y, layer, w, h, 1, f, ty, px, at);
+      else gl.texSubImage2D(o.kind, 0, x, y, w, h, f, ty, px, at);
       if (o.mips) gl.generateMipmap(o.kind);
     },
     gl_free(t) { if (texs[t]) { gl.deleteTexture(texs[t].t); texs[t] = null; } },
@@ -143,7 +149,7 @@ function makeGL(canvas, mem) {
       if (depth !== s[1]) { s[1] = depth; if (depth) { gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); } else gl.disable(gl.DEPTH_TEST); }
       if (write !== s[2]) { s[2] = write; gl.depthMask(!!write); }
       if (cull !== s[3]) { s[3] = cull; if (cull) { gl.enable(gl.CULL_FACE); gl.cullFace(cull === 1 ? gl.BACK : gl.FRONT); } else gl.disable(gl.CULL_FACE); }
-      if (bias !== s[4]) { s[4] = bias; if (bias) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(bias, bias * 2); } else gl.disable(gl.POLYGON_OFFSET_FILL); }
+      if (bias !== s[4]) { s[4] = bias; if (bias) { gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(bias / 2, bias); } else gl.disable(gl.POLYGON_OFFSET_FILL); }
     },
     // Solid things: vertices of 40 bytes and 32-bit indices, sent once.
     gl_geo(v, vl, i, il) {
@@ -177,11 +183,11 @@ function makeGL(canvas, mem) {
       meshes.push({ va, buf, cap: 0 }); return meshes.length - 1;
     },
     gl_draw(m, p, len, verts, inst) {
-      const o = meshes[m], d = new Float32Array(mem().buffer, p, len);
+      const o = meshes[m];
       gl.bindBuffer(gl.ARRAY_BUFFER, o.buf);
       if (len > o.cap) o.cap = len * 2;
       gl.bufferData(gl.ARRAY_BUFFER, o.cap * 4, gl.STREAM_DRAW);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, d);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, F(), p >> 2, len);
       on(o.va);
       if (inst) gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, verts, inst); else gl.drawArrays(gl.TRIANGLES, 0, verts);
       stat.calls++;

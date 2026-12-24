@@ -461,7 +461,8 @@ impl Lit {
     /// How finely somebody needs to be drawn: full detail only when a
     /// millimetre of them is a third of a pixel or more.
     fn level(&self, b: &Body) -> u32 {
-        (self.px * (self.eye - b.at).len() / b.scale > 0.0030) as u32
+        let mm = self.px * (self.eye - b.at).len() / b.scale;
+        (mm > 0.0030) as u32 + (mm > 0.0115) as u32
     }
 }
 
@@ -534,7 +535,7 @@ impl Gfx {
         let light = include_str!("glsl/light.glsl");
         let pat = include_str!("glsl/pattern.glsl");
         Gfx {
-            p_sky: Program::new(&[], &[], full, include_str!("glsl/sky.frag")),
+            p_sky: Program::new(&["BACKDROP"], &[], full, include_str!("glsl/sky.frag")),
             p_body: Program::new(&[], &[light, pat], body, include_str!("glsl/body.frag")),
             p_body_d: Program::new(&["DEPTH"], &[], body, depth),
             p_body_i: Program::new(&[], &[light], body, include_str!("glsl/ink.frag")),
@@ -581,7 +582,7 @@ impl Gfx {
         self.size = s;
         self.scene = Target::new(s[0], s[1], Some(Fmt::Half), self.samples, Depth::Plain, true);
         self.mirror = Target::new(s[0] / 2, s[1] / 2, Some(Fmt::Half), 0, Depth::Plain, true);
-        self.bloom = (1..=5).map(|i| Target::new((s[0] >> i).max(2), (s[1] >> i).max(2), Some(Fmt::Half), 0, Depth::None, true)).collect();
+        self.bloom = (2..=5).map(|i| Target::new((s[0] >> i).max(2), (s[1] >> i).max(2), Some(Fmt::Half), 0, Depth::None, true)).collect();
     }
 
     fn quad(&mut self) {
@@ -614,22 +615,34 @@ impl Gfx {
     }
     /// The lamps that matter most at a point.
     fn lamps(p: &Program, all: &[Light], at: V3, span: f32, most: usize) {
-        let mut pick: Vec<(f32, &Light)> = all
-            .iter()
-            .filter_map(|l| {
-                let d = l.at - at;
-                let d = v3((d.x.abs() - span).max(0.0), d.y, d.z).len();
-                let k = (1.0 - d / l.r) * l.c[0].max(l.c[1]).max(l.c[2]);
-                (d < l.r * 1.25).then_some((k, l))
-            })
-            .collect();
-        pick.sort_by(|a, b| b.0.total_cmp(&a.0));
-        pick.truncate(most.min(16));
-        let a: Vec<[f32; 4]> = pick.iter().map(|(_, l)| [l.at.x, l.at.y, l.at.z, l.r]).collect();
-        let c: Vec<[f32; 4]> = pick.iter().map(|(_, l)| [l.c[0], l.c[1], l.c[2], l.cone]).collect();
-        p.i("uN", pick.len() as i32);
-        p.v4("uL[0]", &a);
-        p.v4("uC[0]", &c);
+        // The strongest few, kept in order as they are found.
+        let most = most.min(16);
+        let (mut a, mut c, mut rank, mut n) = ([[0.0f32; 4]; 16], [[0.0f32; 4]; 16], [0.0f32; 16], 0);
+        for l in all {
+            let d = l.at - at;
+            let d = v3((d.x.abs() - span).max(0.0), d.y, d.z).len();
+            if d >= l.r * 1.25 {
+                continue;
+            }
+            let k = (1.0 - d / l.r) * l.c[0].max(l.c[1]).max(l.c[2]);
+            let mut i = n;
+            while i > 0 && rank[i - 1] < k {
+                i -= 1;
+            }
+            if i >= most {
+                continue;
+            }
+            n = (n + 1).min(most);
+            rank[i..n].rotate_right(1);
+            a[i..n].rotate_right(1);
+            c[i..n].rotate_right(1);
+            rank[i] = k;
+            a[i] = [l.at.x, l.at.y, l.at.z, l.r];
+            c[i] = [l.c[0], l.c[1], l.c[2], l.cone];
+        }
+        p.i("uN", n as i32);
+        p.v4("uL[0]", &a[..n]);
+        p.v4("uC[0]", &c[..n]);
     }
 
     fn place(&self, p: &Program, b: &Body) {
@@ -661,8 +674,10 @@ impl Gfx {
             self.bones.put_f(BONES * 3, v.bones.n * 2, &v.bones.px);
         }
         let reach = half + 1.0;
-        let sets: Vec<&Placed> = v.sets.iter().filter(|s| s.x[1] > v.cam.at.x - reach && s.x[0] < v.cam.at.x + reach).collect();
+        let mut sets: Vec<&Placed> = v.sets.iter().filter(|s| s.x[1] > v.cam.at.x - reach && s.x[0] < v.cam.at.x + reach).collect();
+        sets.sort_by(|a, b| b.at.z.total_cmp(&a.at.z));
 
+        mark(Part::Shadows);
         // Shadows.
         self.shadow.begin(None, true);
         solid(Cull::Back, 1.5);
@@ -690,6 +705,7 @@ impl Gfx {
             s.geo.level(1);
         }
 
+        mark(Part::Wet);
         // The world upside down, for wet ground.
         let shiny = v.plate.is_none() && v.floor.on && (t.wet > 0.05 || v.floor.kind == 3);
         if shiny {
@@ -702,14 +718,19 @@ impl Gfx {
         let c = v.plate.unwrap_or_default();
         self.scene.begin(Some([c[0], c[1], c[2], 1.0]), true);
         blend(Blend::Off);
-        if v.plate.is_none() {
-            self.sky(v, &l);
-            self.sets(v, &l, &sets, false);
-            self.ground(v, &l);
-        }
+        // From the front of the stage to the back, so that nothing is painted
+        // that somebody then stands in front of.
         self.bodies(v, &l, false);
+        if v.plate.is_none() {
+            mark(Part::Ground);
+            self.ground(v, &l);
+            mark(Part::Street);
+            self.sets(v, &l, &sets, false);
+            self.sky(v, &l);
+        }
         self.scene.resolve(true);
 
+        mark(Part::Effects);
         // Light and smoke.
         self.scene.over();
         blend(Blend::Over);
@@ -744,24 +765,6 @@ impl Gfx {
 
     fn sky(&mut self, v: &View, l: &Lit) {
         let t = &v.tone;
-        let p = &self.p_sky;
-        p.on();
-        for (n, c) in ["uS0", "uS1", "uS2", "uS3"].into_iter().zip(t.sky) {
-            p.f3(n, c);
-        }
-        p.f("uT", v.t);
-        p.f("uAspect", l.aspect);
-        p.f2("uMoon", v.moon);
-        p.f("uStars", v.stars);
-        p.f("uCam", v.cam.at.x + v.drift);
-        p.f("uFlash", v.flash);
-        p.i("uKind", v.sky_kind);
-        p.i("uSea", v.sea.is_some() as i32);
-        p.f3("uSeaCol", v.sea.unwrap_or_default());
-        p.f3("uRimC", t.rim);
-        p.f3("uHaze", t.haze);
-        p.f4("uBeam", v.beam);
-        self.quad();
         // Distant layers have a horizon of their own.
         for f in &v.far {
             let p = &self.p_set;
@@ -786,6 +789,26 @@ impl Gfx {
                 f.geo.draw();
             }
         }
+        // The sky fills what is left.
+        let p = &self.p_sky;
+        p.on();
+        for (n, c) in ["uS0", "uS1", "uS2", "uS3"].into_iter().zip(t.sky) {
+            p.f3(n, c);
+        }
+        p.f("uT", v.t);
+        p.f("uAspect", l.aspect);
+        p.f2("uMoon", v.moon);
+        p.f("uStars", v.stars);
+        p.f("uCam", v.cam.at.x + v.drift);
+        p.f("uFlash", v.flash);
+        p.i("uKind", v.sky_kind);
+        p.i("uSea", v.sea.is_some() as i32);
+        p.f3("uSeaCol", v.sea.unwrap_or_default());
+        p.f3("uRimC", t.rim);
+        p.f3("uHaze", t.haze);
+        p.f4("uBeam", v.beam);
+        backdrop();
+        self.quad();
     }
 
     fn sets(&self, v: &View, l: &Lit, sets: &[&Placed], mirror: bool) {
@@ -855,6 +878,9 @@ impl Gfx {
     }
 
     fn bodies(&self, v: &View, l: &Lit, mirror: bool) {
+        if !mirror {
+            mark(Part::People);
+        }
         let p = &self.p_body;
         self.light(p, v, l);
         p.tex("uBones", 1, self.bones);
@@ -879,6 +905,7 @@ impl Gfx {
         if mirror {
             return;
         }
+        mark(Part::Lines);
         let p = &self.p_body_i;
         self.light(p, v, l);
         p.tex("uBones", 1, self.bones);
@@ -909,6 +936,7 @@ impl Gfx {
     }
 
     fn finish(&mut self, v: &View) {
+        mark(Part::Glow);
         blend(Blend::Off);
         let mut from = self.scene;
         for i in 0..self.bloom.len() {
@@ -932,6 +960,7 @@ impl Gfx {
             self.quad();
         }
         blend(Blend::Off);
+        mark(Part::Print);
         canvas();
         let p = &self.p_grade;
         p.on();
@@ -1013,6 +1042,7 @@ impl Gfx {
 
     /// The page, over everything, on the canvas itself.
     pub fn page(&mut self, pages: &[Page], t: f32) {
+        mark(Part::Page);
         canvas_over();
         blend(Blend::Over);
         for g in pages {

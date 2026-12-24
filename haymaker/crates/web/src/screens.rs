@@ -1,6 +1,7 @@
 //! What each screen does with a button press, and what it looks like.
 
 use crate::app::*;
+use crate::gl::{mark, Part};
 use crate::hud::*;
 use crate::render::*;
 use crate::text::*;
@@ -369,6 +370,7 @@ impl App {
         if self.menu != Menu::None {
             self.fx.shake = 0.0;
         }
+        mark(Part::Pose);
         let live = self.world.tick as f32 + alpha;
         let mut v = view::build(&self.world, &mut self.art, &self.set, &self.crew, &mut self.fx, live, alpha);
         self.fx.shake = shake;
@@ -462,9 +464,11 @@ impl App {
             wipe(&mut u, *t);
             pages.push(Page::Flat(u.q));
         }
+        mark(Part::Faces);
         self.gfx.film(&self.studio);
         self.gfx.scene(&v);
         self.gfx.page(&pages, v.t);
+        mark(Part::End);
     }
 
     /// The last panel: the blow that ends a fight tears the page into strips.

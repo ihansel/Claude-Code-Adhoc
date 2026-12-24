@@ -253,6 +253,23 @@
   // ---------------------------------------------------------------------------
   const TABS = {};
 
+  // The busiest fight there is, played by bots for six seconds.
+  const measure = async () => {
+    const out = (t) => { S.speed = t; const o = document.querySelector('#w-speed'); if (o) o.textContent = t; };
+    if (S.timing) return; S.timing = true;
+    const g = HM.gauge, was = !!g.show;
+    cmd({ do: 'stage', stage: N().stages.some((s) => s.id === 'lighthouse') ? 'lighthouse' : S.stage, heroes: S.ring.filter(Boolean).slice(0, 1) }); cmd({ do: 'bot', skill: 0.85 });
+    const all = N().fighters.filter((f) => F(f.id) && !get('fighter', f.id).hero).slice(0, 6);
+    for (const f of all) cmd({ do: 'spawn', who: f.id, n: 2, from: 'right' });
+    g.open(true); out('Everybody in. Measuring …');
+    await new Promise((r) => setTimeout(r, 2500));
+    const at = []; let last = 0, run = true; const beat = (t) => { if (last) at.push(t - last); last = t; if (run) requestAnimationFrame(beat); }; requestAnimationFrame(beat);
+    await new Promise((r) => setTimeout(r, 6000)); run = false;
+    at.sort((a, b) => a - b); const mid = at[at.length >> 1] || 0, bad = at[Math.floor(at.length * 0.99)] || 0, card = g.total(), most = card ? [...g.gpu].map((v, i) => [v, g.parts[i]]).sort((a, b) => b[0] - a[0]).slice(0, 3).map(([v, n]) => `${n.toLowerCase()} ${v.toFixed(1)}`).join(', ') : '';
+    out(`${(1000 / mid).toFixed(0)} frames a second with ${all.length * 2 + 1} fighters, 99 in 100 under ${bad.toFixed(0)} ms. Rules ${g.sim.toFixed(2)} ms, drawing orders ${g.draw.toFixed(2)} ms` + (card ? `, graphics card ${card.toFixed(1)} ms (${most})` : ', graphics card: this browser does not say') + `. Picture ${canvas.width} × ${canvas.height}, drawn at ${Math.round(HM.ex.share() * 100)}%.`);
+    cmd({ do: 'bot' }); if (!was) g.open(false); S.timing = false; st = cmd({ do: 'state' });
+  };
+
   TABS.play = ['Play', () => {
     const n = N(), flag = (k, label, tip) => flip(label, st[k], (on) => { cmd(k === 'boxes' ? { do: 'boxes', on } : k === 'bot' ? { do: 'bot', ...(on ? { skill: 0.85 } : {}) } : { do: 'room', [k]: on }); }, tip);
     const rate = h('div', { className: 'w-seg' }, [[0, 'Stop'], [0.1, '10%'], [0.25, '25%'], [0.5, '50%'], [1, 'Full']].map(([r, l]) => h('button', { type: 'button', className: Math.abs((st.rate ?? 1) - r) < 0.01 ? 'on' : '', onclick: (e) => { cmd({ do: 'rate', rate: r }); for (const b of e.target.parentNode.children) b.classList.toggle('on', b === e.target); } }, l)));
@@ -267,6 +284,8 @@
       box('Time', rate, h('div', { className: 'w-bar' }, tap('One frame', () => { cmd({ do: 'step' }); for (const b of rate.children) b.classList.toggle('on', b === rate.firstChild); }), h('output', { id: 'w-tick' }))),
       box('Rules of the room', h('div', { className: 'w-flips' },
         flag('boxes', 'Show hit areas', 'Teal can be hit, red does the hitting, grey is safe'), flag('calm', 'Enemies wait', 'Nobody swings first'), flag('still', 'No arrivals', 'The stage sends nobody'), flag('tough', 'Cannot lose', 'Heroes stay above one health'), flag('bot', 'The game plays itself', 'A bot takes the controls'))),
+      box('Speed', h('p', { className: 'w-note' }, 'The gauge shows what a frame costs, part by part. The key above Tab opens it too, at any time.'),
+        h('div', { className: 'w-bar' }, flip('Show the gauge', !!HM.gauge.show, (on) => HM.gauge.open(on)), tap('Measure this machine', () => measure())), h('output', { id: 'w-speed', className: 'w-note' }, S.speed || '')),
       box('Bring somebody in', people('', (id) => { inRoom(); cmd({ do: 'spawn', who: id, n: 1, from: Math.random() < 0.5 ? 'left' : 'right' }); })),
       box('Jump to any part of the story', h('div', { className: 'w-bar wrap' }, tap('Title', () => cmd({ do: 'goto', node: 'title' })), tap('Pick a hero', () => cmd({ do: 'goto', node: 'select' })), n.nodes.map((x) => tap(`${nice(x.kind)}: ${x.id}`, () => cmd({ do: 'goto', node: x.id }))))),
     ];

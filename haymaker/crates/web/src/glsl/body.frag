@@ -56,20 +56,20 @@ void main() {
       for (int i = 1; i < 4; i++) { float k = float(i); sl = min(sl, seg(sp, vec2(.002 + .010 * k, -.0290 - .0052 * k), vec2(.020 + .010 * k, -.0480 - .0040 * k), .0016, .0001)); }
       PUT(line, smoothstep(aa, -aa, sl + (has(128) ? .0 : .0016)) * step(.028, z));
     } else {
-      PUT(line, smoothstep(aa, -aa, seg(sp, vec2(.012, -.028), vec2(.044, -.047), .0022, .0001)) * step(.030, z) * .8);
+      PUT(line, smoothstep(aa, -aa, seg(sp, vec2(.002, -.030), vec2(.034, -.046), .0014, .0001)) * step(.030, z) * .7 * (1. - far_));
     }
     if (front > 0.) {
       vec2 p = vec2(z - .0350, y - .0015);
       p.y -= p.x * (fem ? .20 : .16);              // a lift at the outer corner
-      float hw = fem ? .0185 : .0165, up = (fem ? .0104 : .0056 + .0020 * (1. - mad)) * (1. - shut), lo = (fem ? .0056 : .0040) * (1. - shut * .9);
+      float hw = fem ? .0195 : .0165, up = (fem ? .0108 : .0056 + .0020 * (1. - mad)) * (1. - shut), lo = (fem ? .0056 : .0040) * (1. - shut * .9);
       up = max(up, far_ * (fem ? .0060 : .0046) * (1. - shut));
       float t = p.x / hw, arch = sqrt(max(0., 1. - t * t));
       float top = up * pow(arch, .7), bot = -lo * arch;
       top -= mad * .0040 * clamp(-t * .8 + .3, 0., 1.);
       // Brow and socket are one black shape, cut by the light on the lid.
-      float a = mad * .0070, h0 = .0145 - a, h1 = (fem ? .0262 : .0232) + mad * .0020;
+      float a = mad * (fem ? .0035 : .0070), h0 = (fem ? .0190 : .0145) - a, h1 = (fem ? .0300 : .0232) + mad * .0020;
       float bz = z - .0075, bt = bz / (fem ? .050 : .053), by = mix(h0, h1, smoothstep(0., .72, bt)) - smoothstep(.70, 1., bt) * .0110;
-      float bw = (fem ? .0024 : .0056) * (1. - .75 * smoothstep(.35, 1., bt)) + far_ * .0012;
+      float bw = (fem ? .0019 : .0056) * (1. - .75 * smoothstep(.35, 1., bt)) + far_ * .0012;
       if (!fem) {
         float wedge = smoothstep(-aa, aa, by + bw - y) * smoothstep(-aa, aa, p.y - top + .0004) * step(0., bt) * smoothstep(1.02, .92, bt);
         // Light catches the lid towards the temple.
@@ -79,7 +79,7 @@ void main() {
         PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0110, .008), vec2(.0125, -.0170), .0052, .0004)));
       } else if (!has(64)) {
         PUT(line, smoothstep(aa, -aa, abs(y - by - .003) - bw * (1. - .5 * bt)) * step(0., bt) * step(bt, 1.));
-        PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0120, .010), vec2(.0118, -.0060), .0026, .0002)) * .9);
+        PUT(line, smoothstep(aa, -aa, seg(q2, vec2(.0150, .0030), vec2(.0110, -.0040), .0020, .0002)) * .8);
       }
       if (has(128)) PUT(ramp(row, 3., 3.2), smoothstep(aa, -aa, abs(y - by - .0030) - bw * .75) * step(0., bt) * step(bt, 1.));
       float inside = smoothstep(-aa, aa, top - p.y) * smoothstep(-aa, aa, p.y - bot) * step(abs(t), 1.);
@@ -90,9 +90,9 @@ void main() {
       PUT(line, inside * max(smoothstep(.0034 + aa, .0034 - aa, r), smoothstep(aa, .0, abs(r - ir) - .0005)) * (1. - far_ * .5));
       if (fem) PUT(vec3(1.2), inside * smoothstep(.0016 + aa, .0016 - aa, length(g - vec2(.0026 * sd, .0030))) * (1. - far_));
       // Lids.
-      float w = fem ? .0034 : .0020;
+      float w = fem ? .0042 : .0020;
       PUT(line, smoothstep(aa, -aa, abs(p.y - top - w * .4) - w * (.60 + .5 * clamp(t, -1., 1.))) * smoothstep(1.16, 1.06, abs(t)));
-      if (fem) PUT(line, smoothstep(aa, -aa, seg(p, vec2(hw * .90, .001), vec2(hw * 1.55, .0085), .0024, .0002)));
+      if (fem) PUT(line, smoothstep(aa, -aa, seg(p, vec2(hw * .85, .001), vec2(hw * 1.60, .0095), .0034, .0002)));
       PUT(line, smoothstep(aa, -aa, abs(p.y - bot + .0008) - .0010) * smoothstep(1.05, .7, abs(t)));
       // Bags under the eyes of men who do not sleep.
       if (!fem || old) PUT(line, smoothstep(aa, -aa, seg(p, vec2(-.0120, -.0098), vec2(.0110, -.0088), .0003, .0010) ) * (old ? 1. : .55) * (1. - far_));
@@ -158,8 +158,9 @@ void main() {
   float edge = clamp(crease * 1.5 - .22, 0., 1.), fold = clamp(-crease * 1.35 - .12, 0., 1.);
   float sh = smoothstep(.35, .65, shadowFlat(vW, normalize(vN)));
   float base = dot(f, kd);
-  float L = mix(base, dot(n, kd), m == FACE ? .75 : flesh ? .42 : hard ? .8 : .32);
-  L += (mane ? -.26 : m == FACE ? .12 : flesh ? -.10 : hard ? .05 : mix(-.13, .02, dark));
+  bool girl = m == FACE && has(1);
+  float L = mix(base, dot(n, kd), girl ? .30 : m == FACE ? .75 : flesh ? .42 : hard ? .8 : .32);
+  L += (mane ? -.26 : m == FACE ? (girl ? .22 : .12) : flesh ? -.10 : hard ? .05 : mix(-.13, .02, dark));
   L -= (1. - smoothstep(.10, .66, open)) * (m == FACE ? .42 : .66);
   L += edge * .10 - fold * .50;
   L -= (1. - sh) * (m == FACE ? .0 : .16);
@@ -182,6 +183,12 @@ void main() {
   float seam = 1. - smoothstep(lw - .6, lw + .6, vM.z / max(mpp, 1e-5));
   float lit = smoothstep(-aa, aa, L - (flesh ? .34 : .40) + (noise3(vQ * 16.) - .5) * .07) * mix(.0, 1., sh);
 
+  if (mane) {
+    float k = ang / .0125 + (noise(vec2(vQ.y * 9., floor(ang / .0125) * 3.1)) - .5) * 1.1, id = floor(k);
+    float run = smoothstep(.30, .55, noise(vec2(vQ.y * 16. + id * 5.3, id * 1.7)));
+    float w = .10 * run + mpp * .4 / .0125;
+    seam = max(seam, smoothstep(w + .5 * mpp / .0125, w - .5 * mpp / .0125, abs(fract(k) - .5)) * run * step(.02, run) * smoothstep(.0045, .0018, mpp));
+  }
   // Pigment.
   float wash = (noise3(vQ * 7. + 3.) - .5) * .12;
   float tone = mix(1.95, 3.15, lit) + shift * .7 + wash + edge * .25;
@@ -243,10 +250,11 @@ void main() {
   float off = nv2 / max(fwidth(nv2), 1e-4);          // pixels in from the outline
   float heat = clamp(uGlow.a, 0., 1.);
   float wide = mix(2.6, 6., heat) * clamp(.0042 / mpp, .7, 3.);
-  float rim = smoothstep(wide + .7, wide - .7, off) * smoothstep(.05, .25, dot(f, vec3(-uFront * .90, .36, -.22)));
+  float rim = smoothstep(wide + .7, wide - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.05, .25, dot(f, vec3(-uFront * .90, .36, -.22)));
   rim *= max(black, heat) * smoothstep(.12, .30, open) * (m == EYE ? 0. : 1.);
   c = mix(c, mix(uRim * .8 + .06, uGlow.rgb, heat), rim);
-  if (glow > 0.) c += ramp(row, mat, 4.) * glow * 2.2;
+  if (m == GLOWM) c = ramp(row, mat, 3.) * (1. + glow * 1.4) + vec3(.9) * smoothstep(.80, .90, dot(n, h));
+  else if (glow > 0.) c += ramp(row, mat, 4.) * glow * 2.2;
   c += uFlash * alb * vec3(.7, .8, 1.) * .8;
   c = fog(c, vW);
   c = mix(c, uTint.rgb * mix(.012, 1., 1. - black), uTint.a);

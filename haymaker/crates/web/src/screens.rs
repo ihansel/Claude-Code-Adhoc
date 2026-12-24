@@ -611,7 +611,7 @@ impl App {
         let k = ease(((t0 - 12.0) / 26.0).clamp(0.0, 1.0));
         let title = self.data.story.title.clone();
         // Whatever the game is called, its name fits.
-        let cap = (596.0 / (letter::measure(&title) / 6.0 + 0.6)).min(92.0);
+        let cap = (560.0 / (letter::measure(&title) / 6.0 + 0.6)).min(92.0);
         // The beam comes round and the letters catch it.
         let sweep = (v.t * 0.42).rem_euclid(3.4) - 0.7;
         let half = 300.0 / cap;

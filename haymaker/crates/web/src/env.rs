@@ -10,6 +10,7 @@ extern "C" {
     fn mus_want(p: *const u8, n: usize, fade: f32);
     fn mus_soon(p: *const u8, n: usize);
     fn mus_level(battle: f32, muffle: f32);
+    fn mus_duck(by: f32);
     fn snd_mix(sfx: f32, music: f32);
 }
 pub fn log(s: &str) {
@@ -34,6 +35,10 @@ pub fn song(name: &str, fade: f32) {
 /// Songs that may be asked for before long, likeliest first, so they are ready.
 pub fn songs_ahead(names: &str) {
     unsafe { mus_soon(names.as_ptr(), names.len()) }
+}
+/// The music makes room for a moment.
+pub fn music_duck(by: f32) {
+    unsafe { mus_duck(by) }
 }
 pub fn music_level(battle: f32, muffle: f32) {
     unsafe { mus_level(battle, muffle) }

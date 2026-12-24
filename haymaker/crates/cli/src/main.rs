@@ -379,6 +379,10 @@ fn wav(path: &str, l: &[f32], r: &[f32]) {
         b.extend(((a.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
         b.extend(((c.clamp(-1.0, 1.0) * 32767.0) as i16).to_le_bytes());
     }
+    // The folder may be new.
+    if let Some(d) = std::path::Path::new(path).parent() {
+        std::fs::create_dir_all(d).expect("make the folder");
+    }
     std::fs::write(path, b).expect("write wav");
 }
 

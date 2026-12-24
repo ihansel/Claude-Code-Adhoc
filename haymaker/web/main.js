@@ -83,6 +83,7 @@ const HM = self.HM = { ready: null };
     mus_want: (p, n, fade) => { audio.play(S(p, n), fade); },
     mus_soon: (p, n) => audio.soon(S(p, n).split(' ').filter(Boolean)),
     mus_level: (b, m) => audio.setLevel(b, m),
+    mus_duck: (k) => audio.duck(k),
     snd_mix: (s, m) => audio.setMix(s, m),
   };
   const put = (bytes) => { const p = ex.alloc(bytes.length); new Uint8Array(ex.memory.buffer, p, bytes.length).set(bytes); return p; };

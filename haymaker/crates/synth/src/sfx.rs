@@ -57,6 +57,10 @@ pub struct Patch {
     pub room: [f32; 2],
     /// Gated: cut the reverb after this many seconds.
     pub gate: f32,
+    /// How far the music steps back to let it through, 0 to 1.
+    pub duck: f32,
+    /// Semitones it climbs with every blow of a combo, for the first eight.
+    pub climb: f32,
 }
 
 pub fn render(p: &Patch, seed: u32) -> (Vec<f32>, Vec<f32>) {

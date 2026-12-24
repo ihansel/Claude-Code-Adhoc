@@ -3,7 +3,7 @@
 'use strict';
 
 function makeAudio(renderSong) {
-  let ctx = null, sfxBus, musBus, muffle, out;
+  let ctx = null, sfxBus, musBus, muffle, dip, out, under = 0;
   const takes = new Map();          // id -> {l, r, rate, buf}
   const songs = new Map();          // name -> {base, battle, back, once}
   let want = '', now = null, level = [0, 0], mix = [0.8, 0.7], live = 0;
@@ -18,7 +18,7 @@ function makeAudio(renderSong) {
     out.connect(ctx.destination);
     sfxBus = ctx.createGain(); sfxBus.connect(out);
     muffle = ctx.createBiquadFilter(); muffle.type = 'lowpass'; muffle.frequency.value = 18000; muffle.Q.value = 0.5;
-    musBus = ctx.createGain(); muffle.connect(musBus); musBus.connect(out);
+    musBus = ctx.createGain(); dip = ctx.createGain(); muffle.connect(musBus); musBus.connect(dip); dip.connect(out);
     setMix(...mix);
     if (want) play(want, 0.05);
   };
@@ -45,6 +45,17 @@ function makeAudio(renderSong) {
     if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(sfxBus); } else g.connect(sfxBus);
     live++; s.onended = () => { live--; };
     s.start();
+  };
+  // A blow lands and the band holds its breath: down at once, back in a beat.
+  const duck = (k) => {
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime, now = dip.gain.value;
+    if (t < under && 1 - k > now) return;       // already further down than this
+    under = t + 0.10;
+    dip.gain.cancelScheduledValues(t);
+    dip.gain.setValueAtTime(now, t);
+    dip.gain.linearRampToValueAtTime(1 - k, t + 0.006);
+    dip.gain.setTargetAtTime(1, t + 0.04 + 0.06 * k, 0.05 + 0.10 * k);
   };
   // Songs are rendered one at a time by the worker, the one wanted now first,
   // then those the story may reach next. A few stay in memory.
@@ -110,5 +121,5 @@ function makeAudio(renderSong) {
     muffle.frequency.setTargetAtTime(muf > 0.5 ? 520 : 18000, ctx.currentTime, 0.08);
   };
   const hush = (on) => { if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => {}); };
-  return { start, put, fx, play, setLevel, setMix, load, soon, hush, forget: (n) => { era++; if (n) songs.delete(n); else songs.clear(); if (want && (!n || want === n)) play(want, 0.2); }, get ready() { return !!ctx; }, get song() { return want; } };
+  return { start, put, fx, duck, play, setLevel, setMix, load, soon, hush, forget: (n) => { era++; if (n) songs.delete(n); else songs.clear(); if (want && (!n || want === n)) play(want, 0.2); }, get ready() { return !!ctx; }, get song() { return want; } };
 }

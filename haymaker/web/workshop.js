@@ -597,8 +597,8 @@
   }];
 
   // ---- sound --------------------------------------------------------------------------
-  const KNOB = { gain: [0, 2, 0.02], amp: [0, 2.5, 0.05], d: [0.004, 1.2, 0.002], a: [0, 0.3, 0.002], at: [0, 0.8, 0.002], fk: [0.004, 0.6, 0.002], drive: [0, 2, 0.05], q: [0.3, 12, 0.1], wide: [0, 1, 0.05], hp: [20, 9000, 20], lp: [60, 14000, 20], gate: [0.02, 1.5, 0.01] };
-  const KNOBS = { gain: 'Loudness', amp: 'Loudness', d: 'Fades over', a: 'Swells for', at: 'Starts after', fk: 'Sweep time', drive: 'Grit', q: 'Focus', wide: 'Width', hp: 'Cut below', lp: 'Cut above', bp: 'Band', f: 'Pitch', fm: 'Ring (ratio, depth, fade)', trem: 'Flutter (rate, depth)', rep: 'Repeat (times, gap, fade)', room: 'Echo (amount, length)', gate: 'Chop at', rand: 'Scatter' };
+  const KNOB = { gain: [0, 2, 0.02], amp: [0, 2.5, 0.05], d: [0.004, 1.2, 0.002], a: [0, 0.3, 0.002], at: [0, 0.8, 0.002], fk: [0.004, 0.6, 0.002], drive: [0, 2, 0.05], q: [0.3, 12, 0.1], wide: [0, 1, 0.05], hp: [20, 9000, 20], lp: [60, 14000, 20], gate: [0.02, 1.5, 0.01], duck: [0, 0.95, 0.05], climb: [0, 1, 0.02] };
+  const KNOBS = { gain: 'Loudness', amp: 'Loudness', d: 'Fades over', a: 'Swells for', at: 'Starts after', fk: 'Sweep time', drive: 'Grit', q: 'Focus', wide: 'Width', hp: 'Cut below', lp: 'Cut above', bp: 'Band', f: 'Pitch', fm: 'Ring (ratio, depth, fade)', trem: 'Flutter (rate, depth)', rep: 'Repeat (times, gap, fade)', room: 'Echo (amount, length)', gate: 'Chop at', duck: 'Hushes the music', climb: 'Climbs with a combo', rand: 'Scatter' };
   let hush = 0;
   TABS.sound = ['Sound', () => {
     const f = 'sounds.jsonc', p = get('sound', S.sound), hear = () => { clearTimeout(hush); hush = setTimeout(() => cmd({ do: 'sound', name: S.sound }), 90); };
@@ -614,9 +614,9 @@
         fold('Mixing desk', false, Object.entries(song.tracks || {}).map(([k, t]) => slider(nice(k), t.gain ?? 1, [0, 2, 0.05], (v) => { clearTimeout(S.bt); S.bt = setTimeout(() => { ed([`songs/${S.song}.jsonc`, 'tracks', k, 'gain'], v); cmd({ do: 'song', name: S.song }); }, 500); }))),
         h('div', { className: 'w-bar' }, tap('Edit the notes', () => { S.file = `songs/${S.song}.jsonc`; go('files'); }), tap('Edit the instruments', () => { S.file = 'band.jsonc'; go('files'); }))),
       box('Effects', h('div', { className: 'w-chips' }, N().sounds.map((x) => h('button', { type: 'button', className: x === S.sound ? 'on' : '', onclick: () => { S.sound = x; cmd({ do: 'sound', name: x }); show(); } }, nice(x))))),
-      box(nice(S.sound), h('div', { className: 'w-bar' }, tap('Hear it', hear, 'go'), tap('Surprise me', () => { ed([f, S.sound], wobble(clone(p))); hear(); show(); })), Object.entries(p).filter(([k]) => k !== 'layers').map(([k, v]) => knob([], k, v)),
+      box(nice(S.sound), h('div', { className: 'w-bar' }, tap('Hear it', hear, 'go'), tap('Surprise me', () => { ed([f, S.sound], wobble(clone(p))); hear(); show(); })), Object.entries({ duck: 0, climb: 0, ...p }).filter(([k]) => k !== 'layers').map(([k, v]) => knob([], k, v)),
         p.layers.map((l, i) => h('section', { className: 'w-box' }, pick(`Layer ${i + 1}`, l.wave, ['sine', 'tri', 'saw', 'square', 'noise', 'metal'], (v) => put(['layers', i, 'wave'], v)), Object.entries(l).filter(([k]) => k !== 'wave').map(([k, v]) => knob(['layers', i], k, v)), p.layers.length > 1 && tap('Remove layer', () => { cut([f, S.sound, 'layers', i]); hear(); show(); }))),
-        h('div', { className: 'w-bar' }, tap('Add a thump', () => { ed([f, S.sound, 'layers', p.layers.length], { wave: 'sine', f: [180, 45], fk: 0.04, d: 0.16, amp: 1.2, drive: 0.6 }); hear(); show(); }), tap('Add a crack', () => { ed([f, S.sound, 'layers', p.layers.length], { wave: 'noise', lp: [9000, 900], hp: 300, d: 0.04, fk: 0.03, amp: 1 }); hear(); show(); }), tap('Add a ring', () => { ed([f, S.sound, 'layers', p.layers.length], { wave: 'sine', f: [1800, 1780], d: 0.3, amp: 0.4, fm: [2.76, 2, 0.5] }); hear(); show(); }))),
+        h('div', { className: 'w-bar' }, tap('Add a thump', () => { ed([f, S.sound, 'layers', p.layers.length], { wave: 'sine', f: [180, 45], fk: 0.04, d: 0.16, amp: 1.2, drive: 0.6 }); hear(); show(); }), tap('Add a crack', () => { ed([f, S.sound, 'layers', p.layers.length], { wave: 'noise', bp: [3200, 1500], q: 0.8, d: 0.012, fk: 0.012, amp: 1.2 }); hear(); show(); }), tap('Add a ring', () => { ed([f, S.sound, 'layers', p.layers.length], { wave: 'sine', f: [1800, 1780], d: 0.3, amp: 0.4, fm: [2.76, 2, 0.5] }); hear(); show(); }))),
     ];
   }];
 

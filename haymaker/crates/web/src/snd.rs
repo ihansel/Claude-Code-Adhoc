@@ -11,10 +11,12 @@ pub struct Snd {
     next: u32,
     now: u32,
     rng: Rng,
+    /// How many blows the combo of the moment has.
+    pub combo: u32,
 }
 impl Default for Snd {
     fn default() -> Self {
-        Snd { bank: HashMap::new(), next: 0, now: 0, rng: Rng::new(3) }
+        Snd { bank: HashMap::new(), next: 0, now: 0, rng: Rng::new(3), combo: 0 }
     }
 }
 /// Renders of each sound, so a flurry never sounds like a machine gun.
@@ -68,7 +70,12 @@ impl Snd {
         }
         b.2 = now;
         let id = b.0[self.rng.int(b.0.len() as u32) as usize];
-        let j = if b.1.once { 1.0 } else { self.rng.range(0.95, 1.05) };
+        // A combo climbs: every blow a little higher than the last.
+        let up = 2f32.powf(b.1.climb * self.combo.saturating_sub(1).min(8) as f32 / 12.0);
+        let j = up * if b.1.once { 1.0 } else { self.rng.range(0.96, 1.04) };
+        if b.1.duck > 0.0 {
+            env::music_duck((b.1.duck * gain).min(0.95));
+        }
         env::sound(id, gain * b.1.gain, pan, rate * j);
     }
     /// One syllable of somebody talking.

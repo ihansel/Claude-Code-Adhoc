@@ -271,7 +271,12 @@ not blows. `wears` lists the sculpts it goes through on the way down. The last o
 
 A sound is a stack of layers. Each has a `wave` (`sine tri saw square noise metal`), a pitch
 that falls from one value to another (`f`) in `fk` seconds, and a decay `d`. A good hit is
-three layers: a click, a slap of noise, and a thump that drops in pitch.
+four layers a hair apart: a crack (noise around 2 to 3 kHz, gone in 10 ms), a slap, a knock
+around 300 Hz, and last a thump that drops in pitch. The first three are what a laptop or a phone
+can play at all; the thump alone is silent there.
+
+`duck` (0 to 1) is how far the music steps back for a moment to let the sound through. `climb` is
+how many semitones it goes up with every blow of a combo, for the first eight.
 
 ## `songs/<id>.jsonc` and `band.jsonc`
 

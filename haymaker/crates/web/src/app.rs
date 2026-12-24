@@ -934,6 +934,7 @@ impl App {
     }
 
     fn events(&mut self) {
+        self.snd.combo = self.world.actors.iter().map(|a| a.combo).max().unwrap_or(0);
         for e in std::mem::take(&mut self.world.events) {
             self.album.see(&e, &self.world);
             let cam = self.world.cam;

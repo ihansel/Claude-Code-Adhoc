@@ -186,7 +186,7 @@ impl Hud {
         for s in &fx.shouts {
             let at = cam.project(s.at);
             let z = s.size * 1.55 * [1.55, 1.28, 1.08, 1.0][(s.t as usize).min(3)];
-            let half = ty.width(Face::Big, &s.text) * z * 0.5 + 8.0;
+            let half = ty.width(Face::Big, &s.text) * z * 0.53 + 9.0;
             let x = clamp(at[0], half, W - half);
             // Never cut by the edge, never over the bars or the count of hits:
             // a word steps aside for them, and only then steps down.
@@ -201,6 +201,14 @@ impl Hud {
                     } else {
                         y = foot + tall + 4.0;
                     }
+                }
+            }
+            // The other corner has a boss in it, or a second player.
+            if (boss.is_some() || w.actors.iter().any(|a| a.player == Some(1))) && x + half > W - 250.0 && y - tall < 40.0 {
+                if x - half > 250.0 && W - 250.0 - half * 2.0 > 250.0 {
+                    x = W - 250.0 - half;
+                } else {
+                    y = 44.0 + tall;
                 }
             }
             let n = s.text.chars().count() as f32;

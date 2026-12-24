@@ -1,3 +1,4 @@
+uniform float uTone;
 in vec3 vW, vN, vQ, vH, vM, vF;
 flat in ivec3 vT;
 uniform vec4 uAt;
@@ -210,6 +211,7 @@ void main() {
   alb = mix(alb, over, ink);
   vec3 amb = mix(uGround, uSky, .62), key = mix(uKey, vec3(lum(uKey)), .45);
   vec3 lightc = amb * .52 + key * .90;
+  if (uTone > 0.) lightc = mix(vec3(1.), lightc / max(lum(lightc), .02), .30) * uTone;
   vec3 c = alb * lightc;
 
   // Lamps lay a second colour over the flats and cut into the black.
@@ -217,10 +219,10 @@ void main() {
   for (int i = 0; i < uN; i++) {
     vec3 l = uL[i].xyz - vW; float d = length(l); l /= d;
     float a = 1. - d / uL[i].w; if (a <= 0.) continue;
-    lampc += uC[i].rgb * a * a * smoothstep(.20, .26, dot(mix(f, n, .35), l));
+    lampc += uC[i].rgb * mix(.10, .55, step(.42, a)) * step(.12, a) * smoothstep(.20, .26, dot(mix(f, n, .35), l));
   }
   float bite = smoothstep(.20, .34, lum(lampc));
-  c += alb * lampc * .7;
+  c = mix(c, c * .55 + alb * lampc * (lum(lightc) / max(lum(lampc), .05)) * .75, .65 * bite);
 
   // Gloss, as shapes rather than sheen.
   vec3 h = normalize(kd + v);

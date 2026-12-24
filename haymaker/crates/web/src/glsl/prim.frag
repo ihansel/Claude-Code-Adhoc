@@ -3,7 +3,7 @@ in float vD;
 flat in vec4 vB, vC, vP;
 uniform float uT;
 uniform vec2 uRes;
-uniform vec3 uLens, uAmb;
+uniform vec3 uLens, uAmb, uWash, uSheet;
 uniform sampler2D uDepth;
 layout(location=0) out vec4 oC;
 float far(vec2 p) { float d = texture(uDepth, p).r * 2. - 1.; return 270. / (91.5 - d * 88.5); }
@@ -34,7 +34,9 @@ void main() {
     float e = r * 1.05 + (n - .5) * .95, lim = mix(.92, .18, life * life);
     a = edge(lim - e) * edge(.985 - r);
     float up = u.y * .7 - u.x * .2 + (n - .5) * 1.2;
-    c *= mix(uAmb, vec3(lum(uAmb)), .65) * mix(.62, 1.25, edge(up - .02));
+    float grey = 1. - (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) * 4.;
+    vec3 lit_ = mix(uWash, uSheet, edge(up - .02)), own = c * mix(uAmb, vec3(lum(uAmb)), .65) * mix(.62, 1.25, edge(up - .02));
+    c = mix(own, lit_, step(0., grey) * step(.35, lum(c)));
     c = mix(c, INKC * .4, edge(e - lim + .10 * smoothstep(.5, -.7, up) + .015)); soft = .10;
   }
   else if (k == 5) { float w = mix(.12, 1., smoothstep(-1., .55, u.x)) * smoothstep(1., .72, u.x), e = abs(u.y) / max(.02, w); a = edge(1. - e); c = mix(PAPER * 1.1, c, edge(e - .52)); }

@@ -16,7 +16,7 @@ use haymaker_forge::math::*;
 const OK: u16 = btn::HIT | btn::JUMP | btn::START;
 /// Where the title menu sits.
 const MX: f32 = 510.0;
-const TEAL: Rgb = [0.25, 0.88, 0.82];
+const TEAL: Rgb = [0.80, 0.09, 0.10];
 const TITLE: [&str; 5] = ["1 PLAYER", "2 PLAYERS", "TRAINING", "OPTIONS", "CREDITS"];
 const PAUSE: [&str; 5] = ["RESUME", "MOVE LIST", "OPTIONS", "RESTART STAGE", "QUIT TO TITLE"];
 const OPTIONS: [&str; 7] = ["DIFFICULTY", "MUSIC", "SOUND", "SCREEN SHAKE", "FLASHES", "PICTURE", "BACK"];
@@ -463,9 +463,9 @@ impl App {
         let geo = self.art.word(text, 0.150, 0.22);
         let pal = self.art.pal("logo", || {
             Palette::build(|n| match n {
-                "top" => Some("#ff9d1c .9".into()),
-                "accent" => Some("#ff7a2a .9".into()),
-                "ink" => Some("#101430 .7".into()),
+                "top" => Some("#f4ead2 .0".into()),
+                "accent" => Some("#d3151c .0".into()),
+                "ink" => Some("#0c0a12 .0".into()),
                 _ => None,
             })
         });
@@ -486,21 +486,18 @@ impl App {
         let half = 300.0 / cap;
         let bx = -half * 1.6 + sweep * half * 2.0;
         let near = clamp(1.0 - (bx / half).abs() * 0.8, 0.0, 1.0);
-        let lamps = vec![
-            Light { at: v3(bx, 0.7, 1.3), r: 3.4, c: mul([1.0, 0.86, 0.55], 2.0 + near * 3.0), cone: 0.0 },
-            Light { at: v3(half * (v.t * 0.5).sin(), -0.6, 0.9), r: 2.4, c: [0.05, 1.1, 1.2], cone: 0.0 },
-        ];
-        let turn = [(v.t * 0.55).sin() * 0.10 + (1.0 - k) * 0.7, (v.t * 0.7).cos() * 0.05];
-        let (pic, w, h) = self.word(&title, cap, turn, [0.2, 0.6, 0.9], lamps, 0.0);
+        let lamps = vec![Light { at: v3(bx, 0.7, 1.3), r: 3.4, c: mul([1.0, 0.80, 0.30], near * 2.2), cone: 0.0 }];
+        let turn = [0.26 + (v.t * 0.55).sin() * 0.05 + (1.0 - k) * 0.7, -0.20 + (v.t * 0.7).cos() * 0.03];
+        let (pic, w, h) = self.word(&title, cap, turn, [1.0, 0.95, 0.85], lamps, 0.0);
         let z = 1.0 + (1.0 - k) * 1.6;
         let mut u = Ui::new(&self.ty);
-        u.fill(Fin::Plain, 0.0, 0.0, W, 170.0, [0.01, 0.02, 0.07, 0.62], [0.01, 0.02, 0.07, 0.0], 0.0, 0.0);
         let cy = 72.0;
         u.pic(&pic, W / 2.0 - w * z / 2.0, cy - h * z / 2.0, w * z, h * z, [1.0; 3], k, [1.0, 1.0, 1.0, (1.0 - (t0 - 36.0) / 14.0).clamp(0.0, 1.0) * k * 0.8]);
         if k >= 1.0 {
             let a = ((t0 - 40.0) / 16.0).clamp(0.0, 1.0);
-            u.fill(Fin::Brush, W / 2.0 - 190.0, 121.0, 380.0 * ease(a), 21.0, [0.02, 0.05, 0.14, 0.85], [0.05, 0.25, 0.38, 0.75], 0.0, 0.0);
-            u.text(Face::Head, W / 2.0, 136.0, &self.data.story.subtitle, Al::C, ink([0.62, 0.98, 0.98]).alpha(a));
+            let sw = self.ty.width(Face::Head, &self.data.story.subtitle) + 26.0;
+            caption(&mut u, W - 34.0 - sw * ease(a), 122.0, sw * ease(a), 20.0, 0.12);
+            u.text(Face::Head, W - 34.0 - sw * 0.5, 136.6, &self.data.story.subtitle, Al::C, ink(INK).bare().alpha(a));
         }
         if menu {
             for (i, t) in TITLE.iter().enumerate() {
@@ -508,7 +505,7 @@ impl App {
                 let q = ease(((self.t - 60.0 - i as f32 * 2.0) / 9.0).clamp(0.0, 1.0)).max((self.t > 90.0) as i32 as f32);
                 if i == sel {
                     let p = 1.0 + 0.03 * (self.clock * 0.13).sin();
-                    u.fill(Fin::Brush, MX - 104.0 * p, y - 18.0, 208.0 * p, 25.0, [0.10, 0.72, 0.78, 1.0], [0.05, 0.36, 0.62, 1.0], 0.0, 0.0);
+                    u.fill(Fin::Brush, MX - 104.0 * p, y - 18.0, 208.0 * p, 25.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
                     u.scaled(Face::Head, MX, y, t, Al::C, WHITE, 1.25);
                 } else {
                     u.text(Face::Head, MX + (1.0 - q) * 80.0, y, t, Al::C, DIM.alpha(q));
@@ -525,9 +522,10 @@ impl App {
     fn d_select(&mut self, cur: [usize; 2], lock: [u32; 2], two: bool, train: bool, v: &View, out: &mut Vec<Page>) {
         let ids = self.hero_ids();
         let mut u = Ui::new(&self.ty);
-        u.fill(Fin::Plain, 0.0, 0.0, W, 60.0, [NIGHT[0], NIGHT[1], NIGHT[2], 0.9], [NIGHT[0], NIGHT[1], NIGHT[2], 0.0], 0.0, 0.0);
-        u.fill(Fin::Brush, 130.0, 9.0, 380.0, 27.0, [0.05, 0.40, 0.55, 0.95], [0.03, 0.12, 0.28, 0.9], 0.0, 0.0);
-        u.scaled(Face::Head, W / 2.0, 28.0, if train { "WHO IS TRAINING?" } else { "WHO GOES TO THE POINT?" }, Al::C, WHITE, 1.15);
+        let ask = if train { "WHO IS TRAINING?" } else { "WHO GOES TO THE POINT?" };
+        let aw = self.ty.width(Face::Head, ask) * 1.15 + 30.0;
+        caption(&mut u, 18.0, 14.0, aw, 24.0, 0.12);
+        u.scaled(Face::Head, 18.0 + aw * 0.5, 31.2, ask, Al::C, ink(INK).bare(), 1.15);
         for p in 0..1 + two as usize {
             let id = &ids[cur[p]];
             let d = &self.data.fighters[id];
@@ -546,9 +544,12 @@ impl App {
             }
             let (px, pw) = if two { (6.0 + 318.0 * p as f32, 310.0) } else { (24.0, 592.0) };
             let py = 262.0;
-            u.grad(px + 6.0, py - 2.0, pw - 12.0, 92.0, c, lerp3(c, NIGHT, 0.5), 1.0, 0.18);
-            u.grad(px + 6.0, py, pw - 12.0, 90.0, lerp3(c, NIGHT, 0.70), NIGHT, 0.97, 0.18);
-            u.fill(Fin::Dots, px + 6.0, py, pw - 12.0, 90.0, [c[0], c[1], c[2], 0.30], [c[0], c[1], c[2], 0.0], 0.18, 6.0);
+            for (g, k) in [(5.0, INK), (3.2, PAPER), (1.2, INK)] {
+                u.grad(px + 6.0 - g, py - g, pw - 12.0 + g * 2.0, 86.0 + g * 2.0, k, k, 1.0, 0.18);
+            }
+            u.grad(px + 6.0, py, pw - 12.0, 86.0, c, lerp3(c, INK, 0.22), 1.0, 0.18);
+            u.fill(Fin::Dots, px + 6.0, py, pw - 12.0, 86.0, [INK[0], INK[1], INK[2], 0.0], [INK[0], INK[1], INK[2], 0.0], 0.18, 6.0);
+            u.fill(Fin::Brush, px + if two { 122.0 } else { 178.0 }, py + if two { 30.0 } else { 33.0 }, if two { 196.0 } else { 420.0 }, 54.0, al4(INK, 1.0), al4(INK, 0.96), 0.0, 0.0);
             // The face, bursting out of its frame.
             let (fw, fh) = if two { (124.0, 118.0) } else { (178.0, 142.0) };
             let tint = if p == 1 && cur[0] == cur[1] { "p2" } else { "" };
@@ -559,7 +560,7 @@ impl App {
             u.pic(&pic, px + 6.0 - sl, py + 88.0 - fh, fw, fh, [1.0; 3], 1.0 - sl / 60.0, [0.0; 4]);
             let tx = px + fw + 14.0 + sl * 0.5;
             let z = if two { 1.0 } else { 1.35 };
-            u.scaled(Face::Big, tx, py + 27.0, &d.name, Al::L, duo([1.0; 3], lerp3(c, [1.0; 3], 0.15)), z);
+            u.scaled(Face::Big, tx, py + 27.0, &d.name, Al::L, ink(PAPER), z);
             let nw = self.ty.width(Face::Big, &d.name) * z;
             if !two {
                 u.text(Face::Head, tx + nw + 8.0, py + 26.0, &d.title, Al::L, ink(lerp3(c, [1.0; 3], 0.35)));
@@ -572,7 +573,8 @@ impl App {
                 u.text(Face::Small, sx, y, n, Al::L, DIM);
                 for k in 0..5 {
                     let on = k < *v as i32;
-                    u.grad(sx + 44.0 + k as f32 * 13.0, y - 7.0, 11.0, 7.0, if on { [1.0, 0.88, 0.45] } else { [0.13, 0.14, 0.26] }, if on { [0.98, 0.48, 0.12] } else { [0.10, 0.10, 0.20] }, 1.0, 0.3);
+                    let f = if on { [1.0, 0.77, 0.19] } else { [0.24, 0.21, 0.24] };
+                    u.grad(sx + 44.0 + k as f32 * 13.0, y - 7.0, 11.0, 7.0, f, f, 1.0, 0.3);
                 }
             }
             if !two {
@@ -593,22 +595,23 @@ impl App {
         let Some(p) = n.panels.get(i) else { return };
         let mut u = Ui::new(&self.ty);
         let k = ease((self.t / 26.0).min(1.0));
-        u.rect(0.0, H - 78.0, W, 78.0, [0.0; 3], 1.0);
-        u.rect(0.0, H - 78.0, W * k, 1.0, TEAL, 1.0);
-        u.rect(0.0, 0.0, W, H, [0.0; 3], 1.0 - k);
-        let lines = self.ty.wrap(Face::Small, &p.text, 430.0);
+        u.rect(0.0, 0.0, W, H, INK, 1.0 - k);
+        // A caption box, as wide as its words.
+        let lines = self.ty.wrap(Face::Small, &p.text, 400.0);
+        let bw = lines.iter().map(|l| self.ty.width(Face::Small, l)).fold(0.0, f32::max) * 1.12 + 32.0;
+        let bh = lines.len() as f32 * 16.0 + 15.0;
+        let (bx, by) = (if i % 2 == 0 { 30.0 } else { W - 30.0 - bw }, H - 30.0 - bh + (1.0 - k) * 30.0);
+        caption(&mut u, bx, by, bw, bh, 0.03);
         let mut left = shown as usize;
-        let y0 = H - 78.0 + 40.0 - lines.len() as f32 * 8.0 + 8.0;
         for (j, l) in lines.iter().enumerate() {
             let s: String = l.chars().take(left).collect();
             left = left.saturating_sub(l.chars().count() + 1);
-            let w = self.ty.width(Face::Small, l);
-            u.text(Face::Small, (W - w) / 2.0, y0 + j as f32 * 16.0, &s, Al::L, WHITE.bare());
+            u.scaled(Face::Small, bx + 16.0, by + 18.5 + j as f32 * 16.0, &s, Al::L, ink(INK).bare(), 1.12);
         }
         for j in 0..n.panels.len() {
-            u.rect(W / 2.0 - n.panels.len() as f32 * 6.0 + j as f32 * 12.0, H - 9.0, 8.0, 2.0, if j == i { TEAL } else { [0.2, 0.2, 0.3] }, 1.0);
+            u.rect(W / 2.0 - n.panels.len() as f32 * 6.0 + j as f32 * 12.0, H - 14.0, 8.0, 3.0, if j == i { TEAL } else { PAPER }, 1.0);
         }
-        u.text(Face::Small, W - 12.0, H - 8.0, "START: SKIP", Al::R, DIM.alpha(0.8));
+        u.text(Face::Small, W - 14.0, H - 11.0, "START: SKIP", Al::R, DIM.alpha(0.8));
         out.push(Page::Flat(u.q));
     }
 
@@ -749,11 +752,9 @@ impl App {
         let same = at > 0 && d.lines[at - 1].who == l.who;
         let e = if same { 1.0 } else { ease((t / 11.0).min(1.0)) };
         let mut u = Ui::new(&self.ty);
-        u.rect(0.0, 0.0, W, 26.0 * k, [0.0; 3], 1.0);
         let y = H - 80.0 * k;
-        u.fill(Fin::Plain, 0.0, y - 60.0, W, 60.0, [0.02, 0.02, 0.06, 0.0], [0.02, 0.02, 0.06, 0.75], 0.0, 0.0);
-        u.grad(0.0, y, W, 80.0, [0.05, 0.06, 0.15], [0.02, 0.02, 0.06], 0.97, 0.0);
-        u.fill(Fin::Dots, 0.0, y, W, 80.0, [c[0], c[1], c[2], 0.22], [c[0], c[1], c[2], 0.0], 0.0, 7.0);
+        gutter(&mut u, 24.0 * k, 0.0);
+        u.rect(0.0, y - 2.0, W, 84.0, INK, 1.0);
         let more = shown < l.text.chars().count() as f32;
         let side = if left { 1.0 } else { -1.0 };
         let (pw, ph) = (214.0, 204.0);
@@ -761,28 +762,41 @@ impl App {
         let fx = if left { -4.0 - slide } else { W - pw + 4.0 + slide };
         // A slash of the speaker's colour behind them.
         let bx = if left { -30.0 } else { W + 30.0 };
-        u.fill(Fin::Brush, bx, y - 74.0, 250.0 * side * e, 120.0, [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55, 0.95], [c[0] * 0.25, c[1] * 0.25, c[2] * 0.25, 0.8], 0.0, 0.0);
+        u.fill(Fin::Brush, bx, y - 70.0, 262.0 * side * e, 150.0, al4(c, 1.0), al4(c, 1.0), 0.0, 0.0);
         let f = Framing { tall: 0.72, up: -0.135, ..Framing::bust(side) };
         let pic = self.studio.star(&mut self.art, &self.data, &self.kits, &l.who, "", if left { "talkl" } else { "talkr" }, Mood::named(&l.mood), "idle", more, c, f, pw, ph);
         u.pic(&pic, fx, H - ph, pw, ph, [1.0; 3], e, [0.0; 4]);
-        u.rect(0.0, y, W, 2.0, c, 1.0);
         let name = self.data.fighters.get(&l.who).map(|f| f.name.clone()).unwrap_or_default();
-        let tx = if left { 216.0 } else { 44.0 };
+        let tx = if left { 222.0 } else { 40.0 };
         let nw = self.ty.width(Face::Head, &name) * 1.1 + 28.0;
-        u.grad(tx - 14.0, y - 12.0, nw, 21.0, lerp3(c, [1.0; 3], 0.05), lerp3(c, NIGHT, 0.45), 1.0, 0.3);
-        u.scaled(Face::Head, tx, y + 4.5, &name, Al::L, WHITE, 1.1);
-        let lines = self.ty.wrap(Face::Small, &l.text, 384.0);
+        // The balloon, its tail towards the mouth.
+        let (bx, by, bw, bh) = (tx - 14.0, y - 6.0, 404.0, 72.0);
+        caption(&mut u, bx, by, bw, bh, 0.03);
+        for i in 0..26 {
+            let v = i as f32 * 0.7;
+            let (x, w) = if left { (bx - v, 1.0) } else { (bx + bw + v, 1.0) };
+            let h = 12.0 - v * 0.62;
+            u.rect(x - 0.5, by + 20.0 - v * 0.55 - 1.6, w, h + 3.2, INK, 1.0);
+        }
+        for i in 0..24 {
+            let v = i as f32 * 0.7 - 2.0;
+            let x = if left { bx - v } else { bx + bw + v };
+            u.rect(x - 0.5, by + 20.0 - v * 0.55, 1.2, 12.0 - v * 0.66, PAPER, 1.0);
+        }
+        u.grad(tx - 6.0, by - 13.0, nw, 20.0, INK, INK, 1.0, 0.3);
+        u.scaled(Face::Head, tx + 8.0, by + 2.4, &name, Al::L, ink(lerp3(c, [1.0; 3], 0.25)).bare(), 1.05);
+        let lines = self.ty.wrap(Face::Small, &l.text, 350.0);
         let mut n = shown as usize;
         for (j, s) in lines.iter().enumerate() {
             let q: String = s.chars().take(n).collect();
             n = n.saturating_sub(s.chars().count() + 1);
-            u.scaled(Face::Small, tx, y + 29.0 + j as f32 * 16.0, &q, Al::L, WHITE, 1.12);
+            u.scaled(Face::Small, tx + 2.0, by + 24.0 + j as f32 * 15.6, &q, Al::L, ink(INK).bare(), 1.12);
         }
         if !more && (self.clock / 16.0) as i32 % 2 == 0 {
-            let x = if left { W - 24.0 } else { W - 190.0 };
+            let x = bx + bw - 14.0;
             for r in 0..10 {
                 let r = r as f32 * 0.6;
-                u.rect(x - 6.0 + r, H - 15.0 + r, 12.0 - r * 2.0, 0.7, c, 1.0);
+                u.rect(x - 6.0 + r, by + bh - 12.0 + r, 12.0 - r * 2.0, 0.7, BLOOD, 1.0);
             }
         }
         out.push(Page::Flat(u.q));
@@ -1017,6 +1031,27 @@ impl App {
     }
 }
 
+/// A box for words: paper, with a pen line round it.
+pub fn caption(u: &mut Ui, x: f32, y: f32, w: f32, h: f32, slant: f32) {
+    u.grad(x + 2.6, y + 3.0, w, h, INK, INK, 1.0, slant);
+    u.grad(x - 1.6, y - 1.6, w + 3.2, h + 3.2, INK, INK, 1.0, slant);
+    u.grad(x, y, w, h, PAPER, PAPER, 1.0, slant);
+}
+/// Paper above and below, so that the picture becomes a wide panel.
+pub fn gutter(u: &mut Ui, top: f32, foot: f32) {
+    if top > 0.5 {
+        u.rect(0.0, 0.0, W, top, PAPER, 1.0);
+        u.rect(0.0, top, W, 2.0, INK, 1.0);
+    }
+    if foot > 0.5 {
+        u.rect(0.0, H - foot, W, foot, PAPER, 1.0);
+        u.rect(0.0, H - foot - 2.0, W, 2.0, INK, 1.0);
+    }
+}
+fn al4(c: Rgb, a: f32) -> [f32; 4] {
+    [c[0], c[1], c[2], a]
+}
+
 /// A tide of slanted planks washes over the screen and drains away.
 pub fn wipe(u: &mut Ui, t: f32) {
     let n = 14;
@@ -1030,10 +1065,11 @@ pub fn wipe(u: &mut Ui, t: f32) {
         if x1 > x0 {
             let y = (i as f32 * ph).floor();
             let k = i as f32 / n as f32;
-            u.grad(x0, y, x1 - x0, ph + 1.0, lerp3([0.05, 0.10, 0.24], NIGHT, k), lerp3([0.04, 0.08, 0.20], NIGHT, k), 1.0, 0.4);
+            let _ = k;
+            u.grad(x0, y, x1 - x0, ph + 1.0, INK, INK, 1.0, 0.4);
             for x in [x0, x1 - 5.0] {
                 if x > -40.0 && x < W + 30.0 {
-                    u.grad(x, y, 5.0, ph + 1.0, [0.55, 0.98, 0.95], TEAL, 1.0, 0.4);
+                    u.grad(x, y, 5.0, ph + 1.0, if i % 3 == 1 { BLOOD } else { PAPER }, if i % 3 == 1 { BLOOD } else { PAPER }, 1.0, 0.4);
                 }
             }
         }

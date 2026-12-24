@@ -541,6 +541,10 @@ pub struct Stage {
     pub name: String,
     pub place: String,
     pub clock: String,
+    /// How a picture is framed: zoom, then how far right and up in metres.
+    pub lens: [f32; 3],
+    /// Printed in ink and paper alone, but for the hottest colours.
+    pub stark: bool,
     pub length: f32,
     /// Walkable depth.
     pub depth: f32,

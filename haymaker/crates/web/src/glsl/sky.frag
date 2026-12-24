@@ -41,17 +41,19 @@ void main() {
     s = mix(s, vec3(.85, .92, 1.), smoothstep(.76, .90, a + .10 * noise(q * 3.)) * f * .8);
     c = mix(c, s, smoothstep(0., 2.5, d)); c += uFlash * vec3(.4, .5, .7) * a * .8;
   }
+  float beam = 0.;
   if (uBeam.w > 0.) {
     vec2 d = p - uBeam.xy; float a = atan(d.y, d.x), df = abs(mod(a - uBeam.z + 3.14159, 6.28318) - 3.14159), r = length(d);
     float b = exp(-df * df * 260.) * smoothstep(900., 0., r) * (.8 + .5 * noise(d * .02 + uT * .4)) + .8 * exp(-r * .06);
     c += vec3(1., .88, .58) * b * uBeam.w * 1.3;
+    beam = step(df, .062 + (noise(vec2(r * .02, a * 90.)) - .5) * .006) * step(r, 1400.);
   }
   float dry = noise(p * vec2(.05, .55)) - .5, warm = smoothstep(.10, .30, (uS3.r - uS3.b) / max(uS3.r, .01)) * step(.62, y + dry * .16);
   float t = .15 + .08 * floor(clamp(y + dry * .20, 0., .99) * 3.) + warm * .22;
   t += step(.5, k + dry * .35) * (storm ? .10 : -.07) + step(.5, k) * step(.62, under + dry * .3) * .09;
   if (uMoon.x > 0.) t = mix(t, .92, smoothstep(20.6, 20., length(p - uMoon)));
   if (uSea == 1 && p.y > hz) t = lum(c) < .035 ? .12 : lum(c) < .16 ? .30 : .80;
-  float bl = lum(c) > .5 && uBeam.w > 0. ? .25 : 0.;
+  float bl = beam * .30;
   t = min(.95, t + bl + uFlash * .4);
   oC = vec4(pow(t, 2.2) * mix(vec3(1.), vec3(1.28, .97, .55), max(warm, step(.01, bl))), 0.);
 }

@@ -469,7 +469,7 @@ fn shop(b: &mut B, p: &Piece) {
                 let n = ((x1 - x0) / 0.80) as i32;
                 for i in 0..n {
                     let x = x0 + 0.42 + i as f32 * (x1 - x0 - 0.84) / (n - 1).max(1) as f32;
-                    let m = [RED, CLOTH, LEAF][i as usize % 3];
+                    let m = [CLOTH, WOOD, CLOTH2][i as usize % 3];
                     b.bx(m, [x - 0.33, 0.1, -0.75], [x + 0.33, 1.00, -0.18]);
                     b.bx(m, [x - 0.33, 1.0, -0.78], [x + 0.33, 1.92, -0.40]);
                     b.tilt(INK, v(x, 1.03, -0.20), v(0.32, 0.03, 0.17), M3::rot_x(12.0 * DEG));

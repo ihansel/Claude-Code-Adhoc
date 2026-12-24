@@ -3,7 +3,7 @@
 use crate::art::*;
 use crate::render::*;
 use crate::studio::{Framing, Mood, Pic, Studio};
-use crate::text::{Al, Face, Ui, DIM, GOLD, WHITE};
+use crate::text::{BLOOD, INK, PAPER, Al, Face, Ui, DIM, GOLD, WHITE};
 use crate::text::{duo, ink};
 use crate::view::trail_color;
 use haymaker_core::sim::*;
@@ -11,7 +11,7 @@ use haymaker_core::stage::Phase;
 use haymaker_forge::color::{lerp3, Rgb};
 use haymaker_forge::math::*;
 
-pub const NIGHT: Rgb = [0.035, 0.035, 0.09];
+pub const NIGHT: Rgb = [0.045, 0.038, 0.060];
 pub const RED: Rgb = [0.92, 0.22, 0.20];
 
 #[derive(Default, Clone)]
@@ -222,6 +222,7 @@ impl Hud {
             }
         }
 
+        let first = u.q.len();
         for a in &w.actors {
             let Some(p) = a.player else { continue };
             let p = p.min(1);
@@ -309,13 +310,13 @@ impl Hud {
                     _ => "TIDEBREAKER",
                 };
                 let hot = clamp(n as f32 / 40.0, 0.0, 1.0);
-                let c2 = duo(lerp3([1.0, 1.0, 0.9], [1.0, 0.95, 0.5], hot), lerp3([0.45, 0.78, 1.0], [1.0, 0.30, 0.12], hot));
+                let c2 = ink(if hot < 0.35 { PAPER } else if hot < 0.8 { [1.0, 0.77, 0.19] } else { [0.95, 0.20, 0.14] });
                 let y = 128.0;
                 let num = n.to_string();
                 let z = 1.5 + bump * 0.9;
                 let nw = ty.width(Face::Big, &num) * 1.5;
                 let bw = nw + 74.0;
-                u.fill(Fin::Brush, if r { x + 22.0 } else { x - 22.0 }, y - 32.0, if r { -bw } else { bw }, 36.0, al(DARK, 0.78 * fade), al(lerp3(c2.bot, NIGHT, 0.72), 0.55 * fade), 0.0, 0.0);
+                u.fill(Fin::Brush, if r { x + 22.0 } else { x - 22.0 }, y - 34.0, if r { -bw } else { bw }, 40.0, al(DARK, fade), al(DARK, fade), 0.0, 0.0);
                 let side2 = side;
                 u.scaled(Face::Big, x, y + bump * 6.0, &num, side2, c2.alpha(fade), z);
                 let hx = if r { x - nw - 6.0 } else { x + nw + 6.0 };
@@ -362,6 +363,15 @@ impl Hud {
         } else if solo && prompt && (t / 40.0) as i32 % 3 != 0 {
             u.text(Face::Small, W - 14.0, 16.0, "PLAYER 2 PRESS START", Al::R, DIM);
         }
+        // The gauges leave the page to a card.
+        let away = self.cards.iter().fold(0.0f32, |m, c| match c.kind {
+            CardKind::Stage(..) => m.max(ease((c.t / 10.0).min(1.0)) * ease(((170.0 - c.t) / 14.0).clamp(0.0, 1.0))),
+            CardKind::Boss(_) => m.max(ease((c.t / 8.0).min(1.0)) * ease(((120.0 - c.t) / 10.0).clamp(0.0, 1.0))),
+            _ => m,
+        });
+        for q in &mut u.q[first..] {
+            q.at[1] += if q.at[1] > H * 0.5 { 70.0 } else { -70.0 } * away;
+        }
         out.push(Page::Flat(u.q));
         self.cards(w, art, st, ty, t, out);
     }
@@ -377,11 +387,12 @@ impl Hud {
             let y = 186.0 - h / 2.0;
             let right = a.face > 0.0;
             let mut u = Ui::new(ty);
-            u.rect(0.0, 0.0, W, H, [0.0; 3], 0.35 * open);
-            u.grad(-60.0, y - 4.0, W + 120.0, h + 8.0, [1.0; 3], lerp3(c, [1.0; 3], 0.6), open, 0.0);
-            u.fill(Fin::Plain, -60.0, y, W + 120.0, h, al(lerp3(c, [0.0; 3], 0.15), 1.0), al(lerp3(c, NIGHT, 0.90), 1.0), 0.0, 0.0);
-            u.fill(Fin::Dots, 0.0, y, W, h, al(lerp3(c, [1.0; 3], 0.5), 0.5), al(c, 0.0), 0.0, 9.0);
-            u.fill(Fin::Speed, 0.0, y, W, h, al(lerp3(c, [1.0; 3], 0.75), 0.75), [if right { 0.0 } else { 1.0 }, 0.0, 0.0, 0.75], 0.0, 26.0);
+            for (g, q) in [(7.0, INK), (5.0, PAPER), (1.6, INK)] {
+                u.grad(-60.0, y - g * open, W + 120.0, h + g * 2.0 * open, q, q, 1.0, 0.0);
+            }
+            u.fill(Fin::Plain, -60.0, y, W + 120.0, h, al(c, 1.0), al(lerp3(c, INK, 0.25), 1.0), 0.0, 0.0);
+            u.fill(Fin::Dots, 0.0, y, W, h, al(lerp3(c, INK, 0.35), 0.8), al(c, 0.0), 0.0, 9.0);
+            u.fill(Fin::Speed, 0.0, y, W, h, al(INK, 1.0), [if right { 0.0 } else { 1.0 }, 0.0, 0.0, 0.75], 0.0, 26.0);
             if open > 0.02 {
                 let slide = (1.0 - ease((k * 4.5).clamp(0.0, 1.0))) * 260.0;
                 let drift = k * 34.0;
@@ -418,17 +429,15 @@ impl Hud {
             match &c.kind {
                 CardKind::Stage(num, name, place, clock) => {
                     let k = ease((t0 / 16.0).min(1.0)) * ease(((170.0 - t0) / 14.0).clamp(0.0, 1.0));
-                    let y = 160.0;
-                    let teal = [0.25, 0.88, 0.82];
-                    u.grad(0.0, 0.0, W, 34.0 * k, DARK, DARK, 1.0, 0.0);
-                    u.grad(0.0, H - 34.0 * k, W, 34.0, DARK, DARK, 1.0, 0.0);
+                    let y = 108.0;
+                    crate::screens::gutter(&mut u, 30.0 * k, 30.0 * k);
                     let nw = ty.width(Face::Big, name) * 1.7;
                     let bw = (nw + 150.0).max(420.0);
-                    u.fill(Fin::Brush, W / 2.0 - bw / 2.0, y - 44.0, bw * k, 84.0, al(DARK, 0.92), al([0.05, 0.10, 0.26], 0.85), 0.0, 0.0);
-                    u.fill(Fin::Brush, W / 2.0 - bw / 2.0 + 40.0, y + 26.0, (bw - 60.0) * k, 7.0, al(teal, 1.0), al(teal, 0.8), 0.0, 0.0);
+                    u.fill(Fin::Brush, W / 2.0 - bw / 2.0, y - 58.0, bw * k, 98.0, al(DARK, 1.0), al(DARK, 1.0), 0.0, 0.0);
+                    u.fill(Fin::Brush, W / 2.0 - bw / 2.0 + 40.0, y + 26.0, (bw - 60.0) * k, 7.0, al(BLOOD, 1.0), al(BLOOD, 1.0), 0.0, 0.0);
                     if k > 0.6 {
                         let a = (k - 0.6) / 0.4;
-                        u.text(Face::Head, W / 2.0 - nw / 2.0 + 4.0, y - 22.0, num, Al::L, ink([0.4, 0.95, 0.9]).alpha(a));
+                        u.text(Face::Head, W / 2.0 - nw / 2.0 + 4.0, y - 31.0, num, Al::L, ink([1.0, 0.77, 0.19]).alpha(a));
                         // Letters land one at a time.
                         let mut x = W / 2.0 - nw / 2.0;
                         for (i, ch) in name.chars().enumerate() {
@@ -437,11 +446,14 @@ impl Hud {
                             let cw = ty.width(Face::Big, &s) * 1.7;
                             if q > 0.0 {
                                 let z = 1.7 + 1.3 * (1.0 - ease(q));
-                                u.scaled(Face::Big, x + cw / 2.0, y + 16.0 + (z - 1.7) * 9.0, &s, Al::C, GOLD.alpha(q * a), z);
+                                u.scaled(Face::Big, x + cw / 2.0, y + 16.0 + (z - 1.7) * 9.0, &s, Al::C, ink(PAPER).alpha(q * a), z);
                             }
                             x += cw;
                         }
-                        u.text(Face::Small, W / 2.0 + nw / 2.0, y + 44.0, &format!("{place}    {clock}"), Al::R, WHITE.alpha(a));
+                        let s = format!("{place}    {clock}");
+                        let sw = ty.width(Face::Small, &s) + 20.0;
+                        crate::screens::caption(&mut u, W / 2.0 + nw / 2.0 - sw, y + 42.0, sw, 15.0, 0.1);
+                        u.text(Face::Small, W / 2.0 + nw / 2.0 - sw * 0.5, y + 52.8, &s, Al::C, ink(INK).bare());
                     }
                 }
                 CardKind::Boss(id) => {
@@ -449,13 +461,10 @@ impl Hud {
                     let kit = &w.kits[a.kit];
                     let k = ease((t0 / 11.0).min(1.0)) * ease(((120.0 - t0) / 10.0).clamp(0.0, 1.0));
                     let red = [1.0, 0.18, 0.18];
-                    u.rect(0.0, 0.0, W, H, [0.03, 0.0, 0.02], 0.45 * k);
-                    u.grad(0.0, 0.0, W, 34.0 * k, DARK, DARK, 1.0, 0.0);
-                    u.grad(0.0, H - 34.0 * k, W, 34.0, DARK, DARK, 1.0, 0.0);
+                    crate::screens::gutter(&mut u, 30.0 * k, 30.0 * k);
                     let y = 204.0;
                     let x0 = W - 660.0 * k;
-                    u.fill(Fin::Brush, x0 + 760.0, y - 6.0, -760.0, 104.0, al([0.30, 0.02, 0.10], 1.0), al([0.86, 0.12, 0.16], 1.0), 0.0, 0.0);
-                    u.fill(Fin::Speed, 0.0, y, W, 90.0, [1.0, 0.65, 0.5, 0.35 * k], [1.0, 0.0, 0.0, 0.3], 0.0, 18.0);
+                    u.fill(Fin::Brush, x0 + 760.0, y - 6.0, -760.0, 104.0, al(DARK, 1.0), al(DARK, 1.0), 0.0, 0.0);
                     let slide = (1.0 - ease((t0 / 16.0).min(1.0))) * 320.0;
                     let (pw, ph) = (250.0, 236.0);
                     let push = t0 * 0.0006;

@@ -275,6 +275,8 @@ pub struct Tone {
     pub wind: f32,
     pub exposure: f32,
     pub page: [[f32; 3]; 5],
+    /// Strength of the flat light people are printed under; 0 lights them as lit.
+    pub flat: f32,
 }
 fn lerp3(a: [f32; 3], b: [f32; 3], k: f32) -> [f32; 3] {
     std::array::from_fn(|i| a[i] + (b[i] - a[i]) * k)
@@ -307,6 +309,7 @@ impl Tone {
             rain: m.rain,
             wind: m.wind,
             exposure: 1.0,
+            flat: 1.0,
             page: std::array::from_fn(|i| match m.page.get(i) {
                 Some(c) => hex(c),
                 None => {
@@ -384,6 +387,8 @@ pub struct View {
     pub white: f32,
     pub danger: f32,
     pub kick: f32,
+    /// Ink and paper alone: on, sky as paper, hot colours kept.
+    pub stark: [f32; 3],
     pub grey: f32,
     pub tint: [f32; 3],
     pub punch: [f32; 4],
@@ -419,6 +424,7 @@ impl Default for View {
             white: 0.0,
             danger: 0.0,
             kick: 0.0,
+            stark: [0.0; 3],
             grey: 0.0,
             tint: [1.0; 3],
             punch: [0.0; 4],
@@ -580,6 +586,7 @@ impl Gfx {
         p.f("uT", v.t);
         p.f("uFlash", v.flash);
         p.f("uFlip", 1.0);
+        p.f("uTone", t.flat);
         p.f3("uSpot", linear(t.page[4]));
     }
     /// The lamps that matter most at a point.
@@ -704,6 +711,8 @@ impl Gfx {
             p.f3("uLens", [FOCAL * v.cam.zoom / l.aspect, FOCAL * v.cam.zoom, 0.0]);
             p.f("uT", v.t);
             p.f3("uAmb", plus(t.sky_light, mul(t.key, 0.5)));
+            p.f3("uWash", linear(lerp3(t.page[1], t.page[3], 0.35)));
+            p.f3("uSheet", linear(t.page[3]));
             p.tex("uDepth", 4, self.scene.depth);
             self.prims.draw();
         }
@@ -915,6 +924,7 @@ impl Gfx {
         p.f("uWhite", v.white);
         p.f("uDanger", v.danger);
         p.f("uKick", v.kick);
+        p.f3("uStark", v.stark);
         p.f("uGrey", v.grey);
         p.f("uT", v.t);
         p.f3("uTint", v.tint);
@@ -1008,6 +1018,8 @@ impl Gfx {
                     p.f("uT", t);
                     p.f2("uRes", self.out);
                     p.f3("uAmb", [1.0; 3]);
+                    p.f3("uWash", [0.5; 3]);
+                    p.f3("uSheet", [0.9; 3]);
                     for q in q {
                         q.push(&mut self.prims.data);
                     }

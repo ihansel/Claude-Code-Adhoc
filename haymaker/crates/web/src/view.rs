@@ -215,7 +215,8 @@ impl Crew {
         self.was = self.now;
         let base = (w.cam + 320.0) * M;
         if self.calm {
-            self.now = Shot { base, zoom: 1.0, ..Shot::default() };
+            let l = w.run.def.lens;
+            self.now = Shot { base, zoom: if l[0] > 0.0 { l[0] } else { 1.0 }, slide: l[1], up: l[2], ..Shot::default() };
             if first {
                 self.was = self.now;
             }
@@ -274,7 +275,11 @@ impl Crew {
         s.roll += (want.roll - s.roll) * speed;
     }
 
-    pub fn cam(&self, alpha: f32) -> Cam {
+    pub fn cam(&self, w: &World, alpha: f32) -> Cam {
+        if self.now.zoom == 0.0 {
+            // Painted before the first tick: stand where the world stands.
+            return Cam::new(v3((w.cam + 320.0) * M, 1.1, 1.77), 16.0);
+        }
         let m = |f: fn(&Shot) -> f32| mix(f(&self.was), f(&self.now), alpha);
         let mut c = Cam::new(v3(m(|s| s.base) + m(|s| s.slide), 1.1 + m(|s| s.up), 1.77), 16.0);
         c.zoom = m(|s| s.zoom).max(0.5);
@@ -324,7 +329,7 @@ fn glow(sh: Sh, at: V3, w: f32, h: f32, c: Rgb, a: f32) -> Prim {
 pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, t: f32, alpha: f32) -> View {
     let def = &w.run.def;
     let m = &def.mood;
-    let cam = crew.cam(alpha);
+    let cam = crew.cam(w, alpha);
     let mut v = View { cam, t: t / 60.0, tone: Tone::of(m), sets: st.walls.clone(), far: st.far.clone(), floor: st.floor.clone(), ..View::default() };
     let mid = cam.at.x;
     let seen = |x: f32, r: f32| (x - mid).abs() < 5.2 + r;
@@ -333,7 +338,11 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     v.cam.at.x += fx.shove[0].x;
     v.cam.at.y += fx.shove[1].x;
     v.cam.zoom *= 1.0 + fx.shove[2].x;
-    v.flash = fx.bolt * 0.9;
+    // Lightning turns the page into its own negative for a few frames.
+    let bolt = fx.bolt > 0.60 && fx.flashy;
+    let still = def.stark || (w.hush > 0 && w.super_by != 0);
+    v.stark = if bolt { [1.0, 1.0, 0.0] } else if still { [1.0, 0.0, 1.0] } else { [0.0; 3] };
+    v.flash = if fx.flashy { 0.0 } else { fx.bolt * 0.3 };
     v.white = fx.white;
     v.kick = fx.kick;
     v.moon = [def.sky.num("moon", 0.0), 58.0];
@@ -370,7 +379,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         }
         if l.mode == "flame" {
             for q in 0..2 {
-                let p = glow(Sh::Flame, at + v3(q as f32 * 0.03 - 0.015, 0.10, 0.0), 0.10, 0.19, [1.0, 0.55, 0.15], 1.0);
+                let p = glow(Sh::Flame, at + v3(q as f32 * 0.03 - 0.015, 0.27, 0.12), 0.13, 0.30, [1.0, 0.50, 0.12], 1.0);
                 v.fx.push(Prim { seed: (i as f32 * 0.37 + q as f32 * 0.4).fract(), glow: 1.0, ..p });
             }
         }
@@ -617,6 +626,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
     if low {
         v.danger = 0.55 + 0.35 * (t * 0.12).sin();
+    }
+    if v.stark[0] > 0.0 {
+        v.tint = [1.0; 3];
+        v.grey = 0.0;
     }
     v
 }

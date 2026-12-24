@@ -312,8 +312,12 @@ impl Ink {
     }
 }
 pub const WHITE: Ink = ink([0.97, 0.96, 0.92]);
-pub const GOLD: Ink = duo([1.0, 0.93, 0.55], [1.0, 0.58, 0.12]);
-pub const DIM: Ink = ink([0.62, 0.67, 0.82]);
+pub const GOLD: Ink = ink([1.0, 0.77, 0.19]);
+pub const DIM: Ink = ink([0.80, 0.76, 0.68]);
+/// The three colours every page of the book shares.
+pub const INK: Rgb = [0.045, 0.038, 0.060];
+pub const PAPER: Rgb = [0.945, 0.905, 0.805];
+pub const BLOOD: Rgb = [0.80, 0.09, 0.10];
 
 impl<'a> Ui<'a> {
     pub fn new(ty: &'a Type) -> Ui<'a> {

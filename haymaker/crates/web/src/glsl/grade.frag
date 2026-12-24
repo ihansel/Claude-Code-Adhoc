@@ -7,6 +7,7 @@ uniform float uSat, uCon, uWhite, uDanger, uKick, uGrey, uT, uExposure, uFadeAmt
 uniform vec3 uTint, uFade, uShadowTint;
 uniform vec3 uPage[5];  // as displayed: ink, wash 1, wash 2, paper, spot
 uniform vec4 uLens;
+uniform vec3 uStark;    // on; the sky is paper; hot colours survive
 layout(location=0) out vec4 oC;
 vec3 film(vec3 x) {
   x = max(vec3(0.), x);
@@ -43,6 +44,17 @@ void main() {
   vec3 c = washes(t + mott * .16 * smoothstep(.1, .3, t), warm);
   c *= 1. - rim * .22;
   c = mix(c, own, s.a);
+  if (uStark.x > .5) {
+    // Two values, and whatever burns too hot to be drained.
+    float far = step(.99999, texture(uDepth, u).r) * (1. - s.a), v = val(own * own), w = fwidth(v) + .02;
+    float q = mix(smoothstep(.52, .56, t + mott * .10), smoothstep(.40 - w, .40 + w, v), s.a);
+    q = mix(q, uStark.y, far);
+    float mx = max(own.r, max(own.g, own.b)), sat = (mx - min(own.r, min(own.g, own.b))) / max(mx, .01);
+    float keep = s.a * smoothstep(.74, .82, sat) * step(own.b, own.r) * smoothstep(.16, .24, mx) * uStark.z;
+    vec3 two = mix(uPage[0], uPage[3], q);
+    two = mix(two, uPage[4], far * step(.5, warm) * step(.30, t));
+    c = mix(two, own, keep);
+  }
   float l = lum(c);
   c = mix(vec3(l), c, uSat > 1. ? 1. : uSat);
   c = mix(c, washes(l, 0.), uGrey);

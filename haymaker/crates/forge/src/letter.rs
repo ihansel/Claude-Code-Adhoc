@@ -168,7 +168,8 @@ pub fn solid(s: &str, weight: f32, slant: f32) -> crate::mesh::Mesh {
             }
         }
         // Ink, block, face: each a little smaller and further forward.
-        for (grow, back, front, m, ridge) in [(0.052, -0.34, -0.05, mat::INK, false), (0.0, -0.10, 0.04, mat::TOP, true)] {
+        for (grow, back, front, m, ridge) in [(0.052, -0.34, -0.05, mat::INK, false), (0.0, -0.20, 0.06, mat::TOP, true)] {
+            let side = if ridge { mat::ACCENT } else { m };
             let cell = if ridge { 0.021 } else { 0.034 };
             let pad = weight + grow + cell * 1.5;
             let (nx, ny) = (((hi[0] - lo[0] + pad * 2.0) / cell) as usize + 1, ((hi[1] - lo[1] + pad * 2.0) / cell) as usize + 1);
@@ -193,26 +194,17 @@ pub fn solid(s: &str, weight: f32, slant: f32) -> crate::mesh::Mesh {
                     return id[k];
                 }
                 let mut p = at(i, j);
-                let mut e = d[k];
+                let e = d[k];
                 // Points outside, or a hair inside, are pulled onto the outline.
                 if e > -cell * 0.35 {
                     for _ in 0..3 {
                         let (g, v) = (grad(p), f(p));
                         p = [p[0] - g[0] * v, p[1] - g[1] * v];
                     }
-                    e = 0.0;
                 }
-                let g = grad(p);
-                let e = -e;
-                let bevel = 0.036;
-                let (z, slope) = if !ridge {
-                    (front, 0.0)
-                } else if e < bevel {
-                    (front + e * 0.9, 0.95)
-                } else {
-                    (front + bevel * 0.9 + (e - bevel) * 0.34, 0.36)
-                };
-                let n = pack_n(v3(g[0] * slope - g[1] * slope * slant * 0.0, g[1] * slope, 1.0).norm());
+                // Cut flat, like letters out of card.
+                let z = front;
+                let n = pack_n(v3(0.0, 0.0, 1.0));
                 let q = put(p, z);
                 out.v.push(Vtx { p: q, n: [n[0], n[1], n[2], 0], f: [n[0], n[1], n[2], 127], m: [m, 255, 0, 0], w: [255, 0, 0, 0], q: [(q[0] * 16383.0 / 4.0) as i16, (q[1] * 16383.0) as i16, 0, 9000], ..Vtx::default() });
                 id[k] = out.v.len() as u32 - 1;
@@ -243,10 +235,11 @@ pub fn solid(s: &str, weight: f32, slant: f32) -> crate::mesh::Mesh {
                 if l < 1e-5 {
                     continue;
                 }
-                let n = pack_n(v3(dy / l, -dx / l, 0.0));
+                // Printed, not lit: the block is one flat colour.
+                let n = pack_n(v3(0.0, 0.0, 1.0));
                 let base = out.v.len() as u32;
                 for (p, z) in [(a, front), (b, front), (b, back), (a, back)] {
-                    out.v.push(Vtx { p: [p[0], p[1], z], n: [n[0], n[1], n[2], 0], f: [n[0], n[1], n[2], 127], m: [m, 255, 0, 0], w: [255, 0, 0, 0], q: [0, 0, 0, 9000], ..Vtx::default() });
+                    out.v.push(Vtx { p: [p[0], p[1], z], n: [n[0], n[1], n[2], 0], f: [n[0], n[1], n[2], 127], m: [side, 255, 0, 0], w: [255, 0, 0, 0], q: [0, 0, 0, 9000], ..Vtx::default() });
                 }
                 out.quad(base, base + 3, base + 2, base + 1);
             }

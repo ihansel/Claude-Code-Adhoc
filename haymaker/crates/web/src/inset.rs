@@ -12,6 +12,7 @@ use crate::text::*;
 use crate::view::trail_color;
 use haymaker_core::sim::World;
 use haymaker_forge::color::{hex, lerp3, Rgb};
+use haymaker_forge::math::*;
 
 /// What is worth a picture, the least first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -38,6 +39,8 @@ struct Inset {
     long: f32,
     /// Where the lens stands, once it has been found.
     look: Option<[f32; 3]>,
+    /// Over which cheek: 1 the near one, -1 the far one, 0 not yet known.
+    way: f32,
     /// Its corner on the page, once there is one.
     spot: Option<[f32; 2]>,
 }
@@ -77,7 +80,7 @@ impl Insets {
             return false;
         }
         self.since[i] = 0.0;
-        self.now = Some(Inset { kind, who, by, t: 0.0, long: stay * k, look: None, spot: None });
+        self.now = Some(Inset { kind, who, by, t: 0.0, long: stay * k, look: None, way: 0.0, spot: None });
         true
     }
     /// One tick on the page, whatever the street is doing. Says when it lands.
@@ -199,8 +202,30 @@ impl App {
             return self.insets.clear();
         };
         let side = if spot[0] + w * 0.5 > W * 0.5 { 1.0 } else { -1.0 };
-        let look = n.look.unwrap_or_else(|| self.vantage(n.who, n.by, at, 0.30 * side, 0.0, side, h < 70.0));
-        self.insets.now = Some(Inset { look: Some(look), spot: Some(spot), ..n });
+        // The lens is mounted on the head: a face stays a face however the rest
+        // of them is thrown about, and it is the street that turns.
+        let Some(s) = self.crew.act(n.who) else { return };
+        let turn = |v: V3| {
+            let q = s.p.skel.rh.apply(v);
+            v3(q.x * s.side, q.y, q.z)
+        };
+        // From over the cheek that no hand is in front of.
+        let k = &s.p.skel;
+        let fists = [&k.arm_r, &k.arm_l].map(|l| v3((l.c.x - k.head.x) * s.side, l.c.y - k.head.y, l.c.z - k.head.z) + v3(l.end.y.x * s.side, l.end.y.y, l.end.y.z) * 0.06);
+        let from = |z: f32| if h < 70.0 { turn(v3(0.88, 0.03, 0.46 * z)).norm() } else { turn(v3(0.76, 0.03, 0.64 * z)).norm() };
+        let hid = |to: V3| fists.iter().filter(|p| p.dot(to) > 0.0).map(|p| (0.30 - (*p - to * p.dot(to)).len()).max(0.0)).sum::<f32>();
+        let way = if n.way != 0.0 { n.way } else if hid(from(-1.0)) + 0.04 < hid(from(1.0)) { -1.0 } else { 1.0 };
+        let to = from(way);
+        let (yaw, pitch) = (to.x.atan2(to.z), to.y.clamp(-0.95, 0.95).asin());
+        let m = Cam { yaw, pitch, ..Cam::new(at, 6.0) }.turn();
+        let up = turn(v3(0.0, 1.0, 0.0));
+        let roll = -up.dot(m.x).atan2(up.dot(m.y));
+        let look = n.look.map_or([yaw, pitch, roll], |l| {
+            // As long as the way there is not the long way round.
+            let near = |a: f32, b: f32| a + ((b - a + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI) * 0.5;
+            [near(l[0], yaw), near(l[1], pitch), near(l[2], roll)]
+        });
+        self.insets.now = Some(Inset { look: Some(look), way, spot: Some(spot), ..n });
 
         let lean = 0.20;
         let k = ease((n.t / 5.0).clamp(0.0, 1.0));
@@ -221,11 +246,13 @@ impl App {
         }
         u.fill(Fin::Plain, x, y, w, open, c4(hue, 1.0), c4(lerp3(hue, INK, 0.34), 1.0), lean, 0.0);
         u.fill(Fin::Dots, x, y, w, open, c4(lerp3(hue, INK, 0.45), 0.9), c4(hue, 0.0), lean, 7.0);
-        let way = if a.face > 0.0 { 0.0 } else { 1.0 };
-        u.fill(Fin::Speed, x, y, w, open, c4(INK, 1.0), [way, 0.0, 0.0, if n.kind == Kind::Fell { 0.85 } else { 0.55 }], lean, 30.0);
+        let run = if a.face > 0.0 { 0.0 } else { 1.0 };
+        u.fill(Fin::Speed, x, y, w, open, c4(INK, 1.0), [run, 0.0, 0.0, if n.kind == Kind::Fell { 0.85 } else { 0.55 }], lean, 30.0);
         let mut cam = Cam::new(at, 6.0);
         [cam.yaw, cam.pitch, cam.roll] = look;
         cam.slope = 0.0;
+        // Whatever is held up in front of a face is cut away.
+        cam.near = 6.0 - if h < 70.0 { 0.19 } else { 0.27 };
         // Always closing in.
         cam.zoom = 2.0 * 6.0 / (FOCAL * tall * (1.0 - 0.0030 * n.t));
         let (who, by) = (n.who as f32, if n.kind == Kind::Fell { n.by as f32 } else { -1.0 });

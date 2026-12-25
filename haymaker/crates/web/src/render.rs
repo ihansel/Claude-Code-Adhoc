@@ -53,13 +53,15 @@ pub struct Cam {
     pub zoom: f32,
     /// How far the lens hangs above what it looks at, per metre away.
     pub slope: f32,
+    /// Nothing nearer than this is seen, in metres.
+    pub near: f32,
 }
 /// Focal length in half-heights, and the lens shift as a slope.
 pub const FOCAL: f32 = 6.55;
 const SLOPE: f32 = 0.335;
 impl Cam {
     pub fn new(at: V3, dist: f32) -> Cam {
-        Cam { at, dist, yaw: 0.0, pitch: 0.0, roll: 0.0, zoom: 1.0, slope: SLOPE }
+        Cam { at, dist, yaw: 0.0, pitch: 0.0, roll: 0.0, zoom: 1.0, slope: SLOPE, near: 1.5 }
     }
     /// Which way the lens is turned: right, up and back.
     pub fn turn(&self) -> M3 {
@@ -70,7 +72,7 @@ impl Cam {
     }
     /// Column-major view-projection.
     pub fn matrix(&self, aspect: f32) -> [f32; 16] {
-        let (near, far) = (1.5f32, 90.0f32);
+        let (near, far) = (self.near, 90.0f32);
         let (sr, cr) = self.roll.sin_cos();
         let r = self.turn();
         let (x, y, z) = (r.x * cr + r.y * sr, r.y * cr - r.x * sr, r.z);

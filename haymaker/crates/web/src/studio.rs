@@ -272,6 +272,10 @@ impl Studio {
             let mut q = b.clone();
             q.row = self.bones.copy(&v.bones, b.row);
             q.ink = 1.35;
+            if cam.near > 1.5 {
+                // Cut close: nobody may stand nearer than they are.
+                q.lead = 0.0;
+            }
             (q.tint, q.glow, q.fade) = ([0.0; 4], [0.0; 4], 1.0);
             bodies.push(q);
         }

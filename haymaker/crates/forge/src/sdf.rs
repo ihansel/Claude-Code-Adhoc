@@ -245,7 +245,7 @@ pub enum Bump {
     /// A boot in pen: half its size, and which foot.
     Boot(f32, f32),
     /// The body of a garment in pen: half its size, and a mark printed on it
-    /// (0 none, 1 rook, 2 moon, 3 undertow, 4 fishbone).
+    /// (0 none, 1 rook, 2 moon, 3 undertow, 4 fishbone, 5 load line).
     Cloth(f32, u8),
     /// `Fist`, in bandages.
     Taped(f32, f32),
@@ -261,6 +261,14 @@ pub enum Bump {
     /// The seams, creases and shine of a boxing glove: half its size, and
     /// which hand.
     Mitt(f32, f32),
+    /// The skin of a great fish: its head, on the map of the head of whoever
+    /// wears it, or, above zero, what hangs down their back.
+    Fish(f32),
+    /// The window of a diver's helmet, which has to do for a face.
+    Pane,
+    /// What lies in the shadow under a great beard: solid ink from the cheek
+    /// down.
+    Under,
 }
 impl Bump {
     /// How the shader is told: a pattern number and one byte of size.
@@ -304,6 +312,9 @@ impl Bump {
             Bump::Scales(a) => [35, b(clamp(a * 100.0, 1.0, 127.0))],
             Bump::Lamp => [36, 0],
             Bump::Mitt(a, sd) => [37, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
+            Bump::Fish(a) => [38, b(a)],
+            Bump::Pane => [39, 0],
+            Bump::Under => [40, 0],
             Bump::Banded(a, sd, cuff) => [if cuff { 33 } else { 32 }, b(clamp(a * 200.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
         }
     }

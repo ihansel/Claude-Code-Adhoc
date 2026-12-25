@@ -65,7 +65,9 @@ pub struct Look {
     pub hair: String,
     /// none, beanie, cap, bucket, bandana, durag, captain, hood, souwester,
     /// helmet, diver, hankie (knotted at the corners), topper (a crushed top
-    /// hat), welder (a mask with a grin painted on it in the lip colour),
+    /// hat), fishhead (the skin of a great fish, worn as Hercules wore the lion:
+    /// he looks out of its jaws, the rest hangs down his back. Skin `hat`, fins
+    /// and gums `over2`, teeth `eye`, eyes `glow`), welder (a mask with a grin painted on it in the lip colour),
     /// lantern (a ship's lamp for a head: the glass is `glow`), bicorne (laced
     /// in the accent colour)
     pub hat: String,
@@ -97,10 +99,12 @@ pub struct Look {
     /// on the back, in `over` and `over2`), headlamp (in a harness on the chest,
     /// in `glow`), jaws (a shark's, worn as a collar: `leather`, teeth `over2`),
     /// starfish (in the hair, over the near ear), mitt (a boxing glove on the
-    /// near hand only, in the accent colour)
+    /// near hand only, in the accent colour), hull (rubber waders up over the
+    /// belly to the ribs, in the colour of the legs; its `mark` is in `legs2`)
     pub gear: Vec<String>,
     /// Printed on the back of what they wear over the rest, small on its
-    /// breast, and large on an apron or a bib: none, rook, moon, undertow, bones
+    /// breast, and large on an apron, a bib or a hull: none, rook, moon, undertow,
+    /// bones, loadline (a ship's)
     pub mark: String,
     /// What a beating does to them, in steps: a list of marks for each, from
     /// `MARKS`. The steps share out the health bar evenly, and marks stay once
@@ -139,10 +143,42 @@ pub struct Kin {
     /// Centimetres of him all round, below the chin, more than the rest have
     /// or, under zero, fewer.
     pub bulk: f32,
+    /// The proportions he does not share with them.
+    pub build: Stature,
+}
+/// How one of a gang is built beside the body they are all sculpted from. It
+/// is laid over the bones while he moves, so it costs no sculpture, and it
+/// leaves his hands where the fight has put them. 1 is as the rest.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Stature {
+    /// Across the shoulders, and how deep the chest is.
+    pub shoulders: f32,
+    pub chest: f32,
+    /// A paunch: 0 none, 1 a proud one.
+    pub belly: f32,
+    /// How thick the limbs are.
+    pub arms: f32,
+    pub legs: f32,
+    /// How long the legs are.
+    pub leg_len: f32,
+}
+impl Stature {
+    pub const PLAIN: Stature = Stature { shoulders: 1.0, chest: 1.0, belly: 0.0, arms: 1.0, legs: 1.0, leg_len: 1.0 };
+    /// Within what a shared skin can bear.
+    pub fn sane(&self) -> Stature {
+        let c = |x: f32, a: f32, b: f32| x.clamp(a, b);
+        Stature { shoulders: c(self.shoulders, 0.8, 1.35), chest: c(self.chest, 0.8, 1.35), belly: c(self.belly, -0.4, 1.4), arms: c(self.arms, 0.75, 1.4), legs: c(self.legs, 0.75, 1.4), leg_len: c(self.leg_len, 0.8, 1.18) }
+    }
+}
+impl Default for Stature {
+    fn default() -> Self {
+        Stature::PLAIN
+    }
 }
 impl Default for Kin {
     fn default() -> Self {
-        Kin { hair: None, hat: None, face: None, gear: None, blacks: None, palette: BTreeMap::new(), size: 1.0, bulk: 0.0 }
+        Kin { hair: None, hat: None, face: None, gear: None, blacks: None, palette: BTreeMap::new(), size: 1.0, bulk: 0.0, build: Stature::PLAIN }
     }
 }
 impl Default for Look {
@@ -169,7 +205,7 @@ impl Default for Look {
 impl Look {
     /// The number the shader knows the mark by.
     pub fn printed(&self) -> u8 {
-        ["none", "rook", "moon", "undertow", "bones"].iter().position(|m| *m == self.mark).unwrap_or(0) as u8
+        ["none", "rook", "moon", "undertow", "bones", "loadline"].iter().position(|m| *m == self.mark).unwrap_or(0) as u8
     }
     /// The number the shader knows the blacks of the face by.
     pub fn laid(&self) -> i32 {
@@ -202,6 +238,12 @@ impl Look {
         }
         l.palette.extend(k.palette.clone());
         l
+    }
+    /// How far what this one wears stands over an ordinary hat, in metres.
+    /// Whoever films a face steps back by as much.
+    pub fn headroom(&self, k: Option<&Kin>) -> f32 {
+        let hat = k.and_then(|k| k.hat.as_ref()).unwrap_or(&self.hat);
+        if hat == "fishhead" { 0.26 * self.build.head * self.build.height / 1.82 } else { 0.0 }
     }
     pub fn has(&self, g: &str) -> bool {
         self.gear.iter().any(|x| x == g) || self.face.iter().any(|x| x == g)

@@ -8,9 +8,9 @@
   },
   // Mussel Row: striped shirts, and one red thing on every head.
   "kin": [
-    {"hat":"none","face":["bigbeard","brokennose"],"blacks":"plain","size":0.97,"bulk":1.8,"palette":{"beard":"#c2401c","skin":"#dda47e .2"}},
-    {"hat":"bucket","face":["handlebar","brokennose"],"blacks":"half","size":1.05,"bulk":-0.7,"palette":{"skin":"#8a573a .3","beard":"#17141c","legs":"#4d5566","legs2":"#3a4252"}},
-    {"hat":"durag","hair":"bald","face":["goatee","brokennose","shades"],"blacks":"plain","bulk":0.6,"palette":{"accent":"#d2452b","skin":"#5f3c2a .4","beard":"#17141c","legs":"#4a3b45","legs2":"#352a33"}}
+    {"hat":"none","face":["bigbeard","brokennose"],"blacks":"plain","size":0.97,"bulk":1.0,"build":{"shoulders":1.24,"chest":1.16,"belly":0.3,"arms":1.22,"legs":1.18,"leg_len":0.82},"palette":{"beard":"#c2401c","skin":"#dda47e .2"}},
+    {"hat":"bucket","face":["handlebar","brokennose"],"blacks":"half","size":1.05,"bulk":-0.7,"build":{"shoulders":0.86,"chest":0.86,"arms":0.82,"legs":0.84,"leg_len":1.15},"palette":{"skin":"#8a573a .3","beard":"#17141c","legs":"#4d5566","legs2":"#3a4252"}},
+    {"hat":"durag","hair":"bald","face":["goatee","brokennose","shades"],"blacks":"plain","bulk":0.6,"build":{"shoulders":0.96,"belly":1.25,"legs":1.05,"leg_len":0.94},"palette":{"accent":"#d2452b","skin":"#5f3c2a .4","beard":"#17141c","legs":"#4a3b45","legs2":"#352a33"}}
   ],
   "tints": {
     "silt": {"top":"#c9b48a","top2":"#7c3b2a","legs":"#3f4a4c","legs2":"#333c3e","hat":"#3a5a4e","skin":"#8f5a3c .3","beard":"#5f3c2a"},

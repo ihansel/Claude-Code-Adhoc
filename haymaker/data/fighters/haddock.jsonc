@@ -2,10 +2,12 @@
 {
   "name": "BIG MOE HADDOCK", "title": "KING OF FISHMARKET ROW", "order": 10, "voice": 0.72,
   "look": {
-    "build": {"height":2.26,"shoulders":1.7,"chest":1.6,"waist":1.6,"belly":1.1,"hips":1.28,"arms":1.8,"forearms":2.2,"hands":1.92,"thighs":1.32,"calves":1.3,"feet":1.2,"neck":1.9,"jaw":1.6,"muscle":0.85,"head":0.82,"crown":1.05,"nose":1.45,"brow":1.6,"gaunt":0.2,"leg_len":0.84,"arm_len":1.06,"eyes":0.85,"slant":0.05,"brows":1.5,"torso_len":1.08},
-    "top":"tank","legs":"cargo","shoes":"boots","hands":"bare","hair":"bald","face":["walrus","scar"],"blacks":"shards","gear":["apron","chain","bracers"],"mark":"bones",
-    "palette": {"top":"#201d26","leather":"#ff6f59 .3","legs":"#59606e","legs2":"#474d5a","shoe":"#1a171c .5","sole":"#121014","glove":"#e9e1cf","skin":"#dd9a76 .25","hair":"#5a2f1c","beard":"#c4562a","lip":"#8a4438","metal":"#d8d2c4 .9","accent":"#d8d2c4","belt":"#2a1f20 .4"}
+    "build": {"height":2.26,"shoulders":1.7,"chest":1.6,"waist":1.6,"belly":1.45,"hips":1.28,"arms":1.8,"forearms":2.2,"hands":1.92,"thighs":1.32,"calves":1.3,"feet":1.2,"neck":1.9,"jaw":1.6,"muscle":0.85,"head":0.82,"crown":1.05,"nose":1.45,"brow":1.6,"gaunt":0.2,"leg_len":0.84,"arm_len":1.06,"eyes":1.55,"slant":0.05,"brows":1.5,"torso_len":1.08},
+    "top":"tank","legs":"cargo","shoes":"boots","hands":"bare","hair":"bald","hat":"fishhead","face":["walrus","scar"],"blacks":"brim","gear":["apron","chain","bracers"],"mark":"bones",
+    "palette": {"hat":"#dfe6e0 .3","over2":"#ff6f59","glow":"#ffd23a","top":"#201d26","leather":"#ece6d6","legs":"#59606e","legs2":"#474d5a","shoe":"#1a171c .5","sole":"#121014","glove":"#e9e1cf","skin":"#dd9a76 .25","hair":"#5a2f1c","beard":"#ff8a2a","lip":"#8a4438","metal":"#d8d2c4 .9","accent":"#d8d2c4","belt":"#2a1f20 .4"}
   },
+  // Knock the fish off him and there is only a man under it, and he has gone the colour of a boiled lobster.
+  "beaten": {"hat":"none","blacks":"shards","face":["walrus","scar","ruddy"],"palette":{"skin":"#d4684a .3","beard":"#ffb03a"}},
   "stats": {"hp":380,"walk":1.15,"run":3.0,"depth":0.72,"weight":3.2,"poise":56,"power":1.0,"grab":false,"score":5000},
   "wields": "swordfish",
   "moves": {

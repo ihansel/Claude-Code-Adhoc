@@ -5,6 +5,7 @@
 //! wring from the wrist the way real ones do.
 
 use crate::body::{ChainKind, ChainSpec};
+use crate::look::Stature;
 use crate::math::*;
 use crate::rig::*;
 
@@ -260,6 +261,75 @@ pub fn skin(bind: &Bind, k: &Skel, chains: &[Vec<V3>], out: &mut Vec<Mat>) {
         out.push([[m.x.x, m.y.x, m.z.x, t.x], [m.x.y, m.y.y, m.z.y, t.y], [m.x.z, m.y.z, m.z.z, t.z]]);
     }
     debug_assert!(out.len() - start <= MAX);
+}
+
+/// Gives a posed body the proportions of one of the gang: each bone stretches
+/// its share of the skin about its own axis before it carries it off. Hands and
+/// feet stay where the pose has them, but for what longer legs lift. Returns
+/// that lift, in metres.
+pub fn stature(bind: &Bind, q: &Stature, m: &mut [Mat]) -> f32 {
+    let (q, k) = (q.sane(), &bind.skel);
+    let s = k.s;
+    let at = |m: &Mat, p: V3| v3(m[0][0] * p.x + m[0][1] * p.y + m[0][2] * p.z + m[0][3], m[1][0] * p.x + m[1][1] * p.y + m[1][2] * p.z + m[1][3], m[2][0] * p.x + m[2][1] * p.y + m[2][2] * p.z + m[2][3]);
+    // The skin about `o` goes through `a`, then along with the bone, then by `d`.
+    let warp = |m: &mut Mat, a: &M3, o: V3, d: V3| {
+        let t = o - a.apply(o);
+        for (r, d) in m.iter_mut().zip([d.x, d.y, d.z]) {
+            let c = v3(r[0], r[1], r[2]);
+            *r = [c.dot(a.x), c.dot(a.y), c.dot(a.z), r[3] + c.dot(t) + d];
+        }
+    };
+    let flat = |x: f32, y: f32, z: f32| M3 { x: v3(x, 0.0, 0.0), y: v3(0.0, y, 0.0), z: v3(0.0, 0.0, z) };
+    // `w` times as thick, `l` times as long along `u`.
+    let limb = |u: V3, w: f32, l: f32| {
+        let e = |a: V3| a * w + u * ((l - w) * u.dot(a));
+        M3 { x: e(v3(1.0, 0.0, 0.0)), y: e(v3(0.0, 1.0, 0.0)), z: e(v3(0.0, 0.0, 1.0)) }
+    };
+
+    // Shoulders carry the arms out, and the arms find their way back to the fist.
+    for (i, a) in [&k.arm_r, &k.arm_l].into_iter().enumerate() {
+        let o = (ARM + ARM_N * i as u8) as usize;
+        let c = &m[CHEST as usize];
+        let d = v3(c[0][2], c[1][2], c[2][2]) * ((q.shoulders - 1.0) * a.a.z);
+        let (u, f) = ((a.b - a.a).norm(), (a.c - a.b).norm());
+        for (j, ax, o1, share) in [(0, u, a.a, 1.0), (1, u, a.a, 0.85), (2, (u + f).norm(), a.b, 0.55), (3, f, a.b, 0.35), (4, f, a.b, 0.10)] {
+            warp(&mut m[o + j], &limb(ax, q.arms, 1.0), o1, d * share);
+        }
+        let h = 1.0 + (q.arms - 1.0) * 0.45;
+        for j in 5..ARM_N as usize {
+            warp(&mut m[o + j], &flat(h, h, h), a.c, V3::ZERO);
+        }
+    }
+    // Longer legs go down from the hip; then all of him comes up by as much.
+    let mut foot = (f32::MAX, 0.0);
+    for (i, l) in [&k.leg_r, &k.leg_l].into_iter().enumerate() {
+        let o = (LEG + LEG_N * i as u8) as usize;
+        let (h, n, f) = (at(&m[o + 1], l.a), at(&m[o + 3], l.b), at(&m[o + 4], l.c));
+        let (dn, df) = ((n - h) * (q.leg_len - 1.0), (f - h) * (q.leg_len - 1.0));
+        if f.y < foot.0 {
+            foot = (f.y, -df.y);
+        }
+        let (t, c) = ((l.b - l.a).norm(), (l.c - l.b).norm());
+        for (j, ax, o1, long, d) in [(0, t, l.a, q.leg_len, V3::ZERO), (1, t, l.a, q.leg_len, V3::ZERO), (2, (t + c).norm(), l.b, 1.0, dn), (3, c, l.b, q.leg_len, dn)] {
+            warp(&mut m[o + j], &limb(ax, q.legs, long), o1, d);
+        }
+        let w = 1.0 + (q.legs - 1.0) * 0.35;
+        for j in 4..LEG_N as usize {
+            warp(&mut m[o + j], &flat(w, 1.0, w), l.c, df);
+        }
+    }
+    let hip = 1.0 + (q.legs - 1.0) * 0.45;
+    let gut = v3(0.034 * q.belly * s, 0.0, 0.0);
+    let ahead = |m: &Mat, v: V3| v3(m[0][0] * v.x, m[1][0] * v.x, m[2][0] * v.x);
+    let d = ahead(&m[BELLY as usize], gut);
+    warp(&mut m[PELVIS as usize], &flat(hip + 0.16 * q.belly.max(0.0), 1.0, hip + 0.10 * q.belly), k.pelvis, d * 0.35);
+    warp(&mut m[BELLY as usize], &flat(0.5 + 0.5 * q.chest + 0.62 * q.belly, 1.0, 0.45 + 0.25 * q.shoulders + 0.30 * q.chest + 0.42 * q.belly), bind.frames[BELLY as usize].p, d);
+    warp(&mut m[CHEST as usize], &flat(q.chest + 0.16 * q.belly, 1.0, q.shoulders), k.chest, d * 0.30);
+    warp(&mut m[NECK as usize], &flat(0.7 + 0.3 * q.chest, 1.0, 0.65 + 0.35 * q.shoulders), k.neck, V3::ZERO);
+    for r in m.iter_mut() {
+        r[1][3] += foot.1;
+    }
+    foot.1
 }
 
 type W = [(u8, f32); 4];

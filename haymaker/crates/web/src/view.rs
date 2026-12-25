@@ -4,6 +4,7 @@
 
 use crate::art::*;
 use crate::fx::Fx;
+use crate::gl::Geo;
 use crate::render::*;
 use crate::studio::pant;
 use haymaker_core::data::*;
@@ -149,6 +150,38 @@ pub struct Act {
     lead: f32,
 }
 
+/// What somebody was wearing until he was half beaten, on its way to the floor
+/// in one stiff piece and then lying there.
+struct Shed {
+    kit: usize,
+    tint: String,
+    kin: u8,
+    pose: Vec<Mat>,
+    side: f32,
+    /// Its middle, in the pose it left them in, and where that was.
+    mid: V3,
+    from: V3,
+    way: f32,
+    /// How high its middle lies when it lies, and how far it has turned over.
+    low: f32,
+    over: f32,
+    t: f32,
+}
+impl Shed {
+    /// Ticks in the air.
+    const FLIGHT: f32 = 34.0;
+    const STAYS: f32 = 900.0;
+    fn at(&self, t: f32) -> (V3, f32) {
+        let k = clamp(t / Shed::FLIGHT, 0.0, 1.0);
+        // Up, over once and down, then one flop as a fish does.
+        let hop = ((t - Shed::FLIGHT) / 13.0).clamp(0.0, 1.0);
+        let y = mix(self.from.y, self.low, k * k) + 0.95 * (k * (1.0 - k)) * 4.0 * 0.62 + 0.16 * (hop * std::f32::consts::PI).sin();
+        let slide = 1.0 - (1.0 - clamp((t - Shed::FLIGHT) / 26.0, 0.0, 1.0)).powi(2);
+        let x = self.from.x + self.way * (1.35 * k + 0.35 * slide);
+        (v3(x, y, self.from.z), -self.over * k + 0.22 * (hop * std::f32::consts::PI).sin())
+    }
+}
+
 /// The camera operator's own idea of a good picture, relative to the
 /// simulation's.
 #[derive(Clone, Copy, Default)]
@@ -163,6 +196,7 @@ struct Shot {
 #[derive(Default)]
 pub struct Crew {
     acts: HashMap<u32, Act>,
+    shed: Vec<Shed>,
     now: Shot,
     was: Shot,
     n: u32,
@@ -231,7 +265,17 @@ impl Crew {
                 act.p.strike(k, name == "hit_high" || name == "hit_turn" || name == "tumble" || name == "blown", turn);
             }
             let lost = 1.0 - a.hp / a.max_hp.max(1.0);
+            let was = act.hurt;
             act.hurt = if a.hp > act.hp + a.max_hp * 0.10 { lost } else { act.hurt.max(lost) };
+            if was < 0.5 && act.hurt >= 0.5 && !new && kit.def.beaten.as_ref().is_some_and(|b| b.hat.is_some()) {
+                let k = &act.p.skel;
+                // A skin goes over on its back, a hat comes down on its brim.
+                let fish = kit.def.look.headroom(None) > 0.0;
+                let mid = k.chest.lerp(k.head, if fish { 0.80 } else { 1.18 });
+                let (low, over) = if fish { (0.20, 7.78) } else { (0.10, 6.28 + k.rh.x.y.atan2(k.rh.x.x)) };
+                let from = at + v3(mid.x * act.side, mid.y, mid.z);
+                self.shed.push(Shed { kit: a.kit, tint: a.tint.clone(), kin: a.kin, pose: act.p.now.clone(), side: act.side, mid, from, way: -act.side, low, over, t: 0.0 });
+            }
             act.hp = a.hp;
             // A floor that moves does the walking for them, or undoes it.
             let under = if a.y <= 0.5 && a.stop == 0 { w.belt(a.x, a.z) * M } else { 0.0 };
@@ -313,6 +357,16 @@ impl Crew {
                 let put = |q: V3| v3(q.x * a.face, q.y, q.z) + at;
                 fx.trail(a.id, put(piv), put(tip), trail_color(&kit.def));
             }
+        }
+        if !still {
+            for s in &mut self.shed {
+                s.t += 1.0;
+                if s.t == Shed::FLIGHT && s.low > 0.15 {
+                    let at = s.at(s.t).0;
+                    fx.word(at + v3(0.0, 0.5, 0.0), "FLOP!".into(), [0.87, 0.93, 0.95], 0.9, 17.0);
+                }
+            }
+            self.shed.retain(|s| s.t < Shed::STAYS);
         }
         let n = self.n;
         self.acts.retain(|_, a| a.seen == n);
@@ -764,6 +818,30 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         v.bodies.push(b);
     }
 
+    // What has been knocked off somebody's head.
+    for s in &crew.shed {
+        let kit = &w.kits[s.kit];
+        let (at, turn) = s.at((s.t - 1.0 + alpha).max(0.0));
+        if !seen(at.x, 1.0) {
+            continue;
+        }
+        let who = art.who(&w.data, &kit.id);
+        let pal = art.fighter_pal(&w.data, &kit.id, &s.tint, s.kin as usize);
+        let r = M3::rot_z(turn);
+        let pose: Vec<Mat> = s.pose.iter().map(|m| {
+            let col = |c: usize| r.apply(v3(m[0][c], m[1][c], m[2][c]));
+            let (x, y, z, t) = (col(0), col(1), col(2), r.apply(v3(m[0][3], m[1][3], m[2][3]) - s.mid));
+            [[x.x, y.x, z.x, t.x], [x.y, y.y, z.y, t.y], [x.z, y.z, z.z, t.z]]
+        }).collect();
+        let row = v.bones.push(&pose, &pose);
+        let mut b = who.body(s.kin as usize, pal, row, at);
+        (b.geo, b.wear) = (b.wear, Geo::default());
+        b.side = s.side;
+        b.mood[3] = -1.0;
+        b.fade = clamp((Shed::STAYS - s.t) / 40.0, 0.0, 1.0);
+        v.bodies.push(b);
+    }
+
     // The cast.
     let mut low = false;
     let (mut ma, mut mb) = (vec![], vec![]);
@@ -790,6 +868,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         }
         let pal = art.fighter_pal(&w.data, &kit.id, &a.tint, now.guise);
         between(&act.p.was, &act.p.now, alpha, &mut ma, &mut mb);
+        let lift = who.build(now.guise, [&mut ma, &mut mb]);
         let row = v.bones.push(&ma, &mb);
         if a.stop > 0 && a.jolt != 0.0 {
             at.x += if a.stop / 2 % 2 == 0 { a.jolt } else { -a.jolt } * M;
@@ -863,6 +942,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             for mut q in art.carried(&w.data, &kit.id, &a.tint, &it, &mut v.bones, hand, [ma[0], mb[0]], paid(w, a), at) {
                 q.side = b.side;
                 q.scale = b.scale;
+                q.at.y += lift * b.scale;
                 q.tint = b.tint;
                 q.fade = b.fade;
                 // As long as a person, and it whirls: smeared it would be a plank.

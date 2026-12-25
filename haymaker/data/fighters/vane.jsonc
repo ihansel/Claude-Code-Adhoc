@@ -3,9 +3,9 @@
   "name": "COMMODORE VANE", "title": "THE UNDERTOW", "order": 12, "voice": 0.72,
   "look": {
     "build": {"height":2.24,"shoulders":1.72,"chest":1.38,"waist":0.9,"hips":1.04,"arms":1.28,"forearms":1.6,"hands":1.62,"thighs":1.06,"calves":1,"feet":1.18,"neck":1.5,"jaw":1.4,"nose":1.25,"muscle":1.15,"head":0.9,"brow":1.5,"gaunt":1.0,"eyes":1.15,"slant":0.08,"brows":1.5},
-    "top":"bare","over":"cloak","sleeve":1.0,"legs":"jeans","shoes":"boots","hands":"gloves","hair":"mane","hat":"bicorne","face":["bigbeard","lens","scar"],"blacks":"night","gear":["belt","clasp","highcollar","tattoo","torn","epaulets","bands"],"mark":"undertow",
+    "top":"longsleeve","over":"cloak","sleeve":1.0,"legs":"jeans","shoes":"boots","hands":"gloves","hair":"mane","hat":"bicorne","face":["bigbeard","lens","scar"],"blacks":"night","gear":["belt","clasp","highcollar","epaulets"],"mark":"undertow",
     "hurt":[["scuffs"],["cracked","cuts"],["nosebleed","torn","knuckles","panting"]],
-    "palette": {"over":"#1c1a24 .3","over2":"#b3122a .3","accent":"#c9a24a .7","legs":"#cfc6b2","legs2":"#a89f8c","shoe":"#141218 .7","glove":"#1c1a24 .4","hat":"#1c1a24 .4","ink":"#23303f","metal":"#d8dde6 1","glow":"#ff3d1c .3 .3","leather":"#2a2632 .4","hair":"#eef0f4 .2","beard":"#eef0f4","skin":"#c79276 .2","lip":"#7a3a34","belt":"#8a0f1e .4","sole":"#0f0d12"}
+    "palette": {"over":"#1c1a24 .3","over2":"#c8102e .3","accent":"#c9a24a .7","top":"#1c1a24","top2":"#1c1a24","legs":"#1c1a24","legs2":"#b3122a","shoe":"#141218 .7","glove":"#1c1a24 .4","hat":"#1c1a24 .4","ink":"#23303f","metal":"#d8dde6 1","glow":"#ff3d1c .3 .3","leather":"#2a2632 .4","hair":"#eef0f4 .2","beard":"#eef0f4","skin":"#c79276 .2","lip":"#7a3a34","belt":"#8a0f1e .4","sole":"#0f0d12"}
   },
   // Half way down he loses the hat, and with it the last of his manners.
   "beaten": {"hat":"none"},

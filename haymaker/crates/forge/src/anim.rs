@@ -901,6 +901,12 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
                         }
                     }
                 }
+                if c.kind == ChainKind::Beard {
+                    // It is balanced on a chest, and would roll off to one side.
+                    let z = c.frame(k).z;
+                    let (off, most) = ((pts[i] - a).dot(z), 0.018 * i as f32 * k.s);
+                    pts[i] = pts[i] - z * (off - clamp(off, -most, most));
+                }
                 for (o, r) in balls {
                     let r = if c.kind == ChainKind::Cloth { r + c.pad * k.s } else { r };
                     let q = pts[i] - o;
@@ -930,14 +936,27 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
                     }
                 }
             }
-            if pts[i].y < 0.02 {
-                pts[i].y = 0.02;
+            let floor = if c.kind == ChainKind::Mast { c.r * k.s } else { 0.02 };
+            if pts[i].y < floor {
+                pts[i].y = floor;
             }
             if c.kind == ChainKind::Coat {
                 // It may stream out behind, but it does not turn inside out.
                 pts[i].y = pts[i].y.min(a.y + 0.03 * k.s);
             }
+            if c.kind == ChainKind::Coat && matches!(c.anchor, crate::body::Anchor::Neck) {
+                // A cloak lies on the back, however deep the back is bent, and
+                // only its two edges hang down past the arms.
+                let (f, most) = (k.rc.x, (0.05 + if c.at.x > 0.0 { 0.34 * i as f32 / n as f32 } else { 0.0 }) * k.s);
+                let q = (pts[i] - k.neck).dot(f);
+                pts[i] = pts[i] - f * (q - most).max(0.0);
+                // It is heavy: thrown out by a turn, it still droops.
+                pts[i].y = pts[i].y.min(a.y - 0.24 * i as f32 * seg);
+            }
             dir = (pts[i] - pts[i - 1]).norm();
+            if c.kind == ChainKind::Beard {
+                dir = dir.lerp(d, 0.5).norm();
+            }
             if sheet {
                 // Cloth leaves the waist the way it was cut, then just hangs.
                 dir = dir.lerp(v3(0.0, -1.0, 0.0), 0.35).norm();

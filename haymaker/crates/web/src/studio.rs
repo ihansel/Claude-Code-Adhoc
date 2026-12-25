@@ -68,6 +68,10 @@ impl Framing {
     pub fn bust(side: f32) -> Framing {
         Framing { tall: 0.80, up: -0.17, across: 0.0, yaw: 0.36 * side, side }
     }
+    /// The same picture with this many more metres of it at the top.
+    pub fn under(self, room: f32) -> Framing {
+        Framing { tall: self.tall + room, up: self.up + room * 0.5, ..self }
+    }
 }
 
 struct Star {
@@ -234,6 +238,8 @@ impl Studio {
         b.ink = 1.35;
         // Whoever talks gets a closer lens than the page asked for: it is the
         // face that is speaking, not the shirt.
+        let worn = &g.fighters[who];
+        let f = f.under(worn.look.headroom(now.guise.checked_sub(1).and_then(|i| worn.kin.iter().chain(&worn.beaten).nth(i))));
         let f = if slot.starts_with("talk") { Framing { tall: f.tall * 0.74, up: f.up * 0.55, ..f } } else { f };
         let dist = 6.0;
         let mut cam = Cam::new(v3((head.x + f.across) * f.side, head.y + f.up, head.z), dist);

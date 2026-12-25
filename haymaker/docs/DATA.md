@@ -36,7 +36,7 @@ clothes sculpt the body again.
 | Field | Takes |
 |---|---|
 | `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock quiff whip` |
-| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne` |
+| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne fishhead` |
 | `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
 | `over` | `none vest jacket coat cloak robe gown lifevest plate`; `sleeve` sets its length, 0 to 1 |
 | `legs` | `jeans cargo baggy camo shorts trunks tights overalls` |
@@ -44,8 +44,8 @@ clothes sculpt the body again.
 | `hands` | `bare wraps gloves fingerless gauntlets opera boxing` |
 | `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour` |
 | `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt` |
-| `mark` | `none rook moon undertow bones`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, or in black on the bib of an `apron` or of `overalls` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt hull` |
+| `mark` | `none rook moon undertow bones loadline`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, in black on the bib of an `apron` or of `overalls`, or in `legs2` on a `hull` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
 shoulder plates. `highcollar`, `long` and `torn` shape a coat, `turtle` and
@@ -59,12 +59,14 @@ the near forearm, and `legplaid` checks the trousers with `legs2`. `epaulets` ar
 `bands` go round a jacket's upper arms, or the cuffs if the sleeves are long, in `over2`.
 `loadline` is a ship's load mark tattooed on a bare belly, in `ink`. `toecaps` are `metal`.
 `horns` are two loudspeakers on a mast, worn on the back, in `over` with `over2` mouths.
-A big belly under a `bare` top is drawn as one.
+A big belly under a `bare` top is drawn as one. `hull` pulls rubber waders up over it to the
+ribs, in the colour of the `legs`: with a `belly` over 2 and the `mark` `loadline` it is one great
+ball that says how deep it may be loaded. An `apron` is as wide as the `waist` of whoever wears it.
 
 `quiff` is a prow of greased hair over shaved sides, and `whip` a tail nearly as long as its
 owner, taped along its length in `accent`. Dark hair with a shine over `.6` takes a white
 highlight, which is what is left of it on a black page. `seabeard` hangs to the belt and moves
-like surf; a hole opens in it when it speaks. A `mitt` is one boxing glove on the near hand, in
+like surf, white over solid ink; a hole opens in it when it speaks, with teeth in it if he is angry. A `mitt` is one boxing glove on the near hand, in
 `accent`, whatever the other hand wears; `boxing` is a pair, in `glove` and `top`. A moustache
 goes up with a laugh and hangs in pain.
 
@@ -101,10 +103,21 @@ a change of hat costs a hat. So whatever swings (`ponytail whip braid twintails 
 dreads`, a `seabeard`, a `scarf`) has to be in the `look`, and hair that does stays on everybody:
 a `mohawk` laid over a `braid` keeps the braid. Kin colours go over those of a tint.
 
+`build` gives one of the gang proportions of his own: `shoulders chest arms legs leg_len`, 1 as
+the rest, and a `belly` from 0 to about 1:
+`"build":{"shoulders":1.24,"belly":0.3,"arms":1.22,"leg_len":0.82}`. It stretches the shared body
+while it moves. So it costs no sculpture, and hands, blows and hit boxes stay where they are for
+all of them. Make them differ in outline first: from behind, a hat and a beard are not enough.
+
 `beaten` is one more, for when half their health is gone: `"beaten":{"hat":"none"}` knocks the
-hat off. For a boss it is the cheapest second act there is.
+hat off, and it flies over his shoulder and lies there for a while. For a boss it is the cheapest second act there is.
 `lantern` puts a ship's lamp where the head would be: roof and base in `hat`, a flame in
-`glow`, and a pair of eyes on the glass that follow the mood. `bicorne` is laced in `accent`.
+`glow`, and a pair of eyes on the glass that follow the mood. `bicorne` is laced in `accent`. `fishhead` is the skin of a great
+fish, worn as Hercules wore the lion: he looks out of its open jaws and the rest hangs down his
+back. Skin `hat`, fins and gums `over2`, teeth `eye`, eyes `glow`. The eye feels what he feels: a
+lid comes down in anger, and it is a cross when he is hurt. Blacks of `brim` suit the face in it. The window of a `diver` makes a face
+as well: it frowns, laughs, and is a cross in pain. A `coat` and a `cloak` show their lining in `over2`,
+and it is always lit: give it the one hot colour of a figure in black.
 `cloak` is a jacket with a boat cloak from the shoulders, lined with `over2`; `torn` frays it.
 A `gown` is cut like a fish's tail and has the scales too. `waves` is one mass of hair with the
 waves drawn on it; `shock` stands on end, and sticks out from under a hat. `headlamp` is a tram's

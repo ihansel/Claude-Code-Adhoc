@@ -6,14 +6,14 @@ use crate::view::rigid;
 use haymaker_core::data::{Fighter, GameData, Stage};
 use haymaker_forge::body::chains;
 use haymaker_forge::color::{hex, ramp, Palette};
-use haymaker_forge::look::{Kin, Look};
+use haymaker_forge::look::{Kin, Look, Stature};
 use haymaker_forge::math::*;
 use haymaker_forge::mesh::Mesh;
 use haymaker_forge::model::Model;
 use haymaker_forge::scenery::{self, Way};
 use crate::lift::Trick;
 use haymaker_forge::sets::{self, stamp, Piece, SET_SCALE};
-use haymaker_forge::skin::{Bind, Mat};
+use haymaker_forge::skin::{stature, Bind, Mat};
 use haymaker_forge::{letter, props};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -34,8 +34,18 @@ struct Guise {
     gaze: [f32; 4],
     size: f32,
     bulk: f32,
+    build: Stature,
 }
 impl Who {
+    /// Lends a pose the build of this one of the gang; tells how much it lifts
+    /// whatever they hold.
+    pub fn build(&self, guise: usize, poses: [&mut Vec<Mat>; 2]) -> f32 {
+        let q = &self.guise[guise.min(self.guise.len() - 1)].build;
+        if *q == Stature::PLAIN {
+            return 0.0;
+        }
+        poses.map(|m| stature(&self.bind, q, m))[0]
+    }
     /// One of them, ready to be filmed.
     pub fn body(&self, guise: usize, pal: f32, row: usize, at: V3) -> Body {
         let g = &self.guise[guise.min(self.guise.len() - 1)];
@@ -82,7 +92,7 @@ pub fn shape_key(f: &Fighter) -> u32 {
 fn features(l: &Look) -> [f32; 4] {
     // White brows over black sockets, for those with white hair.
     let pale = l.palette.get("beard").or(l.palette.get("hair")).is_some_and(|c| [1, 3, 5].iter().all(|i| c.get(*i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok()).unwrap_or(0) > 170));
-    let bits = [(l.build.bust > 0.0, 1), (l.has("lipstick"), 2), (l.has("scar"), 4), (l.has("warpaint"), 8), (l.has("stripesface"), 16), (l.build.gaunt > 0.8, 32), (pale, 128), (l.build.belly > 0.7, 256), (l.has("plaster"), 512), (l.has("ruddy"), 1024), (l.has("heavylids"), 2048), (l.has("freckles"), 4096), (l.has("mole"), 8192), (l.has("stare"), 16384), (l.has("smirk"), 32768), (l.has("sour"), 65536), (l.has("fulllips"), 1 << 21), (["walrus", "handlebar", "moustache", "seabeard"].iter().any(|m| l.has(m)), 1 << 22), (l.has("seabeard"), 1 << 23)];
+    let bits = [(l.build.bust > 0.0, 1), (l.has("lipstick"), 2), (l.has("scar"), 4), (l.has("warpaint"), 8), (l.has("stripesface"), 16), (l.build.gaunt > 0.8, 32), (pale, 128), (l.build.belly > 0.7, 256), (l.has("plaster"), 512), (l.has("ruddy"), 1024), (l.has("heavylids"), 2048), (l.has("freckles"), 4096), (l.has("mole"), 8192), (l.has("stare"), 16384), (l.has("smirk"), 32768), (l.has("sour"), 65536), (l.has("fulllips"), 1 << 21), (["walrus", "handlebar", "moustache", "seabeard"].iter().any(|m| l.has(m)), 1 << 22), (l.has("seabeard") || l.has("bigbeard"), 1 << 23)];
     [0.0, 0.0, if l.has("stubble") { 1.0 } else { 0.0 }, bits.iter().filter(|b| b.0).map(|b| b.1).sum::<i32>() as f32 + (l.laid() << 17) as f32]
 }
 
@@ -135,8 +145,8 @@ impl Art {
     fn admit(&mut self, id: &str, f: &Fighter, m: Model, key: u32) -> Rc<Who> {
         let l = &f.look;
         let (geo, wear) = Geo::pieces(&m.mesh);
-        let mut guise = vec![Guise { wear: Geo::default(), gaze: features(l), size: 1.0, bulk: 0.0 }];
-        guise.extend(others(f).iter().map(|k| Guise { wear: Geo::default(), gaze: features(&l.kin(k)), size: k.size.clamp(0.85, 1.12), bulk: k.bulk.clamp(-1.0, 3.0) * 0.01 }));
+        let mut guise = vec![Guise { wear: Geo::default(), gaze: features(l), size: 1.0, bulk: 0.0, build: Stature::PLAIN }];
+        guise.extend(others(f).iter().map(|k| Guise { wear: Geo::default(), gaze: features(&l.kin(k)), size: k.size.clamp(0.85, 1.12), bulk: k.bulk.clamp(-1.0, 3.0) * 0.01, build: k.build }));
         for (g, w) in guise.iter_mut().zip(wear) {
             g.wear = w;
         }

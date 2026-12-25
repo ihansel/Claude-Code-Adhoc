@@ -1273,12 +1273,15 @@ impl App {
         let side = if left { 1.0 } else { -1.0 };
         // Wide enough for a raised hand; the balloon covers the rest.
         let (pw, ph) = (268.0, 204.0);
+        // A window as much taller as what they wear is.
+        let high = 1.0 + 1.6 * self.data.fighters.get(&l.who).map_or(0.0, |f| f.look.headroom(None));
         let slide = (1.0 - e) * 90.0;
         let fx = if left { -31.0 - slide } else { W - pw + 31.0 + slide };
         // A slash of the speaker's colour behind them.
         let bx = if left { -30.0 } else { W + 30.0 - 262.0 * e };
         u.fill(Fin::Brush, bx, y - 70.0, 262.0 * e, 150.0, al4(c, 1.0), al4(c, 1.0), 0.0, 0.0);
         let f = Framing { tall: 0.72, up: -0.135, ..Framing::bust(side) };
+        let (f, ph) = (Framing { up: f.up + 0.5 * f.tall * (high - 1.0), tall: f.tall * high, ..f }, ph * high);
         let pic = self.studio.star(&mut self.art, &self.data, &self.kits, &l.who, "", if left { "talkl" } else { "talkr" }, Mood::named(&l.mood), "idle", more, c, f, pw, ph);
         u.pic(&pic, fx, H - ph, pw, ph, [1.0; 3], e, [0.0; 4]);
         let name = self.data.fighters.get(&l.who).map(|f| f.name.clone()).unwrap_or_default();

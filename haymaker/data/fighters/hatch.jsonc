@@ -8,8 +8,8 @@
     "palette": {"top":"#efe6cf","legs":"#c4502c .1","legs2":"#93381d","hat":"#3f4754 .5","lip":"#d0202a","skin":"#c98a62 .2","glove":"#e9dcc0","shoe":"#33262a .4","sole":"#c4502c","leather":"#2a2226 .4","metal":"#8d97a3 .8","accent":"#efe6cf","beard":"#4a3630","glow":"#ffb52e .4 1","ink":"#23303f"}
   },
   "kin": [
-    {"hat":"hood","face":["gasmask"],"size":0.97,"palette":{"hat":"#7a2f1a .1"}},
-    {"hat":"helmet","face":["goggles","kerchief"],"size":1.03,"bulk":1.2,"palette":{"hat":"#d9a52c .5","accent":"#23303f","skin":"#8a573a .3"}}
+    {"hat":"hood","face":["gasmask"],"size":0.97,"build":{"shoulders":0.88,"chest":0.86,"arms":0.84,"legs":0.86,"leg_len":1.13},"palette":{"hat":"#7a2f1a .1"}},
+    {"hat":"helmet","face":["goggles","kerchief"],"size":1.03,"bulk":0.8,"build":{"shoulders":1.08,"belly":1.0,"legs":1.08,"leg_len":0.86},"palette":{"hat":"#d9a52c .5","accent":"#23303f","skin":"#8a573a .3"}}
   ],
   "tints": {"scuttle": {"legs":"#33566e","legs2":"#24405a","hat":"#33566e .5","sole":"#33566e","skin":"#8a5a42 .3"}},
   "stats": {"hp":74,"walk":1.15,"run":2.8,"depth":0.72,"weight":1.6,"poise":0,"guard":46,"power":1.05,"score":600},

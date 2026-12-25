@@ -354,7 +354,7 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
         "nets" => nets(&mut b),
         "bollards" => bollards(&mut b),
         "arch" => arch(&mut b),
-        "beacon" => beacon(&mut b),
+        "beacon" => beacon(&mut b, p.flag("out")),
         "ferry" => ferry(&mut b, p),
         "reef" => reef(&mut b),
         "lifeboat" => lifeboat(&mut b),
@@ -1123,8 +1123,9 @@ fn lighthouse(b: &mut B, p: &Piece) {
 
 // ---- small worlds for the story pictures ---------------------------------------
 
-/// The Calder Light seen from the water: rock, stair, tower, lamp room.
-fn beacon(b: &mut B) {
+/// The Calder Light seen from the water: rock, stair, tower, lamp room. It can
+/// be `out`.
+fn beacon(b: &mut B, out: bool) {
     let c = b.w * 0.5;
     for i in 0..15 {
         let t = i as f32 / 14.0 * 2.0 - 1.0;
@@ -1150,7 +1151,7 @@ fn beacon(b: &mut B) {
         b.rod(IRON, v(c + a.cos() * 0.38, 2.78, -0.1 + a.sin() * 0.38), v(c + a.cos() * 0.38, 2.96, -0.1 + a.sin() * 0.38), 0.010);
     }
     b.push(Part::new(IRON).add(Prim::new(Shape::Torus(0.38, 0.012), M3::ID, v(c, 2.96, -0.1), 0.0)));
-    b.cy(LAMP, v(c, 2.99, -0.1), 0.20, 0.185);
+    b.cy(if out { INK } else { LAMP }, v(c, 2.99, -0.1), 0.20, 0.185);
     for i in 0..5 {
         let a = i as f32 / 4.0 * std::f32::consts::PI;
         b.rod(INK, v(c + a.cos() * 0.195, 2.80, -0.1 + a.sin() * 0.195), v(c + a.cos() * 0.195, 3.18, -0.1 + a.sin() * 0.195), 0.012);

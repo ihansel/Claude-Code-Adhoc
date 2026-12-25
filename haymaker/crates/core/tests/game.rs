@@ -1137,3 +1137,53 @@ fn he_goes_out() {
     assert!(w.props.iter().any(|p| p.item == "puddle"), "there is nothing left of him");
     assert!(matches!(w.run.phase, Phase::Clear | Phase::Done), "and it is not over: {:?}", w.run.phase);
 }
+
+/// What a card shows of a trick is the trick: played without it, by any hero,
+/// the same few seconds end differently. `SHOW=1` with `--nocapture` tells what
+/// happens in them.
+#[test]
+fn every_card_shows_its_trick() {
+    let (g, kits) = game();
+    let tell = std::env::var("SHOW").is_ok();
+    let mut bad = vec![];
+    for (id, p) in &g.perks {
+        for hero in heroes(&g) {
+            let e = Entry { fighter: hero.clone(), ..Entry::default() };
+            let s = p.shown();
+            let run = |p: &haymaker_core::data::Perk| {
+                let mut w = World::trick(g.clone(), kits.clone(), &e, p);
+                let mut said = vec![];
+                let (mut slow, mut fire, mut meter) = (0, 0, 0.0);
+                for t in 0..s.long {
+                    let i = w.cue(&s);
+                    w.step(&[i]);
+                    slow += w.slow;
+                    fire += w.fires.len();
+                    meter += w.actors[0].meter;
+                    w.slow = 0;
+                    for e in std::mem::take(&mut w.events) {
+                        match e {
+                            Ev::Hit { dmg, team, .. } => said.push(format!("{t}:hit{}{dmg:.0}", if team == 1 { "<" } else { ">" })),
+                            Ev::Ring { .. } => said.push(format!("{t}:RING")),
+                            Ev::Burst { .. } => said.push(format!("{t}:BURST")),
+                            Ev::Text { text, .. } => said.push(format!("{t}:{text}")),
+                            Ev::Super(_) => said.push(format!("{t}:SUPER")),
+                            _ => {}
+                        }
+                    }
+                }
+                let a = &w.actors[0];
+                (w.hash(), slow, (a.hp * 10.0) as i32, (a.meter * 10.0) as i32, said, w.foes().count(), (fire, meter as i32))
+            };
+            let plain = haymaker_core::data::Perk { stat: Default::default(), flags: vec![], ..p.clone() };
+            let (with, without) = (run(p), run(&plain));
+            if tell {
+                println!("{id:12} {hero:8} hp {} meter {} slow {} left {} {}", with.2, with.3, with.1, with.5, with.4.join(" "));
+            }
+            if (with.0, with.1, with.6) == (without.0, without.1, without.6) {
+                bad.push(format!("{id} on {hero}"));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "nothing to see: {bad:?}");
+}

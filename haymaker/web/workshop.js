@@ -610,7 +610,7 @@
 
   TABS.story = ['Story', () => {
     const f = 'story.jsonc', s = get('story'), n = N(), to = [{ id: '', name: 'the end' }, ...s.nodes.map((x) => ({ id: x.id, name: `${nice(x.kind)}: ${x.id}` }))];
-    const moods = ['calm', 'angry', 'hurt', 'laugh'];
+    const moods = ['calm', 'angry', 'hurt', 'laugh', 'smug', 'shock', 'sad', 'grim'];
     if (!s.scenes[S.talk]) S.talk = Object.keys(s.scenes)[0] || '';
     const fresh = (kind) => { let i = 1; while (s.nodes.some((x) => x.id === `${kind}${i}`)) i++; return `${kind}${i}`; };
     const heroes = n.fighters.filter((x) => x.hero);
@@ -625,6 +625,9 @@
         slider('People step out', q.burst, [0, 40, 1], (v) => put(at('burst'), v)), pick('Sound', q.sfx, ['', ...n.sounds], (v) => { put(at('sfx'), v); if (v) cmd({ do: 'sound', name: v }); }),
         q.cam[2] > 0 ? [nums('cam', ['Look along', 'Look up', 'How near'], [[[0, 900, 2], [0, 260, 1], [0.6, 5, 0.05]]]), tap('Use the scene\u2019s own view', () => { put(at('cam'), [0, 0, 0]); show(); })]
           : tap('Aim the camera', () => { put(at('cam'), [330, 90, 1.2]); show(); }),
+        flip('Seen from eye level', q.slope > 0 && q.slope < 0.2, (v) => put(at('slope'), v ? 0.02 : 0.335)), slider('Dark before the lamp', q.dark, [0, 240, 5], (v) => put(at('dark'), v)),
+        pick('Their shadow in the beam', q.shade || '', ['', ...n.clips], (v) => put(at('shade'), v)), pick('Whoever plays says', q.say || '', [{ id: '', name: 'nothing' }, ...Object.keys(Object.values(s.lead_lines)[0] || {}).map((k) => ({ id: k, name: k }))], (v) => { put(at('say'), v); show(); }),
+        q.say && heroes.map((hh) => word(hh.name, (s.lead_lines[hh.id] || {})[q.say], (v) => { ed([f, 'lead_lines', hh.id, q.say], v); look(); }, true)),
         q.pane[2] > 0 ? [nums('pane', ['Left', 'Top', 'Width', 'Height'], [[[0, 600, 2], [0, 330, 2], [30, 640, 2], [30, 360, 2]]]), nums('skew', ['Left side leans', 'Right side leans', 'Top slopes', 'Foot slopes'], [-60, 60, 1]), tap('Lay it out for me', () => { put(at('pane'), [0, 0, 0, 0]); show(); })]
           : tap('Place it by hand', () => { put(at('pane'), [12, 12, 300, 200]); show(); }));
     };
@@ -654,10 +657,19 @@
       h('div', { className: 'w-bar wrap' }, h('span', { className: 'w-l' }, 'Add a'), [['panels', 'story page', () => ({ panels: [{ art: n.pictures[0], text: 'Meanwhile...' }] })], ['stage', 'stage', () => ({ stage: S.stage })], ['choice', 'fork in the road', () => ({ title: 'WHICH WAY?', choices: [['LEFT: the short way', s.nodes[0].id], ['RIGHT: the long way', s.nodes[0].id]] })], ['perk', 'new trick', () => ({})]].map(([k, l, make]) => tap(l, () => { ed([f, 'nodes', s.nodes.length], { kind: k, id: fresh(k), ...make(), ...(k === 'choice' ? {} : { next: '' }) }); show(); }))),
       fold('What the narrator says', false, h('p', { className: 'w-note' }, 'The best moments of a fight are kept, and the clear screen lays them out as a comic page. One line for each moment on a row of its own; {who}, {foe} and {n} are filled in.'),
         Object.entries(MOMENT).map(([k, l]) => word(l, (s.asides[k] || []).join('\n'), (v) => ed([f, 'asides', k], v.split('\n').map((q) => q.trim()).filter(Boolean)), true))),
+      fold('How a hero is picked', false, h('p', { className: 'w-note' }, 'One blow at the glass of their panel as they are chosen.'), heroes.map((hh) => {
+        const q = s.picks[hh.id]; if (!q) return null;
+        let wait = 0; const put = (k, v) => { ed([f, 'picks', hh.id, ...[].concat(k)], v); clearTimeout(wait); wait = setTimeout(() => cmd({ do: 'goto', node: 'select' }), 180); };
+        const nums = (k, rows) => rows.map(([l, ...r], i) => slider(l, q[k][i], r, (v) => { q[k][i] = v; put(k, [...q[k]]); }));
+        return fold(hh.name, false, pick('Does', q.clip, n.clips, (v) => put('clip', v)), slider('Lands at', q.at, [0, 60, 1], (v) => put('at', v)), pick('Sound', q.sfx, ['', ...n.sounds], (v) => { put('sfx', v); if (v) cmd({ do: 'sound', name: v }); }),
+          nums('lens', [['Seen from the front', 0, 90, 1], ['How far off', 0.8, 6, 0.05], ['How much is seen', 0.5, 3, 0.05]]), nums('aim', [['Aimed across', -1, 1, 0.01], ['Aimed up', -1, 1, 0.01]]), nums('on', [['Cracks across', 0, 1, 0.01], ['Cracks down', 0, 1, 0.01], ['Cracks run', 0, 120, 2]]));
+      })),
+      fold('What a mark asks for', false, h('p', { className: 'w-note' }, 'The best is tried first. The last is for everybody.'), s.ranks.slice(0, -1).map((q, i) => { const put = (k, v) => ed([f, 'ranks', i, k], v); return h('div', { className: 'w-panel' }, h('div', { className: 'w-l' }, q.mark),
+        slider('Bars of health lost', Math.min(q.taken, 5), [0, 5, 0.05], (v) => put('taken', v)), slider('Lives lost', Math.min(q.falls, 9), [0, 9, 1], (v) => put('falls', v)), slider('Seconds over', Math.min(q.over, 600), [-120, 600, 5], (v) => put('over', v)), slider('Hits in a row', q.combo, [0, 60, 1], (v) => put('combo', v))); })),
       longNight(),
       box('Conversations', pick('Scene', S.talk, Object.keys(s.scenes), (v) => { S.talk = v; show(); }),
         (s.scenes[S.talk] || []).map((l, i) => { const p = (...a) => [f, 'scenes', S.talk, i, ...a], key = l.who === 'lead' && l.text.startsWith('@') ? l.text.slice(1) : ''; return h('div', { className: 'w-line' }, l.who === 'lead' ? h('span', { className: 'w-face lead' }, '1P') : face(l.who),
-          h('div', {}, h('div', { className: 'w-pair' }, pick('', l.who, [{ id: 'lead', name: 'Player one' }, ...n.fighters], (v) => { ed(p('who'), v); show(); }), pick('', l.mood || 'calm', moods, (v) => ed(p('mood'), v)), tap('Remove', () => { cut(p()); show(); })),
+          h('div', {}, h('div', { className: 'w-pair' }, pick('', l.who, [{ id: 'lead', name: 'Player one' }, ...n.fighters], (v) => { ed(p('who'), v); show(); }), pick('', l.mood || 'calm', moods, (v) => ed(p('mood'), v)), pick('', l.then || '', [{ id: '', name: 'and stays so' }, ...moods.map((m) => ({ id: m, name: 'then ' + m }))], (v) => ed(p('then'), v)), tap('Remove', () => { cut(p()); show(); })),
             key ? heroes.map((hh) => word(hh.name, (s.lead_lines[hh.id] || {})[key], (v) => ed([f, 'lead_lines', hh.id, key], v), true)) : word('', l.text, (v) => ed(p('text'), v), true))); }),
         h('div', { className: 'w-bar' }, tap('Play it', () => { inRoom(); cmd({ do: 'scene', name: S.talk }); }, 'go'), tap('Add a line', () => { ed([f, 'scenes', S.talk, s.scenes[S.talk].length], { who: s.scenes[S.talk].length % 2 ? 'lead' : S.dummy, side: s.scenes[S.talk].length % 2 ? 'left' : 'right', text: 'Say something.', mood: 'calm' }); show(); })),
         namer('New conversation', 'Name the scene', (id) => { ed([f, 'scenes', id], [{ who: S.dummy, side: 'right', text: 'You again.', mood: 'angry' }]); S.talk = id; show(); })),
@@ -705,6 +717,26 @@
   // What is won between stages: what it does, and the picture on its card.
   const GAIN = { power: ['Hits harder', .5, 2.5, .01], hp: ['Health', .5, 2.5, .05], speed: ['Moves faster', .5, 2, .01], meter: ['Super fills faster', .5, 4, .05], regain: ['Wins back lost health', .5, 5, .05], throw: ['Throws harder', .5, 3, .05], weapon: ['Weapons last longer', .5, 5, .1], reach: ['Reaches further', .5, 2, .01] };
   const KNACK = { shock_finish: 'Finishers shock', burn_air: 'Air hits burn', blast_throw: 'Throws blow up', slow_dodge: 'A close dodge slows time', echo_parry: 'A parry hits everybody near', thorns: 'Whoever hits you is hurt' };
+  // The few seconds of a fight on a trick's card: who is there, and who does what when.
+  const cardShow = (q, put, hero) => {
+    const s = q.show, n = N(), set = (k, v) => { s[k] = v; put(['show', k], v); }, foes = n.fighters.filter((x) => !x.hero);
+    const keys = ['+hit', '+jump', '+dodge', '+super', '+right', '+right*60', '+dodge+right', '+right+jump'], binds = Object.entries(hero.binds).filter(([, v]) => v && typeof v === 'string').map(([k]) => k);
+    const can = (w) => (w ? Object.keys((get('fighter', (s.gang[w - 1] || [])[0]) || {}).moves || {}) : [...binds, ...keys]);
+    const row = (k, i, j, v) => { s[k][i][j] = v; set(k, s[k].map((x) => [...x])); }, drop = (k, i) => { set(k, s[k].filter((_, j) => j !== i)); show(); };
+    // Who is there and what they do have to agree, so they are written together.
+    const all = (gang, play) => { put('show', { ...s, gang, play }); show(); };
+    return fold('What its card shows', false,
+      s.gang.map((g, i) => h('div', { className: 'w-panel' }, h('div', { className: 'w-pair' }, pick('', g[0], foes, (v) => { s.gang[i][0] = v; const m = can(i + 1); all(s.gang, s.play.filter((x) => x[1] !== i + 1 || m.length).map((x) => (x[1] !== i + 1 || m.includes(x[2]) ? x : [x[0], x[1], m[0]]))); }),
+          tap('Remove', () => all(s.gang.filter((_, j) => j !== i), s.play.filter((x) => x[1] !== i + 1).map((x) => [x[0], x[1] > i + 1 ? x[1] - 1 : x[1], x[2]])))),
+        slider('In front', g[1], [-160, 200, 2], (v) => row('gang', i, 1, v)), slider('Nearer', g[2], [-20, 20, 1], (v) => row('gang', i, 2, v)), slider('Health', g[3], [0.02, 3, 0.02], (v) => row('gang', i, 3, v)))),
+      tap('Add somebody', () => { set('gang', [...s.gang, [foes[0].id, 60, 0, 1]]); show(); }),
+      s.play.map((c, i) => h('div', { className: 'w-panel' }, h('div', { className: 'w-pair' }, pick('', String(c[1]), [{ id: '0', name: 'The hero' }, ...s.gang.map((g, j) => ({ id: String(j + 1), name: `${j + 1}: ${nice(g[0])}` }))], (v) => { const w = +v, m = can(w)[0]; if (!m) { say('They have no moves.', true); show(); return; } s.play[i] = [c[0], w, m]; set('play', [...s.play]); show(); }),
+        pick('', c[2], [...new Set([...can(c[1]), c[2]])], (v) => row('play', i, 2, v)), tap('Remove', () => drop('play', i))), slider('At', c[0], [0, 200, 1], (v) => row('play', i, 0, v)))),
+      tap('Add a move', () => { set('play', [...s.play, [10, 0, 'charge']]); show(); }),
+      slider('Lasts', s.long, [30, 300, 2], (v) => set('long', v)), slider('Waits at', s.still, [0, 200, 1], (v) => set('still', v)), ['Look along', 'Look up', 'How much is seen'].map((l, i) => slider(l, s.lens[i], [[-100, 200, 2], [0, 3, 0.05], [1, 6, 0.1]][i], (v) => { s.lens[i] = v; set('lens', [...s.lens]); })),
+      flip('The camera goes along', s.follow, (v) => set('follow', v)), pick('A bar', s.bar, [{ id: '', name: 'none' }, { id: 'hp', name: 'health' }, { id: 'meter', name: 'super meter' }], (v) => set('bar', v)),
+      slider('Starts with health', s.hp, [0.05, 1, 0.05], (v) => set('hp', v)), slider('and to win back', s.green, [0, 1, 0.05], (v) => set('green', v)), slider('Super meter', s.meter, [0, 100, 1], (v) => set('meter', v)));
+  };
   const trick = () => {
     const f = 'perks.jsonc', all = get('perks'), n = N(); if (!all[S.perk]) S.perk = n.perks[0];
     const q = all[S.perk], where = (get('story').nodes.find((x) => x.kind === 'perk') || {}).id;
@@ -713,7 +745,7 @@
     const hero = get('fighter', n.fighters.find((x) => x.hero).id);
     return box('Tricks won between stages', pick('Trick', S.perk, Object.entries(all).map(([id, x]) => ({ id, name: x.name })), (v) => { S.perk = v; show(); look(); }), h('div', { className: 'w-bar' }, tap('Show its card', look, 'go')),
       word('Name', q.name, (v) => put('name', v.toUpperCase())), word('Words', q.text, (v) => put('text', v), true), colour('Colour', q.color, (c) => put('color', c)),
-      pick('Shown doing', q.act, [...new Set([...Object.entries(hero.binds).filter(([, v]) => v && typeof v === 'string').map(([k]) => k), ...n.clips, q.act])].filter(Boolean), (v) => put('act', v)), slider('Caught at', q.at, [0, 60, 1], (v) => put('at', v), '0 lets it run'), pick('With', q.item || '', ['', ...n.items.filter((x) => x.kind === 'weapon').map((x) => x.id)], (v) => put('item', v)),
+      cardShow(q, put, hero), pick('With', q.item || '', ['', ...n.items.filter((x) => x.kind === 'weapon').map((x) => x.id)], (v) => put('item', v)),
       Object.entries(GAIN).map(([k, [l, ...r]]) => slider(l, q.stat[k] ?? 1, r, (v) => { const s = { ...q.stat, [k]: v }; if (v === 1) delete s[k]; q.stat = s; put('stat', s); })),
       Object.entries(KNACK).map(([k, l]) => flip(l, q.flags.includes(k), (v) => { q.flags = q.flags.filter((x) => x !== k).concat(v ? [k] : []); put('flags', q.flags); })));
   };

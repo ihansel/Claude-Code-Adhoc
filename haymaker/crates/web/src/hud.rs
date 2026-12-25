@@ -398,7 +398,7 @@ impl Hud {
             let mood = if pain || a.hp <= 0.0 { Mood::Hurt } else if a.st == St::Attack || hurt { Mood::Angry } else { Mood::Grim };
             let side = if r { -1.0 } else { 1.0 };
             let f = Framing { tall: 0.36, up: -0.012, across: 0.02, ..Framing::face(side) };
-            let pic = st.star(art, &w.data, &w.kits, &kit.id, &a.tint, if r { "hud2" } else { "hud1" }, mood, "idle", false, c, f, fw + fh * LEAN, fh);
+            let pic = st.star(art, &w.data, &w.kits, &kit.id, &a.tint, if r { "hud2" } else { "hud1" }, mood, "idle", None, c, f, fw + fh * LEAN, fh);
             u.pic_in(&pic, fx, fy, fw, fh, LEAN, [1.0; 3], 1.0, [1.0, 0.25, 0.2, 0.55 * self.ouch[p]]);
             // Name, lives, score.
             let side = if r { Al::R } else { Al::L };
@@ -499,7 +499,7 @@ impl Hud {
                 u.fill(Fin::Dots, fx, fy, fw, fh, [1.0, 0.45, 0.35, 0.35], [1.0, 0.2, 0.2, 0.0], LEAN, 3.4);
                 let pain = matches!(b.st, St::Hit | St::Fly | St::Down | St::Thrown | St::Dead);
                 let f = Framing { tall: 0.38, up: -0.005, across: 0.02, ..Framing::face(-1.0) };
-                let pic = st.star(art, &w.data, &w.kits, &kit.id, &b.tint, "hudb", if pain { Mood::Hurt } else { Mood::Angry }, "idle", false, red, f, fw + fh * LEAN, fh);
+                let pic = st.star(art, &w.data, &w.kits, &kit.id, &b.tint, "hudb", if pain { Mood::Hurt } else { Mood::Angry }, "idle", None, red, f, fw + fh * LEAN, fh);
                 u.pic_in(&pic, fx, fy, fw, fh, LEAN, [1.0; 3], 1.0, [1.0, 1.0, 1.0, clamp(b.flash as f32 / 4.0, 0.0, 0.7)]);
             }
             let (bx, bw, y) = if solo { (W - 262.0, 188.0, 20.0) } else { (W / 2.0 - 150.0, 300.0, 342.0) };
@@ -560,7 +560,7 @@ impl Hud {
                 let (pw, ph) = (250.0, 160.0);
                 let side = a.face;
                 let f = Framing { tall: 0.62 - 0.05 * k, up: -0.02, across: 0.0, yaw: (0.50 - 0.12 * k) * side, side };
-                let pic = st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "cut", Mood::Angry, "idle", k > 0.25, c, f, pw, ph);
+                let pic = st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "cut", Mood::Angry, "idle", (k > 0.25).then(|| 0.5 + 0.5 * (t * 0.55).sin() * (t * 0.23).cos()), c, f, pw, ph);
                 let x = if right { 60.0 - slide + drift } else { W - 60.0 - pw + slide - drift };
                 // Head above the blade, shoulders cut by it.
                 let foot = y + h;
@@ -644,7 +644,7 @@ impl Hud {
                     let (pw, ph) = (250.0, 236.0);
                     let push = t0 * 0.0006;
                     let f = Framing { tall: 0.92 - push, up: -0.24, across: 0.0, yaw: -0.42 + push, side: -1.0 };
-                    let pic = st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "boss", Mood::Angry, "idle", false, red, f, pw, ph);
+                    let pic = st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "boss", Mood::Angry, "idle", None, red, f, pw, ph);
                     // A panel of its own, laid across the page.
                     let (fw, fh, sl) = (pw - ph * 0.12, ph, 0.12);
                     let (fx, fy) = (W - pw - 14.0 + slide + (1.0 - k) * 60.0, H - 46.0 - ph);
@@ -657,11 +657,11 @@ impl Hud {
                     if let Some(m) = mate {
                         // The other one, over the shoulder of the first.
                         let f = Framing { tall: 0.92 - push, up: -0.33, across: 0.41, yaw: -0.10 + push, side: -1.0 };
-                        let back = st.star(art, &w.data, &w.kits, &w.kits[m.kit].id, &m.tint, "bossb", Mood::Angry, "idle", false, red, f, pw, ph);
+                        let back = st.star(art, &w.data, &w.kits, &w.kits[m.kit].id, &m.tint, "bossb", Mood::Angry, "idle", None, red, f, pw, ph);
                         u.pic_in(&back, fx, fy, fw, fh, sl, [1.0; 3], k, [0.0; 4]);
                     }
                     let f = if mate.is_some() { Framing { across: -0.22, ..f } } else { f };
-                    let pic = if mate.is_some() { st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "bossa", Mood::Angry, "idle", false, red, f, pw, ph) } else { pic };
+                    let pic = if mate.is_some() { st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "bossa", Mood::Angry, "idle", None, red, f, pw, ph) } else { pic };
                     u.pic_in(&pic, fx, fy, fw, fh, sl, [1.0; 3], k, [0.0; 4]);
                     let nx = 46.0 - (1.0 - k) * 300.0;
                     let tie = pair(w, a.id);

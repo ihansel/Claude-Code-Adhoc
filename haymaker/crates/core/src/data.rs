@@ -987,6 +987,9 @@ pub struct Stage {
     pub cast: Vec<Cast>,
     /// Lighthouse beam: x, y, sweep speed, strength.
     pub beam: [f32; 4],
+    /// A great lamp that cuts its light out of the page: place along the scene,
+    /// height, seconds a turn, and how wide its beam is in degrees.
+    pub beacon: [f32; 4],
     /// Camera drift for pictures: from, to, ticks.
     pub pan: [f32; 3],
 }
@@ -1013,8 +1016,10 @@ pub struct Line {
     pub who: String,
     pub side: String,
     pub text: String,
-    /// calm, angry, hurt, laugh
+    /// calm, angry, hurt, laugh, smug, shock, sad or grim: the face it is said
+    /// with, and the one it ends on, if that is another.
     pub mood: String,
+    pub then: String,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -1044,6 +1049,9 @@ pub struct Vista {
     pub cast: Vec<Cast>,
 }
 
+/// Names in a picture that stand for whoever is, or is not, playing.
+pub const PLAYING: [&str; 3] = ["lead", "second", "other"];
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Panel {
@@ -1064,6 +1072,42 @@ pub struct Panel {
     /// It is the first of a new page.
     pub turn: bool,
     pub sfx: String,
+    /// Who is in it, in place of the scene's own people. `lead` and `second`
+    /// are whoever plays, and every `other` is the next hero who is left.
+    pub cast: Vec<Cast>,
+    /// How far the lens hangs above it, per metre away. Left out it is the
+    /// street's 0.335; 0.02 is eye level, with the horizon in the picture.
+    pub slope: f32,
+    /// Ticks of darkness before the great lamp of its scene comes on.
+    pub dark: f32,
+    /// How whoever plays stands in that light the first time it comes round: a
+    /// clip, seen as a black shape as tall as the page.
+    pub shade: String,
+    /// What whoever plays says in it: a key of `lead_lines`.
+    pub say: String,
+}
+
+/// What a hero does to whoever picks them: one blow at the glass of their panel.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Pick {
+    /// A clip of theirs, and the tick of it that lands.
+    pub clip: String,
+    pub at: f32,
+    /// The lens as it lands: how far round to their front it stands in degrees,
+    /// how many metres off, and how many metres of them it shows.
+    pub lens: [f32; 3],
+    /// What it is aimed at, in metres from their head: across and up.
+    pub aim: [f32; 2],
+    /// Where that cracks the glass: 0 to 1 across the panel and down it, and how
+    /// far the cracks run in page pixels.
+    pub on: [f32; 3],
+    pub sfx: String,
+}
+impl Default for Pick {
+    fn default() -> Self {
+        Pick { clip: "cross".into(), at: 10.0, lens: [55.0, 2.2, 0.95], aim: [0.0, 0.0], on: [0.6, 0.5, 60.0], sfx: "glass".into() }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -1082,6 +1126,61 @@ pub struct Story {
     /// they were: big, combo, super, blast, splat, over, boss, down, last. `{who}`, `{foe}`
     /// and `{n}` are filled in.
     pub asides: BTreeMap<String, Vec<String>>,
+    /// What each hero does on the page where they are picked.
+    pub picks: BTreeMap<String, Pick>,
+    /// The marks a fight is given, the best first: the first of them that asks
+    /// for nothing that was not done.
+    pub ranks: Vec<Rank>,
+}
+
+/// What a mark asks for. Whatever is left out is not asked.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Rank {
+    /// S, A, B or C.
+    pub mark: String,
+    /// Health lost at most, in whole bars of whoever fought.
+    pub taken: f32,
+    /// Lives lost at most.
+    pub falls: u32,
+    /// Seconds past the time the stage should take, at most; below zero it has
+    /// to be quicker than that.
+    pub over: i32,
+    /// Hits in a row at least, once.
+    pub combo: u32,
+}
+impl Default for Rank {
+    fn default() -> Self {
+        Rank { mark: "C".into(), taken: 1e6, falls: 1000, over: 1_000_000, combo: 0 }
+    }
+}
+/// How somebody fought, for a [`Rank`].
+#[derive(Clone, Copy, Debug)]
+pub struct Fought {
+    pub taken: f32,
+    pub bar: f32,
+    pub falls: u32,
+    pub sec: u32,
+    pub par: u32,
+    pub combo: u32,
+}
+impl Story {
+    /// The mark for a fight, and what the next one up still asked for.
+    pub fn rank(&self, f: &Fought) -> (String, Option<(String, Vec<String>)>) {
+        let short = |r: &Rank| -> Vec<String> {
+            let most = (r.taken * f.bar).floor();
+            let sec = (f.par as i32 + r.over).max(0) as u32;
+            [
+                (f.taken.floor() > most, format!("{most} DAMAGE OR LESS")),
+                (f.falls > r.falls, match r.falls { 0 => "NO LIFE LOST".into(), 1 => "ONE LIFE LOST AT MOST".into(), n => format!("{n} LIVES LOST AT MOST") }),
+                (f.sec > sec, format!("{}:{:02} OR LESS", sec / 60, sec % 60)),
+                (f.combo < r.combo, format!("{} HITS IN A ROW", r.combo)),
+            ].into_iter().filter(|n| n.0).map(|n| n.1).collect()
+        };
+        let i = self.ranks.iter().position(|r| short(r).is_empty()).unwrap_or(self.ranks.len().max(1) - 1);
+        let next = i.checked_sub(1).and_then(|k| self.ranks.get(k)).map(|r| (r.mark.clone(), short(r)));
+        (self.ranks.get(i).map_or("C".into(), |r| r.mark.clone()), next)
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -1091,16 +1190,60 @@ pub struct Perk {
     pub text: String,
     pub icon: String,
     pub color: String,
-    /// What the hero is seen doing on its card: one of their `binds`, or a clip
-    /// and the tick of it that says it best. Tick 0 lets it run.
-    pub act: String,
-    pub at: u32,
     /// What is put in their hand for it, if they have nothing of their own.
     pub item: String,
     /// power, hp, speed, meter, regain, throw, weapon, reach
     pub stat: BTreeMap<String, f32>,
     /// shock_finish, burn_air, blast_throw, slow_dodge, echo_parry, thorns
     pub flags: Vec<String>,
+    /// The trick played on its card. Without it the card shows a heavy blow.
+    pub show: Show,
+}
+
+impl Perk {
+    /// What its card shows.
+    pub fn shown(&self) -> Show {
+        let mut s = self.show.clone();
+        if s.play.is_empty() {
+            s.play.push((8, 0, "charge".into()));
+        }
+        s
+    }
+}
+
+/// A few seconds of a fight that show what a trick does, over and over: the
+/// real fight, with the real trick, and everybody told what to do.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Show {
+    /// Who it is played on: a fighter, how many pixels in front of the hero
+    /// (below zero behind), how many nearer to us, and how much of their health
+    /// they still have.
+    pub gang: Vec<(String, f32, f32, f32)>,
+    /// What happens: the tick, who (0 the hero, 1 the first of the gang) and
+    /// what: a move of theirs or one of the hero's `binds`. For the hero it may
+    /// also be keys, `+hit` or `+right*30`: held that many ticks.
+    pub play: Vec<(u32, usize, String)>,
+    /// Ticks until it starts again, and the tick that a card shows while it waits.
+    pub long: u32,
+    pub still: u32,
+    /// Where we look: pixels in front of where the hero starts, metres up, and
+    /// how many metres are to be seen from top to bottom.
+    pub lens: [f32; 3],
+    /// Whether the lens goes along with the hero.
+    pub follow: bool,
+    /// What the hero starts with: shares of health and of health to be won back,
+    /// and the super meter.
+    pub hp: f32,
+    pub green: f32,
+    pub meter: f32,
+    /// A bar on the card: `hp` or `meter`.
+    pub bar: String,
+}
+impl Default for Show {
+    fn default() -> Self {
+        Show { gang: vec![], play: vec![], long: 100, still: 20, lens: [40.0, 1.4, 2.6], follow: false, hp: 1.0, green: 0.0, meter: 100.0, bar: String::new() }
+    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -1251,7 +1394,7 @@ impl GameData {
         }
         for (k, s) in &self.scenes {
             for c in &s.cast {
-                if !self.fighters.contains_key(&c.who) {
+                if !PLAYING.contains(&c.who.as_str()) && !self.fighters.contains_key(&c.who) {
                     return Err(format!("scenes/{k}: nobody called \"{}\"", c.who));
                 }
             }
@@ -1263,6 +1406,25 @@ impl GameData {
             if let Some(h) = s.hazards.iter().find(|h| h.kind == "press" && !self.items.contains_key(&h.makes)) {
                 return Err(format!("stages/{k}: the press makes \"{}\", which is no item", h.makes));
             }
+        }
+        for (k, p) in &self.perks {
+            if let Some(g) = p.show.gang.iter().find(|g| !self.fighters.contains_key(&g.0)) {
+                return Err(format!("perks: \"{k}\" is shown on \"{}\", whom nobody knows", g.0));
+            }
+            for (_, who, what) in p.show.play.iter().filter(|c| !c.2.starts_with('+')) {
+                // Of the heroes any may stand there, so all of them have to know it.
+                let can = |f: &Fighter| f.binds.named(what).is_some_and(|m| !m.is_empty()) || f.moves.contains_key(what);
+                let ok = match who.checked_sub(1) {
+                    None => self.fighters.values().filter(|f| f.hero).all(can),
+                    Some(i) => p.show.gang.get(i).and_then(|g| self.fighters.get(&g.0)).is_some_and(can),
+                };
+                if !ok {
+                    return Err(format!("perks: in what \"{k}\" shows, number {who} has no move \"{what}\""));
+                }
+            }
+        }
+        if self.story.ranks.last().is_some_and(|r| *r != Rank { mark: r.mark.clone(), ..Rank::default() }) {
+            return Err("story: the last of the ranks is for everybody and may ask for nothing".into());
         }
         self.night.check(self)?;
         let known = |id: &str| id.is_empty() || self.story.nodes.iter().any(|n| n.id == id);
@@ -1277,14 +1439,18 @@ impl GameData {
                 return Err(format!("story: \"{}\" wants stages/{}, which does not exist", n.id, n.stage));
             }
         }
-        for c in self.story.nodes.iter().flat_map(|n| &n.views).flat_map(|v| &v.cast) {
-            if !["lead", "second"].contains(&c.who.as_str()) && !self.fighters.contains_key(&c.who) {
-                return Err(format!("story: a view shows \"{}\", whom nobody knows", c.who));
+        let shown = |n: &Node| n.views.iter().flat_map(|v| &v.cast).chain(n.panels.iter().flat_map(|p| &p.cast)).cloned().collect::<Vec<_>>();
+        for c in self.story.nodes.iter().flat_map(shown) {
+            if !PLAYING.contains(&c.who.as_str()) && !self.fighters.contains_key(&c.who) {
+                return Err(format!("story: a picture shows \"{}\", whom nobody knows", c.who));
             }
         }
         for n in self.story.nodes.iter().flat_map(|n| &n.panels) {
             if !self.scenes.contains_key(&n.art) {
                 return Err(format!("story: panel wants scenes/{}, which does not exist", n.art));
+            }
+            if let Some((h, _)) = self.story.lead_lines.iter().find(|l| !n.say.is_empty() && !l.1.contains_key(&n.say)) {
+                return Err(format!("story: a panel has {h} say \"{}\", for which lead_lines has no words", n.say));
             }
         }
         for (k, s) in &self.stages {

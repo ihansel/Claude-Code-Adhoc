@@ -51,6 +51,31 @@ pub fn spot(i: usize, n: usize) -> f32 {
     if n < 2 { 320.0 } else { m + (640.0 - 2.0 * m) * i as f32 / (n - 1) as f32 }
 }
 
+/// Where the one who is picked has got to: the tick of their clip, how close the
+/// lens has come, and how long ago the glass was hit, first and by the button.
+struct Beat {
+    ct: Option<f32>,
+    lens: f32,
+    hit: [f32; 2],
+}
+impl Beat {
+    /// Colour runs into them first; then the blow, which stops where it lands.
+    const FROM: f32 = 26.0;
+    const STAY: f32 = 30.0;
+    fn of(age: f32, locked: f32, at: f32) -> Beat {
+        let land = Beat::FROM + at;
+        let first = age - land;
+        if locked >= 0.0 {
+            // Straight at it, and there it stays.
+            let hit = locked - 9.0;
+            return Beat { ct: Some((at + hit).min(at)), lens: ease(clamp(locked / 9.0, 0.0, 1.0)), hit: [if first > locked { first } else { hit }, hit] };
+        }
+        let ct = if first < 0.0 { at + first } else { at + (first - Beat::STAY).max(0.0) };
+        let lens = if first < 0.0 { ease(clamp((first + 12.0) / 12.0, 0.0, 1.0)) } else { 1.0 - ease(clamp((first - Beat::STAY) / 16.0, 0.0, 1.0)) };
+        Beat { ct: (age > Beat::FROM).then_some(ct), lens, hit: [first, -1.0] }
+    }
+}
+
 impl App {
     /// The title's list; a story to go on with stands first, if there is one.
     fn title_rows(&self) -> Vec<&'static str> {
@@ -163,9 +188,10 @@ impl App {
                     self.go(to);
                 }
             }
-            Scr::Panels { i, shown } => {
+            Scr::Panels { i, .. } => {
                 let Some(n) = self.data.story.nodes.iter().find(|n| n.id == self.camp.node).cloned() else { return };
-                let len = n.panels.get(*i).map(|p| p.text.chars().count()).unwrap_or(0) as f32;
+                let Some(p) = n.panels.get(*i) else { return };
+                let len = (p.text.chars().count() + self.said(p).iter().map(|s| s.1.chars().count()).sum::<usize>()) as f32;
                 if let Some((k, w)) = &mut self.ahead {
                     *w += 1;
                     if self.dry || *w > 6 {
@@ -174,9 +200,19 @@ impl App {
                     }
                     return;
                 }
+                let Scr::Panels { i, shown } = &mut self.scr else { return };
                 if self.t > 24.0 {
                     *shown = (*shown + 0.62).min(len);
                 }
+                // Whoever cannot wait for the light gets it at once, but gets it.
+                let (dark, lit) = if p.dark > 0.0 { (p.dark, p.dark + crate::ray::Ray::dawns(self.world.run.def.beacon[2] * 60.0)) } else { (0.0, 0.0) };
+                if self.t < dark && any & (btn::HIT | btn::JUMP) != 0 {
+                    self.t = dark;
+                }
+                if self.t == dark && dark > 0.0 {
+                    self.snd.play("relight", 1.0, 0.0);
+                }
+                let any = if self.t < lit { any & btn::START } else { any };
                 if any & btn::START != 0 {
                     self.go(Go::Node(n.next.clone()));
                 } else if any & (btn::HIT | btn::JUMP) != 0 && self.t > 16.0 || self.t > 60.0 * 11.0 {
@@ -284,23 +320,28 @@ impl App {
             let kit = &self.kits[a.kit];
             let mine = cur[0] == i || two && cur[1] == i;
             let l = if cur[0] == i { lock[0] } else if two && cur[1] == i { lock[1] } else { 0 };
-            let show = [&kit.def.binds.chain[0], &kit.def.binds.finish_lift, &kit.def.binds.special_dir, &kit.def.binds.back];
-            let want = if l > 0 {
-                "victory".to_string()
-            } else if mine {
-                let k = (self.t / 74.0) as usize;
-                if self.t % 74.0 < 44.0 { kit.def.moves.get(show[k % 4]).map(|m| m.clip.clone()).unwrap_or_default() } else { "idle".into() }
-            } else {
-                "relax".to_string()
+            // The chosen one hits the glass; the rest of the time they wait.
+            let (want, t) = match (mine, self.data.story.picks.get(&kit.id).cloned().unwrap_or_default()) {
+                (true, p) => {
+                    let who = if cur[0] == i { 0 } else { 1 };
+                    let beat = Beat::of(self.clock - self.moved[who], if l > 0 { self.t - l as f32 } else { -1.0 }, p.at);
+                    if beat.hit.iter().any(|h| (0.0..1.0).contains(h)) {
+                        self.snd.play(&p.sfx, 0.9, 0.0);
+                    }
+                    match (beat.ct, kit.clip(&p.clip)) {
+                        (Some(t), c) if t < kit.clips[c].total as f32 => (p.clip, Some(t)),
+                        _ => ("relax".to_string(), None),
+                    }
+                }
+                _ => ("relax".to_string(), None),
             };
             let c = kit.clip(&want);
             if a.clip != c {
                 a.clip = c;
                 a.ct = 0.0;
             }
-            if want != "idle" && want != "relax" && a.ct >= kit.clips[c].total as f32 - 1.0 && l == 0 {
-                a.clip = kit.clip("idle");
-                a.ct = 0.0;
+            if let Some(t) = t {
+                a.ct = t;
             }
             if let Some(lamp) = self.world.run.def.lamps.get_mut(i) {
                 lamp.power += (if mine { 1.7 } else { 0.22 } - lamp.power) * 0.14;
@@ -471,6 +512,10 @@ impl App {
         if let Scr::Choice { sel } = self.scr {
             self.roads(sel);
         }
+        if let Scr::Perk { sel, picks, .. } = &self.scr {
+            let (sel, n) = (*sel, picks.len());
+            self.cards(sel, n);
+        }
         mark(Part::Pose);
         let live = self.world.tick as f32 + alpha;
         let mut v = view::build(&self.world, &mut self.art, &self.set, &self.crew, &mut self.fx, live, alpha);
@@ -484,6 +529,11 @@ impl App {
             v.cam.at.y = 0.98;
             v.cam.zoom = 1.42 + 0.004 * l.t;
             v.cam.roll = 0.0;
+        }
+        if matches!(self.scr, Scr::Play(_)) {
+            v.cam.at.x += self.lean[0];
+            v.cam.at.y += self.lean[1];
+            v.cam.zoom *= 1.0 + self.lean[2];
         }
         self.studio.begin(self.clock, self.gfx.out[0] / W);
         let beam = self.world.run.def.beam;
@@ -499,6 +549,9 @@ impl App {
         }
         if let Scr::Choice { sel } = self.scr {
             self.v_road(sel, &mut v);
+        }
+        if let Scr::Perk { sel, .. } = self.scr {
+            self.v_card(sel, &mut v);
         }
         let mut pages: Vec<Page> = vec![];
         let vig = |v: &mut View, k: f32| v.tint = [k; 3];
@@ -530,28 +583,17 @@ impl App {
                 self.d_cover(&mut pages);
                 bare(&mut v);
             }
-            Scr::Panels { i, shown } => self.d_panels(*i, *shown, &mut pages),
+            Scr::Panels { i, shown } => self.d_panels(*i, *shown, &v, &mut pages),
             Scr::Choice { sel } => self.d_choice(*sel, &mut pages),
             Scr::Perk { who, picks, sel, done } => {
                 let (w, p, s, d) = (*who, picks.clone(), *sel, *done);
                 self.d_perk(w, &p, s, d, &mut pages);
-                bare(&mut v);
             }
             Scr::Play(m) => {
                 let m = *m;
                 let solo = self.camp.heroes.len() < 2;
                 if self.dlg.is_none() {
                     self.hud.draw(&self.world, &v.cam, &mut self.art, &mut self.studio, &self.ty, self.clock, solo, m == Mode::Story, &mut pages, &self.fx);
-                    if let Some((slot, at, kind)) = self.album.due(&self.world, |a| v.cam.project(crate::render::world(a[0], a[1], a[2]))[0] / W) {
-                        if kind == "last" {
-                            // Black, white and one colour, whatever the light was doing.
-                            v.stark = [1.0, 0.0, 1.0];
-                            v.tint = [1.0; 3];
-                            v.grey = 0.0;
-                        }
-                        let p = v.cam.project(crate::render::world(at[0], at[1], at[2]));
-                        pages.insert(1, Page::Keep(slot, [p[0], p[1]]));
-                    }
                     self.d_bonus(&mut pages);
                 }
                 if self.hud.last.is_none() && self.hud.cutin <= 0.0 && self.dlg.is_none() {
@@ -609,13 +651,16 @@ impl App {
             pages.push(Page::Sheet(crate::leaf::swing(w.t / crate::app::TURN)));
         }
         mark(Part::Faces);
+        if self.dlg.is_none() && matches!(self.scr, Scr::Play(_)) {
+            self.keepsake(&mut v);
+        }
         self.gfx.film(&self.studio);
         self.gfx.scene(&v);
         self.gfx.page(&pages, v.t);
         if let Some(w) = self.wipe.as_mut().filter(|w| w.to.is_some() && !w.have) {
             self.gfx.lift();
             w.have = true;
-            if let Some((kind, name)) = self.keepsake() {
+            if let Some((kind, name)) = self.turned() {
                 env::page(kind, &name);
                 self.leaves += 1;
             }
@@ -723,6 +768,174 @@ impl App {
             }
         }
         best.1
+    }
+
+    /// Takes a picture for the album when one is due: the same instant, seen
+    /// from wherever both of them can be seen best.
+    fn keepsake(&mut self, v: &mut View) {
+        let Some((kind, ids, last)) = self.album.due() else { return };
+        let Some((cam, cut, faces, bad)) = self.portrait(v, ids, kind) else {
+            if last {
+                self.album.drop_it();
+            }
+            return;
+        };
+        // Backs of heads and faces behind an arm are not worth paper: a tick
+        // later may be better, and the blow that ends a night is always kept.
+        if bad > if last { 1.0 } else { 0.6 } && kind != "last" {
+            if last {
+                self.album.drop_it();
+            }
+            return;
+        }
+        let Some(slot) = self.album.take(cut, faces.clone(), bad) else { return };
+        let sets = std::mem::take(&mut v.sets);
+        let (front, back): (Vec<_>, Vec<_>) = sets.into_iter().partition(|s| s.front);
+        let was = (v.cam, v.stark, v.tint, v.grey, v.shake, v.sweep, v.flash, v.white, v.spot, v.punch, v.danger, v.plate);
+        v.sets = back;
+        v.cam = cam;
+        // Stars and smoke go where no face is.
+        let clear = |p: &Prim| {
+            let q = cam.project(v3(p.at[0], p.at[1], p.at[2]));
+            let r = p.half[0].max(p.half[1]) * q[2];
+            p.flat || p.add > 0.9 || r > 200.0 || faces.iter().all(|f| (q[0] - W * 0.5 - f[0]).hypot(q[1] - H * 0.5 - f[1]) > r * 0.8 + f[2] * 0.5)
+        };
+        let (fx, over): (Vec<_>, Vec<_>) = std::mem::take(&mut v.fx).into_iter().partition(clear);
+        v.fx = fx;
+        (v.shake, v.sweep, v.flash, v.white, v.danger, v.punch) = ([0.0; 2], [0.0; 3], 0.0, 0.0, 0.0, [0.0; 4]);
+        // The great blows leave nothing behind them but one flat colour: the
+        // hero's own, and red for the one that ended it.
+        let field = match kind {
+            "last" => Some(BLOOD),
+            "super" => self.world.find(ids[0]).map(|i| view::trail_color(&self.world.kits[self.world.actors[i].kit].def)),
+            _ => None,
+        };
+        (v.stark, v.tint, v.grey, v.plate) = ([0.0; 3], [1.0; 3], 0.0, field.map(linear));
+        // Nobody is still white from the blow by the time it is on paper.
+        let lit: Vec<_> = v.bodies.iter_mut().map(|b| (std::mem::take(&mut b.tint), std::mem::take(&mut b.glow))).collect();
+        self.gfx.scene(v);
+        self.gfx.page(&[Page::Keep(slot)], v.t);
+        v.bodies.iter_mut().zip(lit).for_each(|(b, l)| (b.tint, b.glow) = l);
+        v.sets.extend(front);
+        v.fx.extend(over);
+        (v.cam, v.stark, v.tint, v.grey, v.shake, v.sweep, v.flash, v.white, v.spot, v.punch, v.danger, v.plate) = was;
+    }
+    /// Where to stand to have two people in one picture, both faces to be seen
+    /// and no head cut. Gives the box round them in it, their faces, and how
+    /// bad it is: nothing in the way and nobody's back turned is 0.
+    fn portrait(&self, v: &View, ids: [u32; 2], kind: &str) -> Option<(Cam, [f32; 4], Vec<[f32; 4]>, f32)> {
+        use crate::leaf::BOX;
+        let flat = kind == "splat";
+        let two = [self.crew.act(ids[0])?, self.crew.act(ids[1])?];
+        let heads = [self.head(v, ids[0])?, self.head(v, ids[1])?];
+        // What has to be in it, and what could be in the way, as balls.
+        let (mut all, mut balls): (Vec<(V3, f32)>, Vec<(V3, f32, usize)>) = (vec![], vec![]);
+        let mut others = vec![];
+        for b in v.bodies.iter().filter(|b| b.head[3] > 0.0 && b.fade > 0.4) {
+            let Some(s) = self.crew.act(b.smear[1] as u32) else { continue };
+            let own = ids.iter().position(|i| *i as f32 == b.smear[1]).unwrap_or(2);
+            let k = &s.p.skel;
+            let put = |p: V3| b.at + v3(p.x * s.side, p.y, p.z);
+            let hand = |l: &haymaker_forge::rig::Limb| l.c + l.end.y * (0.08 * k.s);
+            for (p, r) in [(k.chest, 0.24), (k.pelvis, 0.20), (k.arm_r.b, 0.08), (k.arm_l.b, 0.08), (hand(&k.arm_r), 0.15), (hand(&k.arm_l), 0.15), (k.arm_r.b.lerp(k.arm_r.c, 0.5), 0.08), (k.arm_l.b.lerp(k.arm_l.c, 0.5), 0.08)] {
+                balls.push((put(p), r * k.s, own));
+                if own < 2 {
+                    all.push((put(p), r * k.s * 0.9));
+                }
+            }
+            for l in [&k.leg_r, &k.leg_l] {
+                balls.push((put(l.c), 0.13 * k.s, own));
+                balls.push((put(l.b), 0.12 * k.s, own));
+                if own < 2 {
+                    all.push((put(l.b), 0.10));
+                    // A foot on the ground can be left out, one in the air cannot.
+                    if l.c.y > 0.45 {
+                        all.push((put(l.c), 0.16));
+                    }
+                }
+            }
+            // A coil of rope on a back is as wide as the back.
+            if let Some(i) = self.data.items.get(&self.world.kits[s.kit()].def.wields).filter(|i| !i.coil.is_empty()) {
+                for a in 0..10 {
+                    let (y, z) = (a as f32 * 0.6283).sin_cos();
+                    balls.push((put(k.chest + k.rc.apply(v3(-i.hang[0], i.hang[1] + y * 0.36, z * 0.36) * k.s)), 0.09, own));
+                }
+            }
+            if own < 2 {
+                // Room for what is worn on it.
+                all.push((heads[own], 0.21 * k.s));
+                let worn = self.world.kits[s.kit()].def.look.headroom(None);
+                all.push((heads[own] + v3(0.0, 0.14 + worn, 0.0), 0.20 * k.s));
+            } else {
+                balls.push((put(k.head), 0.17, own));
+                others.push(put(k.head));
+                // A great blow is about everybody it sends up.
+                let (h, to) = (put(k.head), (heads[0] + heads[1]) * 0.5);
+                if kind == "super" && (h.x - to.x).abs() < 1.3 && (h.y - to.y).abs() < 1.3 {
+                    all.push((h + v3(0.0, 0.06, 0.0), 0.26));
+                }
+            }
+        }
+        if (heads[0] - heads[1]).len() > 2.7 {
+            return None;
+        }
+        let turn = |i: usize, p: V3| v3(p.x * two[i].side, p.y, p.z);
+        let face = [0, 1].map(|i| turn(i, two[i].p.skel.rh.apply(v3(1.0, 0.0, 0.0))));
+        let mid = (heads[0] + heads[1]) * 0.5;
+        let mut best: Option<(Cam, [f32; 4], Vec<[f32; 4]>, f32)> = None;
+        for i in -5i32..=5 {
+            for j in -1i32..=2 {
+                let mut cam = Cam::new(v3(mid.x, 1.1, mid.z), 14.0);
+                (cam.yaw, cam.pitch) = (i as f32 * 0.12, j as f32 * 0.10);
+                if flat {
+                    cam = v.cam;
+                    cam.roll = 0.0;
+                }
+                // The box round them on the page; then the lens moves to fit it.
+                let mut cut = [0.0; 4];
+                for n in 0..if flat { 1 } else { 4 } {
+                    let mut b = [f32::MAX, f32::MAX, f32::MIN, f32::MIN];
+                    for (p, r) in &all {
+                        let q = cam.project(*p);
+                        let r = r * q[2];
+                        b = [b[0].min(q[0] - r), b[1].min(q[1] - r), b[2].max(q[0] + r), b[3].max(q[1] + r)];
+                    }
+                    cut = [(b[0] + b[2] - W) * 0.5, (b[1] + b[3] - H) * 0.5, (b[2] - b[0]) * 0.5, (b[3] - b[1]) * 0.5];
+                    if !flat && n < 3 {
+                        let k = (BOX[0] / cut[2] / 2.0).min(BOX[1] / cut[3] / 2.0);
+                        let m = cam.project(cam.at)[2];
+                        let t = cam.turn();
+                        cam.at = cam.at + t.x * (cut[0] / m) - t.y * (cut[1] / m);
+                        cam.zoom = (cam.zoom * k).clamp(0.8, 3.4);
+                    }
+                }
+                let far = (heads[0] - heads[1]).len();
+                let mut bad = 0.10 * (cam.yaw.abs() + cam.pitch.abs()) + (far - 1.7).max(0.0);
+                for n in 0..2 {
+                    let to = (cam.eye() - heads[n]).norm();
+                    let mut hid = 0.0;
+                    for (p, r, own) in &balls {
+                        let along = (*p - heads[n]).dot(to);
+                        if along > 0.05 {
+                            let off = (*p - heads[n] - to * along).len();
+                            hid += (1.0 - off / (r + if *own == n { 0.08 } else { 0.15 })).max(0.0);
+                        }
+                    }
+                    bad += hid.min(1.5) * 1.2 + (0.10 - to.dot(face[n])).max(0.0) * if n == 0 { 1.4 } else { 0.8 };
+                }
+                let at = [0, 1].map(|n| {
+                    let q = cam.project(heads[n]);
+                    [q[0] - W * 0.5, q[1] - H * 0.5, 0.20 * q[2], 1.0]
+                });
+                // One behind the other is one of them too few.
+                bad += (1.0 - (at[0][0] - at[1][0]).hypot(at[0][1] - at[1][1]) / (at[0][2] * 2.0)).max(0.0) * 1.2;
+                if best.as_ref().is_none_or(|b| bad < b.3) {
+                    let rest = others.iter().map(|p| cam.project(*p)).map(|q| [q[0] - W * 0.5, q[1] - H * 0.5, 0.18 * q[2], 0.35]);
+                    best = Some((cam, cut, at.into_iter().chain(rest).collect(), bad));
+                }
+            }
+        }
+        best
     }
 
     /// The last panel: the blow that ends a fight tears the page into strips.
@@ -932,6 +1145,8 @@ impl App {
             at.push((i, x, w));
             x += w + GAP;
         }
+        let mut glass: Vec<Prim> = vec![];
+        let mut ready = vec![];
         // The one stepping out is drawn over the others.
         at.sort_by(|a, b| wide[a.0].total_cmp(&wide[b.0]));
         for (i, x, w) in at {
@@ -941,32 +1156,44 @@ impl App {
             let id = self.world.actors[i].id;
             let Some(p) = self.crew.act(id).map(|a| a.at) else { continue };
             let face = self.head(v, id).unwrap_or(p + v3(0.0, d.look.build.height - 0.2, 0.0));
+            let who = if cur[0] == i { 0 } else { 1 };
+            let on = cur[0] == i || two && cur[1] == i;
+            let pick = self.data.story.picks.get(&ids[i]).cloned().unwrap_or_default();
+            let beat = if on { Beat::of(self.clock - self.moved[who], if lock[who] > 0 { self.t - lock[who] as f32 } else { -1.0 }, pick.at) } else { Beat { ct: None, lens: 0.0, hit: [-1.0; 2] } };
+            // The whole panel takes it.
+            let since = beat.hit.into_iter().filter(|h| *h >= 0.0).fold(99.0, f32::min);
+            let jolt = (1.0 - since / 9.0).max(0.0) * 0.5 * self.opts.shake as f32 * if since as i32 % 4 < 2 { 1.0 } else { -1.0 };
+            let (x, y) = (x + jolt, y + jolt.abs() * 0.5);
             panel(&mut u, x, y, w, h, lerp3([0.045, 0.040, 0.058], c, g), LEAN, 0.0);
             u.fill(Fin::Dots, x, y, w, h, al4(lerp3(c, INK, 0.42), 0.9 * g), al4(c, 0.0), LEAN, 8.0);
             u.fill(Fin::Speed, x, y, w, h, al4(INK, g), [0.0, 0.0, 0.0, 0.7 * g], LEAN, 30.0);
-            let tall = d.look.build.height;
-            let mix = |a: f32, b: f32| a + (b - a) * g;
-            let (ex, up, dn) = if g > 0.5 { (56.0, 46.0, 12.0) } else { (0.0, 0.0, 0.0) };
-            let (fw, fh) = (w + h * LEAN + ex * 2.0, h + up + dn);
-            // A bust, or the whole of them with their feet on the line.
-            let up_arms = (0..1 + two as usize).any(|p| cur[p] == i && lock[p] > 0) as i32 as f32;
-            let see = mix(0.92, tall * (1.02 + 0.16 * up_arms));
-            let mut cam = Cam::new((face - v3(0.02, 0.17, 0.0)).lerp(p + v3(0.12, see * 0.44, 0.0), g), 6.0);
-            cam.at.y += see * (up - dn) / h * 0.5;
-            cam.zoom = 2.0 * 6.0 / (FOCAL * see * fh / h);
-            cam.yaw = mix(0.30, 0.10);
-            cam.slope = mix(-0.02, 0.05);
-            // He stands on something: a pool of black.
-            if g > 0.05 {
-                u.fill(Fin::Brush, x + 8.0, y + h - 30.0, w - 10.0, 24.0, al4(INK, g), al4(INK, g), 0.0, 0.3);
-            }
+            let k = beat.lens;
+            // They all look at us from as close as this; the one who is picked
+            // comes closer, and the lens goes round to meet them.
+            let see = mix(0.92, pick.lens[2], k);
+            let mut cam = Cam::new(face - v3(0.02, 0.17, 0.0), mix(6.0, pick.lens[1], k));
+            (cam.yaw, cam.slope, cam.near) = (mix(0.30, pick.lens[0] * std::f32::consts::PI / 180.0, k), mix(-0.02, 0.0, k), 0.25);
+            cam.at = cam.at + (cam.turn().x * pick.aim[0] + v3(0.0, pick.aim[1] + 0.17, 0.0)) * k;
+            cam.zoom = 2.0 * cam.dist / (FOCAL * see);
+            let (fw, fh) = (w + h * LEAN, h);
             let pic = self.studio.close(v, move |b: &Body| b.shadow && (b.at - p).len() < 0.22, cam, lerp3([1.0, 0.96, 0.88], c, 0.5), 1.0, fw, fh);
-            if g > 0.5 {
-                u.pic(&pic, x - ex, y - up, fw, fh, [1.0; 3], 1.0, [0.0; 4]);
-            } else {
-                u.pic_in(&pic, x, y, w, h, LEAN, [1.0; 3], 1.0, [0.0; 4]);
+            // The light goes round with the lens, or the face would be left in the dark.
+            if let Some(t) = self.studio.takes.last_mut() {
+                let turn = M3::rot_y((cam.yaw - 0.30) * 0.8);
+                for d in [&mut t.v.tone.key_dir, &mut t.v.tone.rim_dir] {
+                    let q = turn.apply(v3(d[0], d[1], d[2]));
+                    *d = [q.x, q.y, q.z];
+                }
             }
+            u.pic_in(&pic, x, y, w, h, LEAN, [1.0; 3], 1.0, [0.0; 4]);
             u.inked(1.0 - clamp(g * 1.05, 0.0, 1.0));
+            // What the blow has done to the glass; the second one goes further.
+            for (n, hit) in beat.hit.into_iter().enumerate().filter(|b| b.1 >= 0.0) {
+                let [px, py, size] = pick.on;
+                let at = [x + px * w + (1.0 - py) * h * LEAN, y + py * h];
+                let inside = |p: [f32; 2]| p[1] > y + 1.0 && p[1] < y + h - 1.0 && p[0] > x + (y + h - p[1]) * LEAN + 1.0 && p[0] < x + w + (y + h - p[1]) * LEAN - 1.0;
+                crack(&mut glass, at, size * (1.0 + 0.5 * n as f32), i as u32 * 7 + n as u32 + 1, hit, inside);
+            }
             if g < 0.6 {
                 u.text(Face::Head, x + h * LEAN + 5.0, y + 19.0, &d.name, Al::L, ink(PAPER).alpha(1.0 - g / 0.6));
             }
@@ -977,10 +1204,14 @@ impl App {
                     u.text(Face::Small, tx + 13.0, y + 16.4, ["1P", "2P"][p], Al::C, WHITE);
                 }
                 if lock[p] > 0 {
-                    let k = ((self.t - lock[p] as f32) / 9.0).clamp(0.0, 1.0);
-                    u.scaled(Face::Big, x + w * 0.5 + 6.0, y + h - 14.0, "READY!", Al::C, GOLD.alpha(k), 1.25 + 2.2 * (1.0 - ease(k)));
+                    ready.push((x + w * 0.5 + 6.0, y + h - 12.0, ((self.t - lock[p] as f32 - 9.0) / 7.0).clamp(0.0, 1.0)));
                 }
             }
+        }
+        out.push(Page::Flat(std::mem::take(&mut u.q)));
+        out.push(Page::Fx(glass));
+        for (x, y, k) in ready.into_iter().filter(|r| r.2 > 0.0) {
+            u.scaled(Face::Big, x, y, "READY!", Al::C, GOLD.alpha(k), 1.25 + 2.2 * (1.0 - ease(k)));
         }
         // What there is to say about them, on the bare paper.
         let dark = ink(INK).bare();
@@ -1048,26 +1279,115 @@ impl App {
             v.cam.at.y = p.cam[1] * crate::render::M;
             v.cam.zoom = p.cam[2] * (1.0 + 0.00012 * self.t);
         }
+        if p.slope > 0.0 {
+            v.cam.slope = p.slope;
+        }
+        let pane = at[i - first];
+        // Whatever moves in here is printed over what lay under it.
+        self.gfx.under(self.fresh != Some((self.camp.node.clone(), i)));
+        self.fresh = Some((self.camp.node.clone(), i));
+        let b = self.world.run.def.beacon;
+        if b[3] > 0.0 {
+            let lamp = on_pane(&v.cam, &pane, world(b[0], b[1], -6.0));
+            let turn = b[2] * 60.0;
+            // Once another panel follows it stays as it is, with its light on.
+            let t = if self.ahead.is_some() { turn * 0.07 } else { self.t - p.dark };
+            v.ray = crate::ray::Ray::new(lamp, t, turn, b[3] * 0.5 * std::f32::consts::PI / 180.0, !p.shade.is_empty());
+        }
         // Inked first, then coloured; and all at once when there is no more time.
         let t = if self.ahead.is_some() || self.wipe.as_ref().is_some_and(|w| w.to.is_some()) { 99.0 } else { self.t };
-        v.print = Some(crate::render::Print { pane: at[i - first], drawn: ease((t / 16.0).min(1.0)), burst: p.burst * 3.0 });
+        v.print = Some(crate::render::Print { pane, drawn: ease((t / 16.0).min(1.0)), burst: p.burst * 3.0 });
         v.turn = clamp((t - 13.0) / 30.0, 0.0, 1.0);
         self.dry = v.turn >= 1.0;
         v.were = [INK, PAPER, PAPER, PAPER, PAPER];
+        if p.dark > 0.0 {
+            // The night before the light: ink, and the little that shows in it.
+            let g = v.tone.page;
+            v.turn = 1.0;
+            v.were = [g[0], lerp3(g[0], g[1], 0.16), lerp3(g[0], g[1], 0.16), lerp3(g[0], g[1], 0.72), g[1]];
+        }
     }
-    fn d_panels(&mut self, i: usize, shown: f32, out: &mut Vec<Page>) {
+    /// The black shapes of whoever plays, in front of the great lamp.
+    fn shades(&mut self, p: &haymaker_core::data::Panel, pane: &Pane, ray: &crate::ray::Ray, out: &mut Vec<Page>) {
+        if p.shade.is_empty() || ray.t < 0.0 || ray.how[3] > 0.0 {
+            return;
+        }
+        let [x, y, w, h] = pane.at;
+        let all: Vec<(String, String)> = self.camp.heroes.iter().take(2).map(|h| (h.e.fighter.clone(), h.e.tint.clone())).collect();
+        let all = if all.is_empty() { vec![(self.lead(), String::new())] } else { all };
+        let mut u = Ui::new(&self.ty);
+        for (k, (who, tint)) in all.iter().enumerate().rev() {
+            let two = all.len() > 1;
+            let tall = 2.0;
+            let mut cam = Cam::new(v3(0.0, 1.98 - tall * 0.5 + 0.10, 0.0), 9.0);
+            cam.slope = -0.04;
+            cam.zoom = 2.0 * cam.dist / (crate::render::FOCAL * tall);
+            let side = if k == 0 { 1.0 } else { -1.0 };
+            let ww = h * 1.1;
+            let pic = self.studio.act(&mut self.art, &self.data, &self.kits, who, tint, if k == 0 { "shade" } else { "shade2" }, &p.shade, ray.t - 56.0, cam, side, [1.0, 0.92, 0.7], ww, h - 3.0);
+            let cx = x + w * if !two { 0.62 } else if k == 0 { 0.54 } else { 0.82 };
+            u.pic(&pic, cx - ww * 0.5, y + 1.5, ww, h - 3.0, [1.0; 3], 1.0, [0.0; 4]);
+            if let Some(q) = u.q.last_mut() {
+                q.seed = 1.0;
+            }
+        }
+        out.push(Page::Flat(u.q));
+    }
+    /// What somebody in a panel says, `shown` letters of it: in the corner over
+    /// their head, its tail towards their mouth.
+    #[allow(clippy::too_many_arguments)]
+    fn balloon(&self, u: &mut Ui, k: usize, who: &str, text: &str, shown: f32, pane: &Pane, v: &View) {
+        let me = self.world.actors.iter().find(|a| self.world.kits[a.kit].id == who).map(|a| a.id);
+        let Some(head) = me.and_then(|id| self.head(v, id)).filter(|_| shown > 0.0) else { return };
+        let [hx, hy] = on_pane(&v.cam, pane, head);
+        let [x, y, w, _] = pane.at;
+        let z = 1.24;
+        let lines = self.ty.wrap(Face::Small, text, (w * 0.46 / z).min(150.0));
+        let bw = lines.iter().map(|l| self.ty.width(Face::Small, l)).fold(0.0, f32::max) * z + 20.0;
+        let bh = lines.len() as f32 * 14.6 + 12.0;
+        let left = if self.camp.heroes.len() > 1 { k == 0 } else { hx > x + w * 0.5 };
+        let bx = if left { x + 9.0 } else { x + w - bw - 9.0 };
+        let by = y + 9.0 + if k > 0 { 6.0 } else { 0.0 };
+        // The tail, from the foot of the box towards the mouth.
+        let root = [clamp(hx, bx + 22.0, bx + bw - 22.0), by + bh - 1.5];
+        let (dx, dy) = (hx - root[0], hy - root[1]);
+        let far = dx.hypot(dy).max(1.0);
+        let k = clamp((far - 34.0) / far, 0.1, 0.8);
+        for (c, fat) in [(INK, 1.6), (PAPER, 0.0)] {
+            let n = (far * k / 0.5) as i32;
+            for j in 0..n {
+                let q = j as f32 / n as f32;
+                let half = 7.0 * (1.0 - q) + fat;
+                u.rect(root[0] + dx * k * q - half, root[1] + dy * k * q - fat, half * 2.0, 1.0 + fat * 2.0, c, 1.0);
+            }
+            if fat > 0.0 {
+                caption(u, bx, by, bw, bh, 0.0);
+            }
+        }
+        let mut n = shown as usize;
+        for (j, l) in lines.iter().enumerate() {
+            let s: String = l.chars().take(n).collect();
+            n = n.saturating_sub(l.chars().count() + 1);
+            u.scaled(Face::Small, bx + 10.0, by + 16.0 + j as f32 * 14.6, &s, Al::L, ink(INK).bare(), z);
+        }
+    }
+    fn d_panels(&mut self, i: usize, shown: f32, v: &View, out: &mut Vec<Page>) {
         let Some(n) = self.node(&self.camp.node).cloned() else { return };
         if n.panels.get(i).is_none() {
             return;
         }
         let (first, at) = self.spread(&n, i);
         out.push(Page::Leaf);
+        self.shades(&n.panels[i], &at[i - first], &v.ray, out);
         let mut u = Ui::new(&self.ty);
         for (k, pane) in at.iter().enumerate().take(i - first + 1) {
             let p = &n.panels[first + k];
             let now = first + k == i;
             if now && self.t < 18.0 {
                 break;
+            }
+            if p.text.is_empty() {
+                continue;
             }
             let [x, y, w, h] = pane.at;
             let lines = self.ty.wrap(Face::Small, &p.text, ((w - 30.0) / 1.12).min(230.0));
@@ -1085,7 +1405,13 @@ impl App {
                 u.scaled(Face::Small, bx + 8.0, by + 13.4 + j as f32 * 13.4, &s, Al::L, ink(INK).bare(), 1.12);
             }
         }
-        let done = shown >= n.panels[i].text.chars().count() as f32;
+        let p = &n.panels[i];
+        let mut from = p.text.chars().count();
+        for (k, (who, text)) in self.said(p).into_iter().enumerate() {
+            self.balloon(&mut u, k, &who, &text, shown - from as f32, &at[i - first], v);
+            from += text.chars().count();
+        }
+        let done = shown >= from as f32 && !(v.ray.turns < 1.0 && v.ray.how[2] > 0.5);
         if done && self.wipe.is_none() && (self.clock / 22.0) as i32 % 3 != 2 {
             let q = "PRESS HIT";
             let qw = self.ty.width(Face::Small, q) + 14.0;
@@ -1179,12 +1505,71 @@ impl App {
         v.were = [INK, PAPER, PAPER, PAPER, PAPER];
     }
 
+    /// Has the cards that wait in ink, each at the moment that says it best, and
+    /// the chosen one playing.
+    fn cards(&mut self, sel: usize, n: usize) {
+        let on = (format!("trick {:?}", self.scr_picks()), 0);
+        let fresh = self.sheet.as_ref() != Some(&on);
+        if (self.gfx.paper(fresh, PAPER) || fresh) && n > 0 {
+            self.sheet = Some(on);
+            for i in (0..n).filter(|i| *i != sel) {
+                self.card_waits(i);
+            }
+            self.show(sel);
+        } else if self.playing != Some(sel) {
+            if let Some(was) = self.playing {
+                self.card_waits(was);
+            }
+            self.show(sel);
+        }
+    }
+    fn scr_picks(&self) -> Vec<String> {
+        if let Scr::Perk { picks, .. } = &self.scr { picks.clone() } else { vec![] }
+    }
+    fn card_waits(&mut self, i: usize) {
+        self.show(i);
+        let s = self.scr_picks().get(i).and_then(|p| self.data.perks.get(p)).map(|p| p.shown()).unwrap_or_default();
+        while self.world.tick < s.still as u64 {
+            let k = self.world.cue(&s);
+            self.world.step(&[k, Default::default()]);
+            self.world.events.clear();
+            self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
+        }
+        let live = self.world.tick as f32;
+        let mut v = view::build(&self.world, &mut self.art, &self.set, &self.crew, &mut self.fx, live, 1.0);
+        v.t = self.clock / 60.0;
+        self.v_card(i, &mut v);
+        v.turn = 0.0;
+        self.gfx.scene(&v);
+    }
+    /// Where the picture on a card is, and how it is seen.
+    fn card_pane(i: usize) -> Pane {
+        let (x, y, w, h, lean) = card_at(i);
+        Pane::new(x + FOOT * lean + (h - FOOT) * lean * 0.5, y, w, h - FOOT, [(h - FOOT) * lean, (h - FOOT) * lean, 0.0, 0.0])
+    }
+    fn v_card(&self, i: usize, v: &mut View) {
+        let Some(p) = self.scr_picks().get(i).and_then(|p| self.data.perks.get(p)).cloned() else { return };
+        let pane = App::card_pane(i);
+        let s = &p.shown();
+        let c = hex(&p.color);
+        let x = if s.follow { self.world.actors.first().map_or(0.0, |a| a.x) } else { self.world.cam + 294.0 };
+        let mut cam = Cam::new(crate::render::world(x + s.lens[0], 0.0, 60.0) + v3(0.0, s.lens[1], 0.0), 12.0);
+        cam.zoom = 2.0 * 12.0 / (FOCAL * s.lens[2].max(0.5)) * pane.at[3] / H;
+        v.cam = cam;
+        v.shake = [0.0; 2];
+        v.print = Some(crate::render::Print { pane, drawn: 1.0, burst: 0.0 });
+        v.plate = Some(linear(c));
+        (v.flash, v.white, v.stark, v.tint, v.grey) = (0.0, 0.0, [0.0; 3], [1.0; 3], 0.0);
+        v.turn = clamp(self.world.tick as f32 / 12.0, 0.0, 1.0);
+        v.were = [INK, PAPER, PAPER, PAPER, PAPER];
+    }
+
     fn d_perk(&mut self, who: usize, picks: &[String], sel: usize, done: f32, out: &mut Vec<Page>) {
         let mut u = Ui::new(&self.ty);
         let h = self.camp.heroes.get(who).cloned().unwrap_or_default();
         let id = h.e.fighter.clone();
         let hero = self.data.fighters.get(&id).cloned().unwrap_or_default();
-        u.rect(0.0, 0.0, W, H, PAPER, 1.0);
+        out.push(Page::Leaf);
         let ask = "LEARN A TRICK";
         let aw = self.ty.width(Face::Big, ask) * 1.1;
         u.fill(Fin::Brush, 4.0, 10.0, aw + 40.0, 36.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
@@ -1198,54 +1583,52 @@ impl App {
         for (i, l) in lines.iter().enumerate() {
             u.text(Face::Small, aw + 58.0, top + 12.5 + 11.5 * i as f32, l, Al::L, ink(INK).bare().alpha(0.72));
         }
-        let (cw, ch, foot, lean) = (196.0, 284.0, 62.0, 0.09);
         let mut halos = vec![];
         let mut charms = vec![];
         for (i, perk) in picks.iter().enumerate() {
             let p = self.data.perks[perk].clone();
             let c = hex(&p.color);
             let on = i == sel;
-            let inn = ease(((self.t - 4.0 - i as f32 * 6.0) / 18.0).clamp(0.0, 1.0));
-            let mut y = 56.0 + (1.0 - inn) * 320.0;
-            if done > 0.0 && !on {
-                y += (done * 0.8).powi(2);
+            let (x, y, cw, ch, lean) = card_at(i);
+            let (foot, ph) = (FOOT, ch - FOOT);
+            // Handed round one after another; whatever is not taken goes back.
+            let away = if done > 0.0 && !on { ease((done / 16.0).min(1.0)) } else { 1.0 - ease(((self.t - 4.0 - i as f32 * 6.0) / 14.0).clamp(0.0, 1.0)) };
+            let bare = (ch + 16.0) * away;
+            if away >= 1.0 {
+                u.grad(x - 4.0 - 10.0 * lean, y - 6.0, cw + 8.0, bare, PAPER, PAPER, 1.0, lean);
+                continue;
             }
-            let x = W / 2.0 + (i as f32 - 1.5) * (cw + 8.0) + 4.0 - ch * lean * 0.5;
-            // The hero doing it: in ink, until it is the one.
-            let ph = ch - foot;
-            u.grad(x - 2.0 - 2.0 * lean, y - 2.0, cw + 4.0, ch + 4.0, INK, INK, 1.0, lean);
-            let field = if on { c } else { lerp3(PAPER, INK, 0.14) };
-            let at = x + foot * lean;
-            u.grad(at, y, cw, ph, field, lerp3(field, INK, if on { 0.34 } else { 0.10 }), 1.0, lean);
-            if on {
-                u.fill(Fin::Dots, at, y, cw, ph, al4(lerp3(c, INK, 0.45), 0.9), al4(c, 0.0), lean, 9.0);
-                u.fill(Fin::Speed, at, y, cw, ph, al4(INK, 0.9), [0.0, 0.0, 0.0, 0.4], lean, 17.0);
-            }
-            let (clip, beat) = match hero.binds.named(&p.act).and_then(|m| hero.moves.get(m)) {
-                Some(m) if p.at == 0 => (m.clip.clone(), m.hits.first().map_or(12, |h| h.at as i32 + 2)),
-                Some(m) => (m.clip.clone(), p.at as i32),
-                None => (p.act.clone(), p.at as i32),
-            };
-            let now = self.clock as i32;
-            let t = match (on, beat) {
-                (_, 0) => if on { now % 96 } else { 9 },
-                (true, b) => (now % (b + 44)).min(b),
-                (false, b) => b,
-            };
-            let tall = hero.look.build.height * if on { 0.92 } else { 0.98 };
-            let f = Framing { tall, up: 0.10, across: 0.14, yaw: 0.34, side: 1.0 };
-            let fw = cw + ph * lean;
-            let pic = self.studio.figure(&mut self.art, &self.data, &self.kits, &id, &h.e.tint, &clip, t, &p.item, c, f, false, fw, ph);
-            u.pic_in(&pic, at, y, cw, ph, lean, [1.0; 3], 1.0, [0.0; 4]);
-            u.inked(if on { 0.0 } else { 1.0 });
+            u.grad(x - 2.0, y + ph, cw + 4.0, foot + 2.0, INK, INK, 1.0, lean);
             // A stroke with the name, and what it does on paper.
             u.grad(x, y + ph, cw, foot, PAPER, PAPER, 1.0, lean);
             let k = if on { BLOOD } else { INK };
-            u.fill(Fin::Brush, x - 8.0, y + ph - 16.0, cw + 30.0, 33.0, al4(k, 1.0), al4(k, 1.0), 0.0, 0.0);
-            let nz = ((cw - 14.0) / self.ty.width(Face::Head, &p.name)).min(1.35);
-            u.scaled(Face::Head, x + cw / 2.0 + 6.0, y + ph + 7.0, &p.name, Al::C, if on { WHITE } else { ink(PAPER) }, nz);
+            // The stroke is wider than the card, so it goes down when all is there.
+            if bare < ph - 16.0 {
+                u.fill(Fin::Brush, x - 8.0, y + ph - 16.0, cw + 30.0, 33.0, al4(k, 1.0), al4(k, 1.0), 0.0, 0.0);
+                let nz = ((cw - 14.0) / self.ty.width(Face::Head, &p.name)).min(1.35);
+                u.scaled(Face::Head, x + cw / 2.0 + 6.0, y + ph + 7.0, &p.name, Al::C, if on { WHITE } else { ink(PAPER) }, nz);
+            }
             for (j, l) in self.ty.wrap(Face::Small, &p.text, cw - 26.0).iter().enumerate() {
                 u.text(Face::Small, x + cw / 2.0 + 2.0, y + ph + 30.0 + j as f32 * 13.0, l, Al::C, ink(INK).bare());
+            }
+            // What it does to a bar, where it does something to one.
+            if let Some(a) = self.world.actors.first().filter(|_| on && !p.show.bar.is_empty()) {
+                let (full, now, back) = if p.show.bar == "meter" { (1.0, a.meter / 100.0, 0.0) } else { (a.max_hp / self.kits[a.kit].def.stats.hp, a.hp.max(0.0) / a.max_hp, a.green / a.max_hp) };
+                let (bw, by) = (92.0, y + 12.0);
+                let bx = x + (y + ch - by) * lean + 12.0;
+                let wide = bw * full;
+                u.grad(bx - 2.5, by - 2.5, wide + 5.0, 13.0, INK, INK, 1.0, 0.3);
+                u.grad(bx, by, wide, 8.0, PAPER, PAPER, 1.0, 0.3);
+                let hot = if p.show.bar == "meter" { if a.meter >= 100.0 { hex("#ffd23a") } else { hex("#3c8cff") } } else { BLOOD };
+                u.grad(bx, by, wide * (now + back).min(1.0), 8.0, hex("#7fd08a"), hex("#7fd08a"), 1.0, 0.3);
+                u.grad(bx, by, wide * now, 8.0, hot, hot, 1.0, 0.3);
+                // Where it would have ended without.
+                if full > 1.01 {
+                    u.grad(bx + bw - 1.0, by - 4.0, 2.0, 16.0, INK, INK, 1.0, 0.3);
+                }
+            }
+            if away > 0.0 {
+                u.grad(x - 4.0 + (ch + 6.0 - bare) * lean, y - 6.0, cw + 8.0, bare, PAPER, PAPER, 1.0, lean);
             }
             let geo = self.art.thing(&format!("i_{}", p.icon));
             let pal = self.art.pal(&format!("c/{}", p.color), || {
@@ -1272,6 +1655,9 @@ impl App {
             let flash = if done > 0.0 && on { (1.0 - done / 12.0).max(0.0) } else { 0.0 };
             let pic = self.studio.thing(geo, pal, &r, V3::ZERO, 0.62, c, lamps, flash, 150.0, 130.0);
             let z = if on { 0.62 } else { 0.46 };
+            if away > 0.0 {
+                continue;
+            }
             charms.push((pic, cx - 75.0 * z, cy - 65.0 * z, 150.0 * z, 130.0 * z, if on { 0.0 } else { 1.0 }));
         }
         out.push(Page::Flat(u.q));
@@ -1321,18 +1707,25 @@ impl App {
         u.rect(0.0, y - 2.0, W, 84.0, INK, 1.0);
         let more = shown < l.text.chars().count() as f32;
         let side = if left { 1.0 } else { -1.0 };
-        // Wide enough for a raised hand; the balloon covers the rest.
-        let (pw, ph) = (268.0, 204.0);
+        // Wide enough for a raised hand, wider still for a coil of rope; the
+        // balloon covers the rest.
+        let def = self.data.fighters.get(&l.who);
+        let coil = def.and_then(|f| self.data.items.get(&f.wields)).is_some_and(|i| !i.coil.is_empty());
+        let (pw, ph) = (if coil { 392.0 } else { 268.0 }, 204.0);
         // A window as much taller as what they wear is.
-        let high = 1.0 + 1.6 * self.data.fighters.get(&l.who).map_or(0.0, |f| f.look.headroom(None));
+        let high = 1.12 + 1.6 * def.map_or(0.0, |f| f.look.headroom(None)) + if coil { 0.28 } else { 0.0 };
         let slide = (1.0 - e) * 90.0;
         let fx = if left { -31.0 - slide } else { W - pw + 31.0 + slide };
         // A slash of the speaker's colour behind them.
         let bx = if left { -30.0 } else { W + 30.0 - 262.0 * e };
         u.fill(Fin::Brush, bx, y - 70.0, 262.0 * e, 150.0, al4(c, 1.0), al4(c, 1.0), 0.0, 0.0);
-        let f = Framing { tall: 0.72, up: -0.135, ..Framing::bust(side) };
+        let f = Framing { tall: 0.72, up: -0.135, across: (pw - 268.0) * 0.5 * 0.72 * 0.74 / ph, ..Framing::bust(side) };
         let (f, ph) = (Framing { up: f.up + 0.5 * f.tall * (high - 1.0), tall: f.tall * high, ..f }, ph * high);
-        let pic = self.studio.star(&mut self.art, &self.data, &self.kits, &l.who, "", if left { "talkl" } else { "talkr" }, Mood::named(&l.mood), "idle", more, c, f, pw, ph);
+        // The mouth goes with the words, at the pace of speech and not of the
+        // pen; and the face changes for the last sentence, if it is to.
+        let turn = l.text.trim_end_matches(['.', '!', '?']).rfind(['.', '!', '?']).map_or(0, |i| i + 1);
+        let mood = if !l.then.is_empty() && t > crate::studio::breath(&l.text[..turn]) { &l.then } else { &l.mood };
+        let pic = self.studio.star(&mut self.art, &self.data, &self.kits, &l.who, "", if left { "talkl" } else { "talkr" }, Mood::named(mood), "idle", crate::studio::lips(&l.text, t - 6.0), c, f, pw, ph);
         u.pic(&pic, fx, H - ph, pw, ph, [1.0; 3], e, [0.0; 4]);
         let name = self.data.fighters.get(&l.who).map(|f| f.name.clone()).unwrap_or_default();
         let tx = if left { 222.0 } else { 40.0 };
@@ -1370,27 +1763,30 @@ impl App {
         out.push(Page::Flat(u.q));
     }
 
+    /// The lines of what is said in a panel of that page, and the size of the box.
+    pub fn blurb(ty: &Type, l: &str, p: &Pane) -> (Vec<String>, [f32; 2]) {
+        let lines = ty.wrap(Face::Small, l, (p.at[2] - 26.0).min(170.0));
+        let bw = lines.iter().map(|l| ty.width(Face::Small, l)).fold(0.0, f32::max) + 13.0;
+        let bh = lines.len() as f32 * 12.0 + 6.5;
+        (lines, [bw, bh])
+    }
     /// The night so far, as a page: its best moments, and what was said of them.
     /// Hands back the layer the figures go on.
-    fn d_night<'a>(ty: &'a Type, night: &[(crate::leaf::Shot, String)], t: f32, k: f32, name: &str, out: &mut Vec<Page>) -> Ui<'a> {
+    fn d_night<'a>(ty: &'a Type, night: &[(crate::leaf::Shot, String)], at: &[(Pane, crate::leaf::Laid)], t: f32, k: f32, name: &str, out: &mut Vec<Page>) -> Ui<'a> {
         let mut u = Ui::new(ty);
         u.rect(0.0, 0.0, W, H, PAPER, 1.0);
         out.push(Page::Flat(std::mem::take(&mut u.q)));
-        let at = crate::leaf::spread(night.len());
         // They land one after another, the last with the most weight.
         let land = |i: usize| ((t - 4.0 - i as f32 * PASTE) / 7.0).clamp(0.0, 1.0);
-        out.push(Page::Cuts(night.iter().zip(&at).enumerate().filter(|(i, _)| land(*i) > 0.0).map(|(i, ((s, _), p))| (*p, s.slot, 1.0 + (1.0 - ease(land(i))) * 0.35)).collect()));
-        for (i, ((_, l), p)) in night.iter().zip(&at).enumerate() {
+        out.push(Page::Cuts(night.iter().zip(at).enumerate().filter(|(i, _)| land(*i) > 0.0).map(|(i, ((s, _), (p, f)))| {
+            (*p, s.slot, 1.0 + (1.0 - ease(land(i))) * 0.35, f.k, f.mid)
+        }).collect()));
+        for (i, ((_, l), (p, f))) in night.iter().zip(at).enumerate() {
             let e = ((t - 14.0 - i as f32 * PASTE) / 8.0).clamp(0.0, 1.0);
             if e <= 0.0 || l.is_empty() {
                 continue;
             }
-            let [x, y, w, h] = p.at;
-            let lines = ty.wrap(Face::Small, l, (w - 26.0).min(170.0));
-            let bw = lines.iter().map(|l| ty.width(Face::Small, l)).fold(0.0, f32::max) + 13.0;
-            let bh = lines.len() as f32 * 12.0 + 6.5;
-            // Words at the top left, or at the foot, where the fight is not.
-            let (bx, by) = if i % 2 == 0 { (x + 6.0, y + 6.0) } else { (x + w - bw - 6.0 - p.skew[1].abs() * 0.5, y + h - bh - 6.0) };
+            let ((lines, [bw, bh]), [bx, by]) = (App::blurb(ty, l, p), f.words);
             caption(&mut u, bx, by - (1.0 - ease(e)) * 5.0, bw, bh, 0.0);
             for (j, l) in lines.iter().enumerate() {
                 u.text(Face::Small, bx + 6.5, by + 11.6 + j as f32 * 12.0 - (1.0 - ease(e)) * 5.0, l, Al::L, ink(INK).bare());
@@ -1410,12 +1806,22 @@ impl App {
         let par = if self.camp.long.is_some() { 70 } else { 150 + 30 * self.camp.stages };
         // A bonus round is marked on the job, not on the fighting.
         let job = self.world.run.def.bonus.clone().map(|b| (self.world.run.won, self.world.run.clock / 60, b));
-        let grade = |a: &haymaker_core::sim::Actor| {
-            if let Some((won, left, b)) = &job {
-                return if !won { "C" } else if *left as f32 > b.seconds * 0.40 { "S" } else if *left as f32 > b.seconds * 0.15 { "A" } else { "B" };
-            }
-            let q = a.best as f32 * 1.6 + (300.0 - a.taken).max(0.0) * 0.18 + (par as f32 + 60.0 - sec as f32).max(0.0) * 0.18 - (3 - a.lives.min(3)) as f32 * 14.0;
-            if q > 88.0 { "S" } else if q > 62.0 { "A" } else if q > 38.0 { "B" } else { "C" }
+        // The mark, and what the next one up still asked for.
+        let story = self.data.clone();
+        let falls = self.world.run.falls;
+        let grade = |a: &haymaker_core::sim::Actor| -> (String, String) {
+            let (mark, next) = if let Some((won, left, b)) = &job {
+                let at = |k: f32| (b.seconds * k) as u32 + 1;
+                let need = |m: &str, k: f32| Some((m.to_string(), vec![format!("{} SECONDS LEFT", at(k))]));
+                if !won { ("C", Some(("B".to_string(), vec!["THE JOB DONE".to_string()]))) } else if *left >= at(0.40) { ("S", None) } else if *left >= at(0.15) { ("A", need("S", 0.40)) } else { ("B", need("A", 0.15)) }
+            } else {
+                let f = haymaker_core::data::Fought { taken: a.taken, bar: a.max_hp, falls: falls[a.player.unwrap_or(0).min(1)], sec, par, combo: a.best };
+                let (m, n) = story.story.rank(&f);
+                (match m.as_str() { "S" => "S", "A" => "A", "B" => "B", _ => "C" }, n)
+            };
+            // Two things are enough to be told at once.
+            let next = next.map_or(String::new(), |(m, n)| format!("{} {m} IS {}{}.", if m == "B" { "A" } else { "AN" }, n[..n.len().min(2)].join(" AND "), if n.len() > 2 { ", TO BEGIN WITH" } else { "" }));
+            (mark.to_string(), next)
         };
         let heroes: Vec<_> = self.world.actors.iter().filter(|a| a.team == 0).cloned().collect();
         let two = heroes.len() > 1;
@@ -1427,7 +1833,8 @@ impl App {
             .map(|a| {
                 let w = grade(a);
                 let lamps = vec![Light { at: v3((self.clock * 0.045).sin() * 1.2, 0.9, 1.0), r: 2.6, c: [2.4, 2.0, 1.3], cone: 0.0 }];
-                (w, self.word(w, if comic && two { 40.0 } else if comic { 66.0 } else { 74.0 }, [(self.clock * 0.05).sin() * 0.35, 0.0], [1.0, 0.6, 0.2], lamps, 1.0 - r))
+                let (w, next) = w;
+                (w.clone(), self.word(&w, if comic && two { 40.0 } else if comic { 60.0 } else { 74.0 }, [(self.clock * 0.05).sin() * 0.35, 0.0], [1.0, 0.6, 0.2], lamps, 1.0 - r), next)
             })
             .collect();
         // Alone, the hero stands beside the page and has an opinion of the mark.
@@ -1435,15 +1842,15 @@ impl App {
             let a = &heroes[0];
             let kit = &self.kits[a.kit];
             let c = trail_color(&kit.def);
-            let mood = if t < 122.0 { Mood::Calm } else { match marks[0].0 { "S" | "A" => Mood::Laugh, "B" => Mood::Calm, _ => Mood::Hurt } };
+            let mood = if t < 122.0 { Mood::Calm } else { match marks[0].0.as_str() { "S" | "A" => Mood::Laugh, "B" => Mood::Calm, _ => Mood::Hurt } };
             let id = kit.id.clone();
-            (self.studio.star(&mut self.art, &self.data, &self.kits, &id, &a.tint, "tally", mood, "idle", false, c, Framing::bust(1.0), 268.0, 268.0), c)
+            (self.studio.star(&mut self.art, &self.data, &self.kits, &id, &a.tint, "tally", mood, "idle", None, c, Framing::bust(1.0), 268.0, 268.0), c)
         });
         let mut u = Ui::new(&self.ty);
         let (pw, ph) = if comic { (208.0, if two { 142.0 } else { 222.0 }) } else { (if two { 292.0 } else { 372.0 }, 232.0) };
         let name = self.world.run.def.name.clone();
         if comic {
-            u = App::d_night(&self.ty, &self.night, t, k, &name, out);
+            u = App::d_night(&self.ty, &self.night, &self.laid, t, k, &name, out);
         } else {
         let nw = self.ty.width(Face::Head, &name) * 1.3 + 30.0;
         caption(&mut u, 18.0 - (1.0 - k) * (nw + 40.0), 14.0, nw, 27.0, 0.12);
@@ -1500,12 +1907,25 @@ impl App {
             let foot = y + ph;
             u.text(if tight { Face::Small } else { Face::Head }, x + if comic { 9.0 } else { 16.0 }, foot - if tight { 24.0 } else { 46.0 }, "SCORE", Al::L, dark);
             u.scaled(Face::Big, x + if comic { 8.0 } else { 15.0 }, foot - if tight { 7.0 } else { 18.0 }, &(a.score + total).to_string(), Al::L, red, if tight { 0.62 } else { 0.9 });
+            // What was missing for a better one, where the figures end.
+            let k = ease(((t - 136.0) / 9.0).clamp(0.0, 1.0));
+            if k > 0.0 && !marks[p].2.is_empty() {
+                let side = if comic { 9.0 } else { 16.0 };
+                let wrap = |z: f32| self.ty.wrap(Face::Small, &marks[p].2, (pw - side * 2.0 + if tight { -46.0 } else { 0.0 }) / z);
+                // Two lines of it have the room of one and a half.
+                let z = if tight { 0.86 } else { 1.0 };
+                let (z, up) = if wrap(z).len() > 1 { (z * 0.86, if tight { 2.0 } else { 5.0 }) } else { (z, 0.0) };
+                let y = if tight { foot - 41.0 } else { foot - if job.is_some() { 104.0 } else { 72.0 } } - up;
+                for (i, l) in wrap(z).iter().take(2).enumerate() {
+                    u.scaled(Face::Small, x + side - (1.0 - k) * 8.0, y + i as f32 * 11.0 * z, l, Al::L, Ink { a: k, ..red }, z);
+                }
+            }
             if t > 120.0 {
                 let (pic, w, h) = marks[p].1;
                 let z = 1.0 + (1.0 - ease(r)) * 2.0;
                 if comic {
                     // Stamped across the corner of the sheet.
-                    let (cx, cy) = (x + pw - if two { 30.0 } else { 40.0 }, foot - if two { 25.0 } else { 27.0 });
+                    let (cx, cy) = (x + pw - if two { 30.0 } else { 40.0 }, foot - if two { 25.0 } else { 23.0 });
                     let b = if two { 28.0 } else { 46.0 };
                     u.fill(Fin::Brush, cx - b * 1.15, cy - b * 0.5, b * 2.3 * r, b, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
                     u.pic(&pic, cx - w * z / 2.0, cy - h * z / 2.0, w * z, h * z, [1.0; 3], r, [0.0; 4]);
@@ -1519,7 +1939,9 @@ impl App {
             }
         }
         if t > 140.0 && self.wipe.is_none() && (self.clock / 24.0) as i32 % 3 != 2 {
-            u.text(Face::Small, W - 16.0, if comic { 351.0 } else { 330.0 }, "PRESS HIT TO GO ON", Al::R, if comic { dark } else { WHITE });
+            // Beside two sheets there is no room for it but under the pictures.
+            let (x, al) = if comic && two { (12.0, Al::L) } else { (W - 16.0, Al::R) };
+            u.text(Face::Small, x, if comic && two { 358.0 } else if comic { 351.0 } else { 330.0 }, "PRESS HIT TO GO ON", al, if comic { dark } else { WHITE });
         }
         out.push(Page::Flat(u.q));
     }
@@ -1729,7 +2151,61 @@ impl App {
     }
 }
 
-/// A box for words: paper, with a pen line round it.
+/// A pane of glass, `t` ticks after something hit it: cracks run out from
+/// there, and rings of them tie those together.
+fn crack(out: &mut Vec<Prim>, at: [f32; 2], r: f32, seed: u32, t: f32, inside: impl Fn([f32; 2]) -> bool) {
+    use haymaker_forge::math::hash2;
+    const WAYS: i32 = 11;
+    let grow = clamp((t + 1.0) / 4.0, 0.0, 1.0);
+    let mut line = |a: [f32; 2], b: [f32; 2], w: f32| {
+        if !inside(a) || !inside(b) {
+            return;
+        }
+        let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+        for (o, w, c) in [(0.0, w, [INK[0], INK[1], INK[2], 1.0]), (0.3 * w, w * 0.45, [1.0, 0.98, 0.92, 1.0])] {
+            out.push(Prim { rot: -dy.atan2(dx), ..Prim::new(Sh::Box, (a[0] + b[0]) * 0.5 - o, (a[1] + b[1]) * 0.5 - o, dx.hypot(dy) * 0.5 + w * 0.4, w, c) });
+        }
+    };
+    let mut ring: Vec<Vec<[f32; 2]>> = vec![];
+    for i in 0..WAYS {
+        let way = (i as f32 + 0.7 * hash2(i, 1, seed)) / WAYS as f32 * std::f32::consts::TAU;
+        let far = r * (0.62 + 0.75 * hash2(i, 2, seed)) * grow;
+        let mut p = at;
+        let mut on = vec![];
+        for j in 0..5 {
+            let k = (j + 1) as f32 / 5.0;
+            let a = way + (hash2(i * 5 + j, 3, seed) - 0.5) * 0.36;
+            let q = [at[0] + a.cos() * far * k, at[1] + a.sin() * far * k];
+            line(p, q, 2.3 * (1.0 - k).powf(1.3) + 0.45);
+            on.push(q);
+            p = q;
+        }
+        ring.push(on);
+    }
+    for (j, most) in [(0usize, 1.0), (1, 0.75), (2, 0.4)] {
+        for i in 0..WAYS as usize {
+            if hash2(i as i32, 4 + j as i32, seed) < most {
+                line(ring[i][j], ring[(i + 1) % WAYS as usize][j], 0.9);
+            }
+        }
+    }
+    // Powder where it landed, and for a moment a flash.
+    let big = if t < 5.0 { 0.8 } else { 0.15 };
+    out.push(Prim { seed: seed as f32 * 0.17, ..Prim::new(Sh::Star, at[0], at[1], r * big, r * big, [1.0, 0.98, 0.90, 1.0]) });
+}
+/// A card with a trick on it: left, top, width, height and lean; its foot has
+/// the words.
+fn card_at(i: usize) -> (f32, f32, f32, f32, f32) {
+    let (w, h, lean) = (196.0, 284.0, 0.09);
+    (W / 2.0 + (i as f32 - 1.5) * (w + 8.0) + 4.0 - h * lean * 0.5, 56.0, w, h, lean)
+}
+const FOOT: f32 = 62.0;
+
+/// Where a point of a scene lies on the page, seen through one of its panels.
+fn on_pane(c: &Cam, p: &Pane, at: V3) -> [f32; 2] {
+    let [x, y, _] = c.project(at);
+    [x - W / 2.0 + p.at[0] + p.at[2] / 2.0, y - H / 2.0 + p.at[1] + p.at[3] / 2.0]
+}
 /// Nobody will see the street under a whole sheet of paper, so none is drawn.
 fn bare(v: &mut View) {
     v.bodies.clear();
@@ -1739,6 +2215,7 @@ fn bare(v: &mut View) {
     v.ribbons.clear();
     v.lights.clear();
 }
+/// A box for words: paper, with a pen line round it.
 pub fn caption(u: &mut Ui, x: f32, y: f32, w: f32, h: f32, slant: f32) {
     u.grad(x + 2.6, y + 3.0, w, h, INK, INK, 1.0, slant);
     u.grad(x - 1.6, y - 1.6, w + 3.2, h + 3.2, INK, INK, 1.0, slant);
@@ -1783,7 +2260,7 @@ impl App {
             let (c, k) = (trail_color(f), W / 8.0);
             let (x, y) = ((i % 8) as f32 * k, (i / 8) as f32 * k);
             u.grad(x, y, k, k, lerp3(c, NIGHT, 0.55), NIGHT, 1.0, 0.0);
-            let pic = self.studio.star(&mut self.art, &self.data, &self.kits, id, tint, &format!("still{tint}"), Mood::Grim, "idle", false, c, Framing { tall: 0.42, ..Framing::face(1.0) }, k, k);
+            let pic = self.studio.star(&mut self.art, &self.data, &self.kits, id, tint, &format!("still{tint}"), Mood::Grim, "idle", None, c, Framing { tall: 0.42, ..Framing::face(1.0) }, k, k);
             u.pic(&pic, x, y, k, k, [1.0; 3], 1.0, [0.0; 4]);
         }
         let pages = [Page::Flat(u.q)];

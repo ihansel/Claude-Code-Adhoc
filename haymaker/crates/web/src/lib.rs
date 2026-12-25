@@ -18,6 +18,7 @@ pub mod cover;
 pub mod dark;
 pub mod lift;
 mod peril;
+pub mod ray;
 pub mod render;
 pub mod screens;
 pub mod snd;

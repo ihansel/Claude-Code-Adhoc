@@ -2,7 +2,7 @@
 in vec2 vU;
 uniform vec3 uS0, uS1, uS2, uS3, uSeaCol, uRimC, uHaze;
 uniform vec4 uBeam;      // origin x, y (page), angle, strength
-uniform vec2 uMoon;
+uniform vec3 uMoon;      // where, and how big
 uniform float uT, uAspect, uStars, uCam, uFlash;
 uniform int uKind, uSea;
 layout(location=0) out vec4 oC;
@@ -22,7 +22,7 @@ void main() {
     vec2 q = (p + vec2(uCam * .4, 0.)) * .42, i = floor(q); float h = hash(i);
     if (h > .985 - uStars * .02) { float d = length(fract(q) - .5 - (vec2(hash(i + 3.), hash(i + 8.)) - .5) * .6); c += vec3(.75, .85, 1.) * smoothstep(.20 * hash(i + 5.) + .05, .0, d) * (.6 + .5 * sin(uT * 2. + h * 900.)) * (1. - y) * (1. - k) * 2.; }
     if (uMoon.x > 0.) {
-      vec2 d = p - uMoon; float r = length(d);
+      vec2 d = p - uMoon.xy; float r = length(d) * 21. / uMoon.z;
       c += vec3(.30, .38, .60) * (exp(-r * .020) * .55 + exp(-r * .07) * .7);
       float m = smoothstep(21., 20., r); vec3 mc = vec3(1.25, 1.2, 1.05) * (1. - .38 * smoothstep(.45, .65, fbm(d * .075 + 5.))) * (1. - .25 * r / 21.);
       c = mix(c, mc * 1.5, m); cc += vec3(.35, .40, .55) * exp(-r * .022) * .8;
@@ -51,7 +51,7 @@ void main() {
   float dry = noise(p * vec2(.05, .55)) - .5, warm = smoothstep(.10, .30, (uS3.r - uS3.b) / max(uS3.r, .01)) * step(.62, y + dry * .16);
   float t = .15 + .08 * floor(clamp(y + dry * .20, 0., .99) * 3.) + warm * .22;
   t += step(.5, k + dry * .35) * (storm ? .10 : -.07) + step(.5, k) * step(.62, under + dry * .3) * .09;
-  if (uMoon.x > 0.) t = mix(t, .92, smoothstep(20.6, 20., length(p - uMoon)));
+  if (uMoon.x > 0.) t = mix(t, .92, smoothstep(.3, -.3, length(p - uMoon.xy) - uMoon.z + .7));
   if (uSea == 1 && p.y > hz) {
     t = lum(c) < .035 ? .12 : lum(c) < .16 ? .30 : .80;
     // Close under the horizon the waves are finer than the print: long strokes of the brush.

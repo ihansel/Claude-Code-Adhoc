@@ -13,6 +13,7 @@ uniform vec4 uBeam;     // a follow-spot: middle and radii
 uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec4 uSweep;    // the great lamp going by: left, right, how much, how deep people stand
 uniform vec3 uWedge;    // a lamp somebody holds: where it is, and where the ground is
+uniform vec4 uRay, uCone; // the great lamp in a picture about it: see ray.rs
 uniform vec3 uStark;    // on; the sky is paper; hot colours survive
 uniform vec3 uHot;      // and so does this one
 uniform vec4 uPane, uSkew; // one panel of a page: middle and half a size, and its slants
@@ -53,6 +54,9 @@ void main() {
     float e = along + (noise(px / S * vec2(.006, .10)) - .5) * .16 + (u.y - .5) * .20;
     if (e > uTurn * 1.5 - .25) { P = uWere; dry = cut; }
   }
+  vec2 pg = vec2(vU.x * 640., (1. - vU.y) * 360.);
+  float lamp = ray(pg, uRay, uCone);
+  if (uCone.z > .5 && lamp < .5) P = uWere;
 #endif
   vec4 s = texture(uScene, u);
   vec3 g = s.rgb;
@@ -77,6 +81,8 @@ void main() {
   c *= 1. - rim * .22;
   c = mix(c, own, s.a);
 #ifdef CUE
+  // Before the great lamp is lit nothing has a colour of its own.
+  if (uCone.z > .5 && lamp < .5) c = mix(c, washes(val(own * own) * .8, 0.), s.a);
   float inside = 1.;
   if (uGloom.y > .5) {
     if (uGloom.y > 1.5) {
@@ -126,6 +132,21 @@ void main() {
     vec3 two = mix(mix(P[3], P[0], smoothstep(.135, .115, t) * step(s.a, .9)), mix(P[0], vec3(.76, .06, .09), red), man);
     c = mix(c, two, in1);
   }
+  if (lamp > 0.) {
+    // In the light there is paper, and what is black enough to stand it.
+    float far = step(.99999, texture(uDepth, u).r) * (1. - s.a);
+    vec2 d = pg - uRay.xy; float r = length(d), a = atan(d.y, d.x), v = val(own * own);
+    float mx = max(own.r, max(own.g, own.b)), sat = (mx - min(own.r, min(own.g, own.b))) / max(mx, .01);
+    // Water is turned over: the light lies on it, and the waves are drawn.
+    float sea = (1. - far) * step(.005, s.a) * step(s.a, .05), lit = smoothstep(.285, .30, t + drag * .05);
+    vec3 two = mix(P[0], P[3], mix(mix(mix(lit, 1. - smoothstep(.10, .13, t), sea), 1., far), smoothstep(.40, .42, v), step(.05, s.a) * s.a));
+    two = mix(two, P[4], (1. - s.a) * (1. - far) * (1. - sea) * step(.5, warm) * step(.24, t));
+    two = mix(two, own, s.a * smoothstep(.58, .66, sat) * smoothstep(.16, .24, mx));
+    // Seen from in front it throws spokes.
+    float sp = noise(vec2(a * 15., 2.)) * .6 + noise(vec2(a * 41., 9.)) * .4;
+    two = mix(two, P[4], far * smoothstep(.0, .012, sp - .95 + .35 * min(uCone.y * 1.4, 1.) + 8. / max(r, 1.)) * smoothstep(26., 26.5, r));
+    c = mix(c, two, lamp * (uCone.w > .5 ? far : 1.));
+  }
   // Inked before it is coloured.
   if (dry) c = mix(c, mix(P[0], P[3], step(.36, val(own * own))), s.a);
 #endif
@@ -141,7 +162,7 @@ void main() {
   if (cut) {
     float b = pane(vU, uPane, uSkew, uPx) + (noise(q * .013) - .5) * 1.6, man = step(.5, s.a) * step(.001, uDraw.y);
     // Rain is as solid as people are, but nowhere near as wide.
-    if (b < 0. && man > .5) man = step(.5, max(texture(uScene, u + vec2(uPx.x * 6. * S, 0.)).a, texture(uScene, u - vec2(uPx.x * 6. * S, 0.)).a));
+    if (b < 0. && man > .5) man = step(.5, max(texture(uScene, u + vec2(uPx.x * 9. * S, 0.)).a, texture(uScene, u - vec2(uPx.x * 9. * S, 0.)).a));
     if (b < -uDraw.y * man || along + (noise(px / S * vec2(.008, .12)) - .5) * .14 > uDraw.x * 1.3 - .1) discard;
     c = mix(c, P[0], smoothstep(4.6, 3.6, b) * (1. - man));
     oC = vec4(c * uTint, 1.);

@@ -14,10 +14,12 @@ pub struct Snd {
     rng: Rng,
     /// How many blows the combo of the moment has.
     pub combo: u32,
+    /// How loud everything is just now, for what is only shown.
+    pub soft: f32,
 }
 impl Default for Snd {
     fn default() -> Self {
-        Snd { bank: HashMap::new(), next: 0, now: 0, rng: Rng::new(3), combo: 0 }
+        Snd { bank: HashMap::new(), next: 0, now: 0, rng: Rng::new(3), combo: 0, soft: 1.0 }
     }
 }
 /// Renders of each sound, so a flurry never sounds like a machine gun.
@@ -91,7 +93,7 @@ impl Snd {
         self.next += 1;
     }
     pub fn play(&mut self, n: &str, gain: f32, pan: f32) {
-        self.play_at(n, gain, pan, 1.0)
+        self.play_at(n, gain * self.soft, pan, 1.0)
     }
     pub fn play_at(&mut self, n: &str, gain: f32, pan: f32, rate: f32) {
         match self.bank.get(n) {

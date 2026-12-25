@@ -5,6 +5,21 @@ use crate::data::*;
 use crate::kit::Kit;
 use crate::sim::*;
 
+fn key(k: &str) -> u16 {
+    match k {
+        "left" => btn::LEFT,
+        "right" => btn::RIGHT,
+        "up" => btn::UP,
+        "down" => btn::DOWN,
+        "hit" => btn::HIT,
+        "jump" => btn::JUMP,
+        "special" => btn::SPECIAL,
+        "dodge" => btn::DODGE,
+        "super" => btn::SUPER,
+        _ => 0,
+    }
+}
+
 /// A rectangle worth seeing: 0 body, 1 hit area, 2 throw, 3 cannot be hit.
 #[derive(Clone, Copy, Debug)]
 pub struct Zone {
@@ -98,5 +113,66 @@ impl World {
             }
         }
         self.perform(i, name)
+    }
+
+    /// A trick on its card: the hero who may have it, and its gang.
+    pub fn trick(data: std::rc::Rc<GameData>, kits: std::rc::Rc<Vec<Kit>>, hero: &crate::stage::Entry, p: &Perk) -> World {
+        let s = &p.show;
+        let mut e = crate::stage::Entry { fighter: hero.fighter.clone(), tint: hero.tint.clone(), lives: 3, meter: s.meter, ..Default::default() };
+        e.mods.add(p);
+        let mut w = World::with(data, kits, Stage { length: 4000.0, ..Stage::default() }, &[e], 7);
+        (w.calm, w.still) = (true, true);
+        w.cam = 1000.0;
+        (w.run.left, w.run.right) = (w.cam, w.cam + VIEW_W);
+        for (who, x, z, hp) in &s.gang {
+            let id = w.spawn(&Spawn { who: who.clone(), from: "wait".into(), x: 294.0 + x, z: 60.0 + z, ..Spawn::default() });
+            if let Some(a) = w.actors.iter_mut().find(|a| a.id == id) {
+                (a.face, a.hp) = (if *x > 0.0 { -1.0 } else { 1.0 }, a.max_hp * hp);
+            }
+        }
+        let idle = w.kits[w.actors[0].kit].clip("idle");
+        let a = &mut w.actors[0];
+        (a.x, a.z, a.face, a.st, a.clip) = (w.cam + 294.0, 60.0, 1.0, St::Idle, idle);
+        a.hp = a.max_hp * s.hp;
+        a.green = a.max_hp * s.green;
+        if !p.item.is_empty() {
+            a.item = Some(Held { item: p.item.clone(), uses: 99 });
+        }
+        w.events.clear();
+        w
+    }
+    /// What happens in it on this tick, and what the hero's hands do.
+    pub fn cue(&mut self, s: &Show) -> Input {
+        let now = self.tick as u32;
+        // Nobody drops their supper on a card.
+        let data = self.data.clone();
+        self.things.retain(|t| t.team != 9 || data.items.get(&t.item).is_some_and(|i| i.kind == "weapon"));
+        let mut i = Input::default();
+        for (at, who, what) in &s.play {
+            if let Some(k) = what.strip_prefix('+') {
+                let (k, n) = k.split_once('*').map_or((k, 2), |(k, n)| (k, n.parse().unwrap_or(2)));
+                let bits = k.split('+').fold(0, |b, k| b | key(k));
+                if (*at..*at + n).contains(&now) {
+                    i.held |= bits;
+                    i.pressed |= if now == *at { bits } else { 0 };
+                }
+            } else if now == *at && *who < self.actors.len() {
+                let kits = self.kits.clone();
+                let def = &kits[self.actors[*who].kit].def;
+                let name = def.binds.named(what).unwrap_or(what);
+                if def.moves.get(name).is_some_and(|m| m.throw.is_some()) {
+                    // Whoever is thrown has to be held first.
+                    if let Some(j) = (1..self.actors.len()).find(|j| self.actors[*j].alive()) {
+                        let (x, id, face, z) = { let a = &self.actors[*who]; (a.x, a.id, a.face, a.z) };
+                        let f = &mut self.actors[j];
+                        (f.st, f.by, f.x, f.z, f.t, f.ct) = (St::Thrown, id, x + face * 26.0, z - 1.0, 0, 0.0);
+                        f.clip = kits[f.kit].clip("held");
+                        self.actors[*who].victim = self.actors[j].id;
+                    }
+                }
+                self.perform(*who, name);
+            }
+        }
+        i
     }
 }

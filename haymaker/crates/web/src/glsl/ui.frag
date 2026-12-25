@@ -4,6 +4,8 @@ flat in vec4 vT, vB, vK;
 flat in vec2 vS;
 uniform sampler2D uFont, uCards;
 uniform float uT;
+uniform vec4 uRay, uCone;
+uniform vec3 uPage[5];
 layout(location=0) out vec4 oC;
 vec3 film(vec3 x) {
   float l = max(x.r, max(x.g, x.b));
@@ -48,6 +50,13 @@ void main() {
       // Ink alone, until the colour brush has been over it.
       float up = 1. - vU.y + (noise(vec2(vU.x * 11., vU.y * 60.)) - .5) * .10 + (noise(vec2(vU.x * 3., vU.y * 4.)) - .5) * .16;
       if (up > (1. - p) * 1.26 - .13) x = mix(vec3(.045, .040, .058), vec3(.945, .905, .805), step(.40, dot(vec2(lum(x), max(x.r, max(x.g, x.b))), vec2(.5))));
+    }
+    if (s > .5) {
+      // Somebody between us and the great lamp: a black shape, the one colour
+      // that burns through it, and a thin edge of light.
+      float mx = max(x.r, max(x.g, x.b)), sat = (mx - min(x.r, min(x.g, x.b))) / max(mx, .01);
+      float hot = smoothstep(.74, .82, sat) * smoothstep(.40, .46, mx), rim = smoothstep(.80, .84, lum(x));
+      x = mix(mix(uPage[0], uPage[3], rim), x, hot); a *= ray(vP, uRay, uCone);
     }
     x = mix(x, vB.rgb, vB.a);
     a *= q.a * vT.a; oC = vec4(x * a, a); return;

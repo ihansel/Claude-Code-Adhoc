@@ -33,13 +33,15 @@ pub struct Trick {
     /// A lamp that rides along: place on the piece in stage units, and colour.
     pub lamp: Option<([f32; 3], String)>,
     turn: usize,
+    /// Slides along the street, metres a second.
+    go: f32,
 }
 impl Trick {
     pub fn of(p: &Piece, all: &[Piece]) -> Trick {
         let ride = p.str("ride", "").to_string();
         let before = all.iter().take_while(|q| !std::ptr::eq(*q, p)).filter(|q| q.str("ride", "") == "shaft").count();
         let lamp = p.args.get("glow").and_then(|v| v.as_array()).filter(|v| v.len() == 3).map(|v| std::array::from_fn(|i| v[i].as_f64().unwrap_or(0.0) as f32));
-        Trick { when: p.str("when", "").into(), until: p.str("until", "").into(), spin: p.flag("spin"), lamp: lamp.map(|l| (l, p.str("glow_color", "#ffc46a").to_string())), turn: before, ride }
+        Trick { when: p.str("when", "").into(), until: p.str("until", "").into(), spin: p.flag("spin"), lamp: lamp.map(|l| (l, p.str("glow_color", "#ffc46a").to_string())), turn: before, ride, go: p.num("go", 0.0) }
     }
 }
 
@@ -109,6 +111,7 @@ impl Lift {
             let mut put = |up: f32| {
                 let mut s = *s;
                 s.at.y += up;
+                s.at.x += t.go * w.tick as f32 / 60.0;
                 if let (true, Some(a)) = (t.spin, turn) {
                     s.spin = [a.cos(), a.sin()];
                 }

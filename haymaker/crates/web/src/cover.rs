@@ -38,7 +38,7 @@ impl App {
         let k = slam(t, 0.0, 22.0);
         let f = Framing { tall: 0.64, up: -0.075, across: 0.0, yaw: -0.30, side: -1.0 };
         let (fw, fh) = (430.0, 352.0);
-        let pic = self.studio.star(&mut self.art, &self.data, &self.kits, &foe, "", "still_cover", Mood::Grim, "idle", false, [1.0, 0.25, 0.18], f, fw, fh);
+        let pic = self.studio.star(&mut self.art, &self.data, &self.kits, &foe, "", "still_cover", Mood::Grim, "idle", None, [1.0, 0.25, 0.18], f, fw, fh);
         let z = 1.06 + 0.0004 * t.min(240.0);
         u.pic(&pic, 236.0 - (z - 1.0) * 200.0, 20.0 + (1.0 - k) * 60.0, fw * z, fh * z, [0.62, 0.055, 0.075], k, [0.0; 4]);
 
@@ -59,7 +59,7 @@ impl App {
             let clip = self.data.fighters[who].cover.clone();
             let clip = if clip.is_empty() { "idle".into() } else { clip };
             let (pw, ph) = (380.0, 388.0);
-            let pic = self.studio.star(&mut self.art, &self.data, &self.kits, who, tint, &format!("still_cover{i}"), Mood::Act, &clip, false, hue, f, pw, ph);
+            let pic = self.studio.star(&mut self.art, &self.data, &self.kits, who, tint, &format!("still_cover{i}"), Mood::Act, &clip, None, hue, f, pw, ph);
             let x = if two { [-58.0, 138.0][i.min(1)] } else { -10.0 };
             u.pic(&pic, x - (1.0 - k) * 300.0, -14.0, pw, ph, [1.0; 3], 1.0, [1.0, 1.0, 1.0, (1.0 - (t - 22.0) / 8.0).clamp(0.0, 1.0) * 0.9]);
         }
@@ -101,7 +101,7 @@ impl App {
 
     /// Whether the page now being turned belongs in the comic, what kind it is
     /// and what to call it.
-    pub fn keepsake(&self) -> Option<(&'static str, String)> {
+    pub fn turned(&self) -> Option<(&'static str, String)> {
         let place = || self.world.run.def.name.clone();
         Some(match &self.scr {
             Scr::Cover { .. } => ("cover", format!("No. {}", self.camp.issue.max(1))),

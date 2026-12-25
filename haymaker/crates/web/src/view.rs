@@ -201,6 +201,12 @@ pub struct Act {
     pub bob: Bob,
 }
 
+impl Act {
+    pub fn kit(&self) -> usize {
+        self.kit
+    }
+}
+
 /// What somebody was wearing until he was half beaten, on its way to the floor
 /// in one stiff piece and then lying there.
 struct Shed {
@@ -759,7 +765,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     v.flash = if fx.flashy { 0.0 } else { fx.bolt * 0.3 };
     v.white = fx.white;
     v.kick = fx.kick;
-    v.moon = [def.sky.num("moon", 0.0), 58.0];
+    v.moon = [def.sky.num("moon", 0.0), def.sky.num("moon_y", 58.0) + def.sky.num("moon_rise", 0.0) * (-(w.tick as f32 + alpha) / 150.0).exp(), def.sky.num("moon_r", 21.0)];
     v.stars = def.sky.num("stars", 0.3);
     v.drift = m.drift * t * M;
     v.floor.drift = v.drift;

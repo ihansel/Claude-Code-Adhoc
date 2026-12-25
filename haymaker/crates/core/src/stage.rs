@@ -47,6 +47,10 @@ pub struct Run {
     pub tether: Option<crate::tether::Tether>,
     /// Whether the lights are out, and what is coming in from the sea.
     pub sea: crate::wreck::Sea,
+    /// What is said before this fight, until whoever says it is there.
+    pub speak: String,
+    /// Lives each player has lost here.
+    pub falls: [u32; 2],
 }
 impl Run {
     /// How far to either side there is something to stand on.
@@ -195,6 +199,9 @@ impl World {
 
     pub fn respawn(&mut self, a: &mut Actor) {
         a.lives -= 1;
+        if let Some(n) = a.player.and_then(|p| self.run.falls.get_mut(p)) {
+            *n += 1;
+        }
         a.hp = a.max_hp;
         a.green = 0.0;
         a.meter = a.meter.max(50.0);
@@ -463,15 +470,17 @@ impl World {
                         for f in &e.start {
                             self.raise(f);
                         }
-                        if !e.before.is_empty() {
-                            self.paused = true;
-                            self.events.push(Ev::Scene(e.before.clone()));
-                        }
+                        self.run.speak = e.before.clone();
                     }
                 }
             }
             Phase::Fight => {
                 let e = self.run.def.encounters[self.run.enc].clone();
+                if !self.run.speak.is_empty() && self.come(&e) {
+                    self.paused = true;
+                    let s = std::mem::take(&mut self.run.speak);
+                    self.events.push(Ev::Scene(s));
+                }
                 let mut due = vec![];
                 self.run.queue.retain_mut(|q| {
                     if q.0 == 0 {
@@ -557,6 +566,26 @@ impl World {
             self.run.over = true;
             self.events.push(Ev::Over);
         }
+    }
+
+    /// Whether whoever has something to say before a fight stands where they can
+    /// be seen by now: they come further in than the others do. Somebody who is
+    /// not in the fight speaks from wherever they are.
+    fn come(&mut self, e: &Encounter) -> bool {
+        let Some(say) = self.data.story.scenes.get(&self.run.speak) else { return true };
+        let says = |who: &str| who != "lead" && say.iter().any(|l| l.who == who);
+        if !e.waves.first().is_some_and(|w| w.iter().any(|s| says(&s.who))) || self.run.t > 420 {
+            return true;
+        }
+        let (lo, hi) = (self.cam + 220.0, self.cam + VIEW_W - 220.0);
+        let mut here = false;
+        for a in self.actors.iter_mut().filter(|a| a.team == 1 && !a.gone && says(&self.kits[a.kit].id)) {
+            if a.st == St::Enter && a.mind.gx > 0.0 && a.mind.side == 0.0 {
+                a.mind.gx = clamp(a.mind.gx, lo, hi);
+            }
+            here |= a.st != St::Enter && a.y <= 0.0 && a.fade < 0.2;
+        }
+        here
     }
 
     /// Another coin: everybody back in.

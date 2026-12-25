@@ -33,10 +33,12 @@ pub enum Mood {
     Laugh = 3,
     /// Set jaw, for a fight.
     Grim = 4,
+    /// One brow up, and pleased about it.
+    Smug = 5,
+    Shock = 6,
+    Sad = 7,
     /// Whatever clip was asked for, untouched.
-    Act = 5,
-    /// Has heard it before.
-    Smug = 6,
+    Act = 8,
 }
 impl Mood {
     pub fn named(s: &str) -> Mood {
@@ -45,9 +47,51 @@ impl Mood {
             "hurt" => Mood::Hurt,
             "laugh" => Mood::Laugh,
             "smug" => Mood::Smug,
+            "shock" => Mood::Shock,
+            "sad" => Mood::Sad,
+            "grim" => Mood::Grim,
             _ => Mood::Calm,
         }
     }
+}
+
+/// How far open a mouth is, `t` ticks into saying something, or `None` once it
+/// is said: wide on the vowels, shut on m, b and p and at every stop. Those who
+/// shout open it further.
+pub fn lips(text: &str, t: f32) -> Option<f32> {
+    let mut left = t;
+    let all: Vec<char> = text.chars().collect();
+    for (i, c) in all.iter().enumerate() {
+        let long = match c {
+            '.' | '!' | '?' => 11.0,
+            ',' | ':' | ';' => 7.0,
+            'a' | 'o' | 'A' | 'O' => 2.7,
+            _ => 1.9,
+        };
+        if left < long {
+            let loud = if c.is_uppercase() && all.get(i + 1).is_some_and(|n| n.is_uppercase()) { 1.3 } else { 1.0 };
+            return Some(loud * match c.to_ascii_lowercase() {
+                'a' => 0.95,
+                'o' => 0.78,
+                'e' => 0.62,
+                'i' | 'u' => 0.45,
+                'y' | 'r' | 'l' | 'h' => 0.32,
+                'm' | 'b' | 'p' => 0.0,
+                c if c.is_alphabetic() => 0.20,
+                _ => 0.03,
+            });
+        }
+        left -= long;
+    }
+    None
+}
+/// How long it takes to say.
+pub fn breath(text: &str) -> f32 {
+    let mut t = 0.0;
+    while lips(text, t).is_some() {
+        t += 1.0;
+    }
+    t
 }
 
 /// Where the camera stands for somebody.
@@ -164,7 +208,7 @@ impl Studio {
 
     /// Films a fighter. `slot` tells apart two pictures of the same person.
     #[allow(clippy::too_many_arguments)]
-    pub fn star(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, slot: &str, mood: Mood, clip: &str, talk: bool, light: Rgb, f: Framing, w: f32, h: f32) -> Pic {
+    pub fn star(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, slot: &str, mood: Mood, clip: &str, talk: Option<f32>, light: Rgb, f: Framing, w: f32, h: f32) -> Pic {
         let Some(kit) = kits.iter().find(|k| k.id == who) else { return Pic::default() };
         let body = art.who(g, who);
         // In the middle of a story they bring their bruises; a still is of
@@ -188,7 +232,7 @@ impl Studio {
                 *m = calm.p.iter().map(|p| p.0[i]).sum::<f32>() / n;
             }
             for p in &mut calm.p {
-                p.0.iter_mut().zip(&mean.0).for_each(|(v, m)| *v = m + (*v - m) * 0.35);
+                p.0.iter_mut().zip(&mean.0).for_each(|(v, m)| *v = m + (*v - m) * 0.18);
             }
             let with = |head: [f32; 3], face: [f32; 3]| {
                 let mut t = calm.clone();
@@ -208,8 +252,10 @@ impl Studio {
                 with([30.0, 10.0, -13.0], [0.42, 0.85, 0.0]),
                 with([42.0, -10.0, 5.0], [1.0, 0.80, 0.10]),
                 with([34.0, 3.0, 0.0], [0.0, 0.05, 0.95]),
+                with([48.0, -8.0, -9.0], [0.05, 0.38, 0.15]),
+                with([38.0, -5.0, 3.0], [0.55, 0.0, 0.0]),
+                with([28.0, 17.0, -8.0], [0.0, 0.45, 0.0]),
                 kit.tracks[act].clone(),
-                with([30.0, -13.0, -7.0], [0.0, 0.20, 0.30]),
             ];
             let old = self.stars.remove(&key).filter(|s| s.key ^ body.key == act as u32 && self.clock >= s.at);
             let p = old.map(|s| s.p).unwrap_or_else(|| Puppet::new(&body.bind));
@@ -219,8 +265,8 @@ impl Studio {
         let n = ((self.clock - s.at) as i32).clamp(0, 4);
         for i in 0..n {
             let t = self.clock - (n - 1 - i) as f32;
-            s.talk += ((if talk { 0.5 + 0.5 * (t * 0.55).sin() * (t * 0.23).cos() } else { 0.0 }) - s.talk) * 0.45;
-            s.mirth += (match mood { Mood::Laugh => 1.0, Mood::Hurt => -1.0, Mood::Smug => 0.30, _ => 0.0 } - s.mirth) * 0.20;
+            s.mirth += (match mood { Mood::Laugh => 1.0, Mood::Smug => 0.62, Mood::Hurt => -1.0, Mood::Sad => -0.45, _ => 0.0 } - s.mirth) * 0.20;
+            s.talk += (talk.unwrap_or(s.p.pose.0[50]) - s.talk) * 0.55;
             s.p.step(&body.bind, &s.tracks, &Cue { clip: mood as usize, t, join: 9.0, face: 1.0, ground: true, ..Cue::default() });
         }
         if n > 0 {
@@ -228,7 +274,7 @@ impl Studio {
         }
         let e = s.p.pose.0;
         let blink = {
-            let c = (self.clock + who.len() as f32 * 37.0) % 211.0;
+            let c = (self.clock + who.len() as f32 * 37.0) % 380.0 % 149.0;
             if c < 7.0 { (c / 7.0 * std::f32::consts::PI).sin() } else { 0.0 }
         };
         let head = s.p.skel.head;
@@ -240,7 +286,7 @@ impl Studio {
         b.hurt = now.hurt;
         b.side = f.side;
         (b.gaze[0], b.gaze[1]) = (f.side * 0.15, 0.0);
-        b.mood = [e[51].max(blink), e[50].max(s.talk), e[52], s.mirth];
+        b.mood = [e[51].max(blink), s.talk, e[52], s.mirth];
         if now.hurt & PANTING != 0 {
             b.mood[1] = b.mood[1].max(pant(self.clock));
         }
@@ -265,13 +311,53 @@ impl Studio {
         }
         let sway = (self.clock * 0.02).sin() * 0.12;
         let lamp = Light { at: v3(cam.at.x + f.side * (0.75 + sway), head.y - 0.25, head.z + 0.8), r: 2.2, c: mul(linear(lerp3(light, [1.0; 3], 0.15)), 0.9), cone: 0.0 };
+        let mut lights = vec![lamp];
+        if worn.look.headroom(None) > 0.0 && now.guise == 0 {
+            // In there it is dark, and a face has something to say.
+            lights.push(Light { at: head * 1.0 + v3(f.side * 0.55 * 1.0, -0.12, 0.42), r: 1.1, c: [2.6, 2.2, 1.8], cone: 0.0 });
+        }
         let (win, pic) = self.window(w, h);
         // A thing in the hand would only get between us and the face. What
         // is behind it may stay.
         let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, None, [back; 2], 0.0, V3::ZERO);
         bodies.iter_mut().for_each(|q| q.side = f.side);
         bodies.push(b);
-        self.takes.push(Take { win, v: View { cam, tone: t, t: self.clock / 60.0, bodies, lights: vec![lamp], ..View::default() } });
+        self.takes.push(Take { win, v: View { cam, tone: t, t: self.clock / 60.0, bodies, lights, ..View::default() } });
+        pic
+    }
+
+    /// Films somebody going through a clip, tick by tick. `cam` is aimed from
+    /// the ground they stand on, and `side` is the way they face.
+    #[allow(clippy::too_many_arguments)]
+    pub fn act(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, slot: &str, clip: &str, t: f32, cam: Cam, side: f32, light: Rgb, w: f32, h: f32) -> Pic {
+        let Some(kit) = kits.iter().find(|k| k.id == who) else { return Pic::default() };
+        let body = art.who(g, who);
+        let now = art.shape(&g.fighters[who], who, 0, 1.0);
+        let pal = art.fighter_pal(g, who, tint, now.guise);
+        let (rest, act) = (kit.clip("relax"), kit.clip(clip));
+        let key = format!("{who}/{slot}");
+        // `at` is where in the clip they had got to.
+        if self.stars.get(&key).is_none_or(|s| s.key != body.key ^ act as u32 || t < s.at || t - s.at > 90.0) {
+            self.stars.insert(key.clone(), Star { p: Puppet::new(&body.bind), tracks: vec![], at: t.min(0.0) - 24.0, key: body.key ^ act as u32, talk: 0.0, mirth: 0.0 });
+        }
+        let s = self.stars.get_mut(&key).unwrap();
+        while s.at < t {
+            s.at += 1.0;
+            let on = s.at >= 0.0;
+            s.p.step(&body.bind, &kit.tracks, &Cue { clip: if on { act } else { rest }, t: if on { s.at } else { s.at + 200.0 }, join: 5.0, face: 1.0, ground: true, ..Cue::default() });
+        }
+        let row = self.bones.push(&s.p.now, &s.p.was);
+        let e = s.p.pose.0;
+        let [hand, back] = holds(&s.p.skel);
+        let mut b = body.body(now.guise, pal, row, V3::ZERO);
+        b.hurt = now.hurt;
+        b.mood = [e[51], e[50], e[52], 0.0];
+        (b.side, b.ink) = (side, 1.35);
+        let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, V3::ZERO);
+        bodies.iter_mut().for_each(|q| q.side = side);
+        bodies.push(b);
+        let (win, pic) = self.window(w, h);
+        self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies, ..View::default() } });
         pic
     }
 

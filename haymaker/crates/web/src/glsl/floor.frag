@@ -185,6 +185,7 @@ void main() {
   t = mix(t, .93, smoothstep(.55, .75, ring) * step(.5, pool));
   // The foot of the page is ink, like the head of it.
   t = mix(t, 0., smoothstep(-.01, .01, p.y - uDepthZ * 1.24 + (dry + big - .5) * .55));
-  oC = vec4(value(t, warm) + uFlash * .2, 0.);
+  // Water is marked, so that the great lamp can turn it over.
+  oC = vec4(value(t, warm) + uFlash * .2, uKind == 3 ? .02 : 0.);
   if (bl.z > 1.5) oC = vec4(.80, .012, .010, 1.);  // told to turn: the red of the lamps, whatever colour the page is
 }

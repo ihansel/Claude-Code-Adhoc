@@ -318,11 +318,11 @@ pub enum Page {
     Fx(Vec<Prim>),
     /// The panels printed so far.
     Leaf,
-    /// Keeps what is on the page round a place, in a slot of the album.
-    Keep(usize, [f32; 2]),
-    /// Pictures from the album: the cut, the slot, and how much too large it
-    /// still is as it lands.
-    Cuts(Vec<(Pane, usize, f32)>),
+    /// Keeps the middle of what is on the page in a slot of the album.
+    Keep(usize),
+    /// Pictures from the album: the cut, the slot, how much too large it still
+    /// is as it lands, how large it is printed and what is in its middle.
+    Cuts(Vec<(Pane, usize, f32, f32, [f32; 2])>),
     /// The sheet that [`Gfx::lift`] took, this far through being turned.
     Sheet(f32),
 }
@@ -469,7 +469,8 @@ pub struct View {
     pub sky_kind: i32,
     pub sea: Option<[f32; 3]>,
     pub drift: f32,
-    pub moon: [f32; 2],
+    /// Where the moon or the sun stands on the page, and how big.
+    pub moon: [f32; 3],
     pub stars: f32,
     pub beam: [f32; 4],
     pub flash: f32,
@@ -490,6 +491,8 @@ pub struct View {
     /// Where a lamp in somebody's hand is on the page, and how high up it the
     /// ground is that `sweep` is measured on; all 0 for the great lamp.
     pub wedge: [f32; 3],
+    /// The great lamp in a picture about it.
+    pub ray: crate::ray::Ray,
     /// The inks that are being painted over, and how far that has got.
     pub were: [[f32; 3]; 5],
     pub turn: f32,
@@ -530,7 +533,7 @@ impl Default for View {
             sky_kind: 0,
             sea: None,
             drift: 0.0,
-            moon: [0.0; 2],
+            moon: [0.0; 3],
             stars: 0.0,
             beam: [0.0; 4],
             flash: 0.0,
@@ -543,6 +546,7 @@ impl Default for View {
             gloom: [0.5, 0.0],
             sweep: [0.0; 3],
             wedge: [0.0; 3],
+            ray: Default::default(),
             were: [[0.0; 3]; 5],
             turn: 1.0,
             print: None,
@@ -595,9 +599,11 @@ pub struct Gfx {
     /// The page panels are printed on, the sheet being turned, the album.
     leaf: Target,
     sheet: Target,
+    /// The page without the panel that is moving.
+    under: Target,
+    /// The light and the inks of the last picture, for what is drawn over it.
+    shone: (crate::ray::Ray, [[f32; 3]; 5]),
     album: Target,
-    /// Where the subject of each picture in the album is.
-    mid: [[f32; 2]; SLOTS],
     full: Stream,
     floor: Stream,
     prims: Stream,
@@ -668,8 +674,9 @@ impl Gfx {
             font: Tex::default(),
             leaf: Target::default(),
             sheet: Target::default(),
+            under: Target::default(),
+            shone: Default::default(),
             album: Target::default(),
-            mid: [[0.0; 2]; SLOTS],
             film: Target::default(),
             full: Stream::new(&[4], true),
             floor: Stream::new(&[4], true),
@@ -963,7 +970,7 @@ impl Gfx {
         }
         p.f("uT", v.t);
         p.f("uAspect", l.aspect);
-        p.f2("uMoon", v.moon);
+        p.f3("uMoon", v.moon);
         p.f("uStars", v.stars);
         p.f("uCam", v.cam.at.x + v.drift);
         p.f("uFlash", v.flash);
@@ -1045,7 +1052,7 @@ impl Gfx {
         p.f("uDrift", g.drift);
         p.f4("uMark", g.mark);
         Gfx::lamps(p, &v.lights, v3(v.cam.at.x, 1.0, 1.0), 5.0, 16);
-        let r = 8.0 * v.cam.dist / 16.0 + 3.0;
+        let r = 8.0 * v.cam.dist / 16.0 + if g.kind == 3 { 9.0 } else { 3.0 };
         // Over a sea wall there is sea, not more street.
         let back = if g.kind == 3 { -30.0 } else if v.sea.is_some() { WALL_Z - 0.46 } else { WALL_Z - 1.2 };
         self.floor.data.extend([v.cam.at.x - r, back, v.cam.at.x + r, 9.0]);
@@ -1154,7 +1161,7 @@ impl Gfx {
         } else {
             canvas();
         }
-        let p = &self.p_grade[(v.stark[0] > 0.0 || v.gloom[1] > 0.0 || v.turn < 1.0 || v.sweep[2] > 0.0 || paper) as usize];
+        let p = &self.p_grade[(v.stark[0] > 0.0 || v.gloom[1] > 0.0 || v.turn < 1.0 || v.sweep[2] > 0.0 || v.ray.how != [0.0; 4] || paper) as usize];
         p.on();
         let (at, skew) = v.print.map(|q| q.pane.cut()).unwrap_or_default();
         p.f4("uPane", at);
@@ -1183,6 +1190,9 @@ impl Gfx {
         p.f2("uGloom", v.gloom);
         p.f3("uWedge", v.wedge);
         p.f4("uSweep", [v.sweep[0], v.sweep[1], v.sweep[2], v.cam.deep(WALL_Z - 0.6)]);
+        p.f4("uRay", v.ray.at);
+        p.f4("uCone", v.ray.how);
+        self.shone = (v.ray, v.tone.page);
         p.f("uGrey", v.grey);
         p.f("uT", v.t);
         p.f3("uTint", v.tint);
@@ -1205,6 +1215,17 @@ impl Gfx {
             t.free();
         }
         *t = new;
+    }
+    /// The panel to come is printed over and over as it moves; `first` puts by
+    /// what it is printed on, so that no picture of it stays under the next.
+    pub fn under(&mut self, first: bool) {
+        let (w, h) = (self.leaf.w as usize, self.leaf.h as usize);
+        if first || (self.under.w as usize, self.under.h as usize) != (w, h) {
+            Gfx::sized(&mut self.under, w, h);
+            self.under.copy(&self.leaf);
+        } else {
+            self.leaf.copy(&self.under);
+        }
     }
     /// A sheet to print panels on: `fresh` takes a blank one.
     /// Says whether what was on it has been lost, because the screen changed size.
@@ -1294,6 +1315,11 @@ impl Gfx {
                     p.f2("uRes", [W, H]);
                     p.f2("uOut", self.out);
                     p.f("uT", t);
+                    let (ray, inks) = self.shone;
+                    p.f4("uRay", ray.at);
+                    p.f4("uCone", ray.how);
+                    p.f3("uPage[0]", inks[0]);
+                    p.f3("uPage[3]", inks[3]);
                     p.tex("uFont", 0, self.font);
                     p.tex("uCards", 1, self.film.tex);
                     for q in q {
@@ -1322,24 +1348,19 @@ impl Gfx {
                 }
                 Page::Leaf => self.paper_over(self.leaf, -1.0),
                 Page::Sheet(k) => self.paper_over(self.sheet, *k),
-                Page::Keep(slot, at) => {
+                Page::Keep(slot) => {
                     let c = self.cell();
                     Gfx::sized(&mut self.album, c[0] * 2, c[1] * SLOTS.div_ceil(2));
                     let (w, h) = ((CELL[0] / W * self.out[0]) as usize, (CELL[1] / H * self.out[1]) as usize);
-                    // Kept clear of the paper round the picture.
-                    let edge = self.out[1] * 0.016;
-                    let x = clamp(at[0] / W * self.out[0] - w as f32 / 2.0, edge, self.out[0] - w as f32 - edge);
-                    let y = clamp((1.0 - at[1] / H) * self.out[1] - h as f32 / 2.0, edge, self.out[1] - h as f32 - edge);
-                    // Where its subject is, from its middle, once it is pasted in.
-                    self.mid[*slot % SLOTS] = [(at[0] - (x + w as f32 / 2.0) * W / self.out[0]) * FAR, ((1.0 - at[1] / H) * H - (y + h as f32 / 2.0) * H / self.out[1]) * FAR];
-                    self.album.snap([x as usize, y as usize, w, h], [slot % 2 * c[0], slot / 2 * c[1], c[0], c[1]]);
+                    let (x, y) = ((self.out[0] as usize - w) / 2, (self.out[1] as usize - h) / 2);
+                    self.album.snap([x, y, w, h], [slot % 2 * c[0], slot / 2 * c[1], c[0], c[1]]);
                     canvas_over();
                 }
                 Page::Cuts(all) => {
                     let [w, h] = self.cell().map(|v| v as f32);
                     let (aw, ah) = (self.album.w.max(1.0), self.album.h.max(1.0));
-                    for (pane, slot, big) in all {
-                        let fit = big * (pane.at[2] / CELL[0] / FAR).max(pane.at[3] / CELL[1] / FAR).max(1.0);
+                    for (pane, slot, big, k, mid) in all {
+                        let fit = big * k;
                         let (at, skew) = pane.grown(*big).cut();
                         let p = &self.p_leaf[1];
                         p.on();
@@ -1348,13 +1369,8 @@ impl Gfx {
                         p.f3("uPage[0]", crate::text::INK);
                         p.f4("uPane", at);
                         p.f4("uSkew", skew);
-                        // The subject in the middle, as far as there is picture to move.
-                        let m = self.mid[*slot % SLOTS];
-                        let off = [0, 1].map(|i| {
-                            let room = ((CELL[i] * FAR - pane.at[2 + i] * big / fit) * 0.5).max(0.0);
-                            clamp(m[i], -room, room) * [w, h][i] / (CELL[i] * FAR)
-                        });
-                        p.f4("uFrom", [(((slot % 2) as f32 + 0.5) * w + off[0]) / aw, (((slot / 2) as f32 + 0.5) * h + off[1]) / ah, self.out[0] / aw / fit, self.out[1] / ah / fit]);
+                        let off = [mid[0] * w / CELL[0], -mid[1] * h / CELL[1]];
+                        p.f4("uFrom", [(((slot % 2) as f32 + 0.5) * w + off[0]) / aw, (((slot / 2) as f32 + 0.5) * h + off[1]) / ah, self.out[0] * FAR / aw / fit, self.out[1] * FAR / ah / fit]);
                         let (ex, ey) = (at[2] + skew[0].abs().max(skew[1].abs()), at[3] + skew[2].abs().max(skew[3].abs()));
                         self.full.data.extend([at[0] - ex, at[1] - ey, at[0] + ex, at[1] + ey]);
                         self.full.draw();

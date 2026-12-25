@@ -21,4 +21,12 @@ float pane(vec2 u, vec4 at, vec4 skew, vec2 px) {
   vec4 d = vec4(p.x + h.x - k.x * t.y, h.x - p.x + k.y * t.y, h.y - p.y + k.z * t.x, p.y + h.y - k.w * t.x) / sqrt(1. + l * l);
   return min(min(d.x, d.y), min(d.z, d.w)) * px.y * 1080.;
 }
+// How far inside the light of the great lamp a point of the page lies, 0 or 1.
+// `r` is the lamp, its way and half its spread; `k` starts with its reach.
+float ray(vec2 p, vec4 r, vec4 k) {
+  vec2 d = p - r.xy; float l = length(d), a = mod(atan(d.y, d.x) - r.z + PI, 2. * PI) - PI;
+  float tear = (noise(vec2(l * .035, step(0., a) * 7.)) - .5) * (2. + l * .012) + (noise(vec2(l * .22, 3. + step(0., a) * 7.)) - .5) * 1.3;
+  float e = min((r.w - abs(a)) * max(l, 1.) + tear * step(r.w, 3.1), k.x + (noise(vec2(a * 40., 5.)) - .5) * min(60., k.x * .16) - l);
+  return max(smoothstep(-.35, .35, e), smoothstep(.5, -.5, l - 7.)) * step(1e-5, r.w);
+}
 float lum(vec3 c) { return dot(c, vec3(.2126, .7152, .0722)); }

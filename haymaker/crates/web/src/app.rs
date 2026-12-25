@@ -185,9 +185,17 @@ pub struct App {
     /// Every panel before this one is printed at once.
     pub upto: usize,
     pub dry: bool,
+    /// Which panel the moving one is.
+    pub fresh: Option<(String, usize)>,
     /// The best moments of this fight, and what is said beside them.
     pub album: crate::leaf::Album,
+    /// How far the lens has gone to whoever is talking: across, up and closer.
+    pub lean: [f32; 3],
+    /// Which card's trick is being played.
+    pub playing: Option<usize>,
     pub night: Vec<(crate::leaf::Shot, String)>,
+    /// Where each of them lies on the page, and its words.
+    pub laid: Vec<(crate::leaf::Pane, crate::leaf::Laid)>,
     asides: Vec<String>,
     pub snd: Snd,
     pub dlg: Option<Dialog>,
@@ -289,8 +297,12 @@ impl App {
             ahead: None,
             upto: 0,
             dry: false,
+            fresh: None,
             album: Default::default(),
+            lean: [0.0; 3],
+            playing: None,
             night: vec![],
+            laid: vec![],
             asides: vec![],
             snd: Snd::default(),
             dlg: None,
@@ -370,9 +382,15 @@ impl App {
         }
         self.scene(def);
     }
-    fn scene(&mut self, def: Stage) {
+    fn scene(&mut self, mut def: Stage) {
+        self.billed(&mut def.cast);
+        self.stand(World::picture(self.data.clone(), self.kits.clone(), def));
+        self.crew.calm = true;
+        self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
+    }
+    fn stand(&mut self, world: World) {
         self.art.reset();
-        self.world = World::picture(self.data.clone(), self.kits.clone(), def);
+        self.world = world;
         self.set = StageArt::load(&mut self.art, &self.world.run.def);
         for i in 0..self.world.actors.len() {
             let id = self.world.kits[self.world.actors[i].kit].id.clone();
@@ -380,13 +398,11 @@ impl App {
         }
         self.fx = Fx::new();
         self.crew.clear();
-        self.crew.calm = true;
         self.hud = Hud::default();
         self.insets = Insets::new();
         self.dlg = None;
         self.beam = 0.0;
         self.stage_id.clear();
-        self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
     }
 
     pub fn start_stage(&mut self, id: &str, mode: Mode, seed: u32) {
@@ -503,6 +519,7 @@ impl App {
             Go::Select { two, train } => {
                 self.picture("select");
                 self.scr = Scr::Select { cur: [0, 1], lock: [0; 2], two, train };
+                self.moved = [self.clock; 2];
                 self.music("select");
             }
             Go::Cover(to) => {
@@ -607,7 +624,7 @@ impl App {
         }
         match n.kind.as_str() {
             "panels" => {
-                self.sheet = None;
+                (self.sheet, self.fresh) = (None, None);
                 self.upto = self.upto.min(n.panels.len().saturating_sub(1));
                 self.panel((0..=self.upto).rev().find(|k| n.panels[*k].turn).unwrap_or(0));
                 self.music(if self.camp.stages == 0 { "story" } else { "dawn" });
@@ -748,6 +765,9 @@ impl App {
             // A slow drift, or the picture looks dead.
             def.pan = [p.cam[0] - 326.0, p.cam[0] - 314.0, 700.0];
         }
+        if !p.cast.is_empty() {
+            def.cast = p.cast.clone();
+        }
         self.scene(def);
         self.scr = Scr::Panels { i, shown: 0.0 };
         self.t = 0.0;
@@ -767,12 +787,25 @@ impl App {
         def.pan = [x - 326.0, x - 314.0, 700.0];
         def.front.clear();
         def.cast = see.cast;
-        for (who, i, else_) in [("lead", 0, "rook"), ("second", 1, "")] {
-            let h = self.camp.heroes.get(i).map_or(else_.to_string(), |h| h.e.fighter.clone());
-            def.cast.iter_mut().filter(|c| c.who == who).for_each(|c| c.who = h.clone());
-        }
-        def.cast.retain(|c| !c.who.is_empty());
         self.scene(def);
+    }
+    /// Puts whoever plays, and whoever does not, where a picture wants them.
+    fn billed(&self, cast: &mut Vec<Cast>) {
+        let on: Vec<String> = self.camp.heroes.iter().map(|h| h.e.fighter.clone()).collect();
+        let on = if on.is_empty() { vec![self.lead()] } else { on };
+        let mut rest = self.hero_ids().into_iter().filter(|h| !on.contains(h));
+        for c in cast.iter_mut().filter(|c| haymaker_core::data::PLAYING.contains(&c.who.as_str())) {
+            let i = (c.who == "second") as usize;
+            c.who = if c.who == "other" { rest.next() } else { on.get(i).cloned() }.unwrap_or_default();
+            c.tint = self.camp.heroes.get(i).filter(|h| h.e.fighter == c.who).map_or(String::new(), |h| h.e.tint.clone());
+        }
+        cast.retain(|c| !c.who.is_empty());
+    }
+    /// What is said in a panel, and by whom.
+    pub fn said(&self, p: &haymaker_core::data::Panel) -> Vec<(String, String)> {
+        let all = self.camp.heroes.iter().take(2).map(|h| h.e.fighter.clone()).collect::<Vec<_>>();
+        let all = if all.is_empty() { vec![self.lead()] } else { all };
+        all.into_iter().filter_map(|h| Some((self.data.story.lead_lines.get(&h)?.get(&p.say)?.clone(), h))).map(|(s, h)| (h, s)).collect()
     }
     pub fn offer(&mut self, who: usize) {
         let have = self.camp.heroes.get(who).map(|h| h.perks.clone()).unwrap_or_default();
@@ -787,7 +820,36 @@ impl App {
             self.art.thing(&format!("i_{icon}"));
         }
         self.scr = Scr::Perk { who, picks, sel: 1, done: 0.0 };
+        (self.playing, self.sheet) = (None, None);
         self.t = 0.0;
+    }
+    /// The trick on one of the cards, from its beginning.
+    pub fn show(&mut self, i: usize) {
+        let Scr::Perk { who, picks, .. } = &self.scr else { return };
+        let (Some(p), Some(h)) = (picks.get(i).and_then(|p| self.data.perks.get(p)).cloned(), self.camp.heroes.get(*who)) else { return };
+        let world = World::trick(self.data.clone(), self.kits.clone(), &h.e, &p);
+        self.stand(world);
+        self.crew.calm = false;
+        self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
+        self.phase = 0.0;
+        self.hold = 0.0;
+        self.heat = None;
+        self.playing = Some(i);
+    }
+    /// One tick of it; it goes round and round.
+    pub fn show_tick(&mut self) {
+        let Scr::Perk { picks, sel, .. } = &self.scr else { return };
+        let (sel, s) = (*sel, picks.get(*sel).and_then(|p| self.data.perks.get(p)).map(|p| p.shown()).unwrap_or_default());
+        if self.playing != Some(sel) {
+            return;
+        }
+        if self.world.tick >= s.long as u64 {
+            self.show(sel);
+        }
+        let i = self.world.cue(&s);
+        self.snd.soft = 0.45;
+        self.world_tick([i, Input::default()]);
+        self.snd.soft = 1.0;
     }
     pub fn hero_ids(&self) -> Vec<String> {
         self.roll().into_iter().filter(|k| self.data.fighters[k].hero).collect()
@@ -882,6 +944,10 @@ impl App {
                 self.world_tick([Input::default(); 2]);
                 self.tally_tick(any);
             }
+            Scr::Perk { .. } => {
+                self.show_tick();
+                self.menu_screens(press, any);
+            }
             _ => {
                 self.world.live();
                 self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
@@ -909,7 +975,10 @@ impl App {
             self.dialog_tick(press[0] | press[1]);
             self.crew.step(&self.world, &mut self.art, &mut self.fx, true);
             self.fx.step(self.world.run.def.mood.storm);
-            self.hud.tick();
+            // A name waits until its owner has said what they came to say.
+            if self.hud.cards.is_empty() {
+                self.hud.tick();
+            }
             return;
         }
         if press[0] & btn::START != 0 && self.wipe.is_none() {
@@ -986,11 +1055,15 @@ impl App {
         let mut used = std::mem::take(&mut self.asides);
         self.night = self.album.best(4).into_iter().map(|s| (crate::leaf::aside(&self.data, &s, &mut used), s)).map(|(l, s)| (s, l)).collect();
         self.asides = used;
+        self.laid = crate::leaf::spread(&self.night.iter().map(|n| &n.0).collect::<Vec<_>>(), |i, p| App::blurb(&self.ty, &self.night[i].1, p).1);
     }
 
     /// Runs the world for one displayed tick, at whatever speed it is owed.
     pub fn world_tick(&mut self, i: [Input; 2]) {
         self.hud.tick();
+        if self.lean != [0.0; 3] {
+            self.listen();
+        }
         if self.insets.tick() {
             self.sfx("stamp");
         }
@@ -1085,7 +1158,9 @@ impl App {
     fn events(&mut self) {
         self.snd.combo = self.world.actors.iter().map(|a| a.combo).max().unwrap_or(0);
         for e in std::mem::take(&mut self.world.events) {
-            self.album.see(&e, &self.world);
+            if !matches!(self.scr, Scr::Perk { .. }) {
+                self.album.see(&e, &self.world);
+            }
             let cam = self.world.cam;
             let pan = |x: f32| ((x - cam) / 320.0 - 1.0).clamp(-1.0, 1.0) * 0.7;
             match e {
@@ -1292,19 +1367,46 @@ impl App {
         }
     }
 
+    /// While people talk the lens goes to whoever has the word, as far as they
+    /// are in the street, and comes back afterwards.
+    fn listen(&mut self) {
+        let mut to = [0.0; 3];
+        if let Some(d) = &self.dlg {
+            let l = &d.lines[d.i];
+            let who = self.world.actors.iter().find(|a| !a.gone && self.world.kits[a.kit].id == l.who && a.x > self.world.cam - 60.0 && a.x < self.world.cam + 700.0);
+            to = self.lean;
+            to[2] = 0.22;
+            if let Some(a) = who {
+                let mut cam = self.crew.cam(&self.world, 1.0);
+                cam.zoom *= 1.0 + to[2];
+                let q = cam.project(crate::render::world(a.x, 0.0, a.z));
+                let (x, y) = (if l.side == "right" { 290.0 } else { 376.0 }, 272.0);
+                // Never past an end of the street.
+                let (lo, hi) = (320.0 / q[2] - cam.at.x, self.world.run.def.length * crate::render::M - 320.0 / q[2] - cam.at.x);
+                to[0] = ((q[0] - x) / q[2]).clamp(-2.4, 2.4).min(hi).max(lo);
+                to[1] = ((y - q[1]) / q[2]).clamp(-0.6, 0.6);
+            }
+        }
+        for (v, t) in self.lean.iter_mut().zip(to) {
+            *v = if (t - *v).abs() < 0.002 { t } else { *v + (t - *v) * 0.14 };
+        }
+    }
+
     fn dialog_tick(&mut self, any: u16) {
+        self.listen();
         let Some(d) = &mut self.dlg else { return };
         d.t += 1.0;
         let l = &d.lines[d.i];
         let n = l.text.chars().count() as f32;
         let hit = any & (btn::HIT | btn::JUMP | btn::START) != 0;
+        // A sound for every mouth that opens.
+        let open = |t: f32| crate::studio::lips(&l.text, t - 6.0).is_some_and(|k| k > 0.4);
+        if open(d.t) && !open(d.t - 1.0) {
+            let v = self.data.fighters.get(&l.who).map(|f| f.voice).unwrap_or(0.0);
+            self.snd.voice(if v > 0.0 { v } else { 1.0 });
+        }
         if d.shown < n {
-            let before = d.shown as usize;
             d.shown += 0.75;
-            if d.shown as usize != before && before % 3 == 0 {
-                let v = self.data.fighters.get(&l.who).map(|f| f.voice).unwrap_or(0.0);
-                self.snd.voice(if v > 0.0 { v } else { 1.0 });
-            }
             if hit && d.t > 6.0 {
                 d.shown = n;
             }

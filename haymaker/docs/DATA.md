@@ -377,7 +377,9 @@ for every second left. `call` is shouted at the start. The big thing is a prop w
 `nodes` is the road: `panels` (pictures with text), `stage`, `choice` (each option names
 the node it leads to, and `views` says what is seen of each: `cam` is place, height and nearness, `cast` is who
 stands there, `lead` and `second` being whoever plays), `perk` (pick one of three tricks) and `credits`. `next` is where it
-goes after. `scenes` holds the conversations. A line whose `who` is `lead` is said by
+goes after. `scenes` holds the conversations. The `before` scene of a fight waits until one of those who speak in it has
+walked in, so nobody talks out of an empty street. `mood` is the face a line is said with (`calm angry hurt laugh smug
+shock sad grim`), and `then` the one it ends on. Mouths move with the words by themselves. A line whose `who` is `lead` is said by
 player one, and if its text starts with `@` it is looked up in `lead_lines` so each hero
 says it their own way.
 
@@ -394,6 +396,20 @@ else may be left out, and then the panels share the page among themselves:
 | `burst` | how far people may step out over the border |
 | `corner` | where the words go: `tl tr bl br` |
 | `sfx` | a sound as the pen lands |
+| `cast` | who is in it, in place of the scene's own people. `lead` and `second` are whoever plays, and each `other` is the next hero nobody plays |
+| `slope` | how far the lens hangs above it, per metre away: `0.335` is the street's, `0.02` is eye level |
+| `dark` | ticks before the great lamp of its scene comes on |
+| `shade` | a clip: whoever plays stands in the light like that when it first comes round, black and as tall as the page |
+| `say` | what whoever plays says in it: a key of `lead_lines` |
+
+`picks` is what each hero does on the page where they are chosen, one blow at the glass: a `clip` and the tick of it
+that lands (`at`); the `lens` as it lands (degrees round to their front, metres off, metres of them to be seen);
+what that is aimed at from their head (`aim`, metres across and up); `on`, where the glass cracks (0 to 1 across
+and down) and how far the cracks run; and `sfx`.
+
+`ranks` are the marks for a fight, the best first. A mark asks for `taken` (whole bars of health lost at most), `falls`
+(lives lost at most), `over` (seconds past the stage's own time at most; below zero is quicker) and `combo` (hits in a row
+at least, once). What is left out is not asked, and the last one may ask for nothing. The clear screen says what the next one up needed.
 
 `asides` are the narrator's. While a stage is played the engine keeps pictures of its best
 moments, and the clear screen lays them out as a page with a line beside each. The kinds are
@@ -424,6 +440,11 @@ in steps of `step`, one fight to a step.
 The story's panels: a stage file with a `cast` of posed figures, a slow `pan`, a lighthouse
 `beam`, and a `lens` (`[zoom, right, up]`, in metres) that frames the picture.
 
+`beacon` is a great lamp that cuts its light out of the page: `[along, height, seconds a turn, degrees wide]`. Whatever its
+beam is on is printed in colour, and the rest in ink. The wall piece `beacon` is the tower to go with it, `out` when it is
+dark. A wall piece with `go` moves along by itself, that many units a tick. In `sky`, beside `moon`, `moon_y` and `moon_r` say how high
+it hangs and how big it is, and `moon_rise` how far it still has to come up while we look (below zero, from under the horizon).
+
 ## `tuning.jsonc`
 
 How the whole game feels. Every value has a slider in the Workshop.
@@ -435,8 +456,20 @@ at 0 there are none. `lurk` is how far those who wait their turn stand in the da
 
 Weapons, food, money, things to break, things that are thrown. Tricks multiply stats
 (`power hp speed meter throw weapon regain`) or switch on a rule (`shock_finish burn_air
-blast_throw slow_dodge echo_parry thorns`). A trick's `act` is what the hero is seen doing on its card:
-one of their `binds`, held as it lands, or a clip; `at` is the tick to hold it at instead; `item` puts something in their hand.
+blast_throw slow_dodge echo_parry thorns`). `item` puts something in the hero's hand on its card.
+
+`show` is the trick played on its card, over and over: a real fight a few seconds long, with the real trick, and everybody told
+what to do. `cargo test every_card` plays all of them with and without their trick and complains if there is no difference;
+with `SHOW=1` and `--nocapture` it tells what happens in them, tick by tick.
+
+| `show` | |
+|---|---|
+| `gang` | Who it is played on: `[fighter, in front, nearer, health]`. Behind the hero is below zero; health is a share, and 3 is somebody who will not go down |
+| `play` | What happens: `[tick, who, what]`. `who` is 0 for the hero and 1 for the first of the gang. `what` is one of their moves, for the hero one of the `binds`, or keys: `+hit`, `+dodge+right`, `+right*60` for 60 ticks |
+| `long` `still` | Ticks until it starts again, and the tick a card shows while it waits |
+| `lens` | Where we look: in front of the hero, metres up, and metres to be seen from top to bottom. `follow` takes it along |
+| `hp` `green` `meter` | What the hero starts with: health, health to be won back, super meter |
+| `bar` | A bar on the card: `hp` or `meter` |
 
 An item with `"reels": true` flies on a line. It drags whoever it catches back to the thrower,
 unless the thrower is hit first. Deflect it and the line works the other way round.

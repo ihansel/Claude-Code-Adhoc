@@ -7,10 +7,10 @@
   "start": "intro",
   "nodes": [
     {"kind":"panels","id":"intro","next":"s1","panels":[
-      {"art":"sea","cam":[322,122,1.0],"corner":"br","text":"For a hundred years the Calder light brought every ship home."},
-      {"art":"gang","cam":[342,128,2.3],"corner":"br","sfx":"thunder","text":"Nine weeks ago Commodore Vane put it out."},
-      {"art":"gang","cam":[206,82,1.12],"corner":"bl","burst":7,"text":"Boats that miss the channel hit the reef. What washes up, the Undertow sells."},
-      {"art":"ferry","cam":[350,80,1.0],"corner":"br","sfx":"thunder","text":"Tonight it is the Marigold, with three hundred asleep aboard. She reaches the reef at ten past five."},
+      {"art":"sea","cam":[420,122,0.61],"slope":0.03,"corner":"br","text":"For a hundred years the Calder light brought every ship home."},
+      {"art":"vane","cam":[352,142,1.9],"slope":0.02,"corner":"br","sfx":"thunder","text":"Nine weeks ago Commodore Vane put it out."},
+      {"art":"gang","cam":[206,82,1.12],"corner":"bl","cast":[{"who":"grit","x":150,"z":34},{"who":"slick","x":214,"z":22},{"who":"ballast","x":262,"z":52}],"text":"Boats that miss the channel hit the reef. What washes up, the Undertow sells."},
+      {"art":"ferry","cam":[405,120,0.76],"slope":0.03,"corner":"tr","sfx":"thunder","text":"Tonight it is the Marigold, with three hundred asleep aboard. She reaches the reef at ten past five."},
       // A page for the four of them, and a strip for their eyes.
       {"turn":true,"art":"rook","pane":[12,12,150,222],"skew":[0,-18,0,-6],"cam":[330,80,1.62],"corner":"bl","burst":10,"sfx":"stamp","text":"Rook was on the first boat that hit."},
       {"art":"juno","pane":[170,12,146,218],"skew":[-18,18,0,-4],"cam":[330,82,1.5],"corner":"bl","burst":10,"sfx":"stamp","text":"Juno's brother is asleep in cabin nine."},
@@ -37,21 +37,24 @@
     {"kind":"perk","id":"p4","next":"s4"},
     {"kind":"stage","id":"s4","stage":"tower","next":"end"},
     {"kind":"panels","id":"end","next":"credits","panels":[
-      {"art":"lamp","corner":"tl","cam":[330,96,1.0],"text":"At nine minutes past five the Calder light came back on."},
-      {"art":"ferry_safe","corner":"bl","cam":[350,80,1.0],"text":"The Marigold turned eleven degrees to port and slid past the reef with a metre to spare. Nobody aboard woke up."},
-      {"art":"dawn","corner":"br","cam":[330,84,1.0],"text":"By morning the Row was selling fish again. Somebody had left the lamp room door open, and the kettle on."}]},
+      // The whole page is dark until the lamp comes on, and then whoever plays stands in its light.
+      {"art":"lamp","pane":[8,8,624,344],"corner":"bl","cam":[430,166,0.96],"slope":0.03,"dark":118,"shade":"relax","text":"At nine minutes past five the Calder light came back on."},
+      {"turn":true,"art":"ferry_safe","pane":[10,10,620,180],"skew":[0,0,0,-8],"corner":"br","cam":[480,100,0.80],"slope":0.03,"text":"The Marigold turned eleven degrees to port and slid past the reef with a metre to spare. Nobody aboard woke up."},
+      {"art":"dawn","pane":[10,198,620,152],"skew":[0,0,-8,0],"corner":"bl","cam":[380,108,1.0],"cast":[{"who":"other","clip":"relax","x":390,"z":34},{"who":"other","clip":"relax","x":500,"z":54},{"who":"other","clip":"relax","x":610,"z":42,"left":true}],"text":"By morning the Row was selling fish again. Somebody had left the lamp room door open, and the kettle on."},
+      // Whoever played, and what they have to say about it.
+      {"turn":true,"art":"sunup","pane":[8,8,624,344],"cam":[330,116,2.6],"slope":0.02,"say":"dawn"}]},
     {"kind":"credits","id":"credits","next":""}
   ],
   "scenes": {
     "moe": [
-      {"who":"haddock","side":"right","text":"Market's shut, sweetheart. Unless you're here to be weighed.","mood":"laugh"},
+      {"who":"haddock","side":"right","text":"Market's shut, sweetheart. Unless you're here to be weighed.","mood":"smug","then":"laugh"},
       {"who":"lead","side":"left","text":"@moe","mood":"calm"},
-      {"who":"haddock","side":"right","text":"The Commodore owns the light. I own the street. And THIS is a two hundred pound swordfish.","mood":"angry"}],
+      {"who":"haddock","side":"right","text":"The Commodore owns the light. I own the street. And THIS is a two hundred pound swordfish.","mood":"smug","then":"angry"}],
     "moe_down": [
       {"who":"haddock","side":"right","text":"Ugh... he's up at the Point. Lamp room. He's waiting for the ferry...","mood":"hurt"},
       {"who":"lead","side":"left","text":"@moe_down","mood":"calm"}],
     "volt": [
-      {"who":"volt","side":"right","text":"This is a freight service. Passengers will be ejected. At speed.","mood":"calm"},
+      {"who":"volt","side":"right","text":"This is a freight service. Passengers will be ejected. At speed.","mood":"grim","then":"smug"},
       {"who":"lead","side":"left","text":"@volt","mood":"angry"}],
     "volt_down": [
       {"who":"volt","side":"right","text":"Next stop... Gallows Point. Mind... the gap.","mood":"hurt"}],
@@ -68,21 +71,21 @@
     "divers_down": [
       {"who":"lead","side":"left","text":"@divers_down","mood":"calm"}],
     "car": [
-      {"who":"grit","side":"right","text":"Oh no. Oh no no no. That is the COMMODORE'S CAR.","mood":"hurt"},
+      {"who":"grit","side":"right","text":"Oh no. Oh no no no. That is the COMMODORE'S CAR.","mood":"shock"},
       {"who":"lead","side":"left","text":"@car","mood":"calm"},
-      {"who":"grit","side":"right","text":"He only waxed it Tuesday...","mood":"hurt"}],
+      {"who":"grit","side":"right","text":"He only waxed it Tuesday...","mood":"sad"}],
     "car_spared": [
       {"who":"grit","side":"right","text":"Oi! Hands off the paintwork!","mood":"angry"},
       {"who":"lead","side":"left","text":"@car_spared","mood":"calm"}],
     "lorelei": [
-      {"who":"lorelei","side":"right","text":"With the lamp out, sugar, sailors steer by the wireless. They steer by me.","mood":"calm"},
+      {"who":"lorelei","side":"right","text":"With the lamp out, sugar, sailors steer by the wireless. They steer by me.","mood":"calm","then":"smug"},
       {"who":"lead","side":"left","text":"@lorelei","mood":"angry"},
-      {"who":"lorelei","side":"right","text":"One more number, boys. Then we drown the room.","mood":"laugh"}],
+      {"who":"lorelei","side":"right","text":"One more number, boys. Then we drown the room.","mood":"smug","then":"laugh"}],
     "lorelei_down": [
       {"who":"lorelei","side":"right","text":"They always came... when I sang...","mood":"hurt"},
       {"who":"lead","side":"left","text":"@lorelei_down","mood":"calm"}],
     "door": [
-      {"who":"vane","side":"right","text":"I can see you from up here. I can see everything from up here. That was always the trouble with this place.","mood":"calm"},
+      {"who":"vane","side":"right","text":"I can see you from up here. I can see everything from up here. That was always the trouble with this place.","mood":"grim","then":"smug"},
       {"who":"lead","side":"left","text":"@door","mood":"angry"},
       {"who":"tallow","side":"right","text":"He put the big lamp out, so I hung up a little one. They still come in. They're ever so pleased to see it.","mood":"laugh"},
       {"who":"lead","side":"left","text":"@tallow","mood":"angry"}],
@@ -91,11 +94,11 @@
       {"who":"grit","side":"right","text":"He's... gone out. Um. Lift's out of order.","mood":"hurt"},
       {"who":"lead","side":"left","text":"@door_down","mood":"calm"}],
     "vane": [
-      {"who":"vane","side":"right","text":"Listen to it. Forty foot of water, and nothing out there to steer by.","mood":"calm"},
+      {"who":"vane","side":"right","text":"Listen to it. Forty foot of water, and nothing out there to steer by.","mood":"calm","then":"smug"},
       {"who":"lead","side":"left","text":"@vane","mood":"angry"},
-      {"who":"vane","side":"right","text":"The sea was here before your lamp. I only took the sign down.","mood":"laugh"}],
+      {"who":"vane","side":"right","text":"The sea was here before your lamp. I only took the sign down.","mood":"grim","then":"laugh"}],
     "vane_down": [
-      {"who":"vane","side":"right","text":"It'll go dark again. It always... goes dark...","mood":"hurt"},
+      {"who":"vane","side":"right","text":"It'll go dark again. It always... goes dark...","mood":"hurt","then":"sad"},
       {"who":"lead","side":"left","text":"@vane_down","mood":"calm"}]
   },
   // The narrator's margin: words for the moments kept from each fight.
@@ -110,6 +113,21 @@
     "boss": ["Then {foe} came out of the dark.","{foe} had been told about us.","And there was {foe}, between us and the Point."],
     "last": ["After that it was quiet.","{foe} went down, and the night let go.","{who} didn't look back. There was a boat to meet.","That was the end of {foe}. It was not the end of the night."]
   },
+  // The marks a fight is given, the best first. `taken` is in whole bars of
+  // health, `over` in seconds past the time a stage should take.
+  "ranks": [
+    {"mark":"S","taken":0.5,"falls":0,"over":0,"combo":15},
+    {"mark":"A","taken":1.2,"falls":1,"over":60,"combo":8},
+    {"mark":"B","taken":2.5,"falls":2,"over":180},
+    {"mark":"C"}
+  ],
+  // The page where a hero is picked: the blow each of them has for the glass.
+  "picks": {
+    "rook": {"clip":"haymaker","at":22,"lens":[60,1.25,1.05],"aim":[0.05,-0.13],"on":[0.76,0.46,56]},
+    "juno": {"clip":"roundhouse","at":10,"lens":[74,1.7,1.35],"aim":[0.20,-0.20],"on":[0.88,0.27,46]},
+    "bosun": {"clip":"pound","at":15,"lens":[74,1.3,1.2],"aim":[0.05,-0.20],"on":[0.62,0.80,66]},
+    "marlowe": {"clip":"thrust","at":10,"lens":[82,3.0,1.2],"aim":[0.10,-0.15],"on":[0.86,0.72,40]}
+  },
   "lead_lines": {
     "rook": {
       "moe":"I've been hit with worse fish than that.","moe_down":"Then he's about to get a visitor.",
@@ -119,7 +137,8 @@
       "lorelei":"I heard you, the night we hit. I thought somebody was saving us.","lorelei_down":"Somebody switch that wireless off.",
       "tallow":"I saw that lamp, nine weeks ago. I said: look, lads, we're home.","tallow_down":"First light I ever wanted out.",
       "door":"Then watch.","door_down":"A hundred and sixty feet. I've come further.",
-      "vane":"I was on the boat you put on that reef.","vane_down":"Then somebody will light it again."},
+      "vane":"I was on the boat you put on that reef.","vane_down":"Then somebody will light it again.",
+      "dawn":"I came up on that reef once. Not again. Not anybody."},
     "juno": {
       "moe":"I've got a delivery for the Point. You're in the way.","moe_down":"Knew it. Express, then.",
       "volt":"I never pay for the tram.","divers":"Shortcut's a shortcut.","divers_down":"Never telling anyone I came this way.",
@@ -128,7 +147,8 @@
       "lorelei":"I have a request. Stop.","lorelei_down":"Worst gig I ever went to. Nice room, though.",
       "tallow":"My brother can't tell a lamp from a lighthouse. So yours is going out.","tallow_down":"Smells like a birthday.",
       "door":"Good. Watch the clock too.","door_down":"Top floor. Always the top floor.",
-      "vane":"My brother is on that ferry.","vane_down":"Cabin nine. Sleep well, you idiot."},
+      "vane":"My brother is on that ferry.","vane_down":"Cabin nine. Sleep well, you idiot.",
+      "dawn":"Six minutes to spare. I want that in writing."},
     "bosun": {
       "moe":"Your father sold honest fish, Moe.","moe_down":"Thirty-one years I climbed those stairs. One more time.",
       "volt":"Son, I have thrown bigger than you off smaller trains.","divers":"I carried lamp oil down this cut before you were born.","divers_down":"Mind the wiring, lads. It bites.",
@@ -137,7 +157,8 @@
       "lorelei":"A lamp never had to sing, miss.","lorelei_down":"Boats come home to a light. Not to a tune.",
       "tallow":"Thirty-one years I kept a light here, so that nobody would ever have to meet you.","tallow_down":"Tallow smokes, lad. A proper lamp wants oil.",
       "door":"Get your boots off my gallery.","door_down":"The oil lift still works. I greased it every Sunday.",
-      "vane":"You broke my lamp.","vane_down":"Not while I have matches."},
+      "vane":"You broke my lamp.","vane_down":"Not while I have matches.",
+      "dawn":"Thirty-one years and a night. She still turns."},
     "marlowe": {
       "moe":"You're still holding it by the wrong end, Moe.","moe_down":"He always did like to watch them come in.",
       "volt":"Eject away. I'm tied on.","divers":"I know. I wrote the rota.","divers_down":"They never did change the locks.",
@@ -146,6 +167,7 @@
       "lorelei":"You sang, I threw. Neither of us gets to play innocent.","lorelei_down":"Quiet. Now you can hear the boats.",
       "tallow":"I used to hold the ladder while you hung it. I held it very well.","tallow_down":"Somebody should have done that the first night. I was there, the first night.",
       "door":"Then you saw which way I turned the coat.","door_down":"That's all right. I brought rope.",
-      "vane":"You pointed at a lifeboat. I've steered by that since.","vane_down":"Then I'll be here. It's my turn to keep watch."}
+      "vane":"You pointed at a lifeboat. I've steered by that since.","vane_down":"Then I'll be here. It's my turn to keep watch.",
+      "dawn":"Three hundred asleep. Not one of them will ever know. Good."}
   }
 }

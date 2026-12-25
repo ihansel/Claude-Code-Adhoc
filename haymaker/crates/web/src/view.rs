@@ -164,6 +164,8 @@ pub struct Act {
     gait: f32,
     /// How far in front of the crowd a player is drawn, in metres.
     lead: f32,
+    /// How far they stand in the dark, waiting their turn.
+    dusk: f32,
     /// How far a blow has moved them out of the way of the fist that is on them,
     /// a tick ago and now: metres along the street and up.
     give: [V3; 2],
@@ -256,6 +258,7 @@ impl Crew {
         self.n += 1;
         // Whoever is being carried moves first, so that hands find them.
         let carried = |a: &&Actor| matches!(a.st, St::Held | St::Thrown);
+        let crowd = if w.run.phase == haymaker_core::stage::Phase::Fight { w.foes().filter(|f| f.alive()).count() } else { 0 };
         for a in w.actors.iter().filter(carried).chain(w.actors.iter().filter(|a| !carried(a))) {
             if a.gone {
                 continue;
@@ -266,7 +269,7 @@ impl Crew {
             let grab = self.grab(w, a, at);
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
-                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, give: [V3::ZERO; 2] });
+                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, give: [V3::ZERO; 2] });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
@@ -276,7 +279,17 @@ impl Crew {
             // Players are in front of whoever is beside them, except while
             // somebody has a fist, or both hands, on them.
             let shown = a.player.is_some() && !matches!(a.st, St::Hit | St::Fly | St::Held | St::Thrown | St::Hold | St::Stun);
-            act.lead += (if shown { 0.55 } else { 0.0 } - act.lead) * if shown { 0.12 } else { 0.5 };
+            // Over whoever has got between them and the viewer, too: the hero is
+            // what is inked last.
+            let cover = |o: &&Actor| {
+                let side = (w.kits[o.kit].half + kit.half) * 1.5 + 8.0;
+                o.team != a.team && o.id != 0 && o.alive() && !matches!(o.st, St::Down | St::GetUp) && o.z > a.z && (o.x - a.x).abs() < side
+            };
+            let front = if shown { w.actors.iter().filter(cover).map(|o| (o.z - a.z) * M + 0.45).fold(0.55, f32::max).min(1.5) } else { 0.0 };
+            // Three is a crowd: then only those whose turn it is are in the light.
+            let waits = crowd > 2 && a.team == 1 && !a.boss && !a.mind.slot && matches!(a.st, St::Idle | St::Walk);
+            act.dusk = if waits { (act.dusk + 0.05).min(1.0) } else { (act.dusk - 0.20).max(0.0) };
+            act.lead += (front - act.lead) * if shown { 0.12 } else { 0.5 };
             // The blow, felt.
             if a.hp < act.hp - 0.01 {
                 let name = kit.clips.get(a.clip).map(|c| c.name.as_str()).unwrap_or("");
@@ -943,6 +956,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         b.hurt = now.hurt;
         b.side = act.side;
         b.lead = act.lead;
+        b.dusk = act.dusk * w.data.tuning.lurk.clamp(0.0, 1.0);
         b.smear = [if matches!(a.st, St::Fly | St::Thrown | St::Down | St::Dead) { 0.30 } else { 0.85 }, a.id as f32];
         let e = act.p.pose.0;
         // Eyes shut now and then, at nobody's convenience.
@@ -1014,6 +1028,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 // As long as a person, and it whirls: smeared it would be a plank.
                 q.smear = [if d.is_some_and(|d| d.butt > 0.0) { 0.22 } else { 0.9 }, 3.0];
                 q.lead = b.lead;
+                q.dusk = b.dusk;
                 v.bodies.push(q);
             }
             if let Some((c, r)) = d.filter(|_| hand.is_some()).and_then(|d| d.light.as_ref()) {

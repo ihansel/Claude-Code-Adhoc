@@ -6,6 +6,8 @@
 | Ours | The blow that ends a fight gets a page to itself: whoever threw it, whoever took it, and the street between them in black and white | `Ev::Last` in the core, `d_last` in `screens.rs` |
 | Ours | Mid-fight the page finds room for one more picture: a slanted inset with a second camera on the same moment. Your eyes when you turn a blow aside, a jaw meeting a fist, a boss's glare before a heavy blow (which is also a warning), a boss who has just lost half of everything. It looks for the emptiest place on the page and stays away if there is none | `inset.rs`, `insets` in `tuning.jsonc` |
 | Ours | The engine keeps pictures of the best moments of your fight, and the clear screen lays them out as a comic page with a narrator beside them. What was a slideshow is drawn panel by panel, inked and then coloured, and every change of screen is a page being turned | `leaf.rs`, `asides` in `story.jsonc` |
+| Frank Miller's Sin City | Three is a crowd: those who wait their turn are ink with an edge of light, and whoever steps into colour is coming for you | `lurk` in tuning, `uDusk` in `body.frag` |
+| Ours | Whoever is hit is drawn where the knuckles are on them, an uppercut takes the chin along, and what sent them decides how they fly: a lift, a shove, a boot in the middle, a hook round the side, or the one that finds them already up there | `Crew::meet` in `view.rs`; `tumble`, `blown`, `folded`, `wound` and `juggled` in `anims.jsonc` |
 | Final Fight | Walk into somebody to grab them. A thrown body is a weapon | `binds.throw_*`, `bowl` |
 | Final Fight | Enemies circle and take turns, so a crowd is a puzzle | `attackers` in tuning, `brain.ring` |
 | The Punisher | A combo that ends the way you point: launch, or knock flat | `binds.finish_lift`, `finish_push` |
@@ -31,7 +33,10 @@
 - **One from each side.** Enemies who are not attacking keep to posts around you, a body apart,
   and pass behind your back, not through you. Two of them never start within half a second
   of each other, and none starts on a hero who is in the air or dizzy. Bosses do as they like. Those who wait jeer, and flinch when a friend is hit.
-- **You are in front.** The hero is drawn before anybody standing at about the same depth.
+- **You are in front.** The hero is inked last, over anybody who has got between them and the
+  viewer, and those who only wait step out of the front of the picture.
+- **Faces are seen.** Nobody's own guard hides their eyes: a hand held up between a face and the
+  viewer is drawn a little lower, or a little higher.
 - **Your press counts.** A button pressed up to `buffer` ticks early still works.
 - **You can always leave.** Dodge cancels out of your own combo.
 - **Depth is forgiving.** You need to be within `depth_range` of the same line, not on it.

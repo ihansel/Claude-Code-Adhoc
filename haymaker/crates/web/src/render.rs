@@ -146,6 +146,8 @@ pub struct Body {
     pub head: [f32; 4],
     pub mood: [f32; 4],
     pub gaze: [f32; 4],
+    /// How far they stand in the dark, 0 to 1.
+    pub dusk: f32,
     pub cast: [f32; 4],
     /// What a beating has left on them, one bit for each of `look::MARKS`.
     pub hurt: u32,
@@ -168,7 +170,7 @@ impl Body {
         self.wear.level(k);
     }
     pub fn new(geo: Geo, pal: f32, row: usize, at: V3) -> Body {
-        Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0 }
+        Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], dusk: 0.0, cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0 }
     }
 }
 /// Bone rows for one frame.
@@ -1029,6 +1031,7 @@ impl Gfx {
             p.f("uPalRow", b.pal);
             p.f("uFront", b.side);
             p.f("uFade", b.fade);
+            p.f("uDusk", b.dusk);
             p.f4("uGaze", b.gaze);
             p.f4("uCast", b.cast);
             p.f("uHurt", b.hurt as f32);

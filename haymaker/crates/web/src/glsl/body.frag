@@ -3,7 +3,7 @@ in vec3 vW, vN, vQ, vH, vM, vF;
 in float vJ;            // how far the jaw has carried this point, on the face map
 flat in ivec3 vT;
 uniform vec4 uAt;
-uniform float uPalRow, uFade, uWet, uFront, uPx;   // uFront: which way the body looks
+uniform float uPalRow, uFade, uWet, uFront, uPx, uDusk;   // uFront: which way the body looks
 uniform vec4 uTint;     // hit flash or status: colour, amount
 uniform vec4 uGlow;     // aura: colour, amount
 uniform vec4 uMood;     // eyes shut, mouth open, anger, and mirth (below zero: pain)
@@ -738,6 +738,9 @@ void main() {
   L -= (1. - smoothstep(.05, .50, open)) * (m == FACE ? .40 : mane ? mix(.52, .12, pale) : .52);
   L += edge * .10 - fold * .50;
   L -= (1. - sh) * (m == FACE ? .0 : .30);
+  // Whoever waits their turn waits in the dark: what is left of them is an edge
+  // of light, the white of the eyes and whatever glows.
+  L -= uDusk * (m == FACE ? .40 : flesh ? .50 : .62);
   // The skirts of a coat hang behind the light; they stay in colour, and the
   // black goes to the pleats.
   float skirt = float(vT.y == 20 || vT.y == 35);

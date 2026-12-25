@@ -59,6 +59,8 @@ pub struct Tuning {
     /// How far limbs go their own way when a body is sent flying: 0 keeps to
     /// the drawn pose, 1 is a rag doll with opinions.
     pub limp: f32,
+    /// How far those who wait their turn stand in the dark, 0 to 1.
+    pub lurk: f32,
     /// How long inset panels stay on the page, against the usual. 0: none.
     pub insets: f32,
 }
@@ -92,6 +94,7 @@ impl Default for Tuning {
             slowmo_ko: 40,
             skid: 0.84,
             limp: 1.0,
+            lurk: 1.0,
             insets: 1.0,
         }
     }

@@ -2924,8 +2924,35 @@ impl World {
 
     /// Bodies keep a little room between them, on the page above all: a step
     /// deeper into the street hardly shows, a step to the side does.
+    /// A fight has a clear front: whoever is only waiting and has ended up
+    /// between it and the viewer gets out of the picture, to the nearer side.
+    fn clear(&mut self) {
+        for h in 0..self.actors.len() {
+            let o = &self.actors[h];
+            if o.id == 0 || o.team != 0 || !o.alive() {
+                continue;
+            }
+            // From the hero to whoever they are busy with.
+            let (z, mut lo, mut hi) = (o.z, o.x, o.x);
+            for v in self.actors.iter().filter(|v| v.team == 1 && v.id != 0 && v.by == o.id && matches!(v.st, St::Hit | St::Stun | St::Held | St::Attack) && (v.x - o.x).abs() < 130.0) {
+                (lo, hi) = (lo.min(v.x), hi.max(v.x));
+            }
+            for e in self.actors.iter_mut().filter(|e| e.team == 1 && e.id != 0 && e.free() && !e.mind.slot && !e.boss && e.z > z + 6.0) {
+                let wide = 44.0 + self.kits[e.kit].half;
+                let (l, r) = (e.x - (lo - wide), hi + wide - e.x);
+                if l <= 0.0 || r <= 0.0 {
+                    continue;
+                }
+                // Not off the page: then it is the long way round.
+                let left = if lo - wide < self.cam + 22.0 { false } else if hi + wide > self.cam + VIEW_W - 22.0 { true } else { l < r };
+                e.x += if left { -(l * 0.10).min(2.0) } else { (r * 0.10).min(2.0) };
+            }
+        }
+    }
+
     fn separate(&mut self) {
         const WIDE: f32 = 56.0;
+        self.clear();
         for i in 0..self.actors.len() {
             for k in i + 1..self.actors.len() {
                 let (a, b) = (&self.actors[i], &self.actors[k]);

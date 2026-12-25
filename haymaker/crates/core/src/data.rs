@@ -502,6 +502,8 @@ pub struct Fighter {
     pub color: String,
     /// Pitch of the chatter under their dialogue; 0 is 1.
     pub voice: f32,
+    /// The sound of the near foot coming down, if it is not an ordinary one.
+    pub tread: String,
     /// Place on the select screen and in the cast roll.
     pub order: u32,
     /// Ratings shown on the select screen, 0..5.

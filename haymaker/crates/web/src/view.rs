@@ -241,6 +241,8 @@ pub struct Crew {
     pub calm: bool,
     /// An angle asked for by a move: who, closeness, tilt, height.
     angle: Option<(u32, [f32; 3])>,
+    /// Feet that came down with a sound of their own, and where.
+    pub treads: Vec<(String, f32)>,
 }
 
 impl Crew {
@@ -354,7 +356,11 @@ impl Crew {
                 let legs = 0.90 * b.height / 1.82 * b.leg_len * tr.stride;
                 let dz = (act.at.z - act.old.z).abs() * 1.1;
                 let way = if v[0] < -0.004 { -1.0 } else { 1.0 };
-                act.gait += way * (v[0] * v[0] + dz * dz).sqrt() / legs * tr.p.len() as f32;
+                let (was, n) = (act.gait, tr.p.len() as f32);
+                act.gait += way * (v[0] * v[0] + dz * dz).sqrt() / legs * n;
+                if !kit.def.tread.is_empty() && a.kin == 0 && (was / n).floor() != (act.gait / n).floor() {
+                    self.treads.push((kit.def.tread.clone(), a.x));
+                }
             } else if tr.stride == 0.0 {
                 act.gait = 0.0;
             }

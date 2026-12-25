@@ -1,16 +1,17 @@
-// Never leaves the pier without a line. Deflect it and see who gets caught.
+// The whale took a leg off her, so she walks on one of its. Black oilskin, red
+// hair, white bone. Deflect the harpoon and see who gets caught.
 {
-  "name": "GAFF", "title": "UNDERTOW HARPOONER", "tag": "LANDS THEM ALIVE", "order": 11, "voice": 1.12, "wields": "harpoon",
+  "name": "GAFF", "title": "UNDERTOW HARPOONER", "tag": "THE WHALE HAS THE OTHER LEG", "order": 11, "voice": 1.12, "tread": "peg", "wields": "harpoon",
   "look": {
     "build": {"height":1.84,"shoulders":1.04,"chest":0.94,"waist":0.66,"hips":1.1,"arms":1.02,"forearms":1.2,"hands":1.3,"thighs":1.34,"calves":1.1,"feet":1.2,"neck":0.88,"head":0.96,"jaw":1.25,"chin":1.25,"nose":1.0,"bust":0.8,"muscle":0.95,"eyes":0.82,"slant":-0.02,"brows":1.6,"mouth":1.3},
-    "top":"tank","over":"vest","legs":"baggy","shoes":"boots","hands":"fingerless","hair":"braid","face":["warpaint","freckles","smirk"],"gear":["sash","jaws","rope","kneepads"],
-    "palette": {"top":"#2b2a33","over":"#a9683a .1","over2":"#f0e6d0","legs":"#4d5f3a","legs2":"#3c4c2c","hair":"#e0521c .4","skin":"#eab892 .2","accent":"#e0521c","lip":"#9c2424","shoe":"#4a2f26 .4","sole":"#b89a6a","leather":"#4a2f26 .4","glove":"#2b2a33 .3","metal":"#cfd6de .8","belt":"#4a2f26"}
+    "top":"tank","over":"coat","sleeve":1.0,"legs":"baggy","shoes":"boots","hands":"fingerless","hair":"braid","face":["warpaint","smirk"],"blacks":"half","gear":["belt","peg","jaws","long"],
+    "palette": {"top":"#8f1d18","over":"#1b1a24 .3","over2":"#1f7f7a","legs":"#4a4650","legs2":"#38343e","hair":"#e8420f .4","skin":"#eab892 .2","accent":"#e0521c","lip":"#9c2424","shoe":"#4a2f26 .4","sole":"#f2e8d2 .2","leather":"#4a2f26 .4","glove":"#2b2a33 .3","metal":"#cfd6de .8","belt":"#4a2f26"}
   },
   "kin": [
-    {"hair":"mohawk","face":["warpaint","smirk"],"size":1.04,"build":{"shoulders":0.9,"chest":0.9,"arms":0.88,"legs":0.88,"leg_len":1.12},"palette":{"hair":"#1d1a22 .5","skin":"#9a6446 .3","legs":"#2b2a33 .1","legs2":"#1c1b22"}},
-    {"hat":"hood","face":["warpaint","sour"],"bulk":0.8,"build":{"shoulders":1.22,"chest":1.18,"belly":0.35,"arms":1.2,"legs":1.12,"leg_len":0.86},"palette":{"hat":"#3c4c2c .3","hair":"#c9a25a .3"}}
+    {"hair":"mohawk","face":["warpaint","smirk"],"gear":["belt","jaws","long"],"size":1.04,"build":{"shoulders":0.9,"chest":0.9,"arms":0.88,"legs":0.88,"leg_len":1.12},"palette":{"hair":"#efe6d0 .3","skin":"#9a6446 .3","over2":"#8f1d18"}},
+    {"hat":"souwester","face":["eyepatch","sour"],"gear":["belt","jaws","long"],"bulk":0.8,"build":{"shoulders":1.22,"chest":1.18,"belly":0.35,"arms":1.2,"legs":1.12,"leg_len":0.86},"palette":{"hat":"#1b1a24 .4","hair":"#c9a25a .3","over2":"#c98a1c"}}
   ],
-  "tints": {"kelp": {"hair":"#2a2430 .5","accent":"#4fa08a","over":"#4fa08a .1","over2":"#d9cdb0","legs":"#8a7c5c","legs2":"#6c6048","skin":"#9a6446 .3"}},
+  "tints": {"kelp": {"hair":"#2a2430 .6","accent":"#e2b23a","over":"#24504a .2","over2":"#e2b23a","top":"#1b1a24","legs":"#4d5648","legs2":"#3c4438","skin":"#9a6446 .3"}},
   "stats": {"hp":62,"walk":1.6,"run":3.6,"depth":0.95,"weight":0.95,"power":1.0,"score":500},
   "moves": {
     "cast":  {"name":"HAUL AWAY","clip":"heave","windup":22,"tell":true,"cues":[{"at":5,"sfx":"whoosh"}],"shot":{"at":7,"item":"harpoon","vx":9.4,"y":84}},
@@ -54,7 +55,7 @@
       {"hip":[0,0.92,0],"ch":[56,-8,3],"hr":[0.06,0.70,0.52],"d":6},{"hip":[0,0.98,0],"ch":[58,-24,-3],"hr":[-0.02,1.04,0.44],"d":12},
       {"p":"stance","d":8}]},
     // Stalks it down the deck, the point never leaving the mark.
-    "walk": {"like":"prowl","as":"stance","stride":1.34,"add":{"+hip":[0.10,0.0,0],"+ch":[0,8,0]},"sway":{"+ch":[-6,0,3],"+hl":[0.03,0,0]},
+    "walk": {"like":"prowl","as":"stance","stride":1.22,"add":{"+hip":[0.10,0.0,0],"+ch":[0,8,0]},"sway":{"+ch":[-6,3,9],"+pel":[0,0,6],"+hip":[0,0.030,0.03],"+hl":[0.03,0,0]},
       "late":{"+hip":[0,0,0.03],"+ch":[0,0,-6],"+hd":[0,0,4],"+hr":[0,0.03,0]},"dip":{"+hr":[0,-0.05,0],"+hl":[0,-0.05,0],"+wp":[2,0],"+hd":[0,-3,0]}},
     // Takes aim, thinks better of it, takes aim again.
     "idle": {"loop":true,"keys":[

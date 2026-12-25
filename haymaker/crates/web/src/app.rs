@@ -998,6 +998,9 @@ impl App {
         self.phase -= 1.0;
         self.world.step(&i);
         self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
+        for (n, x) in std::mem::take(&mut self.crew.treads) {
+            self.snd.play(&n, 0.5, ((x - self.world.cam) / 320.0 - 1.0).clamp(-1.0, 1.0) * 0.7);
+        }
         if let Some(s) = self.fx.lift.step(&self.world) {
             self.sfx(s);
             if s != "landing" {

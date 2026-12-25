@@ -977,7 +977,8 @@ impl Tailor<'_> {
                 e(sh(0.0, 0.024, 0.0), self.v(0.030 * t, 0.040, 0.034 * t), 0.018 * s),
                 e(sh(0.97, 0.0, 0.0), self.v(0.034, 0.028, 0.038), 0.014 * s),
             ];
-            self.put(Part::new(mat::SKIN).all(&thigh).all(&calf).zone(z).group(gid).cell(0.0115 * s));
+            let peg = i == 0 && l.has("peg");
+            self.put(if peg { Part::new(mat::SKIN).all(&thigh) } else { Part::new(mat::SKIN).all(&thigh).all(&calf) }.zone(z).group(gid).cell(0.0115 * s));
             // The seat borrows the top of each thigh.
             seat = seat.add(Prim { grow: loose * s, k: 0.030 * s, ..cone(g.a, on(0.36, 0.0, 0.0), 0.084 * t * s, 0.074 * t * s, 0.0) }.of(z));
 
@@ -988,8 +989,10 @@ impl Tailor<'_> {
                 p = p.cut(Cut::Plane(up, on(e1, 0.0, 0.0).dot(up)));
                 self.put(Part::new(mat::LEGS2).add(cone(on(0.10, 0.0, 0.0), on(e1 + 0.05, 0.0, 0.004), (0.092 * t + 0.003) * s, (0.100 * t + 0.003) * s, 0.0)).shell(&thigh, (loose + 0.003) * s).slab(on(e1, 0.0, 0.0), up, -0.024 * s, 0.003 * s).zone(z).group(64).cell(0.0105 * s));
             } else {
-                p = p.shell(&calf, loose * 1.05 * s);
-                if kind != "tights" {
+                if !peg {
+                    p = p.shell(&calf, loose * 1.05 * s);
+                }
+                if kind != "tights" && !peg {
                     let mut r = vec![];
                     let w = loose + 0.004;
                     // Behind the knee and stacked on the boot, where they show in the
@@ -1001,7 +1004,7 @@ impl Tailor<'_> {
                     }
                     p = p.all(&r);
                 }
-                p = p.cut(Cut::Plane(lo, sh(tuck, 0.0, 0.0).dot(lo)));
+                p = p.cut(if peg { Cut::Plane(up, on(0.93, 0.0, 0.0).dot(up)) } else { Cut::Plane(lo, sh(tuck, 0.0, 0.0).dot(lo)) });
             }
             let folds = if let Bump::Trews(..) = folds { Bump::Trews(lu, sd) } else { folds };
             self.put(p.zone(z).bump(if l.has("stripe") { Bump::Piping(0.022) } else { folds }, M3::along(up, v3(1.0, 0.0, 0.0)), g.a).group(62).cell(0.0115 * s));
@@ -1017,6 +1020,10 @@ impl Tailor<'_> {
                 for y in [-0.040, 0.040] {
                     self.put(Part::new(mat::LEATHER).shell(&calf, (loose + 0.006) * s).shell(&thigh[..1], (loose + 0.004) * s).slab(sh(0.0, 0.0, 0.0) + v3(0.0, y * s, 0.0), v3(0.0, 1.0, 0.0), -0.010 * s, 0.010 * s).zone(z).group(66).cell(0.009 * s));
                 }
+            }
+            if peg {
+                self.peg(&g, up, t, z);
+                continue;
             }
             self.shoe(&g, &calf, lo, lf, z, i as u8);
         }
@@ -1096,6 +1103,30 @@ impl Tailor<'_> {
                 self.put(Part::new(mat::BELT).add(block(c + self.v(0.0, 0.020, 0.0), self.v(0.033, 0.014, 0.026), 0.008 * s, rot, 0.0)).zone(zone::HIPS).group(77).cell(0.008 * s));
             }
         }
+    }
+
+    /// A leg of bone, in `sole`: a socket of leather laced to the thigh, a long
+    /// jawbone out of the sea, waisted like a table leg, and an iron shoe.
+    fn peg(&mut self, g: &Limb, up: V3, t: f32, z: u8) {
+        let s = self.s;
+        let end = g.c + g.end.apply(v3(-0.004, -0.074, 0.0) * (self.b.feet * s));
+        let ax = (end - g.b).norm();
+        let l = (end - g.b).len();
+        let at = |u: f32| g.b + ax * (l * u);
+        let cup = Part::new(mat::LEATHER)
+            .add(cone(g.b - up * (0.105 * s), g.b, 0.072 * t * s, 0.062 * t * s, 0.0))
+            .add(cone(g.b, at(0.17), 0.062 * t * s, 0.046 * s, 0.016 * s));
+        self.put(cup.zone(z).group(67).cell(0.0095 * s));
+        for u in [-0.082f32, -0.030] {
+            let c = g.b + up * (u * s);
+            self.put(Part::new(mat::METAL).add(ring(c, up, (0.071 - u.abs() * -0.02) * t * s, 0.0085 * s, 0.0)).zone(z).group(73).cell(0.0070 * s));
+        }
+        let bone = Part::new(mat::SOLE)
+            .add(cone(at(0.15), at(0.52), 0.054 * s, 0.0330 * s, 0.0))
+            .add(cone(at(0.50), at(0.92), 0.0330 * s, 0.0430 * s, 0.030 * s))
+            .add(e(at(0.17), self.v(0.060, 0.034, 0.060), 0.020 * s));
+        self.put(bone.zone(z).group(68).cell(0.0080 * s));
+        self.put(Part::new(mat::METAL).add(cone(at(0.88), at(0.985), 0.0490 * s, 0.0360 * s, 0.0)).zone(z).group(69).cell(0.0075 * s));
     }
 
     fn shoe(&mut self, g: &Limb, calf: &[Prim], lo: V3, lf: f32, z: u8, i: u8) {
@@ -1261,7 +1292,7 @@ impl Tailor<'_> {
             let c = self.k.neck + self.v(-0.020, 0.052, 0.0);
             let at = |a: f32, out: f32| c + self.v(a.cos() * (0.166 + out) - 0.022, 0.004 - 0.112 * a.cos(), a.sin() * (0.192 + out));
             let mut bone = Part::new(mat::LEATHER).group(132).cell(0.0092 * s);
-            let mut fangs = Part::new(mat::OVER2).group(133).cell(0.0070 * s);
+            let mut fangs = Part::new(mat::SOLE).group(133).cell(0.0070 * s);
             let n = 16;
             for i in 0..n {
                 let a = |i: usize| i as f32 / n as f32 * std::f32::consts::TAU;

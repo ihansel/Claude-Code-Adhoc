@@ -25,6 +25,7 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | `moves` | See below |
 | `brain` | How they fight when nobody is holding the pad. `flees` makes them run off after that many frames, and `sack` lists the items that spill out when somebody stops them |
 | `tin` `crest` | The big tin they come in, or are shut up in (`bigtin`). How many metres hair or hat stands up over an ordinary head: portraits step back to have it in |
+| `tread` | The sound of the near foot coming down, if it is not an ordinary foot |
 | `wields` | An item that never leaves their hand. Give the poses a `rod` (see ANIMATION.md) and it is held in both |
 | `color` | Their colour in the HUD and in their trails. A hero keeps it when the page goes black and white, so what they wear in it stays lit |
 | `anims` | Own poses and clips, same format as `anims.jsonc` |
@@ -131,7 +132,7 @@ and it is always lit: give it the one hot colour of a figure in black.
 A `gown` is cut like a fish's tail and has the scales too. `waves` is one mass of hair with the
 waves drawn on it; `shock` stands on end, and sticks out from under a hat. `headlamp` is a tram's
 lamp in a harness, in `glow`. `jaws` are a shark's, worn as a collar: the bone is `leather`, the
-teeth `over2`. `starfish` sits over the near ear, in `accent`. `lens` is a lamp for a near eye,
+teeth `sole`. `peg` is a leg of bone on the near side, in `sole` too, in a socket of `leather`. `starfish` sits over the near ear, in `accent`. `lens` is a lamp for a near eye,
 in `glow` with an `accent` ring, and `bolt` a moustache waxed into lightning. `broadnose` and
 `fulllips` change the sculpt; `ruddy`, `freckles`, `mole`, `heavylids`, `stare`, `smirk` and
 `sour` only the drawing, and cost nothing.

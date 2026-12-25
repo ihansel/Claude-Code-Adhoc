@@ -85,6 +85,10 @@ impl Dark {
         *self = Dark { now: to, was: self.now, at: self.at, inks: std::mem::take(&mut self.inks), ..Dark::default() };
         Some(sound)
     }
+    /// Whether somebody has put the lights out.
+    pub fn out(&self) -> bool {
+        self.now == Lamps::Out
+    }
     /// The bulbs stutter before they give up, or before they come back.
     fn lamps(&self, flashy: bool) -> Lamps {
         let t = self.t;

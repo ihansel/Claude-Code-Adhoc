@@ -45,6 +45,8 @@ pub struct Run {
     pub works: crate::belts::Works,
     /// Two on one line, if there are any.
     pub tether: Option<crate::tether::Tether>,
+    /// Whether the lights are out, and what is coming in from the sea.
+    pub sea: crate::wreck::Sea,
 }
 impl Run {
     /// How far to either side there is something to stand on.
@@ -494,7 +496,7 @@ impl World {
                             self.run.wave += 1;
                             self.run.waves_run += 1;
                         }
-                    } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || a.fade > 0.5 || a.st == St::Tinned && a.t > 190 || a.st == St::Pose && a.hp <= 0.0 && a.t > 70 || self.kits[a.kit].def.brain.flees > 0) {
+                    } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || a.fade > 0.5 && !self.bowing(a) || a.st == St::Tinned && a.t > 190 || a.st == St::Pose && a.hp <= 0.0 && a.t > 70 || self.kits[a.kit].def.brain.flees > 0) {
                         self.run.enc += 1;
                         self.run.tether = None;
                         self.run.t = 0;
@@ -546,6 +548,8 @@ impl World {
         }
         self.belts();
         self.tethers();
+        self.tide();
+        self.shine();
         self.hazards();
         self.bulk();
         self.bonus();
@@ -586,6 +590,7 @@ impl World {
         let x = x.clamp(0.0, (self.run.def.length - VIEW_W).max(0.0));
         self.run.enc = self.run.def.encounters.iter().filter(|e| e.x < x - 1.0).count();
         self.run.works = Default::default();
+        self.run.sea = Default::default();
         self.run.phase = if self.run.enc >= self.run.def.encounters.len() && !self.run.def.encounters.is_empty() { Phase::Clear } else { Phase::Roam };
         self.run.queue.clear();
         self.run.wave = 0;
@@ -621,9 +626,16 @@ impl World {
     }
     /// Raises a script flag: the picture hears of it, and so do the hazards.
     pub fn raise(&mut self, f: &str) {
+        self.raise_by(f, 0);
+    }
+    /// The same, on somebody's say-so.
+    pub fn raise_by(&mut self, f: &str, by: u32) {
         self.events.push(Ev::Flag(f.into()));
         if let Some(o) = f.strip_prefix("belts:") {
             self.order(o);
+        }
+        if matches!(f, "dark" | "light") || f.starts_with("ship:") {
+            self.hail(f, by);
         }
         if !self.run.raised.iter().any(|r| r == f) {
             self.run.raised.push(f.into());
@@ -661,6 +673,7 @@ impl World {
         put(self.cam.to_bits());
         put(self.run.works.ran.to_bits());
         put(self.run.works.slide.to_bits());
+        put(self.run.sea.night + self.run.sea.ship.as_ref().map_or(0, |s| s.t * 1000 + s.n as u32));
         if let Some(t) = &self.run.tether {
             put(t.x.to_bits());
             put(t.taut.to_bits());

@@ -47,7 +47,8 @@ pub struct Look {
     /// bare, tank, singlet, crop, tee, shirt, longsleeve, hoodie
     pub top: String,
     /// none, vest, jacket, coat, cloak (a jacket with a boat cloak from the
-    /// shoulders), robe, gown (cut as a fish's tail, scales and all), lifevest, plate
+    /// shoulders), oilskin (buttoned to the chin, a cape to it, candle fat in
+    /// `eye` down the cape and along the hem), robe, gown (cut as a fish's tail, scales and all), lifevest, plate
     pub over: String,
     /// Sleeve length of the outer layer, 0 none .. 1 wrist.
     pub sleeve: f32,
@@ -69,7 +70,8 @@ pub struct Look {
     /// he looks out of its jaws, the rest hangs down his back. Skin `hat`, fins
     /// and gums `over2`, teeth `eye`, eyes `glow`), welder (a mask with a grin painted on it in the lip colour),
     /// lantern (a ship's lamp for a head: the glass is `glow`), bicorne (laced
-    /// in the accent colour)
+    /// in the accent colour), drowned (no shape left in it, a brim that hangs,
+    /// and candle fat in `eye` run down over all of it)
     pub hat: String,
     /// Any of: stubble, moustache, handlebar, walrus, goatee, chops, beard,
     /// bigbeard, seabeard (to the belt, and it swings), bolt (a moustache waxed into lightning), lens (a lamp for a
@@ -84,7 +86,8 @@ pub struct Look {
     /// stubble), shards, weathered, soot (round the eyes, and run), under (lit
     /// from below in the glow colour), brim (dark down to the cheekbones), night
     /// (all of it, but for the ridges), fringe (dark down to the eyes, which
-    /// take the accent colour)
+    /// take the accent colour), lamplit (all of it, but for what looks down at a
+    /// lamp, and two slits in the glow colour)
     pub blacks: String,
     /// Any of: belt (with disc, clasp, studs or title for a buckle), sash, rope, chain, scarf, suspenders, bandolier,
     /// satchel, pouches, pockets, backpack, tank (air bottle), apron, padr
@@ -209,7 +212,7 @@ impl Look {
     }
     /// The number the shader knows the blacks of the face by.
     pub fn laid(&self) -> i32 {
-        ["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe"].iter().position(|m| *m == self.blacks).unwrap_or(0) as i32
+        ["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe", "", "lamplit"].iter().position(|m| *m == self.blacks).unwrap_or(0) as i32
     }
     /// Which marks show when this much of their health is left, 1 to 0, one
     /// bit each.
@@ -252,7 +255,8 @@ impl Look {
     /// Whoever films a face steps back by as much.
     pub fn headroom(&self, k: Option<&Kin>) -> f32 {
         let hat = k.and_then(|k| k.hat.as_ref()).unwrap_or(&self.hat);
-        if hat == "fishhead" { 0.26 * self.build.head * self.build.height / 1.82 } else { 0.0 }
+        let over = match hat.as_str() { "fishhead" => 0.26, "drowned" => 0.07, "bicorne" => 0.05, _ => return 0.0 };
+        over * self.build.head * self.build.height / 1.82
     }
     pub fn has(&self, g: &str) -> bool {
         self.gear.iter().any(|x| x == g) || self.face.iter().any(|x| x == g)

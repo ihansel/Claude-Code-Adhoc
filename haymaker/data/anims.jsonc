@@ -457,6 +457,12 @@
     {"p":"hurt","hip":[0.02,0.82,0],"ch":[44,22,0],"hd":[38,26,0],"hr":[0.16,-0.84,0.44],"hl":[0.26,-0.84,-0.36],"d":10},
     {"p":"hurt","hip":[0.05,0.85,0],"ch":[34,12,-10],"hd":[44,16,-18],"hr":[0.14,-0.82,0.42],"hl":[0.22,-0.82,-0.40],"d":12},
     {"p":"hurt","hip":[0.0,0.82,0],"ch":[42,2,0],"hd":[38,4,0],"hr":[0.10,-0.84,0.46],"hl":[0.18,-0.84,-0.38],"d":10}]},
+  // A light full in the face: the arm goes up, the head goes away from it, and
+  // the other hand feels about for something to hold on to.
+  "dazzled": {"loop":true,"keys":[
+    {"p":"guard","+hip":[-0.12,0.01,0],"pel":[40,-6,0],"ch":[44,-18,-6],"hd":[62,14,-14],"hr":[0.42,0.42,0.16],"er":[-0.1,-0.2,1],"hl":[0.10,-0.56,-0.70],"el":[-0.8,-0.4,-0.8],"gr":0.1,"gl":0,"face":[0.8,1,0.6],"d":5},
+    {"+hip":[-0.05,-0.03,0],"ch":[48,-10,-8],"hd":[68,20,-16],"hl":[0.34,-0.40,-0.74],"fr":[-0.46,0,0.17],"d":13,"n":1,"e":"io"},
+    {"+hip":[0.04,0.02,0],"ch":[40,-16,-4],"hd":[58,12,-10],"hr":[0.46,0.36,0.20],"hl":[0.02,-0.46,-0.78],"d":13,"n":1,"e":"io"}]},
 // Going down for good. The ticks the knees and the rest touch are in sim.rs (ENDS).
   // Knees first, a moment to think about it, then the face.
   "crumple": {"keys":[

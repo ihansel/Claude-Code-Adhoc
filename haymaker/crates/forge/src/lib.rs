@@ -7,6 +7,8 @@ pub mod press;
 pub mod clip;
 pub mod cloth;
 pub mod color;
+pub mod gallows;
+pub mod hull;
 pub mod letter;
 pub mod limp;
 pub mod look;

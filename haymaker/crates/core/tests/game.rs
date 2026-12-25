@@ -898,3 +898,242 @@ fn a_press_and_a_boss() {
     assert!(shuts, "nobody came for her");
     assert!(shut(&w) && matches!(w.run.phase, Phase::Clear | Phase::Done), "she came out again: {:?}", w.run.phase);
 }
+
+/// The last fight on Gallows Point, everybody in, nobody talking; its boss's
+/// place in the cast, and the hero alone with them if so wished.
+fn point(c: &Cast, seed: u64, alone: bool) -> (World, usize) {
+    let mut w = world(c, "lighthouse", &["rook"], seed);
+    for _ in 0..200 {
+        w.step(&[Input::default()]);
+        w.paused = false;
+    }
+    w.skip(2);
+    for _ in 0..600 {
+        w.step(&[Input::default()]);
+        w.paused = false;
+        w.actors[0].hp = w.actors[0].max_hp;
+        if w.actors.iter().any(|a| a.boss && a.st != St::Enter) {
+            break;
+        }
+    }
+    w.calm = true;
+    let boss = w.actors.iter().position(|a| a.boss).expect("nobody holds the lamp");
+    if alone {
+        for a in w.actors.iter_mut().filter(|a| a.team == 1 && !a.boss) {
+            (a.hp, a.gone, a.st) = (0.0, true, St::Dead);
+        }
+    }
+    (w, boss)
+}
+fn start(w: &mut World, i: usize, mv: &str) {
+    let mut a = std::mem::take(&mut w.actors[i]);
+    (a.st, a.y, a.vx, a.vz, a.poise) = (St::Idle, 0.0, 0.0, 0.0, 50.0);
+    w.start(&mut a, mv);
+    w.actors[i] = a;
+}
+fn tick(w: &mut World) -> Vec<sim::Ev> {
+    w.step(&[Input::default()]);
+    w.paused = false;
+    std::mem::take(&mut w.events)
+}
+
+/// It takes a hand to keep a lamp shut: knock its owner over and there is
+/// light, and nobody is left in the dark for long in any case.
+#[test]
+fn the_dark_does_not_last() {
+    let c = game();
+    let (mut w, t) = point(&c, 1, true);
+    start(&mut w, t, "shut");
+    for _ in 0..60 {
+        tick(&mut w);
+    }
+    assert!(w.run.sea.dark, "he shut it, and nothing happened");
+    (w.actors[t].st, w.actors[t].vy, w.actors[t].y) = (St::Fly, 2.0, 10.0);
+    tick(&mut w);
+    tick(&mut w);
+    assert!(!w.run.sea.dark, "it stays dark with him on his back");
+    w.raise("dark");
+    let mut n = 0;
+    while w.run.sea.dark && n < 5000 {
+        tick(&mut w);
+        n += 1;
+    }
+    assert!((60..900).contains(&n), "{n} ticks of dark");
+}
+
+/// The beam finds whoever looks into it: not a turned back, not somebody in the
+/// middle of a dodge, not whoever stands behind somebody else. It is worse for
+/// his own.
+#[test]
+fn a_lamp_in_the_face() {
+    let c = game();
+    // How long the hero, and a man of the gang if there is one, stand there blind.
+    let shine = |back: bool, dodge: bool, man: Option<[f32; 2]>| {
+        let (mut w, t) = point(&c, 1, true);
+        let (x, z) = (w.actors[t].x, 60.0);
+        w.actors[t].z = z;
+        w.actors[t].face = -1.0;
+        w.actors[0].x = x - 200.0;
+        w.actors[0].z = z;
+        let id = man.map(|[d, dz]| {
+            let id = w.spawn(&Spawn { who: "grit".into(), ..Default::default() });
+            let i = w.find(id).unwrap();
+            (w.actors[i].x, w.actors[i].z, w.actors[i].y, w.actors[i].face, w.actors[i].st) = (x - d, z + dz, 0.0, 1.0, St::Idle);
+            id
+        });
+        start(&mut w, t, "glare");
+        let (mut hero, mut other) = (0, 0);
+        for _ in 0..240 {
+            if w.actors[0].free() {
+                w.actors[0].face = if back { -1.0 } else { 1.0 };
+            }
+            if dodge && w.actors[0].free() {
+                w.actors[0].inv = 3;
+            }
+            tick(&mut w);
+            hero += (w.actors[0].st == St::Stun) as u32;
+            other += id.and_then(|id| w.find(id)).is_some_and(|i| w.actors[i].st == St::Stun) as u32;
+        }
+        (hero, other)
+    };
+    let (h, _) = shine(false, false, None);
+    assert!((30..=90).contains(&h), "blind for {h} ticks");
+    assert_eq!(shine(true, false, None).0, 0, "with their back to it");
+    assert_eq!(shine(false, true, None).0, 0, "in the middle of a dodge");
+    assert_eq!(shine(false, false, Some([130.0, 0.0])).0, 0, "behind somebody");
+    // One who has us in front of him has the lamp in front of him too.
+    let (_, g) = shine(false, false, Some([290.0, -34.0]));
+    assert!(g > h, "his own people should mind it more: {g} against {h}");
+}
+
+/// A ship is seen coming, comes where it was shown, never to the same place
+/// twice running, breaks the wall there, and is worst for whoever sent for it.
+#[test]
+fn a_ship_comes_where_it_was_shown() {
+    let c = game();
+    let (mut w, t) = point(&c, 2, true);
+    let r = w.run.def.reef.clone().expect("no reef");
+    let mut last = usize::MAX;
+    for go in 0..6 {
+        w.actors[0].hp = w.actors[0].max_hp;
+        w.actors[t].hp = w.actors[t].max_hp;
+        w.raise("ship:call");
+        let l = w.lane().expect("nothing is coming");
+        let n = r.berths.iter().position(|b| *b == l.x).unwrap();
+        assert_ne!(n, last, "the same place twice running");
+        last = n;
+        // Him in front of it, us a step to the side of it.
+        let mut told = 0;
+        let mut broke = false;
+        let (mut hero, mut boss) = (0.0f32, 0.0f32);
+        for _ in 0..400 {
+            if !w.lane().is_some_and(|l| l.runs || l.warn >= 1.0) {
+                (w.actors[t].x, w.actors[t].z, w.actors[t].st, w.actors[t].y) = (l.x, 60.0, St::Idle, 0.0);
+                let x = if go % 2 == 0 { l.x + (l.w + 30.0) * if l.x > w.cam + 320.0 { -1.0 } else { 1.0 } } else { l.x };
+                (w.actors[0].x, w.actors[0].z, w.actors[0].st, w.actors[0].inv, w.actors[0].y) = (x, 60.0, St::Idle, 0, 0.0);
+            }
+            told += w.lane().is_some_and(|q| q.warn < 1.0 && q.x == l.x) as u32;
+            broke |= tick(&mut w).iter().any(|e| matches!(e, sim::Ev::Flag(f) if *f == format!("breach:{n}")));
+            hero = hero.max(w.actors[0].max_hp - w.actors[0].hp);
+            boss = boss.max(w.actors[t].max_hp - w.actors[t].hp);
+            if w.lane().is_none() {
+                break;
+            }
+        }
+        assert!(told >= 90, "{told} ticks of warning");
+        assert!(broke, "the wall is still there");
+        assert!(boss >= w.actors[t].max_hp * r.boss * 0.99, "it cost him {boss}");
+        if go % 2 == 0 {
+            assert_eq!(hero, 0.0, "it left its lane");
+        } else {
+            assert!(hero > 0.0 && hero < w.actors[0].max_hp * 0.4 && hero < boss, "it cost us {hero}");
+        }
+    }
+}
+
+/// Half way he breaks the lamp himself, and goes on with what it hung from.
+#[test]
+fn he_breaks_his_own_lamp() {
+    let c = game();
+    let (mut w, t) = point(&c, 3, true);
+    assert_eq!(w.wields(&w.actors[t]), "gallows");
+    w.actors[t].hp = w.actors[t].max_hp * 0.49;
+    w.calm = false;
+    let mut glass = false;
+    for _ in 0..200 {
+        w.actors[0].hp = w.actors[0].max_hp;
+        w.actors[0].x = w.actors[t].x - 280.0;
+        glass |= tick(&mut w).iter().any(|e| matches!(e, sim::Ev::Break { item, .. } if item == "wrecklamp"));
+        if w.wields(&w.actors[t]) == "gibbet" {
+            assert!(glass, "nobody saw it break");
+            assert!(!w.fires.is_empty(), "and nothing burns");
+            return;
+        }
+    }
+    panic!("he still has it");
+}
+
+/// The three tricks: never the same one twice running, and never one that opens
+/// a lamp he has only just shut.
+#[test]
+fn never_the_same_trick_twice() {
+    let c = game();
+    let mut seen = std::collections::BTreeSet::new();
+    for seed in 0..4 {
+        let (mut w, t) = point(&c, seed, false);
+        w.calm = false;
+        let mut b = Bot::new(0.8);
+        let (mut last, mut was, mut shut) = (String::new(), usize::MAX, None);
+        for n in 0..3600u32 {
+            let i = b.play(&w, 0);
+            w.step(&[i]);
+            w.paused = false;
+            w.events.clear();
+            let Some(a) = w.actors.get(t).filter(|a| a.boss && a.hp > 0.0) else { break };
+            let now = if a.st == St::Attack { a.mv } else { usize::MAX };
+            if now != was && now != usize::MAX {
+                let k = &w.kits[a.kit];
+                let name = k.move_ix.iter().find(|m| *m.1 == now).unwrap().0.clone();
+                if k.def.brain.tactics.iter().any(|t| t.trick && t.mv == name) {
+                    assert_ne!(name, last, "{name} again");
+                    if name == "glare" && w.run.sea.dark {
+                        assert!(shut.is_none_or(|s| n - s > 100), "he opened it as soon as he had shut it");
+                    }
+                    if name == "shut" {
+                        shut = Some(n);
+                    }
+                    seen.insert(name.clone());
+                    last = name;
+                }
+            }
+            was = now;
+        }
+    }
+    assert_eq!(seen.len(), 3, "only {seen:?}");
+}
+
+/// He goes out, and that is the end of the fight: something is left of him, and
+/// the lights are on again.
+#[test]
+fn he_goes_out() {
+    let c = game();
+    let (mut w, t) = point(&c, 5, true);
+    w.actors[t].hp = 0.0;
+    (w.actors[t].st, w.actors[t].t) = (St::Down, 0);
+    let mut dark = false;
+    for _ in 0..1500 {
+        // Whoever else turns up is not what this is about.
+        for a in w.actors.iter_mut().filter(|a| a.team == 1 && !a.boss) {
+            (a.hp, a.gone, a.st) = (0.0, true, St::Dead);
+        }
+        tick(&mut w);
+        dark |= w.run.sea.dark;
+        if matches!(w.run.phase, Phase::Clear | Phase::Done) {
+            break;
+        }
+    }
+    assert!(dark, "he went without putting the light out");
+    assert!(!w.run.sea.dark, "and left us in the dark");
+    assert!(w.props.iter().any(|p| p.item == "puddle"), "there is nothing left of him");
+    assert!(matches!(w.run.phase, Phase::Clear | Phase::Done), "and it is not over: {:?}", w.run.phase);
+}

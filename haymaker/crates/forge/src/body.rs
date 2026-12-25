@@ -9,6 +9,8 @@ use crate::rig::*;
 use crate::sdf::*;
 use crate::skin::{finger, zone};
 
+#[path = "drowned.rs"]
+mod drowned;
 #[path = "trade.rs"]
 mod trade;
 
@@ -164,7 +166,7 @@ pub fn chains(l: &Look) -> Vec<ChainSpec> {
             add(ChainKind::Coat, Anchor::Neck, v3(x, 0.004 - 0.030 * z.abs(), z * w), d, 7, 0.196 * l.build.leg_len.max(1.0), 0.10, 0.040);
         }
     }
-    if l.over == "coat" || l.over == "robe" {
+    if matches!(l.over.as_str(), "coat" | "robe" | "oilskin") {
         // Hung clear of the hips, so that nothing pokes through.
         // The skirt is cut in one with the body: it leaves the waist where the
         // bodice ends, and its front edges sweep back off the leading leg.
@@ -173,8 +175,12 @@ pub fn chains(l: &Look) -> Vec<ChainSpec> {
         // Clear of the seat and of whatever trousers go under it.
         let ease = 0.022 + match l.legs.as_str() { "cargo" | "overalls" => 0.014, "baggy" => 0.024, "tights" => 0.0, _ => 0.008 };
         let (wx, wz) = (wx.max(0.092) + ease, wz.max(0.112) + ease);
-        let len = if l.has("long") { 0.172 } else if l.over == "robe" { 0.108 } else { 0.138 };
-        for (x, z, d) in [(-0.74, 0.74, v3(-0.30, -1.0, 0.44)), (-1.0, 0.0, v3(-0.38, -1.0, 0.0)), (-0.74, -0.74, v3(-0.30, -1.0, -0.44)), (0.88, 0.66, v3(0.14, -1.0, 0.34)), (0.88, -0.66, v3(0.14, -1.0, -0.34))] {
+        let len = if l.over == "oilskin" { 0.178 * b.leg_len } else if l.has("long") { 0.172 } else if l.over == "robe" { 0.108 } else { 0.138 };
+        // An oilskin is a tube with a slit in it: it hangs on him like a wet sail
+        // on a mast.
+        let (mast, near) = if l.over == "oilskin" { (0.24, -0.16) } else { (1.0, 1.0) };
+        for (x, z, d) in [(-0.74, 0.74, v3(-0.30, -1.0, 0.44)), (-1.0, 0.0, v3(-0.38, -1.0, 0.0)), (-0.74, -0.74, v3(-0.30, -1.0, -0.44)), (0.88, 0.66 * near, v3(0.14, -1.0, 0.34)), (0.88, -0.66 * near, v3(0.14, -1.0, -0.34))] {
+            let d = v3(d.x * mast, d.y, d.z * mast);
             add(ChainKind::Coat, Anchor::Pelvis, v3(x * wx, 0.100, z * wz), d, 6, len * 5.0 / 6.0, 0.10, 0.040);
         }
     }
@@ -261,6 +267,7 @@ pub fn sculpt(l: &Look, k: &Skel, chain: &[(ChainSpec, Vec<V3>)]) -> Vec<Part> {
     t.outer();
     t.gear();
     t.trade();
+    t.oilskin();
     t.head();
     t.hang(chain);
     let mut parts = t.out;
@@ -517,7 +524,7 @@ impl Tailor<'_> {
             let folds = |a: f32| if a > 0.5 { Bump::Crook(lu, sd) } else { Bump::Folds(a, 15.0) };
             let pat = self.top_pattern();
             // Nobody sees a sleeve inside a sleeve.
-            let covered = matches!(l.over.as_str(), "jacket" | "coat" | "robe") && l.sleeve >= if l.top == "tee" { 0.40 } else { 0.95 };
+            let covered = matches!(l.over.as_str(), "jacket" | "coat" | "robe" | "oilskin") && l.sleeve >= if l.top == "tee" { 0.40 } else { 0.95 };
             let v = match l.top.as_str() {
                 _ if covered => vec![],
                 "tee" => sleeve(mat::TOP, 0.30, 0.012, pat.unwrap_or(Bump::Folds(0.6, 15.0)), 0.004),
@@ -527,7 +534,7 @@ impl Tailor<'_> {
                 _ => vec![],
             };
             self.out.extend(v);
-            if matches!(l.over.as_str(), "jacket" | "coat" | "robe") && l.sleeve > 0.0 {
+            if matches!(l.over.as_str(), "jacket" | "coat" | "robe" | "oilskin") && l.sleeve > 0.0 {
                 let pat = if l.sleeve > 0.5 && l.has("bands") { Bump::Banded(lu, sd, l.sleeve > 0.9) } else if l.sleeve > 0.5 { folds(0.9) } else { Bump::Folds(0.9, 15.0) };
                 let v = sleeve(mat::OVER, l.sleeve, 0.021, pat, 0.010);
                 self.out.extend(v);
@@ -1606,7 +1613,7 @@ impl Tailor<'_> {
         }
 
         // ---- hair ---------------------------------------------------------------
-        let covered = matches!(l.hat.as_str(), "beanie" | "captain" | "hood" | "souwester" | "helmet" | "cap" | "bucket" | "diver" | "welder" | "topper" | "bicorne" | "fishhead");
+        let covered = matches!(l.hat.as_str(), "beanie" | "captain" | "hood" | "souwester" | "helmet" | "cap" | "bucket" | "diver" | "welder" | "topper" | "bicorne" | "fishhead" | "drowned");
         let cap = |g: f32| Prim { grow: g * s, ..e(h(-0.016, 0.040, 0.0), r(0.095, 0.099, 0.084), 0.0) };
         let line = |p: Part, x: f32, y: f32| {
             let n = v3(0.80, -0.60, 0.0);
@@ -2388,6 +2395,7 @@ impl Tailor<'_> {
                 add.push(gum);
                 add.push(fang);
             }
+            "drowned" => self.drowned(),
             _ => {}
         }
         if l.has("starfish") {

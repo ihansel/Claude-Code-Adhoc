@@ -339,6 +339,7 @@ impl Studio {
         let end = if info.looped { i32::MAX } else { (info.total as f32 / speed) as i32 };
         let mut p = Puppet::new(&body.bind);
         let (own, mut had) = (kit.def.wields.clone(), holds(&p.skel));
+        let (hung, mut bob) = (g.items.get(&own).and_then(|d| d.hangs.clone()), crate::bob::Bob::default());
         let mut out = vec![];
         let last = from + step * (n as i32 - 1);
         for t in -20..=last {
@@ -347,6 +348,9 @@ impl Studio {
             p.step(&body.bind, &kit.tracks, &cue);
             let (was, now_at) = (had, holds(&p.skel));
             had = now_at;
+            if let Some(h) = &hung {
+                bob.step(h, &now_at[0], V3::ZERO, 1.0, false);
+            }
             if t < from || (t - from) % step != 0 {
                 continue;
             }
@@ -362,6 +366,9 @@ impl Studio {
             cam.zoom = 2.0 * 16.0 / (crate::render::FOCAL * tall);
             let (win, pic) = self.window(w, h);
             let mut bodies = art.carried(g, who, tint, &own, &mut self.bones, Some([now_at[0], was[0]]), [now_at[1], was[1]], 0.0, V3::ZERO);
+            if let Some(h) = &hung {
+                bodies.extend(crate::bob::Bob::bodies(h, false, art, g, &mut self.bones, &bob.mats[1], &bob.mats[0], V3::ZERO));
+            }
             bodies.push(b);
             self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies, ..View::default() } });
             out.push((pic, t));
@@ -379,9 +386,14 @@ impl Studio {
         let pal = art.fighter_pal(g, who, tint, now.guise);
         let (idle, act) = (kit.clip("idle"), kit.clip(clip));
         let mut p = Puppet::new(&body.bind);
+        let it = if kit.def.wields.is_empty() { item } else { &kit.def.wields };
+        let (hung, mut bob) = (g.items.get(it).and_then(|d| d.hangs.clone()), crate::bob::Bob::default());
         for i in -20..=t {
             let on = i >= 0;
             p.step(&body.bind, &kit.tracks, &Cue { clip: if on { act } else { idle }, t: if on { i as f32 } else { (i + 20) as f32 }, join: 3.0, face: 1.0, ground: true, ..Cue::default() });
+            if let Some(h) = &hung {
+                bob.step(h, &holds(&p.skel)[0], V3::ZERO, f.side, false);
+            }
         }
         let row = self.bones.push(&p.now, &p.now);
         let mut b = body.body(now.guise, pal, row, V3::ZERO);
@@ -397,9 +409,11 @@ impl Studio {
         cam.zoom = 2.0 * 7.0 / (crate::render::FOCAL * f.tall);
         let (win, pic) = self.window(w, h);
         let [hand, back] = holds(&p.skel);
-        let it = if kit.def.wields.is_empty() { item } else { &kit.def.wields };
         let mut bodies = art.carried(g, who, tint, it, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, V3::ZERO);
         bodies.iter_mut().for_each(|q| q.side = f.side);
+        if let Some(h) = &hung {
+            bodies.extend(crate::bob::Bob::bodies(h, false, art, g, &mut self.bones, &bob.mats[1], &bob.mats[1], V3::ZERO));
+        }
         bodies.push(b);
         self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies, ..View::default() } });
         pic

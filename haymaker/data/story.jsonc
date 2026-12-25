@@ -84,8 +84,11 @@
     "door": [
       {"who":"vane","side":"right","text":"I can see you from up here. I can see everything from up here. That was always the trouble with this place.","mood":"calm"},
       {"who":"lead","side":"left","text":"@door","mood":"angry"},
-      {"who":"bulkhead","side":"right","text":"Lift's out of order.","mood":"angry"}],
+      {"who":"tallow","side":"right","text":"He put the big lamp out, so I hung up a little one. They still come in. They're ever so pleased to see it.","mood":"laugh"},
+      {"who":"lead","side":"left","text":"@tallow","mood":"angry"}],
     "door_down": [
+      {"who":"lead","side":"left","text":"@tallow_down","mood":"calm"},
+      {"who":"grit","side":"right","text":"He's... gone out. Um. Lift's out of order.","mood":"hurt"},
       {"who":"lead","side":"left","text":"@door_down","mood":"calm"}],
     "vane": [
       {"who":"vane","side":"right","text":"Listen to it. Forty foot of water, and nothing out there to steer by.","mood":"calm"},
@@ -114,6 +117,7 @@
       "ma":"He asked for you, missus. Twice.","ma_down":"Stay sat, lads. Put the kettle on.",
       "car":"He'll need a lift home, then.","car_spared":"Tell him it was lucky.",
       "lorelei":"I heard you, the night we hit. I thought somebody was saving us.","lorelei_down":"Somebody switch that wireless off.",
+      "tallow":"I saw that lamp, nine weeks ago. I said: look, lads, we're home.","tallow_down":"First light I ever wanted out.",
       "door":"Then watch.","door_down":"A hundred and sixty feet. I've come further.",
       "vane":"I was on the boat you put on that reef.","vane_down":"Then somebody will light it again."},
     "juno": {
@@ -122,6 +126,7 @@
       "ma":"He never mentioned you. Now I see why.","ma_down":"Clock off. I think I'm in charge now.",
       "car":"Sorry. Were you parked here?","car_spared":"Keep it. It's ugly anyway.",
       "lorelei":"I have a request. Stop.","lorelei_down":"Worst gig I ever went to. Nice room, though.",
+      "tallow":"My brother can't tell a lamp from a lighthouse. So yours is going out.","tallow_down":"Smells like a birthday.",
       "door":"Good. Watch the clock too.","door_down":"Top floor. Always the top floor.",
       "vane":"My brother is on that ferry.","vane_down":"Cabin nine. Sleep well, you idiot."},
     "bosun": {
@@ -130,6 +135,7 @@
       "ma":"Evening, Mrs Haddock. You have not changed. I was hoping you might.","ma_down":"Thirty-one years, and nobody ever told me I could, either.",
       "car":"In my day they built them to last longer than that.","car_spared":"I am getting too old for bodywork.",
       "lorelei":"A lamp never had to sing, miss.","lorelei_down":"Boats come home to a light. Not to a tune.",
+      "tallow":"Thirty-one years I kept a light here, so that nobody would ever have to meet you.","tallow_down":"Tallow smokes, lad. A proper lamp wants oil.",
       "door":"Get your boots off my gallery.","door_down":"The oil lift still works. I greased it every Sunday.",
       "vane":"You broke my lamp.","vane_down":"Not while I have matches."},
     "marlowe": {
@@ -138,6 +144,7 @@
       "ma":"Hello, Ma. I still have all ten fingers. I know you count.","ma_down":"I kept the books here. You are owed nine weeks of tea breaks.",
       "car":"I used to drive it. It pulls to the left.","car_spared":"Tell him I know where he parks.",
       "lorelei":"You sang, I threw. Neither of us gets to play innocent.","lorelei_down":"Quiet. Now you can hear the boats.",
+      "tallow":"I used to hold the ladder while you hung it. I held it very well.","tallow_down":"Somebody should have done that the first night. I was there, the first night.",
       "door":"Then you saw which way I turned the coat.","door_down":"That's all right. I brought rope.",
       "vane":"You pointed at a lifeboat. I've steered by that since.","vane_down":"Then I'll be here. It's my turn to keep watch."}
   }

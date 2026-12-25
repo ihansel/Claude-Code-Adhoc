@@ -183,6 +183,8 @@ pub struct Hit {
     pub heavy: bool,
     /// Sends the body flying fast enough to bowl others over.
     pub bowl: bool,
+    /// Leaves alone whoever is off their feet already.
+    pub spares: bool,
 }
 impl Default for Hit {
     fn default() -> Self {
@@ -204,6 +206,7 @@ impl Default for Hit {
             otg: false,
             heavy: false,
             bowl: false,
+            spares: false,
         }
     }
 }
@@ -232,11 +235,34 @@ pub struct Cue {
     pub turn: bool,
     /// Ticks for which everybody else holds still.
     pub hold: u32,
-    /// Raises a cue, as a fight does at its start: `belts:turn`, `page:brine`.
+    /// Raises a cue, as a fight does at its start: `belts:turn`, `page:brine`,
+    /// `dark`, `ship:call`.
     pub raise: String,
+    /// From now on they fight with this item instead of what they `wield`.
+    pub wield: String,
+    /// Oil goes up in front of them: how far off, how wide, for how many ticks.
+    pub burn: [f32; 3],
     /// A camera angle, kept until the next one or the end of the move:
     /// closeness (1 is the street), tilt in degrees, metres up.
     pub shot: Option<[f32; 3]>,
+}
+
+/// A lamp swung across the street: whoever it catches looking is blinded, their
+/// own side as well. It does not catch those with their back to it, those who
+/// dodge, or those with somebody or something solid between them and it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Beam {
+    /// Clip ticks between which it is lit.
+    pub at: u32,
+    pub to: u32,
+    /// Where it falls: clip tick, units in front of them (below 0, behind).
+    pub path: Vec<[f32; 2]>,
+    /// Half as wide as the light on the ground, 200 units off.
+    pub wide: f32,
+    /// Ticks for which a hero sees nothing. The gang are not used to it and
+    /// take twice as long.
+    pub stun: u32,
 }
 
 /// Where a thrown body is, relative to the thrower: tick, x, y, spin angle.
@@ -326,6 +352,8 @@ pub struct Move {
     /// Clip tick at which the feet are back on the ground. A leap waits just
     /// short of it and goes on from there the moment it lands. 0 for none.
     pub land: u32,
+    /// Light, thrown in people's faces.
+    pub beam: Option<Beam>,
 }
 
 /// Which move answers which input.
@@ -408,10 +436,14 @@ pub struct Tactic {
     pub mouth: f32,
     /// Only with a weapon lying at their feet.
     pub loose: bool,
+    /// Only while the lights are out, or only while they are not.
+    pub dark: Option<bool>,
+    /// Never twice running: something else that is a trick has to come between.
+    pub trick: bool,
 }
 impl Default for Tactic {
     fn default() -> Self {
-        Tactic { mv: String::new(), min: 0.0, max: 44.0, weight: 1.0, cool: 70, below: 1.01, above: -0.01, mouth: 0.0, loose: false }
+        Tactic { mv: String::new(), min: 0.0, max: 44.0, weight: 1.0, cool: 70, below: 1.01, above: -0.01, mouth: 0.0, loose: false, dark: None, trick: false }
     }
 }
 
@@ -457,10 +489,33 @@ pub struct Brain {
     /// Stands on a belt that goes their way with their arms folded (the clip
     /// `ride`) instead of walking, and steps on to one if there is one.
     pub rides: bool,
+    /// A boss who waits, when somebody is reeling or in the air from what others
+    /// have done to them. Anybody else does so anyway.
+    pub fair: bool,
+    /// How a boss goes, instead of lying there until they fade.
+    pub exit: Option<Exit>,
+}
+/// The last thing somebody does.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Exit {
+    /// Ticks they lie there first; everything after counts from then.
+    pub after: u32,
+    pub clip: String,
+    /// How long it takes, and when they are no longer to be seen.
+    pub ticks: u32,
+    pub gone: u32,
+    /// When they say the first of their `last` lines.
+    pub say: u32,
+    /// Cues raised and sounds made on the way: [tick, cue].
+    pub cues: Vec<(u32, String)>,
+    pub sounds: Vec<(u32, String)>,
+    /// The item that is left where they were.
+    pub leaves: String,
 }
 impl Default for Brain {
     fn default() -> Self {
-        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], last: vec![], calls: vec![], send: String::new(), release: String::new(), cues: vec![], once: vec![], rides: false, flees: 0, sack: vec![] }
+        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], last: vec![], calls: vec![], send: String::new(), release: String::new(), cues: vec![], once: vec![], rides: false, fair: false, exit: None, flees: 0, sack: vec![] }
     }
 }
 
@@ -570,6 +625,30 @@ pub struct ItemDef {
     pub wears: Vec<String>,
     /// Light carried: colour and radius.
     pub light: Option<(String, f32)>,
+    /// Something that swings from it on a chain.
+    pub hangs: Option<Hung>,
+    /// Where it burns while somebody has it: stretches of it, each from x, y to
+    /// x, y (metres from the hand, along it and across it).
+    pub alight: Vec<[f32; 4]>,
+}
+/// What hangs from a thing somebody carries, and where.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Hung {
+    /// The item that hangs there, and the one it turns into while the lights
+    /// are out.
+    pub item: String,
+    pub shut: String,
+    /// The end of the chain, from the grip: along the thing and across it, metres.
+    pub at: [f32; 2],
+    /// How long the chain is, and how far below it the middle of the weight.
+    pub chain: f32,
+    pub low: f32,
+}
+impl Default for Hung {
+    fn default() -> Self {
+        Hung { item: String::new(), shut: String::new(), at: [1.0, 0.0], chain: 0.3, low: 0.3 }
+    }
 }
 impl Default for ItemDef {
     fn default() -> Self {
@@ -607,6 +686,8 @@ impl Default for ItemDef {
             half: [0.0; 2],
             wears: vec![],
             light: None,
+            hangs: None,
+            alight: vec![],
         }
     }
 }
@@ -671,6 +752,9 @@ pub struct Encounter {
     pub whole: bool,
     /// The first two to come in are tied together, and are the bosses here.
     pub tie: Option<Tie>,
+    /// For somebody taller than the page: the closest the camera comes (1 is
+    /// the street, less is further off) and how many metres higher it looks.
+    pub lens: Option<[f32; 2]>,
 }
 
 /// Two on one line. Each can be anybody at all.
@@ -831,6 +915,34 @@ impl Default for Bonus {
     }
 }
 
+/// Rocks, and a street behind them. The cue `ship:call` brings a ship in at the
+/// berth nearest the hero, `ship:self` at the one nearest whoever called, and
+/// `ship:2` at that one; never where the last one came in, unless told.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Reef {
+    /// Where along the stage they come through the wall. The flag `breach:0`
+    /// goes up for the first of these when it has been used.
+    pub berths: Vec<f32>,
+    /// How wide a ship is, on the ground.
+    pub w: f32,
+    /// Ticks between the horn and the hull, and how long it lies there.
+    pub tell: u32,
+    pub stay: u32,
+    pub dmg: f32,
+    /// The share of a boss's health it takes, if that is more.
+    pub boss: f32,
+    /// What is painted on them, in turn.
+    pub names: Vec<String>,
+    /// The sculpt of the bow.
+    pub hull: String,
+}
+impl Default for Reef {
+    fn default() -> Self {
+        Reef { berths: vec![], w: 124.0, tell: 96, stay: 62, dmg: 24.0, boss: 0.18, names: vec!["HOPE".into()], hull: "bow".into() }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Stage {
@@ -865,6 +977,8 @@ pub struct Stage {
     /// A shaft that goes by while the flag `rise` is up: metres a second, and
     /// how tall each piece of it is.
     pub lift: [f32; 2],
+    /// Where ships come ashore when somebody calls them.
+    pub reef: Option<Reef>,
     /// No fight, only something to break and a clock.
     pub bonus: Option<Bonus>,
     /// Once it is won it is over: nobody takes a bow.
@@ -1108,6 +1222,13 @@ impl GameData {
             }
             if let Some((m, mv)) = f.moves.iter().find(|(_, mv)| !mv.with.is_empty() && !self.items.contains_key(&mv.with)) {
                 return Err(format!("fighters/{k}: move {m} is made with \"{}\", which is no item", mv.with));
+            }
+            let held = f.moves.values().flat_map(|m| m.cues.iter().map(|c| &c.wield)).chain(f.brain.exit.iter().map(|e| &e.leaves));
+            if let Some(n) = held.filter(|n| !n.is_empty()).find(|n| !self.items.contains_key(*n)) {
+                return Err(format!("fighters/{k}: \"{n}\" is no item"));
+            }
+            if let Some((m, _)) = f.moves.iter().find(|(_, mv)| mv.beam.as_ref().is_some_and(|b| b.path.len() < 2 || b.path.windows(2).any(|w| w[1][0] <= w[0][0]))) {
+                return Err(format!("fighters/{k}: move {m}: a beam needs a path of two places or more, in order"));
             }
             for n in f.brain.tactics.iter().map(|t| &t.mv).chain(f.brain.once.iter().map(|o| &o.1)) {
                 if !f.moves.contains_key(n) {

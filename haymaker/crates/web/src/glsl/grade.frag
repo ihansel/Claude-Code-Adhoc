@@ -12,6 +12,7 @@ uniform vec4 uLens;
 uniform vec4 uBeam;     // a follow-spot: middle and radii
 uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec4 uSweep;    // the great lamp going by: left, right, how much, how deep people stand
+uniform vec3 uWedge;    // a lamp somebody holds: where it is, and where the ground is
 uniform vec3 uStark;    // on; the sky is paper; hot colours survive
 uniform vec3 uHot;      // and so does this one
 uniform vec4 uPane, uSkew; // one panel of a page: middle and half a size, and its slants
@@ -111,11 +112,18 @@ void main() {
   if (uSweep.z > 0.) {
     // Whoever the lamp passes is a hole in the light.
     float tear = noise(px / S * vec2(.010, .13)) - .5, x = u.x + (u.y - .5) * .10 + tear * .05;
+    if (uWedge.z > 0.) {
+      // From there to the ground, and what it passes on the way.
+      float k = (uWedge.y - uWedge.z) / max(uWedge.y - u.y, .001);
+      x = uWedge.x + (u.x - uWedge.x) * k + tear * .02 * k;
+      // Not the lamp itself.
+      if (u.y > uWedge.y - .062) x = -9.;
+    }
     float in1 = smoothstep(-.004, .004, x - uSweep.x) * smoothstep(-.004, .004, uSweep.y - x) * uSweep.z;
     float man = step(.5, s.a) * step(texture(uDepth, u).r, uSweep.w);
     float mx = max(own.r, max(own.g, own.b)), sat = (mx - min(own.g, own.b)) / max(mx, .01);
     float red = smoothstep(.70, .78, sat) * step(own.g, own.r * .42) * smoothstep(.20, .30, mx);
-    vec3 two = mix(mix(P[3], P[0], smoothstep(.135, .115, t) * (1. - s.a)), mix(P[0], vec3(.76, .06, .09), red), man);
+    vec3 two = mix(mix(P[3], P[0], smoothstep(.135, .115, t) * step(s.a, .9)), mix(P[0], vec3(.76, .06, .09), red), man);
     c = mix(c, two, in1);
   }
   // Inked before it is coloured.

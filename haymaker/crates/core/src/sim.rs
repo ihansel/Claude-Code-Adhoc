@@ -115,6 +115,8 @@ pub struct Mind {
     pub cued: usize,
     /// How many of the moves they make once they have made.
     pub vowed: usize,
+    /// The last trick they played.
+    pub trick: String,
     /// Ticks until they give another order to the belts because they must.
     pub signal: u32,
     pub age: u32,
@@ -213,6 +215,8 @@ pub struct Actor {
     pub touch: u32,
     pub perfect: bool,
     pub item: Option<Held>,
+    /// What they fight with now, if it is no longer what they came with.
+    pub wield: String,
     pub mind: Mind,
     pub mods: Mods,
     pub lives: i32,
@@ -313,6 +317,8 @@ pub enum Ev {
     Beat(Beat, u32, u32),
     /// Somebody went into the press. What is left comes out on this side.
     Tinned { x: f32, z: f32, out: f32, boss: bool },
+    /// A ship has come through the wall, at this berth.
+    Ashore { n: usize, x: f32 },
     /// Somebody has been knocked past the end of the floor.
     Overboard(u32),
     /// Somebody has hit the page itself, at this x.
@@ -666,6 +672,9 @@ impl World {
                 a.vx *= 0.8;
                 a.ct += 1.0;
                 let dead = a.hp <= 0.0;
+                if dead && self.bow_out(a) {
+                    return;
+                }
                 if dead && a.boss && a.t == 16 {
                     self.send_for(a);
                 }
@@ -1155,7 +1164,20 @@ impl World {
                     a.face = -a.face;
                 }
                 if !c.raise.is_empty() {
-                    self.raise(&c.raise);
+                    self.raise_by(&c.raise, a.id);
+                }
+                if !c.wield.is_empty() {
+                    // Whatever hung from the old one does not come along.
+                    let old = if a.wield.is_empty() { &self.kits[a.kit].def.wields } else { &a.wield };
+                    if let Some(h) = self.data.items.get(old).and_then(|d| d.hangs.as_ref()) {
+                        self.events.push(Ev::Break { x: a.x + c.burn[0] * a.face, y: 14.0, z: a.z + 2.0, item: h.item.clone() });
+                    }
+                    a.wield = c.wield.clone();
+                }
+                if c.burn[2] > 0.0 {
+                    let x = a.x + c.burn[0] * a.face;
+                    self.fires.push(Fire { x, z: a.z, r: c.burn[1], ttl: c.burn[2] as u32, team: a.team });
+                    self.events.push(Ev::Burst { x, y: 8.0, z: a.z, r: c.burn[1] });
                 }
                 if c.hold > 0 {
                     self.hush = self.hush.max(c.hold);
@@ -1811,8 +1833,12 @@ impl World {
         match &a.item {
             Some(h) => &h.item,
             None if !with.is_empty() => with,
-            None => &k.def.wields,
+            None => self.wields(a),
         }
+    }
+    /// What they always carry, or have since taken up instead.
+    pub fn wields<'a>(&'a self, a: &'a Actor) -> &'a str {
+        if a.wield.is_empty() { &self.kits[a.kit].def.wields } else { &a.wield }
     }
     fn span(&self, a: &Actor, x: f32, y: f32, r: f32) -> ([f32; 2], [f32; 2]) {
         // From the body out to the limb, so nobody hides inside a punch.
@@ -1850,7 +1876,7 @@ impl World {
                     }
                     let vk = &kits[v.kit];
                     let low = v.st == St::Down;
-                    if low && !h.otg || matches!(v.st, St::GetUp | St::Pose | St::Dead) {
+                    if low && !h.otg || h.spares && v.st == St::Fly || matches!(v.st, St::GetUp | St::Pose | St::Dead) {
                         continue;
                     }
                     let (vy0, vy1) = if low { (0.0, 26.0) } else if v.st == St::Fly { lofted(v, vk) } else { (v.y, v.y + vk.tall) };
@@ -2417,7 +2443,7 @@ impl World {
     fn smash(&mut self, i: usize, hi: usize, h: &Hit, rx: [f32; 2], ry: [f32; 2], zr: f32) -> bool {
         let (ax, az, face) = (self.actors[i].x, self.actors[i].z, self.actors[i].face);
         // What they always carry counts here as it does on people.
-        let own = self.data.items.get(&self.kits[self.actors[i].kit].def.wields).filter(|_| h.joint == Joint::Item && self.actors[i].item.is_none());
+        let own = self.data.items.get(self.wields(&self.actors[i])).filter(|_| h.joint == Joint::Item && self.actors[i].item.is_none());
         let dmg = h.dmg + own.map_or(0.0, |d| d.dmg);
         let mut any = false;
         for k in 0..self.props.len() {

@@ -4,6 +4,7 @@
 
 pub mod app;
 pub mod art;
+pub mod bob;
 pub mod bill;
 pub mod bonus;
 pub mod env;
@@ -23,6 +24,7 @@ pub mod snd;
 pub mod studio;
 pub mod text;
 pub mod view;
+mod wreck;
 
 use app::App;
 

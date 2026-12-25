@@ -74,10 +74,10 @@ impl World {
         for h in self.actors.iter().filter(|h| h.id != 0 && h.team == 0 && h.alive()) {
             let d = (h.x - a.x).abs() + (h.z - a.z).abs() - if h.id == a.mind.target { 60.0 } else { 0.0 };
             if d < best.0 {
-                best = (d, Some((h.id, h.x, h.z, h.y, h.st, h.face)));
+                best = (d, Some((h.id, h.x, h.z, h.by, h.st, h.face)));
             }
         }
-        let Some((tid, tx, tz, _, tst, tface)) = best.1 else {
+        let Some((tid, tx, tz, tby, tst, tface)) = best.1 else {
             a.vx = 0.0;
             a.vz = 0.0;
             a.st = St::Idle;
@@ -245,7 +245,7 @@ impl World {
 
         // Attack if a tactic fits right now.
         // One blow at a time, and none for somebody already on the way down.
-        let beat = br.boss || self.tick >= self.swung + BEAT && !matches!(tst, St::Fly | St::Stun);
+        let beat = br.boss && !(br.fair && (tst == St::Fly || tst == St::Stun && tby != a.id)) || !br.boss && self.tick >= self.swung + BEAT && !matches!(tst, St::Fly | St::Stun);
         if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && dz.abs() < 11.0 {
             if let Some((n, cool)) = self.pick(a, br, adx) {
                 self.swung = self.tick;
@@ -255,6 +255,9 @@ impl World {
                 a.mind.cool = (cool as f32 * calm * self.rng.range(0.75, 1.25)) as u32;
                 a.vx = 0.0;
                 a.vz = 0.0;
+                if br.tactics.iter().any(|t| t.trick && t.mv == n) {
+                    a.mind.trick = n.clone();
+                }
                 self.start(a, &n);
                 return;
             }
@@ -514,7 +517,7 @@ impl World {
             let k = &self.kits[a.kit];
             k.move_ix.get(&t.mv).map(|m| &k.moves[*m]).is_none_or(|m| ((m.windup + k.clips[k.clip(&m.clip)].total) as f32) < room)
         };
-        let fit: Vec<&Tactic> = br.tactics.iter().filter(|t| (!t.loose || loose) && (!br.rides || brief(t)) && (adx >= t.min || fed_up) && adx <= t.max + if t.max < 100.0 { spare } else { 0.0 } && hp <= t.below && hp >= t.above).collect();
+        let fit: Vec<&Tactic> = br.tactics.iter().filter(|t| self.apt(a, t) && (!t.loose || loose) && (!br.rides || brief(t)) && (adx >= t.min || fed_up) && adx <= t.max + if t.max < 100.0 { spare } else { 0.0 } && hp <= t.below && hp >= t.above).collect();
         // Armed goons use what they carry.
         if a.item.is_some() && adx < 62.0 {
             let k = &self.kits[a.kit].def.binds;

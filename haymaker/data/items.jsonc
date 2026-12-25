@@ -19,6 +19,12 @@
   "anchor": {"name":"THE ANCHOR","model":"anchor","dmg":16,"reach":76,"uses":99,"react":"launch","sfx":"hit_metal","palette":{"metal":"#6d7686 .7","accent":"#b03a2e","wood":"#6b4a30"}},
 
   "hatch":  {"name":"BULKHEAD DOOR","model":"hatch","dmg":13,"reach":52,"uses":6,"react":"launch","sfx":"block","fx":"block","palette":{"accent":"#c4502c .3","metal":"#8d97a3 .8","top":"#efe6cf","leather":"#2a2226 .4"}},
+  // What the wrecker carries: the post, and what hangs from it.
+  "gallows": {"name":"THE GALLOWS","model":"gallows","hangs":{"item":"wrecklamp","shut":"darklamp","at":[1.49,-1.20],"chain":0.36,"low":0.41},"dmg":14,"reach":124,"butt":84,"uses":99,"react":"launch","sfx":"hit_wood","fx":"wood","palette":{"wood":"#6d4a33 .1","metal":"#3a3f4c .5","leather":"#a8895a","eye":"#f3ecd8 .4","ink":"#17131a","glow":"#ffb02a .3 1"}},
+  "gibbet": {"name":"WHAT IS LEFT OF IT","model":"gibbet","alight":[[1.55,0.10,1.55,-1.25],[0.62,0,1.30,0]],"light":["#ff7a24",190],"dmg":14,"reach":124,"butt":84,"uses":99,"react":"launch","sfx":"hit_wood","fx":"fire","palette":{"wood":"#5c3a28 .1","metal":"#3a3f4c .5","leather":"#6d5238","ink":"#17131a .2","glow":"#ff5a14 .3 1"}},
+  "puddle": {"name":"WHAT IS LEFT","model":"puddle","kind":"prop","solid":false,"palette":{"hat":"#1a1c26 .5","eye":"#f3ecd8 .5","glow":"#ff7a1e 0 1","ink":"#15121a .5"}},
+  "wrecklamp": {"name":"THE FALSE LIGHT","model":"wrecklamp","palette":{"over":"#1d1f29 .5","metal":"#b8863a .8","glow":"#ffd45a .4 1","eye":"#f3ecd8 .4"},"light":["#ffc452",150]},
+  "darklamp": {"name":"THE FALSE LIGHT","model":"darklamp","palette":{"over":"#1d1f29 .5","metal":"#b8863a .8","glow":"#ffa816 .4 0.3","eye":"#f3ecd8 .4"}},
   "harpoon": {"name":"HARPOON","model":"harpoon","dmg":7,"reach":70,"uses":9,"style":"stab","react":"stun","sfx":"hit_blade","fx":"slash","gravity":0.0,"reels":true,"palette":{"wood":"#8a5a34","metal":"#cfd6de .9","accent":"#d8b45a"}},
 
   // Hers. The line is carried on the back, and the wheel of it grows thin as it runs out.

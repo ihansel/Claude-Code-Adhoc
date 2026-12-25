@@ -39,14 +39,14 @@ clothes sculpt the body again.
 | Field | Takes |
 |---|---|
 | `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock quiff whip loaf fallen` |
-| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne fishhead` |
+| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne fishhead drowned` |
 | `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
-| `over` | `none vest jacket coat cloak robe gown lifevest plate bell`; `sleeve` sets its length, 0 to 1 |
+| `over` | `none vest jacket coat cloak robe gown lifevest plate bell oilskin`; `sleeve` sets its length, 0 to 1 |
 | `legs` | `jeans cargo baggy bells camo shorts trunks tights overalls` |
 | `shoes` | `boots ankle sneakers waders heels bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets opera boxing rubbers` |
 | `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour pebbles` |
-| `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe` |
+| `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe lamplit` |
 | `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt pins hull lifering` |
 | `mark` | `none rook moon undertow bones loadline`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, in black on the bib of an `apron` or of `overalls`, or in `legs2` on a `hull` |
 
@@ -128,7 +128,10 @@ hat off, and it flies over his shoulder and lies there for a while. For a boss i
 fish, worn as Hercules wore the lion: he looks out of its open jaws and the rest hangs down his
 back. Skin `hat`, fins and gums `over2`, teeth `eye`, eyes `glow`. The eye feels what he feels: a
 lid comes down in anger, and it is a cross when he is hurt. Blacks of `brim` suit the face in it. The window of a `diver` makes a face
-as well: it frowns, laughs, and is a cross in pain. A `coat` and a `cloak` show their lining in `over2`,
+as well: it frowns, laughs, and is a cross in pain. `drowned` is a sou'wester that has been
+under for years, and `oilskin` the coat to go with it: narrow, to the shins, tied with rope (`belt`), and both have candle fat
+run down them in `eye`. Blacks of `lamplit` are a face lit from below by something held under it: skin along the jaw, the
+cheekbone and the brow, two slits of `glow` for eyes, and the rest is hat. With the lights out those slits are all there is. A `coat` and a `cloak` show their lining in `over2`,
 and it is always lit: give it the one hot colour of a figure in black.
 `cloak` is a jacket with a boat cloak from the shoulders, lined with `over2`; `torn` frays it.
 A `gown` is cut like a fish's tail and has the scales too. `waves` is one mass of hair with the
@@ -180,11 +183,13 @@ outer corners lift (below zero they droop), `brows` the weight of the brows and
 | `then` | A move that follows by itself if this one lands |
 | `cues` | What happens on the way: sounds, words, camera. See below |
 | `ink` | `true` keeps the page black and white until the move is over |
+| `beam` | A lamp swung along the street: see False lights |
 | `land` | For moves that leap: the clip tick on which the feet touch down. The clip waits just before it for as long as the fall takes |
 
 Joints: `hand_r hand_l foot_r foot_l knee_r elbow_r head chest around item butt`. `item` is the
 business end of whatever is in the hand and `butt` the other end of it. A `push` of less than
-nothing is for a blow at whoever stands behind.
+nothing is for a blow at whoever stands behind. `"spares":true` passes over whoever is in the air already, which is what the
+second half of a long swing should do: nobody likes to be hit twice by one stick.
 
 A `shot` is `{"at":tick,"item":...,"vx":,"vy":,"y":}`. Its `item` may also be `held`, for what was
 picked up, or `floor`, for the weapon lying at their feet. `"pull"` names a move for a thing that
@@ -218,7 +223,9 @@ A cue goes off at clip tick `at`. It can have any of these:
 |---|---|
 | `sfx` `fx` | A sound. An effect: `dust`, `quake` or `burst` |
 | `say` `loud` | A word drawn on the picture, and its size (1 is a shout, 2 fills the page). One or two characters count up in one place, for a referee's count |
-| `raise` | A cue for the whole stage, the same ones a fight can raise: `belts:turn`, `page:furnace`, `dark` |
+| `raise` | A cue for the whole stage, the same ones a fight can raise: `belts:turn`, `page:furnace`, `dark`, `ship:call` |
+| `wield` | From here on they fight with this item instead of what they `wields`. Whatever hung from the old one is smashed |
+| `burn` | `[units in front, radius, ticks]`: the floor burns there. Their own people know to stay out of it |
 | `turn` | `true` turns the fighter round |
 | `hold` | Everybody else stands still for this many ticks |
 | `shot` | A camera angle, `[closeness, tilt in degrees, height in metres]`, kept until the next one or the end of the move. 1 is the usual street. Whoever is in the fight stays in the picture |
@@ -243,9 +250,13 @@ For somebody who runs a place, as Ma Haddock does the cannery:
 | `once` | Moves made one time, at a health mark: `[[0.5,"overtime"]]` |
 | `send` | How whoever `calls` brings arrives, as `from` in a wave. A call at a mark of `0` comes when it is all over, to make up the number |
 | `release` | A clip for the rest of the gang when this one is finished: they stop fighting, do that one after the other, and are out of it |
+| `fair` | A boss who holds off while somebody is in the air, or reeling from what others did to them |
+| `exit` | How a boss goes, instead of lying there. `after` so many ticks on their back the `clip` plays, for `ticks`; at `say` they speak the first of their `last` lines, at `gone` they are no longer to be seen and the item in `leaves` stands where they were. `cues` and `sounds` are lists of `[tick, name]`. The fight is over when all of it is |
 | `rides` | Stands on a belt that goes their way (the clip `ride`) instead of walking, looks for one if there is none underfoot, and walks round a press and not under it |
 
-Two more for `tactics`: `mouth` makes the move, whatever else is going on, when the belt they stand on has less
+`tactics` have a few more fields. `above` and `below` keep a move for one half of a fight, in shares of health. `"dark":true`
+keeps it for when the lights are out and `false` for when they are on. A `trick` is never played twice running, whatever its
+weight, and nobody who has just shut a lamp opens it again before they have used the dark. `mouth` makes the move, whatever else is going on, when the belt they stand on has less
 than that many units to go to a press; `loose` keeps it for when a weapon lies at their feet, and has them walk over to one that is near.
 
 `cargo run --release --bin haymaker -- crowd 40 0.6` has the bots play every stage and says how
@@ -277,18 +288,47 @@ washes from cool to warm. The spot colour is for neon, graffiti and lifebuoys. P
 keep their own colours, which is why they stand out. Leave `page` out and it is mixed from the light.
 
 Scenery kits: `shop alley warehouse icehouse cannery chains tramcab boxcar rail tunnel parapet hut lighthouse
-post nets bollards arch ferry lifeboat reef beacon drape bandstand bar booth foyer palm ropes shaft hoist lamproom lens`. Each takes `x`, `w` and a `color`. Many take a
+post nets bollards arch ferry lifeboat reef beacon drape bandstand bar booth foyer palm ropes shaft hoist lamproom lens breach`. Each takes `x`, `w` and a `color`. Many take a
 `sign`, a `neon` colour, and more: look at how the shipped stages use them.
 
 A fight starts when the camera reaches `x`. `waves` is a list of lists of arrivals:
 `{"who":"grit","tint":"brack","from":"drop","x":300,"delay":20,"item":"pipe","hp":1.2}`.
 `kin` picks one of the gang by number, 0 for the look itself; left out, they take turns.
+`lens`, on a fight, is `[closeness, metres]`: the nearest the camera comes in it (1 is the usual street), and how much higher it looks. It is for
+somebody who would not fit on the page.
 `from` is `left right drop door sea wait tin`; the last is shut in a big tin and dropped on a belt, and
 whoever hits it or waits long enough has them out. The next wave comes when `overlap` are left
 standing. `before` and `after` name conversations. `start` and `end` raise cues: `thunder`,
 `lamp`, `dark` and `light` (the power goes: ink, paper and a follow-spot that hunts for the
 heroes), `tunnel` (one lamp after another goes by; `light` ends it), `page:<name>` (the scenery is
 printed again in another of the stage's `mood.pages`; `page:` goes back), `music:<song>`, or `music:boss` for the stage's own `boss_music`.
+
+**False lights.** Three things a stage can do with a lamp. Gallows Point uses them all and none needs another.
+
+`dark`, when a move raises it, lasts as long as whoever shut the lamp can keep it shut: knock them over and there is light. Ten
+seconds is the most anybody gets.
+
+A move's `beam` is `{"at":9,"to":44,"path":[[9,70],[36,330]],"wide":74,"stun":50}`: between those ticks the light falls so many
+units in front of them, going along the path, and is so `wide`. Whoever looks into it stands there blind for `stun` ticks (the
+clip `dazzled`, or `stun`), and one of the gang for twice as many. A turned back, a dodge, or somebody or something solid
+between you and the lamp, and it has passed. What it falls on is bare paper, and people in it are holes in the paper.
+
+A stage's `reef` is where ships come in:
+
+| Field | |
+|---|---|
+| `berths` | Where along the street they can. Give two at least: no ship comes where the last one did |
+| `w` | How wide a lane one ploughs |
+| `tell` `stay` | Ticks between the horn and the wall, and how long she lies there |
+| `dmg` `boss` | What it costs a hero; and a boss, as a share of all their health |
+| `names` | What is painted on the bows, in turn |
+
+`ship:call` brings one to whoever is to be run down, `ship:self` to whoever called her, `ship:2` to that berth. The horn answers, she
+grows on the horizon, the lane is drawn on the street, and it goes solid just before she is in it. When she comes through the
+wall `breach:<berth>` is raised: give the piece of `parapet` that stands there `"until":"breach:0"` and put a piece of
+`breach`, which is what is left of a wall, in the same place with `"when":"breach:0"`. Any piece of scenery can wait for a cue
+like that, or go at one. The `first` of a parapet says which of the things along it comes first (0 a lamp, 1 a lifebuoy, 2 a
+bollard), and `"bare":true` leaves a `lighthouse` without its door and steps.
 
 **Belts take orders.** `belts:turn` runs them all the other way, `belts:x1.8` faster by so much, `belts:0.5` at half
 the speed they were built for (less than 0 is backwards), `belts:stop` stops them dead, `belts:jolt` does that for a
@@ -410,6 +450,9 @@ unless the thrower is hit first. Deflect it and the line works the other way rou
 | `pulls` | The most `weight` it will drag |
 | `coil` | Models for the rope on the back of whoever wields it, from a full coil to the last turn. They go through these as it runs out |
 | `hang` | Where the coil hangs, in metres: behind the breastbone, and above it |
+| `hangs` | Something that swings from it on a chain: `{"item":"wrecklamp","shut":"darklamp","at":[1.49,-1.2],"chain":0.36,"low":0.41}`. `at` is where from, in metres along it and across it from the hand; `low` is how far under its ring its weight is; `shut` is the item it looks like while the lights are out. It has weight and goes where the last swing sent it |
+| `alight` | Stretches of it that burn: `[x, y, x, y]`, in the same metres. The flames stand up whichever way it is held |
+| `light` | The light it gives whoever has it: `["#ff7a24", 190]` |
 
 A hero throws it further than an enemy does. It goes over whoever is within reach already and
 catches the first body behind them, or a crate, a barrel, a weapon, food or money if there is nobody.

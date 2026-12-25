@@ -1110,6 +1110,15 @@ impl App {
                         }
                     }
                 }
+                Ev::Ashore { x, .. } => {
+                    self.fx.shouts.clear();
+                    self.fx.shake = self.fx.shake.max(1.3 * self.opts.shake as f32);
+                    for (dx, z) in [(-46.0, 6.0), (0.0, 20.0), (46.0, 6.0)] {
+                        self.fx.splash(x + dx, z);
+                        self.fx.scrap("plank", "crate", x + dx, 60.0, z, 5);
+                        self.fx.dust(x + dx * 1.6, z, true, 0.0);
+                    }
+                }
                 Ev::Tinned { x, z, out, boss } => {
                     let (say, big, edge) = if boss { ("KA-CHUNNNK!", 1.25, 230.0) } else { ("KA-CHUNK!", 1.0, 130.0) };
                     self.fx.shout(x.clamp(self.world.cam + edge, self.world.cam + 640.0 - edge), if boss { 146.0 } else { 176.0 }, z, say, haymaker_forge::color::hex("#ffd23a"), big);

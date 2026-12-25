@@ -52,7 +52,12 @@ void main() {
   float t = .15 + .08 * floor(clamp(y + dry * .20, 0., .99) * 3.) + warm * .22;
   t += step(.5, k + dry * .35) * (storm ? .10 : -.07) + step(.5, k) * step(.62, under + dry * .3) * .09;
   if (uMoon.x > 0.) t = mix(t, .92, smoothstep(20.6, 20., length(p - uMoon)));
-  if (uSea == 1 && p.y > hz) t = lum(c) < .035 ? .12 : lum(c) < .16 ? .30 : .80;
+  if (uSea == 1 && p.y > hz) {
+    t = lum(c) < .035 ? .12 : lum(c) < .16 ? .30 : .80;
+    // Close under the horizon the waves are finer than the print: long strokes of the brush.
+    float g = noise(vec2((p.x + uCam * 5.) * .016 + uT * .05, p.y * .42)) * .7 + noise(vec2(p.x * .07 - uT * .2, p.y * .9)) * .3;
+    if (p.y < hz + 30.) t = g > .66 && p.y > hz + 3. ? .62 : g > .44 ? .26 : .12;
+  }
   float bl = beam * .30;
   t = min(.95, t + bl + uFlash * .4);
   oC = vec4(pow(t, 2.2) * mix(vec3(1.), vec3(1.28, .97, .55), max(warm, step(.01, bl))), 0.);

@@ -165,7 +165,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "sounds": g.sfx.as_object().map(|o| o.keys().cloned().collect::<Vec<_>>()),
                 "items": g.items.iter().map(|(k, i)| json!({"id":k,"name":i.name,"kind":i.kind})).collect::<Vec<_>>(),
                 "clips": g.anims.clips.keys().collect::<Vec<_>>(),
-                "kits": haymaker_forge::sets::KITS, "perks": g.perks.keys().collect::<Vec<_>>(),
+                "kits": &haymaker_forge::sets::KITS[..], "perks": g.perks.keys().collect::<Vec<_>>(),
             })
         }
         // The finished record, with every default filled in.

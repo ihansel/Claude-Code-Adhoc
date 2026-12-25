@@ -1,12 +1,13 @@
 // Stage 3. The mole, the storm, and the door he left men on.
 {
   "name": "GALLOWS POINT", "place": "THE CALDER LIGHT", "clock": "4:40 AM",
-  "length": 2300, "depth": 118, "music": "storm", "boss_music": "boss",
+  "length": 2800, "depth": 118, "music": "storm", "boss_music": "boss",
   "mood": {
     "key":"#a9b8e0","ambient":"#4a527c","rim":"#9fd4ff","key_dir":[-0.4,0.7,0.6],"rim_dir":[0.80,0.40,-0.44],
     "haze":"#33507a","haze_amount":0.55,"sky":["#070b18","#121c38","#26406a","#4a6a8c"],
     "page":["#0a0c14","#4b6886","#9aa6a8","#eef0ea","#ffc42e"],
-    "pages":{"wrath":["#0c0406","#6e1220","#b02a2c","#f8e9da","#ffc42e"]},
+    // `ink`: his, ink and paper and one lamp. `blaze`: what it looks like once that lamp is out.
+    "pages":{"ink":["#07080c","#2a313d","#7f8890","#f0eee4","#ffc42e"],"blaze":["#120404","#8a1410","#ee5a18","#ffe9b8","#ffc42e"]},
     "rain":1.0,"wind":1.4,"wet":1.0,"storm":true,"saturation":1.05,"contrast":1.1
   },
   "sky": {"kit":"stormsky"},
@@ -16,30 +17,37 @@
   "wall": [
     {"kit":"parapet","x":0,"w":620,"color":"#5f6a80","seed":1},
     {"kit":"hut","x":620,"w":260,"color":"#7a4a3e","sign":"BOAT CREW"},
-    {"kit":"parapet","x":880,"w":560,"color":"#5f6a80","seed":2},
-    {"kit":"lighthouse","x":1440,"w":860,"color":"#d9dce2"}
+    {"kit":"parapet","x":880,"w":728,"color":"#5f6a80","seed":2},
+    // Four lengths of wall, one for every berth of the reef, and what is left of each.
+    {"kit":"parapet","x":1608,"w":128,"color":"#5f6a80","seed":3,"first":0,"until":"breach:0"},{"kit":"breach","x":1608,"w":128,"color":"#5f6a80","seed":3,"when":"breach:0"},
+    {"kit":"parapet","x":1736,"w":128,"color":"#5f6a80","seed":4,"first":1,"until":"breach:1"},{"kit":"breach","x":1736,"w":128,"color":"#5f6a80","seed":4,"when":"breach:1"},
+    {"kit":"parapet","x":1864,"w":128,"color":"#5f6a80","seed":5,"first":2,"until":"breach:2"},{"kit":"breach","x":1864,"w":128,"color":"#5f6a80","seed":5,"when":"breach:2"},
+    {"kit":"parapet","x":1992,"w":128,"color":"#5f6a80","seed":6,"first":0,"until":"breach:3"},{"kit":"breach","x":1992,"w":128,"color":"#5f6a80","seed":6,"when":"breach:3"},
+    {"kit":"lighthouse","x":1940,"w":860,"color":"#d9dce2","bare":true}
   ],
   "front": [{"kit":"bollards","x":380}],
   "lamps": [
     {"x":60,"y":132,"z":0,"color":"#ffd08a","r":170,"power":0.9,"mode":"buzz"},
     {"x":750,"y":122,"z":0,"color":"#ffb45a","r":200,"power":1.0,"mode":"ember"},
     {"x":1200,"y":132,"z":0,"color":"#ffd08a","r":170,"power":0.9,"mode":"buzz"},
-    {"x":1620,"y":124,"z":0,"color":"#ffb45a","r":190,"power":1.0,"mode":"ember"},
-    {"x":2120,"y":124,"z":0,"color":"#ffb45a","r":190,"power":1.0,"mode":"ember"}
+    {"x":1680,"y":132,"z":0,"color":"#ffb45a","r":190,"power":1.0,"mode":"ember"},
+    {"x":2064,"y":132,"z":0,"color":"#ffb45a","r":190,"power":1.0,"mode":"ember"}
   ],
   "props": [
     {"item":"pot","x":300,"z":10,"holds":"apple"},{"item":"pot","x":350,"z":16,"holds":"purse"},{"item":"barrel","x":660,"z":10,"holds":"chips"},
     {"item":"crate","x":860,"z":10,"holds":"pipe"},{"item":"drum","x":1000,"z":80},{"item":"crate","x":1330,"z":8,"holds":"star"},{"item":"barrel","x":1380,"z":12,"holds":"chips"},
-    {"item":"barrel","x":1660,"z":8,"holds":"chips"},{"item":"barrel","x":2230,"z":8,"holds":"chips"},{"item":"crate","x":2190,"z":12,"holds":"star"}
+    {"item":"crate","x":1560,"z":12,"holds":"star"},{"item":"barrel","x":2196,"z":8,"holds":"chips"}
   ],
   "hazards": [
     {"kind":"wave","x":470,"w":170,"every":560,"on":58,"dmg":7},
     {"kind":"wave","x":1010,"w":180,"every":500,"on":58,"dmg":7},
-    {"kind":"wave","x":2010,"w":190,"every":620,"on":58,"dmg":7}
+    {"kind":"wave","x":1330,"w":190,"every":620,"on":58,"dmg":7}
   ],
+  // Rocks. Anybody who shows a light out there gets an answer.
+  "reef": {"berths":[1672,1800,1928,2056],"w":124,"tell":112,"stay":56,"dmg":24,"boss":0.17,"names":["HOPE","GRACE","MERCY"]},
   "encounters": [
     {"x":120,"waves":[[{"who":"grit","tint":"brack","from":"sea","x":300},{"who":"gaff","tint":"kelp","from":"sea","x":470,"delay":16},{"who":"slick","tint":"viper","from":"right"}],[{"who":"bulkhead","tint":"abyss","from":"right"},{"who":"wick","tint":"ash","from":"right","delay":40},{"who":"grit","tint":"brack","from":"left"}]],"overlap":1},
     {"x":760,"waves":[[{"who":"siren","tint":"scylla","from":"sea","x":180},{"who":"siren","tint":"scylla","from":"sea","x":460,"delay":14},{"who":"hatch","tint":"scuttle","from":"right"}],[{"who":"gaff","tint":"kelp","from":"left"},{"who":"bulkhead","tint":"abyss","from":"right"},{"who":"slick","tint":"viper","from":"sea","x":320,"delay":60}]],"overlap":1},
-    {"x":1600,"before":"door","after":"door_down","start":["music:boss","page:wrath"],"end":["page:"],"waves":[[{"who":"bulkhead","tint":"abyss","from":"door","x":320,"hp":1.15},{"who":"wick","tint":"ash","from":"right","delay":50}],[{"who":"bulkhead","tint":"abyss","from":"right","hp":1.15},{"who":"siren","tint":"scylla","from":"sea","x":170,"delay":40},{"who":"mudlark","from":"left","delay":90}]],"overlap":1}
+    {"x":1600,"width":700,"boss":true,"lens":[1.03,0.24],"before":"door","after":"door_down","start":["music:boss","page:ink"],"end":["page:"],"waves":[[{"who":"tallow","from":"wait","x":440,"z":50},{"who":"gaff","tint":"kelp","from":"sea","x":120,"delay":90},{"who":"grit","tint":"brack","from":"sea","x":300,"delay":130}]],"overlap":1}
   ]
 }

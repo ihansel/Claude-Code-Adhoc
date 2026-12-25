@@ -37,7 +37,7 @@ void main() {
   n = bump(n, vW, pt.x);
   float shift = pt.y * .55;
   vec3 over = vec3(0.); float ink = 0.;    // drawn features: colour, how much
-  float gloss = 0., calm = 0.;             // calm: where only the pen may put black
+  float gloss = 0., calm = 0., hotEye = 0.;             // calm: where only the pen may put black
   int hurt = int(uHurt + .5); vec4 mk = vec4(0.);
   if (m == FACE) {
     // ---- the face, drawn on the head's own map ----
@@ -110,6 +110,10 @@ void main() {
     } else if (laid == 8) {
       // Nothing but night, and what juts out of it: see `lay` below.
       bk_ = min(length((q2 - vec2(.0360, -.0010)) * vec2(.78, 1.)) - .0200, max(dot(sp - vec2(-.010, -.018), vec2(.40, .917)), .026 - z));
+    } else if (laid == 11) {
+      // A lamp at his belt, and he looks over it: night down to the eyes, and
+      // what is under them is lit by `lay` below, where it looks down.
+      bk_ = min(-.0080 - .62 * max(z - .012, 0.) + .0060 * dry * step(.012, z) + .010 * smoothstep(.0125, .0060, z) - y, .0560 + .0040 * dry - z);
     } else if (laid == 9) {
       // The fringe is cut with a ruler, and so is its shadow.
       bk_ = .0068 - y;
@@ -152,7 +156,7 @@ void main() {
       up = max(up, far_ * (fem ? .0100 : .0062) * (1. - shut));
       float t = p.x / hw, arch = sqrt(max(0., 1. - t * t));
       float top = up * pow(arch, .7), bot = -lo * arch;
-      bool sunk = laid == 5 || laid == 7 || laid == 8 || laid == 9;       // the eye is in the dark already
+      bool sunk = laid == 5 || laid > 6;       // the eye is in the dark already
       // Anger comes down on the inner corner. Without a brow to say it the lid
       // has to say it alone.
       top -= mad * (sunk && laid != 9 ? .0100 : .0040) * clamp(-t * .8 + .3, 0., 1.);
@@ -181,6 +185,11 @@ void main() {
       float inside = smoothstep(-aa, aa, top - p.y) * smoothstep(-aa, aa, p.y - bot) * step(abs(t), 1.) * open_;
       PUT(pale_, inside);
       if (fem) PUT(vec3(.50, .49, .56), inside * smoothstep(-aa, aa, p.y - top + .0028) * (1. - far_));
+      if (laid == 11) {
+        // Nobody's eyes. Two slits in a shutter, and what is behind them.
+        float cut_ = max(abs(p.y - .0010 + .0012 * t) - (.0030 + .0011 * far_) * pow(arch, .6) * (1. - shut * (1. - pain)), abs(t) - 1.);
+        PUT(line, inside); PUT(ramp(row, 20., 3.4), smoothstep(aa, -aa, cut_)); hotEye = max(hotEye, smoothstep(aa, -aa, cut_)); inside = 0.;
+      }
       vec2 g = p - vec2(uGaze.x * sd, uGaze.y) * .0056 - vec2(-.0010, up * .22);
       if (fem) g.y -= up * .16;                      // the lid rests on the iris
       float r = length(g * vec2(1., .92)), ir = fem ? .0068 : .0054 / max(1., uCast.x * uCast.x * .85);
@@ -195,7 +204,7 @@ void main() {
       PUT(line, smoothstep(aa, -aa, abs(p.y - top - w * .4) - w * (.60 + .5 * clamp(t, -1., 1.))) * smoothstep(1.16, 1.06, abs(t)) * open_);
       // Shut: a brush mark, sprung upwards by a laugh, a tick when it hurts.
       // Where the socket is black already it is cut out in white, and bolder.
-      vec3 slit = sunk ? pale_ : line; float bold = sunk ? 1.6 : 1.;
+      vec3 slit = laid == 11 ? ramp(row, 20., 3.4) : sunk ? pale_ : line; float bold = sunk ? 1.6 : 1.;
       float bend = mirth * .0072 * bold * (1. - t * t) - pain * .0050 * (1. - abs(t)) * sign(t + .4) - .0020;
       PUT(slit, smoothstep(aa, -aa, abs(p.y - bend) - (.0026 * bold + far_ * .0008) * (1. - .7 * t * t)) * smoothstep(1.15, 1.05, abs(t)) * (1. - open_) * step(.5, shut + mirth));
       if (pain > .3) PUT(slit, smoothstep(aa, -aa, min(seg(p, vec2(.0170, .0040), vec2(.0280, .0110), .0018, .0002), seg(p, vec2(.0170, -.0040), vec2(.0290, -.0080), .0018, .0002))) * (1. - open_) * (1. - far_));
@@ -752,13 +761,14 @@ void main() {
   // Two ways of lighting a face are for the whole of it: from below, by whatever
   // it is he carries, and not at all, but for the bones.
   int lay = m == FACE ? (int(uGaze.w + .5) >> 17) & 15 : 0;
-  if (lay == 6) { kd = normalize(vec3(uFront * .62, -.70, .34)); sh = 1.; open = mix(open, 1., .8); }
+  if (lay == 6 || lay == 11) { kd = normalize(lay == 6 ? vec3(uFront * .62, -.70, .34) : vec3(uFront * .34, -.92, .20)); sh = 1.; open = mix(open, 1., .8); }
   float base = dot(f, kd);
   bool girl = m == FACE && has(1);
   float L = mix(base, dot(n, kd), girl ? .14 : m == FACE ? .75 : flesh ? .26 : hard ? .8 : .18);
   if (girl) sh = max(sh, calm * smoothstep(.0, .2, base));  // the nose throws no smudge under the eye
   // By night only what looks up is seen, whichever way he turns.
   if (lay == 8) L = dot(n, normalize(vec3(uFront * .22, .90, .30))) - .66;
+  if (lay == 11) L = .25 + 1.6 * (dot(n, kd) - .52);
   // Pale hair is drawn in line; only dark hair is spotted black.
   float pale = smoothstep(.18, .45, lum(local));
   L += (mane ? mix(-.26, .10, pale) : m == FACE ? (girl ? .22 : .12) : flesh ? (has(1) ? .02 : -.10) : hard ? .05 : mix(-.13, .02, dark));
@@ -825,7 +835,7 @@ void main() {
   // a deep blue in the light, or it would be a hole in the page.
   if (flesh) alb *= mix(vec3(1.10, .76, .66), vec3(1.), lit);
   else alb *= mix(vec3(.82, .84, 1.14), vec3(1.), lit);
-  if (lay == 6) alb = mix(alb, ramp(row, 20., 3.6), .55 * lit);
+  if (lay == 6 || lay == 11) alb = mix(alb, ramp(row, 20., 3.6), .55 * lit);
   alb += dark * vec3(.010, .012, .026) * (.6 + lit);
   alb = mix(alb, over, ink);
   vec3 amb = mix(uGround, uSky, .62), key = mix(uKey, vec3(lum(uKey)), .45);
@@ -904,6 +914,7 @@ void main() {
     else c += vec3(.9) * smoothstep(.80, .90, dot(n, h));
     if (vT.y == 39) c = mix(c, over, ink);
   } else if (glow > 0.) c += ramp(row, mat, 4.) * glow * 2.2;
+  if (hotEye > 0.) c = mix(c, ramp(row, 20., 3.4) * 1.5, hotEye);
   if (mk.a > 0.) c = mix(c, mk.rgb * lightc * mix(.74, 1.04, lit), mk.a);
   c += uFlash * alb * vec3(.7, .8, 1.) * .8;
   c = fog(c, vW);

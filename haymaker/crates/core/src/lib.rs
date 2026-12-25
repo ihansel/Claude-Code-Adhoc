@@ -12,6 +12,7 @@ pub mod pace;
 pub mod practice;
 pub mod stage;
 pub mod tether;
+pub mod wreck;
 
 pub use data::{Files, GameData};
 pub use sim::*;

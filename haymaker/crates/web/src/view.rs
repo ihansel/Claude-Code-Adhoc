@@ -3,6 +3,7 @@
 //! can draw any instant between two ticks.
 
 use crate::art::*;
+use crate::bob::Bob;
 use crate::fx::Fx;
 use crate::gl::Geo;
 use crate::render::*;
@@ -52,10 +53,10 @@ pub fn held(w: &World, a: &Actor) -> Option<String> {
         }
     }
     let k = &w.kits[a.kit].def;
-    let d = &k.wields;
+    let d = w.wields(a);
     // A shield can be lost, and a hook on a line is in one place at a time.
-    let bare = k.stats.guard > 0.0 && a.guard <= 0.0 || w.things.iter().any(|t| t.owner == a.id && t.team == a.team && t.item == *d);
-    (!d.is_empty() && a.alive() && !bare).then(|| d.clone())
+    let bare = k.stats.guard > 0.0 && a.guard <= 0.0 || w.things.iter().any(|t| t.owner == a.id && t.team == a.team && t.item == d);
+    (!d.is_empty() && (a.alive() || k.brain.exit.is_some()) && !bare).then(|| d.to_string())
 }
 
 /// How much of their line somebody has out, from 0 to 1.
@@ -113,6 +114,21 @@ pub fn holds(k: &Skel) -> [Mat; 2] {
         }
     };
     [hand, rigid(&k.rc, k.chest, k.s)]
+}
+
+/// Fire along a stretch of something carried: tongues that stand up whichever
+/// way it is held, biggest in the middle.
+fn alight(v: &mut View, g: &Mat, side: f32, at: V3, l: &[f32; 4], row: usize, t: f32) {
+    let on = |x: f32, y: f32| at + v3((g[0][0] * x + g[0][1] * y + g[0][3]) * side, g[1][0] * x + g[1][1] * y + g[1][3], g[2][0] * x + g[2][1] * y + g[2][3]);
+    let n = (((l[2] - l[0]).hypot(l[3] - l[1])) / 0.095).ceil().max(1.0) as i32;
+    for j in 0..=n {
+        let k = j as f32 / n as f32;
+        let h = (0.13 + 0.11 * hash2(j, row as i32, 5) + 0.05 * noise2(t * 0.16, j as f32, 7)) * (0.65 + 0.5 * (k * std::f32::consts::PI).sin());
+        let p = on(mix(l[0], l[2], k), mix(l[1], l[3], k)) + v3(0.0, h * 0.72, if j % 2 == 0 { 0.07 } else { -0.05 });
+        v.fx.push(Prim { seed: (j as f32 * 0.37 + row as f32 * 0.21).fract(), glow: 0.9, ..glow(Sh::Flame, p, 0.085 + h * 0.18, h, [1.0, 0.46, 0.10], 1.0) });
+    }
+    let mid = on((l[0] + l[2]) * 0.5, (l[1] + l[3]) * 0.5);
+    v.fx.push(glow(Sh::Halo, mid, 0.85, 0.85, [1.0, 0.42, 0.12], 0.34));
 }
 
 /// A place on a body that hands and ropes know by name.
@@ -181,6 +197,8 @@ pub struct Act {
     /// How far a blow has moved them out of the way of the fist that is on them,
     /// a tick ago and now: metres along the street and up.
     give: [V3; 2],
+    /// What swings from the thing in their hand.
+    pub bob: Bob,
 }
 
 /// What somebody was wearing until he was half beaten, on its way to the floor
@@ -331,7 +349,7 @@ impl Crew {
             let grab = self.grab(w, a, at);
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
-                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, up: 0.0, give: [V3::ZERO; 2] });
+                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, up: 0.0, give: [V3::ZERO; 2], bob: Bob::default() });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
@@ -358,7 +376,7 @@ impl Crew {
             if was < 0.5 && act.hurt >= 0.5 && !new && kit.def.beaten.as_ref().is_some_and(|b| b.hat.is_some()) {
                 let k = &act.p.skel;
                 // A skin goes over on its back, a hat comes down on its brim.
-                let fish = kit.def.look.headroom(None) > 0.0;
+                let fish = kit.def.look.headroom(None) > 0.1;
                 let mid = k.chest.lerp(k.head, if fish { 0.80 } else { 1.18 });
                 let (low, over) = if fish { (0.20, 7.78) } else { (0.10, 6.28 + k.rh.x.y.atan2(k.rh.x.x)) };
                 let from = at + v3(mid.x * act.side, mid.y, mid.z);
@@ -414,6 +432,9 @@ impl Crew {
             let [m, q] = holds(k);
             act.grip = if new || about && k.rod.is_none() { [m, m] } else { [act.grip[1], m] };
             act.pack = if new || about { [q, q] } else { [act.pack[1], q] };
+            if let Some(h) = held(w, a).and_then(|i| w.data.items.get(&i)).and_then(|d| d.hangs.as_ref()) {
+                act.bob.step(h, &act.grip[1], act.at, act.side, a.stop > 0);
+            }
 
             // Too fast to draw: the pen leaves lines instead.
             let rush = (act.at.x - act.old.x).abs();
@@ -615,6 +636,10 @@ impl Crew {
             let hx = heroes.iter().map(|a| a.x + a.face * 46.0).sum::<f32>() / heroes.len() as f32;
             want.slide = (hx * M - base) * 0.6;
         }
+        if let Some(l) = w.run.def.encounters.get(w.run.enc).and_then(|e| e.lens).filter(|_| speed < 0.1 && matches!(w.run.phase, Phase::Fight | Phase::Clear)) {
+            want.zoom = want.zoom.min(l[0]);
+            want.up += l[1];
+        }
         // Nobody may be cut off by a clever shot.
         let room = 4.34 * (1.0 - 1.0 / want.zoom) + 0.05;
         if speed < 0.1 {
@@ -814,6 +839,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
 
     crate::peril::draw(&mut v, w, art, t, now);
+    crate::wreck::draw(&mut v, w, art, now);
     for (i, f) in w.fires.iter().enumerate() {
         let k = (f.ttl as f32 / 24.0).min(1.0);
         let n = (f.r / 3.4) as i32;
@@ -1067,7 +1093,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             // An ordinary blow on its way: one pale flash, gone before it lands.
             b.glow = [2.0, 1.7, 1.0, 0.9 * (1.0 - a.brace * 1.6).max(0.0)];
         }
-        if a.st == St::Dead {
+        if a.st == St::Dead || a.st == St::Down && a.fade > 0.9 {
             b.fade = 1.0 - a.fade;
         } else if a.player.is_some() && a.inv > 24 && a.st != St::Attack {
             let k = 0.5 + 0.5 * (a.inv as f32 * 0.8).sin();
@@ -1091,8 +1117,22 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             }
             low |= a.hp > 0.0 && a.hp < a.max_hp * 0.25;
         }
+        if fx.dark.out() && kit.def.look.blacks == "lamplit" && a.alive() {
+            // With the lights out these are all there is of them, and they burn.
+            let (k, s) = (&act.p.skel, act.p.skel.s * kit.def.look.build.head);
+            for z in [-1.0f32, 1.0] {
+                let way = k.rh.apply(v3(0.80, 0.0, 0.60 * z));
+                if way.z < -0.10 {
+                    continue;
+                }
+                let o = k.head + k.rh.apply(v3(0.085, 0.012, 0.036 * z) * s);
+                let wide = 0.060 * (0.55 + 0.45 * way.z.max(0.0));
+                let p = at + v3(o.x * b.side, o.y, o.z + 0.12);
+                v.fx.push(Prim { rot: -0.20 * b.side * z, ..glow(Sh::Disc, p, wide, 0.024 * (1.0 - 0.8 * b.mood[0]), [1.0, 0.74, 0.07], 1.0) });
+            }
+        }
         let has = held(w, a);
-        let it = has.clone().unwrap_or_else(|| kit.def.wields.clone());
+        let it = has.clone().unwrap_or_else(|| w.wields(a).to_string());
         if !it.is_empty() {
             let d = w.data.items.get(&it);
             between(&act.grip[..1], &act.grip[1..], alpha, &mut ma, &mut mb);
@@ -1113,6 +1153,29 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 q.lead = b.lead;
                 q.dusk = b.dusk;
                 v.bodies.push(q);
+            }
+            if let Some(h) = d.filter(|_| hand.is_some()).and_then(|d| d.hangs.as_ref()) {
+                between(&act.bob.mats[0], &act.bob.mats[1], alpha, &mut ma, &mut mb);
+                let shut = fx.dark.out();
+                for mut q in Bob::bodies(h, shut, art, &w.data, &mut v.bones, &ma, &mb, at + v3(0.0, lift * b.scale, 0.0)) {
+                    (q.tint, q.fade, q.lead) = (b.tint, b.fade, b.lead);
+                    v.bodies.push(q);
+                }
+                if let Some((c, r)) = w.data.items.get(&h.item).and_then(|d| d.light.as_ref()).filter(|_| !shut && !ma.is_empty()) {
+                    let o = at + Bob::light(h, &ma[0]);
+                    v.lights.push(Light { at: o + v3(0.0, 0.0, 0.25), r: *r * M * 1.9, c: mul(linear(hex(c)), 2.6 + 0.5 * noise2(t * 0.2, 3.0, 1)), cone: 0.0 });
+                    v.fx.push(glow(Sh::Halo, o, 0.62, 0.62, hex(c), 0.42));
+                    if let Some([x0, x1]) = w.beam(a, alpha) {
+                        // What it lights is a wedge, from the glass to the ground.
+                        let page = |p: V3| { let c = v.cam.project(p); [c[0] / W, 1.0 - c[1] / H] };
+                        let foot = |x: f32| page(world(x, 0.0, def.depth * 0.5));
+                        let (g, l, r) = (page(o), foot(x0), foot(x1));
+                        (v.sweep, v.wedge) = ([l[0], r[0], 1.0], [g[0], g[1], l[1]]);
+                    }
+                }
+            }
+            for (i, l) in d.filter(|_| hand.is_some() && b.fade > 0.5).map_or(&[][..], |d| &d.alight).iter().enumerate() {
+                alight(&mut v, &g, b.side, at + v3(0.0, lift * b.scale, 0.0), l, i, t);
             }
             if let Some((c, r)) = d.filter(|_| hand.is_some()).and_then(|d| d.light.as_ref()) {
                 let tip = at + v3((g[0][3] + g[0][0] * 0.55) * b.side, g[1][3] + g[1][0] * 0.55, g[2][3] + 0.1);

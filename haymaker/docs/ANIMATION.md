@@ -89,6 +89,16 @@ Two for the factory: `lurch` is what everybody does when the floor stops and the
 does when nobody is left to tell them not to. A boss who has been in a tin plays `untin` on the way
 out instead of `getup`, and one who `rides` belts plays `ride`.
 
+`dazzled` is for whoever has had a lamp in the face: an arm up, a step back, and the other hand feeling for something that
+is not there. Without it they play `stun`.
+
+Something that `hangs` from what a fighter carries is never in a clip. It is a weight on a chain, and goes where the swing
+sends it: a slow start and a hard stop is what makes a lamp fly up. To sweep something long along the street lay it nearly level (`wp`
+about 10) and turn the whole body under it: the second number of `r`, all the way round to 360.
+
+Anybody whose tool is taller than the page needs a wider picture for the moves that lift it: a cue with
+`"shot":[0.9,0,0.5]` as it goes up and `[1,0,0]` when it is down again. Tallow's `call` and `smash` do.
+
 An `idle` can be as long as you like. Give it a few breaths and then one thing only this person
 does: a knife trick, a look over the shoulder, a pat on the belly.
 

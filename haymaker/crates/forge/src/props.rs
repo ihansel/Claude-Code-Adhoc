@@ -368,6 +368,14 @@ pub fn parts(model: &str) -> Vec<Part> {
         }
         "plank" => vec![part(mat::WOOD).add(at(Shape::Box(v3(0.14, 0.022, 0.03), 0.006), 0.0, 0.0, 0.0)).bump(Bump::Hair(0.02, 80.0), M3::ID, V3::ZERO)],
         "shard" => vec![part(mat::METAL).add(at(ell(0.07, 0.035, 0.03), 0.0, 0.0, 0.0))],
+        "gallows" => crate::gallows::gallows(false),
+        "gibbet" => crate::gallows::gallows(true),
+        "wrecklamp" => crate::gallows::lamp(true),
+        "darklamp" => crate::gallows::lamp(false),
+        "link" => crate::gallows::link(),
+        "puddle" => crate::hull::puddle(),
+        // `bow HOPE`: the front of a ship of that name.
+        m if m.starts_with("bow") => crate::hull::bow(m[3..].trim()),
         _ => vec![part(mat::ACCENT).add(at(ell(0.1, 0.1, 0.1), 0.0, 0.1, 0.0))],
     }
 }

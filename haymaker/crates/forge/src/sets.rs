@@ -346,7 +346,8 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
         "boxcar" => boxcar(&mut b, p),
         "rail" => rail(&mut b),
         "tunnel" => tunnel(&mut b, p),
-        "parapet" => parapet(&mut b),
+        "parapet" => parapet(&mut b, p),
+        "breach" => breach(&mut b),
         "hut" => hut(&mut b, p),
         "lighthouse" => lighthouse(&mut b, p),
         "post" => post(&mut b),
@@ -380,7 +381,7 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
 /// Kits the Workshop can offer.
 /// Arguments that only touch the palette.
 pub const COLOURS: [&str; 3] = ["color", "neon", "paint"];
-pub const KITS: [&str; 32] = ["lifeboat", "cannery", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
+pub const KITS: [&str; 33] = ["lifeboat", "cannery", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "breach", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
 
 fn shop(b: &mut B, p: &Piece) {
     let w = b.w;
@@ -956,7 +957,9 @@ fn tunnel(b: &mut B, p: &Piece) {
 
 fn lamp_post(b: &mut B, x: f32, z: f32) {
     b.cy(IRON, v(x, 0.14, z), 0.14, 0.12);
-    b.rod(IRON, v(x, 0.2, z), v(x, 2.42, z), 0.048);
+    // In two lengths: one with both its ends inside something else counts as buried.
+    b.rod(IRON, v(x, 0.2, z), v(x, 1.7, z), 0.048);
+    b.rod(IRON, v(x, 1.7, z), v(x, 2.42, z), 0.048);
     b.cy(IRON, v(x, 1.0, z), 0.03, 0.085);
     b.cy(IRON, v(x, 2.44, z), 0.03, 0.12);
     b.push(Part::new(LAMP).add(Prim::bone(v(x, 2.52, z), v(x, 2.80, z), 0.10, 0.15, 0.0)).slab(v(0.0, 2.65, 0.0), v(0.0, 1.0, 0.0), -0.17, 0.17));
@@ -975,12 +978,14 @@ fn lifebuoy(b: &mut B, x: f32, y: f32, z: f32) {
     b.push(q);
 }
 
-fn parapet(b: &mut B) {
+/// Sea wall. `first` says which of the three things that stand along it is the
+/// first: 0 a lamp, 1 a lifebuoy, 2 a bollard.
+fn parapet(b: &mut B, p: &Piece) {
     let w = b.w;
     b.bx(WALL, [0.0, -0.05, -0.36], [w, 0.80, 0.0]).bump = Bump::Brick(0.62, 0.27);
     b.bx(STONE, [-0.02, 0.78, -0.44], [w + 0.02, 0.94, 0.07]).bump = Bump::Tile(0.80, 0.4);
     let mut x = 0.9;
-    let mut i = 0;
+    let mut i = p.num("first", 0.0) as i32;
     while x < w - 0.4 {
         match i % 3 {
             0 => lamp_post(b, x, -0.12),
@@ -1000,6 +1005,33 @@ fn parapet(b: &mut B) {
         i += 1;
     }
     b.moss(0.0, w, 0.22);
+}
+
+/// The same wall, once a ship has been through it.
+fn breach(b: &mut B) {
+    let w = b.w;
+    // What still stands, broken off in steps.
+    for (s, x0) in [(1.0f32, 0.0f32), (-1.0, w)] {
+        for (i, (len, h)) in [(0.30f32, 0.80f32), (0.52, 0.54), (0.80, 0.27)].into_iter().enumerate() {
+            let len = len + b.r.range(-0.05, 0.05);
+            let (a, c) = (x0.min(x0 + s * len), x0.max(x0 + s * len));
+            b.bx(WALL, [a, -0.05, -0.36], [c, h, 0.003 * i as f32]).bump = Bump::Brick(0.62, 0.27);
+        }
+        b.tilt(STONE, v(x0 + s * 0.20, 0.86, -0.18), v(0.27, 0.08, 0.26), M3::rot_z(s * -0.16));
+    }
+    // What does not.
+    for i in 0..13 {
+        let t = i as f32 / 12.0;
+        let (x, z) = (0.24 + t * (w - 0.48) + b.r.range(-0.08, 0.08), b.r.range(-0.30, 0.42));
+        let h = b.r.range(0.07, 0.15);
+        let r = M3::rot_y(b.r.range(0.0, 3.0)).mul(&M3::rot_z(b.r.range(-0.5, 0.5)));
+        b.tilt(if i % 3 == 0 { STONE } else { WALL }, v(x, h * 0.7, z), v(h * 1.5, h, h), r);
+    }
+    // And what she left behind.
+    for (x, z, a, t) in [(0.30f32, 0.10f32, 1.05f32, 0.30f32), (0.52, 0.0, 0.62, -0.5), (0.74, 0.14, 1.95, 0.4)] {
+        let d = v(a.cos(), a.sin(), t).norm();
+        b.rod(WOOD, v(x * w, 0.0, z), v(x * w, 0.0, z) + d * 0.92, 0.045);
+    }
 }
 
 fn hut(b: &mut B, p: &Piece) {
@@ -1035,14 +1067,18 @@ fn hut(b: &mut B, p: &Piece) {
 fn lighthouse(b: &mut B, p: &Piece) {
     let w = b.w;
     let c = w * 0.5;
-    // Garden walls either side, sea beyond.
-    for (x0, x1) in [(0.0, c - 2.7), (c + 2.7, w)] {
+    // Garden walls either side, sea beyond. `bare`: none on the left, where
+    // something else of the stage's stands.
+    let bare = p.flag("bare");
+    for (x0, x1) in [(0.0, c - 2.7), (c + 2.7, w)].into_iter().skip(bare as usize) {
         b.bx(STONE, [x0, -0.05, -0.36], [x1, 0.80, 0.0]).bump = Bump::Brick(0.62, 0.27);
         b.bx(STONE, [x0, 0.78, -0.44], [x1, 0.94, 0.07]).bump = Bump::Tile(0.80, 0.4);
     }
-    lamp_post(b, 1.55, -0.12);
+    if !bare {
+        lamp_post(b, 1.55, -0.12);
+        lifebuoy(b, 2.9, 0.46, 0.05);
+    }
     lamp_post(b, w - 1.55, -0.12);
-    lifebuoy(b, 2.9, 0.46, 0.05);
     // The tower.
     let base = v(c, 0.0, -2.95);
     let tower = Prim::bone(base, v(c, 14.0, -2.95), 3.12, 1.6, 0.0);
@@ -1075,7 +1111,6 @@ fn lighthouse(b: &mut B, p: &Piece) {
         b.lantern(c + sx * 0.92, 1.72, 0.28, LAMP);
     }
     b.sign(FRUIT, INK, "CALDER LIGHT", c, 2.78, 0.26, 0.17, 0.09);
-    let _ = p;
     // The anchor chain nobody has moved since 1891.
     for i in 0..9 {
         let x = 3.3 + i as f32 * 0.17;

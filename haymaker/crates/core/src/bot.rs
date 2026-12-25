@@ -49,7 +49,35 @@ impl Bot {
             p.on >= 0.0 && (18.0..46.0).contains(&(p.x - a.x))
         });
         let trawl = w.sweep(a.z).is_some_and(|x| (14.0..52.0).contains(&((x - a.x) * -w.run.tether.as_ref().map_or(1.0, |t| t.dir))));
-        if (wire || trawl) && a.free() && a.y <= 0.0 && (roll(100) as f32) < 30.0 + 60.0 * self.skill {
+        // Something as tall as a house is coming through the wall: out of its way,
+        // and with luck whoever called it comes after us.
+        let sharp = 0.9 - 0.62 * self.skill;
+        let ship = w.lane().filter(|l| (l.warn >= sharp && l.warn < 1.0 || l.runs) && (a.x - l.x).abs() < l.w + 22.0);
+        // Better: whoever called it comes after us, so put it between us and them.
+        let bait = w.lane().filter(|l| self.skill > 0.7 && l.warn > 0.15 && !l.runs && l.warn < 1.0).and_then(|l| {
+            let b = w.foes().find(|f| f.alive() && f.boss)?;
+            let (s, off) = (if b.x < l.x { 1.0 } else { -1.0 }, l.w + 84.0);
+            let to = l.x + s * off;
+            ((to - a.x).abs() < 210.0 && (w.cam + 30.0..w.cam + VIEW_W - 30.0).contains(&to)).then_some((to, b.z))
+        });
+        // A lamp in the face: turn round, or be somewhere else when it comes by.
+        let lamp = w.actors.iter().filter(|f| f.id != a.id).find_map(|f| {
+            let [x0, x1] = w.beam(f, 5.0)?;
+            let near = a.x > x0 - 26.0 && a.x < x1 + 26.0 && (f.x - a.x).abs() > 20.0;
+            let sees = (w.tick.saturating_sub(f.t as u64).wrapping_mul(2654435761) >> 9) % 100 < (30.0 + 65.0 * self.skill) as u64;
+            (near && sees).then_some(f.x)
+        });
+        if let Some((x, z)) = bait.filter(|_| a.free()) {
+            toward(x, z, 8.0, &mut held);
+        } else if let Some(l) = ship.filter(|_| a.free()) {
+            let foe = w.foes().filter(|f| f.alive()).min_by_key(|f| (!f.boss, (f.x - a.x).abs() as i32)).map_or(l.x, |f| f.x);
+            let out = if (a.x - l.x).abs() > l.w * 0.5 { a.x - l.x } else { l.x - foe };
+            let room = |s: f32| (w.cam + 24.0..w.cam + VIEW_W - 24.0).contains(&(l.x + s * (l.w + 20.0)));
+            let s = if out >= 0.0 { 1.0 } else { -1.0 };
+            held |= if (if room(s) { s } else { -s }) > 0.0 { btn::RIGHT } else { btn::LEFT };
+        } else if let Some(x) = lamp.filter(|_| a.free()) {
+            held |= if a.x >= x { btn::RIGHT } else { btn::LEFT };
+        } else if (wire || trawl) && a.free() && a.y <= 0.0 && (roll(100) as f32) < 30.0 + 60.0 * self.skill {
             held |= btn::JUMP;
         } else if danger && a.free() && (roll(100) as f32) < 55.0 * self.skill {
             if roll(2) == 0 {

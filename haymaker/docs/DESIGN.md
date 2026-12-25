@@ -24,6 +24,8 @@
 | Every cartoon with a factory in it | Belts that carry the fight along, and a press at the end that makes tins of the gang. The tin has a portrait on it, and you can throw it | `stages/cannery.jsonc`, the `belt` and `press` hazards |
 | Chaplin's Modern Times | The boss runs the factory floor and not the fight. She turns the belts round, stops them dead, and rides them with her arms folded; the way to beat her is her own machine | `fighters/ma.jsonc`, the `belts:` cues, `belts.rs` |
 | Knights of the Round, two bosses at once | Two divers on one air hose. It trips you, they mow the road with it, and it is how you beat them: whatever sends one of them flying takes the other along | `stages/undercroft.jsonc`, `tie`, `tether.rs` |
+| Frank Miller's Sin City | The boss of Gallows Point owns the black and the white. Shut, his lamp leaves you two slits and an edge to go by; open, it makes holes in bare paper of whoever looks at it. Turn your back, or stand behind one of his own. When he breaks it, all the colour he has kept from you comes at once | `fighters/tallow.jsonc`, `beam`, the `dark` cue, `wreck.rs` |
+| Every story about wreckers | He waves a boat in, and it comes. You are shown the lane, and so is he; the way to beat him is to have him stand in it | a stage's `reef`, `ship:call`, `hull.rs` |
 | Every fishing story | A hero with a harpoon on a line. She hauls the light ones in and is pulled feet first into the heavy ones | `fighters/marlowe.jsonc`, `wields`, `reels` |
 | Absolum | Pick one trick of three between stages, and choose your road | `perks.jsonc`, `choice` nodes |
 | Absolum | The Long Night: twenty-four fights nobody wrote, no second go, and a trick every half an hour | `night.jsonc`, `night.rs` |
@@ -34,7 +36,7 @@
   in under a quarter of a second. If a hit feels unfair, lengthen `windup` before you lower `dmg`.
 - **One from each side.** Enemies who are not attacking keep to posts around you, a body apart,
   and pass behind your back, not through you. Two of them never start within half a second
-  of each other, and none starts on a hero who is in the air or dizzy. Bosses do as they like. Those who wait jeer, and flinch when a friend is hit.
+  of each other, and none starts on a hero who is in the air or dizzy. Bosses do as they like, unless they are `fair`. Those who wait jeer, and flinch when a friend is hit.
 - **You are in front.** The hero is inked last, over anybody who has got between them and the
   viewer, and those who only wait step out of the front of the picture.
 - **Faces are seen.** Nobody's own guard hides their eyes: a hand held up between a face and the

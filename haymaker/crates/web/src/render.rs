@@ -487,6 +487,9 @@ pub struct View {
     /// The great lamp going by: the left and right of its light on the page, 0
     /// to 1, and how much of it.
     pub sweep: [f32; 3],
+    /// Where a lamp in somebody's hand is on the page, and how high up it the
+    /// ground is that `sweep` is measured on; all 0 for the great lamp.
+    pub wedge: [f32; 3],
     /// The inks that are being painted over, and how far that has got.
     pub were: [[f32; 3]; 5],
     pub turn: f32,
@@ -539,6 +542,7 @@ impl Default for View {
             spot: [0.0, -9.0, 0.0, 0.0],
             gloom: [0.5, 0.0],
             sweep: [0.0; 3],
+            wedge: [0.0; 3],
             were: [[0.0; 3]; 5],
             turn: 1.0,
             print: None,
@@ -1042,7 +1046,8 @@ impl Gfx {
         p.f4("uMark", g.mark);
         Gfx::lamps(p, &v.lights, v3(v.cam.at.x, 1.0, 1.0), 5.0, 16);
         let r = 8.0 * v.cam.dist / 16.0 + 3.0;
-        let back = if g.kind == 3 { -30.0 } else { WALL_Z - 1.2 };
+        // Over a sea wall there is sea, not more street.
+        let back = if g.kind == 3 { -30.0 } else if v.sea.is_some() { WALL_Z - 0.46 } else { WALL_Z - 1.2 };
         self.floor.data.extend([v.cam.at.x - r, back, v.cam.at.x + r, 9.0]);
         self.floor.draw();
     }
@@ -1176,6 +1181,7 @@ impl Gfx {
         p.f3("uHot", v.hot);
         p.f4("uBeam", v.spot);
         p.f2("uGloom", v.gloom);
+        p.f3("uWedge", v.wedge);
         p.f4("uSweep", [v.sweep[0], v.sweep[1], v.sweep[2], v.cam.deep(WALL_Z - 0.6)]);
         p.f("uGrey", v.grey);
         p.f("uT", v.t);

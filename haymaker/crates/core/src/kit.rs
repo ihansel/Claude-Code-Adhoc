@@ -62,6 +62,8 @@ impl Kit {
                 want.push("haul".into());
             }
         }
+        want.extend(lib.clips.contains_key("dazzled").then(|| "dazzled".into()));
+        want.extend(def.brain.exit.iter().map(|e| e.clip.clone()));
         let mut clips = vec![];
         let mut clip_ix = HashMap::new();
         let mut tracks = vec![];

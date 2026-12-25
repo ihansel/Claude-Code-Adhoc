@@ -35,6 +35,8 @@ struct Cutting<'a> {
     /// How long it clings before pleats and flare begin: 0 not at all.
     fit: f32,
     torn: bool,
+    /// The hem has run, like the edge of a candle.
+    run: bool,
     /// Cut as the tail of a fish, scales and all: half the wearer's size.
     fluke: Option<f32>,
     /// Drawn in under the belt at the top.
@@ -135,6 +137,12 @@ impl Cutting<'_> {
             // Two lobes behind with a bite between them, and short in front.
             let g = |c: f32, w: f32| (-((u - c) / w).powi(2)).exp();
             return 1.0 - 0.20 * g(0.40, 0.055) - 0.10 * smoothstep(0.60, 1.0, u) - 0.10 * smoothstep(0.18, 0.0, u);
+        }
+        if self.run {
+            // Rounded tongues, no two as long as each other.
+            let x = u * 15.0 + 0.5 * noise2(u * 8.0, 1.0, self.seed + 1);
+            let (i, f) = (x.floor(), (x - x.floor()) * 2.0 - 1.0);
+            return 0.76 + (0.05 + 0.19 * hash2(i as i32, 3, self.seed)) * (1.0 - f * f).max(0.0).sqrt();
         }
         if !self.torn {
             return 1.0;
@@ -360,13 +368,14 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
             round: Some(if cloak { bind.skel.neck } else { bind.skel.pelvis }),
             face: mat::OVER,
             lining: mat::OVER2,
-            trim: if robe || (cloak || l.has("highcollar")) && !torn { mat::OVER2 } else { mat::OVER },
+            trim: if l.over == "oilskin" { mat::EYE } else if robe || (cloak || l.has("highcollar")) && !torn { mat::OVER2 } else { mat::OVER },
             trim_w: if robe { 0.028 } else { 0.019 } * s,
             pleats: if bell { 7.0 } else if robe { 8.0 } else if gown { 11.0 } else if cloak { 6.0 } else { 9.0 },
             depth: if gown { 0.036 } else if cloak { 0.042 } else { 0.030 } * s,
-            flare: if bell { 0.10 } else if robe { 0.05 } else if gown { 0.20 } else if cloak { 0.10 } else { 0.07 } * s,
+            flare: if bell { 0.10 } else if robe { 0.05 } else if gown { 0.20 } else if cloak { 0.10 } else if l.over == "oilskin" { 0.03 } else { 0.07 } * s,
             fit: if gown { 4.0 } else { 0.0 },
             torn,
+            run: l.over == "oilskin",
             fluke: gown.then_some(s * 0.5),
             tuck: if gown || bell { 0.05 } else if cloak { 0.0 } else { 0.16 },
             panel: bell.then_some((0.30, mat::LEATHER)),
@@ -388,6 +397,7 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
             flare: 0.02 * s,
             fit: 0.0,
             torn: false,
+            run: false,
             fluke: None,
             tuck: 0.0,
             panel: None,

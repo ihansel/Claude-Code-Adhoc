@@ -40,6 +40,14 @@ pub fn job(v: &Value) -> Value {
             };
             r().unwrap_or_else(|e| json!({ "err": e }))
         }
+        // {"names":[...]}: renders these sound effects and hands them over.
+        "sfx" => {
+            let names: Vec<String> = v.get("names").and_then(|n| n.as_array()).into_iter().flatten().filter_map(|n| n.as_str()).map(String::from).collect();
+            match GameData::load(&files(v)) {
+                Ok(g) => json!({"ok":true,"rate":haymaker_synth::sfx::RATE,"got":crate::snd::batch(&g, &names)}),
+                Err(e) => json!({ "err": e }),
+            }
+        }
         // {"id":fighter}: sculpts a body and sends it back whole.
         "model" => {
             let r = || -> Result<Value, String> {
@@ -200,6 +208,9 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         // {"stage"}: the whole wall of a stage over the canvas.
         "wall" => json!({"ok":true,"wide":a.still_wall(text(v, "stage"))}),
         // Who still has to be sculpted: those on the first screen, then the rest.
+        // Sound effects nobody has rendered yet, and a place for one that somebody has.
+        "unheard" => json!({"names":a.snd.waiting()}),
+        "heard" => json!({"first":a.snd.heard(text(v, "name"), v.get("n").and_then(|n| n.as_u64()).unwrap_or(1) as u32)}),
         "stale" => {
             let all = a.art.stale(&a.data);
             let title: Vec<&String> = a.data.scenes.get("title").into_iter().flat_map(|s| &s.cast).map(|c| &c.who).collect();

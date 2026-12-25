@@ -673,6 +673,13 @@ impl Gfx {
         }
     }
 
+    /// Waits for every program to be ready. While the curtain is still down
+    /// nobody minds; in the middle of a fight it is a stumble.
+    pub fn ready(&self) {
+        let one = [&self.p_sky, &self.p_body, &self.p_body_d, &self.p_body_i, &self.p_set, &self.p_set_d, &self.p_set_i, &self.p_floor, &self.p_prim, &self.p_ribbon, &self.p_down, &self.p_up, &self.p_ui];
+        one.into_iter().chain(&self.p_grade).chain(&self.p_leaf).for_each(|p| p.on());
+    }
+
     fn fit(&mut self) {
         let k = clamp(self.scale, 0.3, 1.0);
         let s = [((self.out[0] * k) as usize).max(320), ((self.out[1] * k) as usize).max(180)];
@@ -683,6 +690,14 @@ impl Gfx {
             t.free();
         }
         self.size = s;
+        // The sheets for panels as well: a super is no moment to go and fetch paper.
+        let (w, h) = (self.out[0] as usize, self.out[1] as usize);
+        Gfx::sized(&mut self.leaf, w, h);
+        Gfx::sized(&mut self.sheet, w, h);
+        let c = self.cell();
+        Gfx::sized(&mut self.album, c[0] * 2, c[1] * SLOTS.div_ceil(2));
+        let k = crate::studio::share(self.out[0] / W);
+        self.stock((crate::studio::STRIP * k).ceil() as usize, 512);
         self.scene = Target::new(s[0], s[1], Some(Fmt::Half), self.samples, Depth::Plain, true);
         self.mirror = Target::new(s[0] / 2, s[1] / 2, Some(Fmt::Half), 0, Depth::Plain, true);
         self.bloom = (2..=5).map(|i| Target::new((s[0] >> i).max(2), (s[1] >> i).max(2), Some(Fmt::Half), 0, Depth::None, true)).collect();
@@ -1182,16 +1197,19 @@ impl Gfx {
     fn cell(&self) -> [usize; 2] {
         [(CELL[0] * FAR / W * self.out[0]) as usize, (CELL[1] * FAR / H * self.out[1]) as usize]
     }
+    /// Room on the film for takes this wide and this high.
+    fn stock(&mut self, w: usize, h: usize) {
+        if self.film.w as usize != w || (self.film.h as usize) < h {
+            self.film.free();
+            self.film = Target::new(w, h.div_ceil(128) * 128, Some(Fmt::Half), self.samples, Depth::Plain, true);
+        }
+    }
     /// Films the studio's takes, each in its own window.
     pub fn film(&mut self, s: &crate::studio::Studio) {
         if s.takes.is_empty() {
             return;
         }
-        let (w, h) = (s.wide(), (s.high + 127) / 128 * 128);
-        if self.film.w as i32 != w || (self.film.h as i32) < h {
-            self.film.free();
-            self.film = Target::new(w as usize, h as usize, Some(Fmt::Half), self.samples, Depth::Plain, true);
-        }
+        self.stock(s.wide() as usize, s.high.max(0) as usize);
         self.bones.put_f(BONES * 3, s.bones.n * 2, &s.bones.px);
         // Few takes get a bigger share of the shadow sheet each.
         let g = if s.takes.len() < 2 { 1 } else if s.takes.len() < 5 { 2 } else { 4usize };

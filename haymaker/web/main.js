@@ -74,6 +74,26 @@ const HM = self.HM = { ready: null };
     return true;
   };
 
+  // Sound effects, a handful to a helper, before the fight that needs them.
+  // Without helpers they are rendered here, whenever there is nothing to do.
+  const tune = async () => {
+    const names = HM.cmd({ do: 'unheard' }).names, bits = [];
+    for (let i = 0; i < names.length; i += 8) bits.push(names.slice(i, i + 8));
+    try {
+      await Promise.all(bits.map((b, i) => post({ do: 'sfx', names: b, files: edits }, null, i).then((m) => {
+        let at = 0;
+        for (const [name, n] of m.r.got) {
+          const { first } = HM.cmd({ do: 'heard', name, n });
+          for (let k = 0; k < n; k++, at++) if (first != null) audio.put(first + k, m.tracks[at][0], m.tracks[at][1], m.r.rate);
+        }
+      })));
+    } catch (e) {
+      const idle = self.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 6 }), 30));
+      const warm = (d) => { let more = 1; while (more && d.timeRemaining() > 4) more = ex.warm(); if (more) idle(warm); };
+      idle(warm);
+    }
+  };
+
   const env = {
     env_log: (p, n) => { const s = S(p, n); if (s.startsWith('panic')) fail(new Error(s)); else console.log(s); },
     env_reply: (p, n) => { reply = S(p, n); },
@@ -150,7 +170,8 @@ const HM = self.HM = { ready: null };
     const want = HM.cmd({ do: 'stale', first: true });
     const now = want.first, later = want.rest;
     hire();
-    const all = HM.sculpt(now.concat(later), (id, n) => { if (n <= now.length) show(0.35 + 0.6 * n / now.length); if (n >= now.length && HM.go) HM.go(); });
+    let tuned = null;
+    const all = HM.sculpt(now.concat(later), (id, n) => { if (n <= now.length) show(0.35 + 0.6 * n / now.length); if (n >= now.length) { tuned = tuned || tune(); if (HM.go) HM.go(); } });
     await Promise.race([all, new Promise((r) => { HM.go = r; }), new Promise((r) => setTimeout(r, 12000))]);
     ex.open();
     if (failed) return;
@@ -166,12 +187,9 @@ const HM = self.HM = { ready: null };
     if (matchMedia('(pointer: coarse)').matches) input.touch(true);
     addEventListener('touchstart', () => input.touch(true), { once: true, passive: true });
     canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(new Error('the graphics card dropped the picture. Reload to carry on.')); });
-    // Render sound effects while nobody is looking.
-    const idle = self.requestIdleCallback || ((f) => setTimeout(() => f({ timeRemaining: () => 6 }), 30));
-    const warm = (d) => { let more = 1; while (more && d.timeRemaining() > 4) more = ex.warm(); if (more) idle(warm); };
-    idle(warm);
     if (!self.HAYMAKER_KEEP) requestAnimationFrame(loop);
     HM.ex = ex;
+    HM.tuned = tuned || tune();
     if (HM.ready) HM.ready();
   };
   HM.boot = () => boot().catch(fail);

@@ -1,4 +1,5 @@
-//! Sound effects by name: rendered on first use, then played by the browser.
+//! Sound effects by name: rendered by the helpers before anybody needs them,
+//! here if one is wanted sooner, and played by the browser.
 
 use crate::env;
 use haymaker_core::data::GameData;
@@ -21,6 +22,32 @@ impl Default for Snd {
 }
 /// Renders of each sound, so a flurry never sounds like a machine gun.
 const TAKES: u32 = 3;
+/// Wanted before the first fight, in this order.
+const SOON: [&str; 16] = ["blip", "tick", "page", "turn", "start", "pick", "voice", "whoosh_s", "whoosh", "hit_light", "hit_mid", "hit_heavy", "grab", "thud", "jump", "land"];
+
+/// How many renders this sound gets.
+fn takes(p: &Patch) -> u32 {
+    if p.once { 1 } else { TAKES }
+}
+
+/// Everything a helper renders in one go: name, how many, and the sound itself
+/// handed over in that order.
+pub fn batch(g: &GameData, names: &[String]) -> Vec<(String, u32)> {
+    let mut id = 0;
+    names
+        .iter()
+        .filter_map(|n| {
+            let p = serde_json::from_value::<Patch>(g.sfx.get(n)?.clone()).ok()?;
+            for k in 0..takes(&p) {
+                let seed = n.bytes().fold(11u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) % 9973;
+                let (l, r) = render(&p, seed + k * 7);
+                env::sound_put(id, &l, &r, RATE as u32);
+                id += 1;
+            }
+            Some((n.clone(), takes(&p)))
+        })
+        .collect()
+}
 
 impl Snd {
     pub fn load(&mut self, g: &GameData) {
@@ -37,10 +64,24 @@ impl Snd {
     pub fn tick(&mut self) {
         self.now += 1;
     }
-    /// Renders one waiting sound; called in idle moments.
+    /// Renders one waiting sound; called in idle moments when there are no helpers.
     pub fn warm(&mut self) -> bool {
-        let k = self.bank.iter().find(|(_, b)| (b.0.len() as u32) < if b.1.once { 1 } else { TAKES }).map(|(k, _)| k.clone());
+        let k = self.bank.iter().find(|(_, b)| (b.0.len() as u32) < takes(&b.1)).map(|(k, _)| k.clone());
         k.map(|k| self.take(&k)).is_some()
+    }
+    /// The sounds still to be rendered, the soonest wanted first.
+    pub fn waiting(&self) -> Vec<String> {
+        let mut v: Vec<String> = self.bank.iter().filter(|(_, b)| (b.0.len() as u32) < takes(&b.1)).map(|(k, _)| k.clone()).collect();
+        v.sort_by_key(|k| (SOON.iter().position(|s| s == k).unwrap_or(SOON.len()), k.clone()));
+        v
+    }
+    /// Somebody else has rendered `n` of these: the number the first goes by.
+    pub fn heard(&mut self, name: &str, n: u32) -> Option<u32> {
+        let b = self.bank.get_mut(name)?;
+        let first = self.next;
+        b.0.extend(first..first + n);
+        self.next += n;
+        Some(first)
     }
     fn take(&mut self, n: &str) {
         let Some(b) = self.bank.get_mut(n) else { return };

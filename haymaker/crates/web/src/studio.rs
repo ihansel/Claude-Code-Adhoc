@@ -129,12 +129,17 @@ fn tone(c: Rgb, power: f32) -> Tone {
     }
 }
 
+/// How many pixels a unit of a take gets when the screen gives it `k`.
+pub fn share(k: f32) -> f32 {
+    clamp(k, 0.75, 3.0)
+}
+
 impl Studio {
     pub fn begin(&mut self, clock: f32, k: f32) {
         self.takes.clear();
         self.bones.clear();
         self.clock = clock;
-        self.k = clamp(k, 0.75, 3.0);
+        self.k = share(k);
         (self.x, self.y, self.tall, self.high) = (0, 0, 0, 0);
     }
     pub fn clear(&mut self) {

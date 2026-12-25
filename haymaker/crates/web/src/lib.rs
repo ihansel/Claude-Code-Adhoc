@@ -65,6 +65,7 @@ pub extern "C" fn away() {
 #[no_mangle]
 pub extern "C" fn open() {
     if let Some(a) = app() {
+        a.gfx.ready();
         a.enter(app::Go::Title);
     }
 }

@@ -1,5 +1,5 @@
 // A second copy of the engine, for jobs that would drop frames: rendering
-// songs and sculpting bodies.
+// songs and sound effects, and sculpting bodies.
 'use strict';
 let ex, reply = null, tracks = {};
 const td = new TextDecoder(), te = new TextEncoder();
@@ -21,6 +21,11 @@ onmessage = async (e) => {
     new Uint8Array(ex.memory.buffer, p, b.length).set(b);
     ex.cmd(p, b.length);
     const r = JSON.parse(reply);
+    if (m.job.do === 'sfx') {
+      const all = Object.keys(tracks).sort((a, b) => a - b).map((k) => tracks[k]);
+      postMessage({ id: m.id, r, tracks: all }, all.flat().map((a) => a.buffer));
+      return;
+    }
     const quiet = tracks[1] && !tracks[1][0].some((v) => v !== 0);
     const list = [tracks[0], quiet ? null : tracks[1]];
     postMessage({ id: m.id, r, tracks: list }, list.filter(Boolean).flat().map((a) => a.buffer));

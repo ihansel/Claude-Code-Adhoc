@@ -495,6 +495,13 @@ pub struct View {
     /// Where scenery in front must open: page place and radius.
     pub cut: [f32; 3],
 }
+impl View {
+    /// How far forward the bodies about here are drawn that this belongs in front
+    /// of, in metres: a spark has to come as far.
+    fn ahead(&self, at: V3) -> f32 {
+        self.bodies.iter().filter(|b| b.lead > 0.0 && (b.at.x - at.x).abs() < 0.9 && b.at.z < at.z + 0.35).map(|b| b.lead).fold(0.0, f32::max)
+    }
+}
 impl Default for View {
     fn default() -> Self {
         View {
@@ -879,11 +886,22 @@ impl Gfx {
             p.f("uT", v.t);
             p.f2("uRes", [w, h]);
             p.tex("uDepth", 4, self.scene.depth);
-            self.ribbons.data.extend_from_slice(&v.ribbons);
+            for q in v.ribbons.chunks_exact(9) {
+                // Forward with whoever swings it, along the line of sight.
+                let at = v3(q[0], q[1], q[2]);
+                let k = v.ahead(at) / (l.eye - at).len().max(1.0);
+                let at = at + (l.eye - at) * k;
+                self.ribbons.data.extend([at.x, at.y, at.z]);
+                self.ribbons.data.extend_from_slice(&q[3..]);
+            }
             self.ribbons.draw();
         }
         for q in &v.fx {
+            let i = self.prims.data.len();
             q.push(&mut self.prims.data);
+            if !q.flat {
+                self.prims.data[i + 3] = -v.ahead(v3(q.at[0], q.at[1], q.at[2]));
+            }
         }
         if !self.prims.data.is_empty() {
             let p = &self.p_prim;

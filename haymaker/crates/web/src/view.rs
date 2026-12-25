@@ -172,7 +172,7 @@ pub struct Act {
     clip: usize,
     /// How far through its stride a walking body is, in clip ticks.
     gait: f32,
-    /// How far in front of the crowd a player is drawn, in metres.
+    /// How far in front of where they stand they are drawn, in metres.
     lead: f32,
     /// How far they stand in the dark, waiting their turn.
     dusk: f32,
@@ -266,12 +266,60 @@ impl Crew {
         self.acts.get(&id)
     }
 
+    /// How far in front of where they stand to draw everybody, in metres, and
+    /// whether they are on their own two feet. A contour needs some depth behind
+    /// it or it is lost in whoever stands there, so a heap is spread out along
+    /// the line of sight, which nobody can see, until there is ink round every
+    /// one of them.
+    fn fronts(&self, w: &World) -> HashMap<u32, (f32, bool)> {
+        const GAP: f32 = 0.86;
+        struct One {
+            id: u32,
+            x: f32,
+            z: f32,
+            half: f32,
+            /// What is inked last lies on top: first the hero, then whoever is
+            /// there already.
+            top: (bool, f32),
+            shown: bool,
+        }
+        let apart = |a: &&Actor| !a.gone && a.id != 0 && !matches!(a.st, St::Held | St::Dead);
+        let mut all: Vec<One> = w
+            .actors
+            .iter()
+            .filter(apart)
+            .map(|a| {
+                // Never under a heap, whatever has been done to them: only whoever
+                // they have their hands on stays where they are.
+                let shown = !matches!(a.st, St::Thrown | St::Hold);
+                let z = a.z * M;
+                One { id: a.id, x: a.x, z, half: w.kits[a.kit].half * 1.2 + 5.0, top: (shown && a.player.is_some(), z + self.acts.get(&a.id).map_or(0.0, |q| q.lead * 0.25)), shown }
+            })
+            .collect();
+        all.sort_by(|a, b| a.top.0.cmp(&b.top.0).then(a.top.1.total_cmp(&b.top.1)));
+        let mut out: Vec<(f32, f32, f32)> = vec![];
+        for o in &all {
+            let least = if o.top.0 { GAP } else { 0.0 };
+            let need = out.iter().filter(|q| (q.0 - o.x).abs() < q.1 + o.half).map(|q| q.2 + GAP - o.z).fold(least, f32::max).min(3.0);
+            out.push((o.x, o.half, o.z + need));
+        }
+        let mut m: HashMap<u32, (f32, bool)> = all.iter().zip(&out).map(|(o, q)| (o.id, (q.2 - o.z, o.shown))).collect();
+        // Whoever is held goes where their holder goes.
+        for a in w.actors.iter().filter(|a| a.st == St::Held) {
+            if let Some(f) = m.get(&a.by).copied() {
+                m.insert(a.id, f);
+            }
+        }
+        m
+    }
+
     /// Follows the world by one tick. `still` means the world is holding its
     /// breath: bodies stay put but cloth and lungs carry on.
     pub fn step(&mut self, w: &World, art: &mut Art, fx: &mut Fx, still: bool) {
         self.n += 1;
         // Whoever is being carried moves first, so that hands find them.
         let carried = |a: &&Actor| matches!(a.st, St::Held | St::Thrown);
+        let fronts = self.fronts(w);
         let crowd = if w.run.phase == haymaker_core::stage::Phase::Fight { w.foes().filter(|f| f.alive()).count() } else { 0 };
         for a in w.actors.iter().filter(carried).chain(w.actors.iter().filter(|a| !carried(a))) {
             if a.gone {
@@ -292,20 +340,11 @@ impl Crew {
             act.up += (hoist * M - act.up) * if hoist > 0.0 { 0.22 } else { 0.35 };
             act.at = at + v3(0.0, act.up, 0.0);
             act.give = [act.give[1], act.give[1] * if a.stop > 0 { 1.0 } else { 0.88 }];
-            // Players are in front of whoever is beside them, except while
-            // somebody has a fist, or both hands, on them.
-            let shown = a.player.is_some() && !matches!(a.st, St::Hit | St::Fly | St::Held | St::Thrown | St::Hold | St::Stun);
-            // Over whoever has got between them and the viewer, too: the hero is
-            // what is inked last.
-            let cover = |o: &&Actor| {
-                let side = (w.kits[o.kit].half + kit.half) * 1.5 + 8.0;
-                o.team != a.team && o.id != 0 && o.alive() && !matches!(o.st, St::Down | St::GetUp) && o.z > a.z && (o.x - a.x).abs() < side
-            };
-            let front = if shown { w.actors.iter().filter(cover).map(|o| (o.z - a.z) * M + 0.45).fold(0.55, f32::max).min(1.5) } else { 0.0 };
+            let (front, shown) = fronts.get(&a.id).copied().unwrap_or_default();
             // Three is a crowd: then only those whose turn it is are in the light.
             let waits = crowd > 2 && a.team == 1 && !a.boss && !a.mind.slot && matches!(a.st, St::Idle | St::Walk);
             act.dusk = if waits { (act.dusk + 0.05).min(1.0) } else { (act.dusk - 0.20).max(0.0) };
-            act.lead += (front - act.lead) * if shown { 0.12 } else { 0.5 };
+            act.lead += (front - act.lead) * if shown { 0.14 } else { 0.5 };
             // The blow, felt.
             if a.hp < act.hp - 0.01 {
                 let name = kit.clips.get(a.clip).map(|c| c.name.as_str()).unwrap_or("");

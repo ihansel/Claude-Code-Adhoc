@@ -430,6 +430,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "glare" => crate::inset::Kind::Glare,
                 "brink" => crate::inset::Kind::Brink,
                 "turn" => crate::inset::Kind::Turn,
+                "debut" => crate::inset::Kind::Debut,
                 _ => crate::inset::Kind::Eyes,
             };
             a.insets = crate::inset::Insets::new();

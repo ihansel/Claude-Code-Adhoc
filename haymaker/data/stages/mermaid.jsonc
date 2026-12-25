@@ -36,9 +36,13 @@
   ],
   "hazards": [],
   "encounters": [
-    {"x":60,"waves":[[{"who":"slick","tint":"viper","from":"right"},{"who":"grit","tint":"brack","from":"right","delay":20}],[{"who":"hatch","from":"right"},{"who":"grit","tint":"brack","from":"left","delay":14}]],"overlap":1},
-    {"x":560,"waves":[[{"who":"siren","tint":"scylla","from":"right"},{"who":"siren","tint":"scylla","from":"left","delay":12},{"who":"gaff","from":"right","delay":30}],[{"who":"ballast","from":"right"},{"who":"mudlark","from":"left","delay":20}]],"overlap":1},
-    {"x":960,"start":["dark"],"end":["light"],"waves":[[{"who":"slick","from":"right"},{"who":"slick","tint":"viper","from":"left"},{"who":"grit","from":"right","delay":20}],[{"who":"bulkhead","from":"right"},{"who":"siren","from":"left","delay":24}]],"overlap":1},
+    // Nobody gets in past the porter.
+    {"x":60,"waves":[[{"who":"ballast","from":"right","z":60,"hp":1.4}],
+      [{"who":"slick","tint":"viper","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":14}]],"overlap":0},
+    {"x":560,"waves":[[{"who":"siren","tint":"scylla","from":"right"},{"who":"siren","tint":"scylla","from":"left","delay":12},{"who":"gaff","from":"right","delay":30}],
+      [{"who":"slick","tint":"viper","from":"right","hp":0.4},{"who":"grit","from":"left","hp":0.4},{"who":"siren","from":"right","delay":8,"hp":0.4},{"who":"grit","tint":"silt","from":"right","delay":12,"hp":0.4},{"who":"slick","from":"left","delay":18,"hp":0.4},{"who":"mudlark","from":"left","delay":60}]],"overlap":2},
+    {"x":960,"start":["dark"],"end":["light"],"waves":[[{"who":"slick","from":"right"},{"who":"slick","tint":"viper","from":"left"},{"who":"grit","from":"right","delay":20}],
+      [{"who":"ballast","tint":"tar","from":"right"},{"who":"siren","from":"left","delay":24}]],"overlap":1},
     {"x":1420,"boss":true,"before":"lorelei","after":"lorelei_down","end":["light"],"waves":[[{"who":"lorelei","from":"right","z":60}]]}
   ]
 }

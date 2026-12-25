@@ -1,6 +1,6 @@
 // The knife. Fast in, fast out, throws what he cannot reach.
 {
-  "name": "SLICK", "title": "UNDERTOW CUTTER", "order": 5,
+  "name": "SLICK", "title": "UNDERTOW CUTTER", "tag": "SHARPENS HIS OWN", "order": 5,
   "look": {
     "build": {"height":1.82,"shoulders":1.02,"chest":0.88,"arms":0.8,"forearms":0.92,"hands":1.24,"waist":0.64,"hips":0.84,"thighs":0.78,"calves":0.8,"muscle":0.95,"neck":0.96,"head":0.96,"gaunt":1.0,"jaw":0.95,"leg_len":1.18,"feet":1.24,"eyes":1.5,"slant":0.10,"brows":0.7,"torso_len":0.94},
     "top":"bare","over":"vest","legs":"jeans","shoes":"boots","hands":"fingerless","hair":"mohawk","face":["mask"],"blacks":"soot","gear":["belt","studs","knives","spikes","legplaid"],"mark":"undertow",

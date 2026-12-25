@@ -35,8 +35,12 @@
     {"kind":"shock","x":1760,"z":70,"w":130,"d":54,"every":200,"on":60,"dmg":9}
   ],
   "encounters": [
-    {"x":140,"waves":[[{"who":"grit","tint":"silt","from":"right"},{"who":"slick","from":"right","delay":20},{"who":"grit","tint":"silt","from":"left"}],[{"who":"gaff","from":"right"},{"who":"wick","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":20}]],"overlap":1},
-    {"x":780,"start":["page:rust"],"end":["page:"],"waves":[[{"who":"hatch","from":"right"},{"who":"hatch","tint":"scuttle","from":"left","delay":24},{"who":"mudlark","from":"right","delay":60}],[{"who":"ballast","tint":"tar","from":"left"},{"who":"siren","tint":"scylla","from":"right"},{"who":"wick","tint":"ash","from":"right","delay":40}]],"overlap":1},
+    {"x":140,"waves":[[{"who":"grit","tint":"silt","from":"right"},{"who":"slick","from":"right","delay":20},{"who":"grit","tint":"silt","from":"left"}],
+      [{"who":"wick","from":"left"},{"who":"grit","tint":"brack","from":"right"},{"who":"slick","tint":"viper","from":"right","delay":24}]],"overlap":1},
+    // She waits for you alone. The rest wait for her.
+    {"x":780,"start":["page:rust"],"end":["page:"],"waves":[[{"who":"gaff","from":"right","z":60,"hp":1.5}],
+      [{"who":"slick","from":"left"},{"who":"slick","tint":"viper","from":"right"},{"who":"grit","tint":"silt","from":"left","delay":10},{"who":"grit","tint":"brack","from":"right","delay":10},{"who":"mudlark","from":"right","delay":70}],
+      [{"who":"hatch","tint":"scuttle","from":"right"},{"who":"wick","tint":"ash","from":"left","delay":20}]],"overlap":1},
     {"x":1460,"boss":true,"before":"divers","after":"divers_down","start":["music:boss","page:deep"],"waves":[[{"who":"bulkhead","from":"right","hp":1.7,"z":30},{"who":"bulkhead","tint":"abyss","from":"right","hp":1.7,"z":90,"delay":30}]]}
   ]
 }

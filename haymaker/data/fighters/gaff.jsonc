@@ -1,6 +1,6 @@
 // Never leaves the pier without a line. Deflect it and see who gets caught.
 {
-  "name": "GAFF", "title": "UNDERTOW HARPOONER", "order": 11, "voice": 1.12, "wields": "harpoon",
+  "name": "GAFF", "title": "UNDERTOW HARPOONER", "tag": "LANDS THEM ALIVE", "order": 11, "voice": 1.12, "wields": "harpoon",
   "look": {
     "build": {"height":1.84,"shoulders":1.04,"chest":0.94,"waist":0.66,"hips":1.1,"arms":1.02,"forearms":1.2,"hands":1.3,"thighs":1.34,"calves":1.1,"feet":1.2,"neck":0.88,"head":0.96,"jaw":1.25,"chin":1.25,"nose":1.0,"bust":0.8,"muscle":0.95,"eyes":0.82,"slant":-0.02,"brows":1.6,"mouth":1.3},
     "top":"tank","over":"vest","legs":"baggy","shoes":"boots","hands":"fingerless","hair":"braid","face":["warpaint","freckles","smirk"],"gear":["sash","jaws","rope","kneepads"],

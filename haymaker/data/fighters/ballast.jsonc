@@ -1,6 +1,6 @@
 // The wall of apron. Belly first, brains later.
 {
-  "name": "BALLAST", "title": "UNDERTOW PORTER", "order": 7, "voice": 0.72,
+  "name": "BALLAST", "title": "UNDERTOW PORTER", "tag": "HAS NEVER BEEN MOVED", "order": 7, "voice": 0.72,
   "look": {
     "build": {"height":1.92,"shoulders":1.18,"chest":1.24,"waist":1.9,"belly":2.7,"hips":1.32,"arms":1.36,"forearms":1.7,"hands":1.56,"thighs":1.34,"calves":1.1,"neck":1.6,"jaw":1.35,"chin":0.5,"crown":0.92,"jowls":1.3,"muscle":0.3,"head":0.8,"leg_len":0.8,"feet":1.1,"nose":1.25,"brow":1.1,"gaunt":0.1,"eyes":0.62,"slant":-0.14,"brows":0.8,"mouth":0.62},
     "top":"bare","legs":"jeans","shoes":"waders","hands":"bare","hair":"bald","hat":"hankie","face":["bulbnose","stubble","heavylids"],"blacks":"jaw","gear":["suspenders","hull"],"mark":"loadline",

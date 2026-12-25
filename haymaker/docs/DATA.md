@@ -12,6 +12,7 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | Field | |
 |---|---|
 | `name` `title` `bio` | Shown on screens and health bars |
+| `tag` | What the page says beside their face and their name the first time anybody meets one of them. Without it nothing is said |
 | `hero` | Players can pick them. Anybody can be played in the Workshop |
 | `order` | Place on the select screen and in the cast roll |
 | `base` | Copy another fighter first. Then write only what differs |

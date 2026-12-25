@@ -10,7 +10,7 @@ use crate::render::*;
 use crate::studio::Pic;
 use crate::text::*;
 use crate::view::trail_color;
-use haymaker_core::sim::World;
+use haymaker_core::sim::{St, World};
 use haymaker_forge::color::{hex, lerp3, Rgb};
 use haymaker_forge::math::*;
 
@@ -23,6 +23,8 @@ pub enum Kind {
     Glare,
     /// Turned aside at the last instant.
     Eyes,
+    /// Somebody of a trade nobody here has met before.
+    Debut,
     /// A hero with next to nothing left.
     Brink,
     /// A boss at half strength, and not the same person any more.
@@ -49,18 +51,18 @@ struct Inset {
 pub struct Insets {
     now: Option<Inset>,
     /// Ticks since the last one of each kind, and since the last of any.
-    since: [f32; 5],
+    since: [f32; 6],
     rest: f32,
     /// Everybody's health a tick ago, as a share.
     was: std::collections::HashMap<u32, f32>,
 }
 
 /// How long each stays, and how long before there may be another like it.
-const STAY: [(f32, f32); 5] = [(34.0, 420.0), (44.0, 300.0), (36.0, 100.0), (54.0, 1500.0), (62.0, 0.0)];
+const STAY: [(f32, f32); 6] = [(34.0, 420.0), (44.0, 300.0), (36.0, 100.0), (104.0, 0.0), (54.0, 1500.0), (62.0, 0.0)];
 
 impl Insets {
     pub fn new() -> Insets {
-        Insets { since: [1e6; 5], rest: 1e6, ..Insets::default() }
+        Insets { since: [1e6; 6], rest: 1e6, ..Insets::default() }
     }
     /// What is on the page, and for how long it has been.
     pub fn open(&self) -> Option<(String, f32)> {
@@ -97,6 +99,18 @@ impl Insets {
             return lands;
         }
         false
+    }
+    /// Somebody nobody has met yet, once they are properly in the street: their
+    /// face, their name and what is said about them. Says whose.
+    pub fn newcomer(&mut self, w: &World, met: &[String], k: f32) -> Option<String> {
+        if self.now.is_some() || self.rest < 24.0 {
+            return None;
+        }
+        let a = w.actors.iter().find(|a| {
+            let kit = &w.kits[a.kit];
+            a.id != 0 && a.team == 1 && !a.boss && a.hp > 0.0 && !kit.def.tag.is_empty() && !met.contains(&kit.id) && matches!(a.st, St::Idle | St::Walk | St::Run) && (w.cam + 70.0..w.cam + 570.0).contains(&a.x)
+        })?;
+        self.see(Kind::Debut, a.id, 0, k).then(|| w.kits[a.kit].id.clone())
     }
     /// Watches for the turns of a fight that nobody announces.
     pub fn watch(&mut self, w: &World, k: f32) {
@@ -197,9 +211,12 @@ impl App {
             Kind::Brink => (206.0, 58.0, 0.160, BLOOD),
             Kind::Fell => (112.0, 104.0, 0.56, paint),
             Kind::Turn => (150.0, 122.0, 0.52, BLOOD),
+            Kind::Debut => (136.0, 100.0, 0.50, paint),
         };
         let tall = tall * kit.def.look.build.head.max(0.9) * kit.def.look.build.height / 1.82;
-        let Some(spot) = n.spot.or_else(|| self.nook(v, &n, w, h)) else {
+        // A name and a line under the picture want room of their own.
+        let under = if n.kind == Kind::Debut { 26.0 } else { 0.0 };
+        let Some(spot) = n.spot.or_else(|| self.nook(v, &n, f32::max(w, under * 6.4), h + under)) else {
             self.insets.since[n.kind as usize] = 1e6;
             return self.insets.clear();
         };
@@ -228,7 +245,7 @@ impl App {
             [near(l[0], yaw), near(l[1], pitch), near(l[2], roll)]
         });
         self.insets.now = Some(Inset { look: Some(look), way, spot: Some(spot), ..n });
-        self.hud.inset = Some([spot[0] - 4.0, spot[1] - 4.0, spot[0] + w + h * 0.20 + 4.0, spot[1] + h + 4.0]);
+        self.hud.inset = Some([spot[0] - 4.0, spot[1] - 4.0, spot[0] + w + h * 0.20 + 4.0, spot[1] + h + under + 4.0]);
 
         let lean = 0.20;
         let k = ease((n.t / 5.0).clamp(0.0, 1.0));
@@ -238,7 +255,7 @@ impl App {
         let y = spot[1];
         let x = spot[0] + side * ((1.0 - k) * (if side > 0.0 { W - spot[0] } else { spot[0] + w + 30.0 }) - knock);
         let open = h * (1.0 - out);
-        if open < 1.0 {
+        if open < 1.0 && n.kind != Kind::Debut || out >= 1.0 {
             return;
         }
         let mut u = Ui::new(&self.ty);
@@ -254,6 +271,10 @@ impl App {
         let mut cam = Cam::new(at, 6.0);
         [cam.yaw, cam.pitch, cam.roll] = look;
         cam.slope = 0.0;
+        if n.kind == Kind::Debut {
+            // Over their name.
+            cam.at.y -= 0.075;
+        }
         // Whatever is held up in front of a face is cut away.
         cam.near = 6.0 - if h < 70.0 { 0.19 } else { 0.27 };
         // Always closing in.
@@ -265,6 +286,27 @@ impl App {
         // Shut from below: the picture keeps its size.
         let part = Pic { uv: [pic.uv[0], pic.uv[1], pic.uv[2], pic.uv[3] * open / h] };
         u.pic_in(&part, x, y, w, open, lean, [1.0; 3], 1.0, [1.0, 1.0, 1.0, (1.0 - n.t / 8.0).clamp(0.0, 1.0)]);
+        if n.kind == Kind::Debut {
+            // The name is a strip of ink across their chest, and the line a
+            // caption stuck on after it.
+            let (name, tag) = (&kit.def.name, &kit.def.tag);
+            let a = 1.0 - out;
+            let slide = |from: f32| ease(((n.t - from) / 5.0).clamp(0.0, 1.0));
+            let (p, q) = (slide(9.0), slide(15.0));
+            let nw = self.ty.width(Face::Big, name) + 30.0;
+            let nx = x - 12.0 - (1.0 - p) * 60.0 * side;
+            if p > 0.0 {
+                u.fill(Fin::Brush, nx, y + h - 27.0, nw, 32.0, c4(INK, a), c4(INK, a), 0.0, 0.0);
+                u.text(Face::Big, nx + 14.0, y + h - 3.0, name, Al::L, WHITE.alpha(a * p));
+            }
+            if q > 0.0 {
+                let tw = self.ty.width(Face::Small, tag) + 14.0;
+                let (tx, ty) = (x + 6.0 + (1.0 - q) * 40.0 * side, y + h + 9.0);
+                u.rect(tx - 1.5, ty - 1.5, tw + 3.0, 17.0, INK, a);
+                u.rect(tx, ty, tw, 14.0, PAPER, a);
+                u.text(Face::Small, tx + 7.0, ty + 10.5, tag, Al::L, ink(INK).bare().alpha(a * q));
+            }
+        }
         pages.push(Page::Flat(u.q));
     }
 }

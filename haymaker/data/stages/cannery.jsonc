@@ -43,8 +43,12 @@
     {"kind":"press","x":1636,"z":88,"w":96,"d":40,"every":210,"on":46,"dmg":16,"speed":-1,"makes":"tin","rail":288,"keen":true}
   ],
   "encounters": [
-    {"x":110,"waves":[[{"who":"grit","tint":"brack","from":"right"},{"who":"grit","from":"right","delay":20},{"who":"slick","from":"left","delay":30}],[{"who":"hatch","from":"right"},{"who":"grit","tint":"silt","from":"left"},{"who":"slick","tint":"viper","from":"right","delay":30}]],"overlap":1},
-    {"x":720,"start":["page:furnace"],"end":["page:"],"waves":[[{"who":"grit","tint":"brack","from":"right"},{"who":"grit","tint":"silt","from":"left"},{"who":"gaff","from":"right","delay":24}],[{"who":"wick","from":"right"},{"who":"hatch","tint":"scuttle","from":"left"},{"who":"grit","from":"right","delay":20},{"who":"mudlark","from":"left","delay":50}]],"overlap":1},
+    {"x":110,"waves":[[{"who":"grit","tint":"brack","from":"right"},{"who":"grit","from":"right","delay":20},{"who":"slick","from":"left","delay":30}],
+      [{"who":"gaff","from":"right"},{"who":"grit","tint":"silt","from":"left"},{"who":"slick","tint":"viper","from":"right","delay":30}]],"overlap":1},
+    // The shift change, straight into the presses.
+    {"x":720,"start":["page:furnace"],"end":["page:"],"waves":[[{"who":"hatch","from":"right"},{"who":"grit","tint":"silt","from":"left"}],
+      [{"who":"grit","tint":"brack","from":"right","hp":0.35},{"who":"grit","from":"left","hp":0.35},{"who":"grit","tint":"silt","from":"right","delay":8,"hp":0.35},{"who":"grit","tint":"brack","from":"left","delay":12,"hp":0.35},{"who":"grit","from":"right","delay":20,"hp":0.35},{"who":"grit","tint":"silt","from":"left","delay":26,"hp":0.35}],
+      [{"who":"gaff","tint":"kelp","from":"right"},{"who":"hatch","tint":"scuttle","from":"left","delay":20},{"who":"mudlark","from":"left","delay":50}]],"overlap":2},
     {"x":1450,"boss":true,"before":"ma","after":"ma_down","start":["music:boss","page:brine"],"waves":[[{"who":"ma","from":"right","z":30},{"who":"grit","tint":"brack","from":"tin","delay":150}]]}
   ]
 }

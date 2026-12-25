@@ -39,7 +39,8 @@
       [{"who":"siren","tint":"scylla","from":"drop","x":180},{"who":"grit","tint":"brack","from":"right"},{"who":"gaff","tint":"kelp","from":"left","delay":30}]],"overlap":1},
     {"x":0,"wait":70,"waves":[
       [{"who":"wick","tint":"ash","from":"drop","x":460},{"who":"hatch","tint":"scuttle","from":"left"},{"who":"slick","tint":"viper","from":"right","delay":24}],
-      [{"who":"ballast","from":"drop","x":320},{"who":"siren","tint":"scylla","from":"left","delay":30},{"who":"grit","tint":"brack","from":"right","delay":44}]],"overlap":1,"end":["top","page:storm"]},
+      // All hands: one of everybody, with nothing left to lose.
+      [{"who":"ballast","from":"drop","x":320,"hp":0.6},{"who":"grit","tint":"brack","from":"left","hp":0.4},{"who":"slick","from":"right","hp":0.4,"delay":8},{"who":"siren","tint":"scylla","from":"left","hp":0.4,"delay":16},{"who":"gaff","tint":"kelp","from":"right","hp":0.5,"delay":24},{"who":"mudlark","from":"right","delay":60}]],"overlap":1,"end":["top","page:storm"]},
     {"x":0,"wait":330,"whole":true,"boss":true,"before":"vane","after":"vane_down","start":["music:vane"],"end":["page:storm"],"waves":[[{"who":"vane","from":"drop","x":440,"z":60}]]}
   ]
 }

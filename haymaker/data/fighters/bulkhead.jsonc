@@ -1,6 +1,6 @@
 // The diver. Armour, grabs, and a very long memory for being hit.
 {
-  "name": "BULKHEAD", "title": "UNDERTOW DIVER", "order": 9, "voice": 0.72,
+  "name": "BULKHEAD", "title": "UNDERTOW DIVER", "tag": "WALKED HERE ALONG THE BOTTOM", "order": 9, "voice": 0.72,
   "look": {
     "build": {"height":2.14,"shoulders":1.44,"chest":1.34,"waist":1.18,"hips":1.16,"arms":1.6,"forearms":2.1,"hands":1.95,"thighs":1.4,"calves":1.62,"feet":1.56,"neck":1.1,"jaw":1.3,"muscle":1.1,"head":1,"leg_len":0.9},
     "top":"longsleeve","over":"plate","legs":"cargo","shoes":"boots","hands":"gauntlets","hair":"bald","hat":"diver","gear":["belt","padr","padl","kneepads","toecaps"],

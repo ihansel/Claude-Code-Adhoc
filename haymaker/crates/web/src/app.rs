@@ -67,6 +67,8 @@ pub struct Camp {
     /// Played from the title on, not jumped into from the Workshop: worth
     /// remembering.
     pub kept: bool,
+    /// Whose trade they know already.
+    pub met: Vec<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -1018,6 +1020,11 @@ impl App {
         }
         self.hud.step(&self.world);
         self.insets.watch(&self.world, self.world.data.tuning.insets);
+        if self.camp.long.is_none() && self.dlg.is_none() && matches!(self.scr, Scr::Play(Mode::Story | Mode::Lab)) {
+            if let Some(id) = self.insets.newcomer(&self.world, &self.camp.met, self.world.data.tuning.insets) {
+                self.camp.met.push(id);
+            }
+        }
         self.events();
         self.knock();
         let hot = match self.world.run.phase {

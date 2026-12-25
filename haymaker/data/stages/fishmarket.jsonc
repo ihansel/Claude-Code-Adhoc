@@ -68,10 +68,15 @@
     {"kind":"steam","x":2300,"z":52,"w":46,"d":34,"every":300,"on":64,"dmg":6}
   ],
   "encounters": [
-    {"x":150,"waves":[[{"who":"grit","from":"right"},{"who":"grit","from":"right","delay":26}],[{"who":"grit","from":"left"},{"who":"grit","tint":"silt","from":"right","delay":20}]],"overlap":1},
-    {"x":800,"waves":[[{"who":"grit","tint":"silt","from":"right"},{"who":"slick","from":"right","delay":30},{"who":"grit","from":"left","delay":10}],[{"who":"slick","from":"left"},{"who":"grit","from":"right"},{"who":"mudlark","from":"door","x":226,"delay":30}]],"overlap":1},
-    {"x":1400,"waves":[[{"who":"hatch","from":"right"},{"who":"grit","from":"left"}],[{"who":"siren","from":"drop","x":420},{"who":"grit","tint":"silt","from":"right"},{"who":"grit","from":"left","delay":20}]],"overlap":1},
-    {"x":2010,"start":["page:neon"],"end":["page:"],"waves":[[{"who":"gaff","from":"right"},{"who":"slick","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":20}],[{"who":"ballast","from":"right"},{"who":"siren","from":"left"},{"who":"grit","tint":"brack","from":"right","delay":30}]],"overlap":1},
+    {"x":150,"waves":[[{"who":"grit","from":"right"},{"who":"grit","from":"right","delay":26}],
+      [{"who":"grit","from":"left"},{"who":"grit","tint":"silt","from":"right","delay":20}]],"overlap":1},
+    {"x":800,"waves":[[{"who":"slick","from":"right"},{"who":"grit","from":"left","delay":16}],
+      [{"who":"slick","from":"left"},{"who":"grit","tint":"silt","from":"right"},{"who":"grit","from":"door","x":226,"delay":30}]],"overlap":1},
+    // The whole night shift at once: one good blow each.
+    {"x":1400,"waves":[[{"who":"grit","from":"right","hp":0.3},{"who":"grit","from":"left","hp":0.3},{"who":"grit","tint":"silt","from":"right","delay":10,"hp":0.3},{"who":"grit","tint":"silt","from":"left","delay":14,"hp":0.3}],
+      [{"who":"grit","from":"right","hp":0.3},{"who":"grit","tint":"brack","from":"left","hp":0.3},{"who":"grit","from":"right","delay":8,"hp":0.3},{"who":"grit","from":"left","delay":12,"hp":0.3},{"who":"slick","from":"right","delay":40}]],"overlap":3},
+    {"x":2010,"start":["page:neon"],"end":["page:"],"waves":[[{"who":"siren","from":"drop","x":420}],
+      [{"who":"siren","from":"drop","x":150},{"who":"slick","from":"left","delay":16},{"who":"siren","from":"right","delay":24},{"who":"grit","tint":"brack","from":"right","delay":40}]],"overlap":1},
     {"x":2600,"boss":true,"before":"moe","after":"moe_down","start":["music:boss","page:blood"],"end":[],"waves":[[{"who":"haddock","from":"right","z":60}]]}
   ]
 }

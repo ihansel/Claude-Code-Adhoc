@@ -1,6 +1,6 @@
 // A door that learned to walk. Go round him, go over him, or take it off him.
 {
-  "name": "HATCH", "title": "UNDERTOW DOORMAN", "order": 10, "voice": 0.8, "wields": "hatch",
+  "name": "HATCH", "title": "UNDERTOW DOORMAN", "tag": "BRINGS HIS OWN DOOR", "order": 10, "voice": 0.8, "wields": "hatch",
   "look": {
     "build": {"height":1.93,"shoulders":1.42,"chest":1.38,"waist":1.36,"hips":1.04,"arms":1.5,"forearms":1.75,"hands":1.6,"thighs":1.14,"calves":1.10,"feet":1.14,"neck":1.6,"head":0.94,"jaw":1.34,"nose":1.25,"brow":1.35,"gaunt":0.5,"muscle":0.95,"leg_len":0.9},
     "top":"tank","legs":"overalls","shoes":"boots","hands":"gloves","hair":"bald","hat":"welder","gear":["tattoo","toecaps"],"mark":"undertow",

@@ -469,6 +469,8 @@ impl Default for Brain {
 pub struct Fighter {
     pub name: String,
     pub title: String,
+    /// What the page says beside their name the first time they turn up.
+    pub tag: String,
     pub bio: String,
     /// Copies another fighter first, then lays this one over it.
     pub base: Option<String>,

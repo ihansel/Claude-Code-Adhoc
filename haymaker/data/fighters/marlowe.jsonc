@@ -1,7 +1,7 @@
 // Reach, and somebody on the end of it. Slow to get back from a blow, and
 // happiest with nobody inside the length of her arm.
 {
-  "name": "MARLOWE", "title": "THE TURNCOAT", "order": 4, "color": "#2f7bff", "voice": 1.12, "hero": true, "wields": "iron",
+  "name": "MARLOWE", "title": "THE TURNCOAT", "tag": "SHE KNOWS WHERE THEY SLEEP.", "cover": "taunt", "order": 4, "color": "#2f7bff", "voice": 1.12, "hero": true, "wields": "iron",
   "bio": "The Undertow's best harpoon, until they pointed at a lifeboat. She wears the coat inside out now.",
   "power": 3, "speed": 2, "reach": 5,
   "look": {

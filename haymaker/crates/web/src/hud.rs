@@ -50,6 +50,17 @@ pub enum CardKind {
     Go,
 }
 
+/// Where a portrait is taken from: yaw, pitch and roll, and how much of their
+/// own and of somebody else's is in front of the face.
+#[derive(Clone, Copy, Debug)]
+pub struct Look {
+    pub turn: [f32; 3],
+    pub own: f32,
+    pub other: f32,
+    /// The middle of them, when a face alone would say nothing.
+    pub whole: Option<V3>,
+}
+
 /// The blow that ends a fight, given a page of its own.
 #[derive(Clone, Copy)]
 pub struct Last {
@@ -69,7 +80,7 @@ impl Last {
 pub struct Hud {
     pub last: Option<Last>,
     /// Where the lens stands for each of the two faces: yaw, pitch, roll.
-    pub look: [Option<[f32; 3]>; 2],
+    pub look: [Option<Look>; 2],
     lag: [Lag; 2],
     foe: Lag,
     foe_t: u32,

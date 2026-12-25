@@ -247,14 +247,14 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             let p = w.actors.iter().find(|x| x.player == Some(0));
             let cam = a.crew.cam(w, 1.0);
             json!({
-                "screen": match &a.scr { Scr::Title{..}=>"title", Scr::Select{..}=>"select", Scr::Panels{..}=>"panels", Scr::Choice{..}=>"choice", Scr::Perk{..}=>"perk", Scr::Play(Mode::Lab)=>"lab", Scr::Play(Mode::Train)=>"train", Scr::Play(Mode::Demo)=>"demo", Scr::Play(_)=>"play", Scr::Tally{..}=>"tally", Scr::Continue{..}=>"continue", Scr::Over=>"over", Scr::Cast{..}=>"credits" },
+                "screen": match &a.scr { Scr::Title{..}=>"title", Scr::Select{..}=>"select", Scr::Cover{..}=>"cover", Scr::Panels{..}=>"panels", Scr::Choice{..}=>"choice", Scr::Perk{..}=>"perk", Scr::Play(Mode::Lab)=>"lab", Scr::Play(Mode::Train)=>"train", Scr::Play(Mode::Demo)=>"demo", Scr::Play(_)=>"play", Scr::Tally{..}=>"tally", Scr::Continue{..}=>"continue", Scr::Over=>"over", Scr::Cast{..}=>"credits" },
                 "menu": a.menu != Menu::None, "dialog": a.dlg.is_some(), "wipe": a.wipe.is_some(),
                 "stage": a.stage_id, "tick": w.tick, "cam": w.cam, "foes": w.foes().count(), "song": a.song, "phase": format!("{:?}", w.run.phase),
                 "hero": p.map(|p| json!({"x":p.x,"z":p.z,"y":p.y,"hp":p.hp,"green":p.green,"meter":p.meter,"combo":p.combo,"clip":a.kits[p.kit].clips[p.clip].name,"ct":p.ct,"frames":a.kits[p.kit].clips[p.clip].total,"lives":p.lives,"score":p.score})),
                 "calm": w.calm, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
                 "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
                 "cast": w.actors.iter().filter(|x| x.id != 0).map(|x| json!([a.kits[x.kit].id, x.x.round(), x.z.round(), format!("{:?}", x.st), x.hp.round(), a.kits[x.kit].clips.get(x.clip).map(|c| c.name.clone()), x.stop, cam.project(crate::render::world(x.x, x.y + a.kits[x.kit].tall * 0.75, x.z)).map(|v| v.round())])).collect::<Vec<_>>(),
-                "last": a.hud.last.map(|l| l.t), "inset": a.insets.open(), "words": a.fx.shouts.iter().map(|s| json!([s.text, s.t])).chain(a.fx.pops.iter().filter(|p| p.kind == 1 || p.kind == 2).map(|p| json!([p.text, p.t]))).collect::<Vec<_>>(), "lost": w.actors.iter().filter(|x| x.lost && !x.gone).count(), "fight": w.run.enc,
+                "last": a.hud.last.map(|l| l.t), "card": a.hud.cards.last().map(|c| c.t), "inset": a.insets.open(), "words": a.fx.shouts.iter().map(|s| json!([s.text, s.t])).chain(a.fx.pops.iter().filter(|p| p.kind == 1 || p.kind == 2).map(|p| json!([p.text, p.t]))).collect::<Vec<_>>(), "lost": w.actors.iter().filter(|x| x.lost && !x.gone).count(), "fight": w.run.enc,
                 "hash": w.hash().to_string(), "tinned": w.things.iter().filter(|t| t.item == "tin").count(),
             })
         }
@@ -295,6 +295,14 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "select" => Go::Select { two: v.get("two").is_some(), train: false },
                 "demo" => Go::Demo,
                 "over" => Go::Over,
+                // {"node":"cover","heroes":["rook"]}
+                "cover" => {
+                    let who: Vec<String> = v.get("heroes").and_then(|h| h.as_array()).into_iter().flatten().filter_map(|h| h.as_str()).filter(|h| a.data.fighters.contains_key(*h)).map(String::from).collect();
+                    if !who.is_empty() {
+                        a.camp.heroes = who.into_iter().map(|h| Hero { e: haymaker_core::stage::Entry { fighter: h, lives: 3, ..Default::default() }, ..Hero::default() }).collect();
+                    }
+                    Go::Cover(Box::new(Go::Node(a.data.story.start.clone())))
+                }
                 "tally" => Go::Tally,
                 "continue" => {
                     a.scr = Scr::Continue { t: 0.0 };

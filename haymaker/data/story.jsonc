@@ -3,6 +3,7 @@
 // whichever hero player one picked, in their own words (lead_lines).
 {
   "title": "TIDEBREAKERS", "subtitle": "ONE NIGHT. ONE LIGHT.",
+  "villain": "vane",
   "start": "intro",
   "nodes": [
     {"kind":"panels","id":"intro","next":"s1","panels":[

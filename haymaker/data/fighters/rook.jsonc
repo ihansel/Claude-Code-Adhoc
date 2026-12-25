@@ -1,6 +1,6 @@
 // All-rounder. Boxing combos, a launcher worth learning, honest reach.
 {
-  "name": "ROOK", "title": "THE FALLEN CHAMP", "order": 1, "color": "#ff8a4a", "hero": true,
+  "name": "ROOK", "title": "THE FALLEN CHAMP", "tag": "HE LOST THE TITLE. NOT THE TEMPER.", "cover": "idle", "order": 1, "color": "#ff8a4a", "hero": true,
   "bio": "Dock-league champion until the night the lamp went dark. He was on the boat that hit the reef.",
   "power": 3, "speed": 3, "reach": 3,
   "look": {

@@ -198,6 +198,11 @@ impl Bones {
         self.n += 1;
         self.n - 1
     }
+    /// Where one bone of a row is now.
+    pub fn mat(&self, row: usize, bone: usize) -> [[f32; 4]; 3] {
+        let at = row * 2 * BONES * 3 + bone * 3;
+        self.px.get(at..at + 3).map_or([[0.0; 4]; 3], |m| [m[0], m[1], m[2]])
+    }
     /// The same pose, for another camera.
     pub fn copy(&mut self, from: &Bones, row: usize) -> usize {
         let w = BONES * 3 * 2;

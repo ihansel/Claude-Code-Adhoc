@@ -471,6 +471,8 @@ pub struct Fighter {
     pub title: String,
     /// What the page says beside their name the first time they turn up.
     pub tag: String,
+    /// The clip a hero strikes on the cover; left out, how they stand.
+    pub cover: String,
     pub bio: String,
     /// Copies another fighter first, then lays this one over it.
     pub base: Option<String>,
@@ -955,6 +957,8 @@ pub struct Panel {
 pub struct Story {
     pub title: String,
     pub subtitle: String,
+    /// Whose face is behind the hero on the cover.
+    pub villain: String,
     pub start: String,
     pub nodes: Vec<Node>,
     pub scenes: BTreeMap<String, Vec<Line>>,

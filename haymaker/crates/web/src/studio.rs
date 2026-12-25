@@ -284,10 +284,8 @@ impl Studio {
             let mut q = b.clone();
             q.row = self.bones.copy(&v.bones, b.row);
             q.ink = 1.35;
-            if cam.near > 1.5 {
-                // Cut close: nobody may stand nearer than they are.
-                q.lead = 0.0;
-            }
+            // From here everybody stands where they stand.
+            q.lead = 0.0;
             (q.tint, q.glow, q.fade) = ([0.0; 4], [0.0; 4], 1.0);
             bodies.push(q);
         }
@@ -295,6 +293,16 @@ impl Studio {
         if side < 0.0 {
             t.rim_dir[0] = -t.rim_dir[0];
             t.key_dir[0] = -t.key_dir[0];
+        }
+        // Whoever takes the picture brings the lamps along, or a face seen from
+        // round the corner would be in the dark.
+        let far = cam.yaw - cam.yaw.clamp(-0.45, 0.45);
+        if far != 0.0 {
+            let r = M3::rot_y(far);
+            for d in [&mut t.key_dir, &mut t.rim_dir] {
+                let v = r.apply(v3(d[0], d[1], d[2]));
+                *d = [v.x, v.y, v.z];
+            }
         }
         let (win, pic) = self.window(w, h);
         self.takes.push(Take { win, v: View { cam, tone: t, t: self.clock / 60.0, bodies, ..View::default() } });

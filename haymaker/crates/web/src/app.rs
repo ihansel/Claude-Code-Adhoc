@@ -32,6 +32,8 @@ pub struct Opts {
     pub flash: bool,
     pub hi: u32,
     pub cleared: u32,
+    /// How many stories have been begun: the number on the cover.
+    pub issue: u32,
     /// How many fights the longest night had in it.
     pub night: u32,
     /// A story put down half way: everybody as they came to the page they were
@@ -40,7 +42,7 @@ pub struct Opts {
 }
 impl Default for Opts {
     fn default() -> Self {
-        Opts { sfx: 8, music: 7, level: 1, quality: 0, shake: 10, rumble: 8, flash: true, hi: 50000, cleared: 0, night: 0, run: None }
+        Opts { sfx: 8, music: 7, level: 1, quality: 0, shake: 10, rumble: 8, flash: true, hi: 50000, cleared: 0, issue: 0, night: 0, run: None }
     }
 }
 pub const LEVELS: [&str; 3] = ["EASY", "NORMAL", "HARD"];
@@ -69,6 +71,8 @@ pub struct Camp {
     pub kept: bool,
     /// Whose trade they know already.
     pub met: Vec<String>,
+    /// Which number of the comic this is.
+    pub issue: u32,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -83,6 +87,8 @@ pub enum Mode {
 pub enum Scr {
     Title { menu: bool, sel: usize },
     Select { cur: [usize; 2], lock: [u32; 2], two: bool, train: bool },
+    /// The front of the issue, and what is under it.
+    Cover { to: Go },
     Panels { i: usize, shown: f32 },
     Choice { sel: usize },
     Perk { who: usize, picks: Vec<String>, sel: usize, done: f32 },
@@ -117,6 +123,8 @@ pub enum Go {
     /// The next page of the same story.
     Page(usize),
     Select { two: bool, train: bool },
+    /// The front of a new issue, then this.
+    Cover(Box<Go>),
     Node(String),
     /// The next fight of the long night, and a trick between two of them.
     Night,
@@ -166,6 +174,10 @@ pub struct App {
     pub insets: Insets,
     pub camp: Camp,
     pub wipe: Option<Turn>,
+    /// The splashes the comic has already: what of, in which stage, and whose.
+    pub printed: Vec<(&'static str, u32, u32)>,
+    /// How many pages the comic has so far.
+    pub leaves: u32,
     /// The story page on the table: which node, and its first panel.
     pub sheet: Option<(String, usize)>,
     /// The panel wanted next, and since when: this one has to dry first.
@@ -271,6 +283,8 @@ impl App {
             insets: Insets::new(),
             camp: Camp::default(),
             wipe: None,
+            printed: vec![],
+            leaves: 0,
             sheet: None,
             ahead: None,
             upto: 0,
@@ -490,6 +504,20 @@ impl App {
                 self.picture("select");
                 self.scr = Scr::Select { cur: [0, 1], lock: [0; 2], two, train };
                 self.music("select");
+            }
+            Go::Cover(to) => {
+                self.picture("select");
+                if self.camp.issue == 0 {
+                    self.opts.issue += 1;
+                    self.camp.issue = self.opts.issue;
+                    self.save();
+                }
+                env::page("new", &self.camp.issue.to_string());
+                self.leaves = 0;
+                self.printed.clear();
+                self.scr = Scr::Cover { to: *to };
+                self.music("story");
+                self.sfx("thunder");
             }
             Go::Node(n) => self.enter_node(&n),
             Go::Night => self.next_fight(),

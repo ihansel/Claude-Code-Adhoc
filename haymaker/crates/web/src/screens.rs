@@ -21,7 +21,9 @@ const OK: u16 = btn::HIT | btn::JUMP | btn::START;
 const MX: f32 = 510.0;
 /// Ticks between one picture landing on the page and the next.
 pub const PASTE: f32 = 13.0;
-const TITLE: [&str; 7] = [CONTINUE, "1 PLAYER", "2 PLAYERS", LONG, "TRAINING", "OPTIONS", "CREDITS"];
+const TITLE: [&str; 8] = [CONTINUE, READ, "1 PLAYER", "2 PLAYERS", LONG, "TRAINING", "OPTIONS", "CREDITS"];
+/// The run just played, as the comic it was.
+const READ: &str = "READ YOUR COMIC";
 const CONTINUE: &str = "CONTINUE";
 /// The one that is played until morning.
 const LONG: &str = "THE LONG NIGHT";
@@ -51,8 +53,8 @@ pub fn spot(i: usize, n: usize) -> f32 {
 
 impl App {
     /// The title's list; a story to go on with stands first, if there is one.
-    fn title_rows(&self) -> &'static [&'static str] {
-        if self.half_way().is_some() { &TITLE } else { &TITLE[1..] }
+    fn title_rows(&self) -> Vec<&'static str> {
+        TITLE.into_iter().filter(|r| match *r { CONTINUE => self.half_way().is_some(), READ => self.leaves > 1, _ => true }).collect()
     }
     pub fn menu_screens(&mut self, press: [u16; 2], any: u16) {
         let mut blip = false;
@@ -79,13 +81,17 @@ impl App {
                     self.long = s == LONG;
                     match s {
                         CONTINUE => {
+                            // Somebody who left the shop is handed the cover again.
+                            let same = self.leaves > 0 && self.half_way().is_some_and(|r| r.issue == self.camp.issue);
                             self.camp = self.half_way().cloned().unwrap_or_default();
-                            self.go(Go::Node(self.camp.node.clone()));
+                            let to = Go::Node(self.camp.node.clone());
+                            self.go(if same { to } else { Go::Cover(Box::new(to)) });
                         }
                         "1 PLAYER" | LONG => self.go(Go::Select { two: false, train: false }),
                         "2 PLAYERS" => self.go(Go::Select { two: true, train: false }),
                         "TRAINING" => self.go(Go::Select { two: false, train: true }),
                         "OPTIONS" => self.menu = Menu::Options(0, false),
+                        READ => env::page("open", ""),
                         _ => self.go(Go::Credits),
                     }
                 } else if any & (btn::SPECIAL | btn::DODGE | btn::ESC) != 0 {
@@ -140,13 +146,22 @@ impl App {
                     let start = self.data.story.start.clone();
                     if self.long && !train {
                         self.midnight(self.clock as u32);
-                        self.go(Go::Night);
+                        self.go(Go::Cover(Box::new(Go::Night)));
                         self.select_cast(cur, lock, two);
                         return;
                     }
-                    self.go(if train { Go::Train(self.data.story.nodes.iter().find(|n| n.kind == "stage").map(|n| n.stage.clone()).unwrap_or_default()) } else { Go::Node(start) });
+                    self.go(if train { Go::Train(self.data.story.nodes.iter().find(|n| n.kind == "stage").map(|n| n.stage.clone()).unwrap_or_default()) } else { Go::Cover(Box::new(Go::Node(start))) });
                 }
                 self.select_cast(cur, lock, two);
+            }
+            Scr::Cover { to } => {
+                let to = to.clone();
+                if self.t == 8.0 || self.t == 26.0 {
+                    self.snd.play("slam", 0.8, 0.0);
+                }
+                if any & OK != 0 && self.t > 30.0 || self.t > 210.0 {
+                    self.go(to);
+                }
             }
             Scr::Panels { i, shown } => {
                 let Some(n) = self.data.story.nodes.iter().find(|n| n.id == self.camp.node).cloned() else { return };
@@ -511,6 +526,10 @@ impl App {
                 self.d_select(*cur, *lock, *two, *train, &v, &mut pages);
                 bare(&mut v);
             }
+            Scr::Cover { .. } => {
+                self.d_cover(&mut pages);
+                bare(&mut v);
+            }
             Scr::Panels { i, shown } => self.d_panels(*i, *shown, &mut pages),
             Scr::Choice { sel } => self.d_choice(*sel, &mut pages),
             Scr::Perk { who, picks, sel, done } => {
@@ -596,6 +615,13 @@ impl App {
         if let Some(w) = self.wipe.as_mut().filter(|w| w.to.is_some() && !w.have) {
             self.gfx.lift();
             w.have = true;
+            if let Some((kind, name)) = self.keepsake() {
+                env::page(kind, &name);
+                self.leaves += 1;
+            }
+        } else if let Some((kind, name)) = self.splash() {
+            env::page(kind, &name);
+            self.leaves += 1;
         }
         mark(Part::End);
     }
@@ -603,26 +629,44 @@ impl App {
     /// Where a head really is, however its owner is tumbling.
     pub(crate) fn head(&self, v: &View, id: u32) -> Option<V3> {
         let s = self.crew.act(id)?;
-        // Where he is drawn, which is on his way to where he will be.
-        let (r, at) = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == id as f32).map(|c| (c.head, c.at)).unwrap_or(([0.0, 1.6, 0.0, 0.1], s.at));
-        let m = &s.p.now[haymaker_forge::skin::HEAD as usize];
-        let h = |k: usize| m[k][0] * r[0] + m[k][1] * r[1] + m[k][2] * r[2] + m[k][3];
+        const HEAD: usize = haymaker_forge::skin::HEAD as usize;
+        // Where he is drawn: on his way to where he will be, and as tall as
+        // this one of them is.
+        let (r, at, m, k) = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == id as f32).map(|c| (c.head, c.at, v.bones.mat(c.row, HEAD), c.scale)).unwrap_or(([0.0, 1.6, 0.0, 0.1], s.at, s.p.now[HEAD], 1.0));
+        let h = |i: usize| (m[i][0] * r[0] + m[i][1] * r[1] + m[i][2] * r[2] + m[i][3]) * k;
         Some(at + v3(h(0) * s.side, h(1), h(2)))
     }
     /// Looks for a place to see somebody's face from: three quarters on, with
     /// no arm in the way, his own or anybody's. Gives the lens its yaw, pitch
     /// and roll. `yaw` is where it would like to stand and `way` the side of
-    /// the page the middle is on.
-    fn vantage(&self, id: u32, other: u32, at: V3, yaw: f32, roll: f32, way: f32) -> [f32; 3] {
-        let Some(me) = self.crew.act(id) else { return [yaw, 0.0, roll] };
+    /// the page the middle is on. Also says how much is still in the way: of
+    /// theirs, and of the other's.
+    #[allow(clippy::too_many_arguments)]
+    fn vantage(&self, v: &View, id: u32, other: u32, at: V3, yaw: f32, roll: f32, way: f32) -> crate::hud::Look {
+        let mut plain = crate::hud::Look { turn: [yaw, 0.0, roll], own: 0.0, other: 0.0, whole: None };
+        let Some(me) = self.crew.act(id) else { return plain };
         let turn = |v: V3| v3(v.x * me.side, v.y, v.z);
-        let (face, up) = (turn(me.p.skel.rh.apply(v3(1.0, 0.0, 0.0))), turn(me.p.skel.rh.apply(v3(0.0, 1.0, 0.0))));
+        // How a head is turned in the picture: a body sent flying tumbles as a
+        // whole, which its skeleton knows nothing about.
+        let drawn = |who: u32| {
+            let b = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == who as f32)?;
+            let m = v.bones.mat(b.row, haymaker_forge::skin::HEAD as usize);
+            let col = |i: usize| v3(m[0][i], m[1][i], m[2][i]).norm();
+            let mid = v3(b.head[0], b.head[1], b.head[2]);
+            Some((b.at, M3 { x: col(0), y: col(1), z: col(2) }, v3(m[0][3], m[1][3], m[2][3]) + v3(m[0][0], m[1][0], m[2][0]) * mid.x + v3(m[0][1], m[1][1], m[2][1]) * mid.y + v3(m[0][2], m[1][2], m[2][2]) * mid.z))
+        };
+        let Some((_, seen, _)) = drawn(id) else { return plain };
+        let (face, up) = (turn(seen.x), turn(seen.y));
         // Everything that could be in the way, as balls.
-        let mut balls: Vec<(V3, f32)> = vec![];
+        let mut balls: Vec<(V3, f32, bool)> = vec![];
         for (who, own) in [(id, true), (other, false)] {
             let Some(s) = self.crew.act(who) else { continue };
             let k = &s.p.skel;
-            let mut put = |p: V3, r: f32| balls.push((s.at + v3(p.x * s.side, p.y, p.z), r * k.s));
+            let Some((feet, turned, mid)) = drawn(who) else { continue };
+            let mut put = |p: V3, r: f32| {
+                let p = turned.apply(k.rh.unapply(p - k.head)) + mid;
+                balls.push((feet + v3(p.x * s.side, p.y, p.z), r * k.s, own));
+            };
             for l in [&k.arm_r, &k.arm_l] {
                 for i in 0..5 {
                     put(l.a + (l.b - l.a) * (0.45 + 0.11 * i as f32), 0.075);
@@ -636,6 +680,7 @@ impl App {
                 }
             }
             if own {
+                plain.whole = Some(feet + turn(turned.apply(k.rh.unapply(k.pelvis - k.head)) * 0.55 + mid));
                 // His own shoulders and collar.
                 put(k.arm_r.a, 0.13);
                 put(k.arm_l.a, 0.13);
@@ -646,7 +691,7 @@ impl App {
                 put(k.pelvis, 0.20);
             }
         }
-        let mut best = (f32::MAX, [yaw, 0.0, roll]);
+        let mut best = (f32::MAX, plain);
         for i in -13..=13 {
             for j in -5..=11 {
                 let mut cam = Cam::new(at, 6.0);
@@ -657,20 +702,23 @@ impl App {
                 bad += (cam.yaw - yaw).abs() * 0.16 + cam.pitch.abs() * 0.16;
                 // Better looking into the page than out of it.
                 bad += (-right.dot(face) * way).max(0.0) * 0.45;
-                let mut hid = 0.0;
-                for (p, r) in &balls {
+                let mut hid = [0.0; 2];
+                for (p, r, own) in &balls {
                     let along = (*p - at).dot(to);
                     if along > 0.02 {
                         let off = (*p - at - to * along).len();
-                        hid += (1.0 - off / (r + 0.125)).max(0.0);
+                        hid[*own as usize] += (1.0 - off / (r + 0.125)).max(0.0);
                     }
                 }
-                bad += hid.min(3.0) * 1.5;
+                bad += (hid[0] + hid[1]).min(3.0) * 1.5;
                 if bad < best.0 {
                     // Nobody's portrait hangs upside down, whatever befell them.
                     let lean = up.dot(right).atan2(up.dot(high));
                     let turn = lean.clamp(-0.55, 0.55) - lean;
-                    best = (bad, [cam.yaw, cam.pitch, if turn.abs() > 0.01 { turn } else { roll }]);
+                    // Head over heels, or turned from every lens there is: then
+                    // all of them is the picture.
+                    let whole = plain.whole.filter(|_| lean.abs() > 1.9 || front < 0.35);
+                    best = (bad, crate::hud::Look { turn: [cam.yaw, cam.pitch, if turn.abs() > 0.01 { turn } else { roll }], own: hid[1], other: hid[0], whole });
                 }
             }
         }
@@ -689,8 +737,9 @@ impl App {
         let hue = view::trail_color(&self.world.kits[a.kit].def);
         let page = self.world.run.def.mood.page.clone();
         let spot = page.get(4).map(|c| hex(c)).unwrap_or(BLOOD);
-        let (pa, pb) = (p.at, q.at);
-        let pick = move |c: &Body| c.shadow && ((c.at - pa).len() < 0.22 || (c.at - pb).len() < 0.22);
+        // Where they are drawn: a blow brings them together.
+        let drawn = |id: u32, or: V3| v.bodies.iter().find(|c| c.shadow && c.head[3] > 0.0 && c.smear[1] == id as f32).map_or(or, |c| c.at);
+        let (pa, pb) = (drawn(a.id, p.at), drawn(b.id, q.at));
         let dir = if hb.x >= ha.x { 1.0 } else { -1.0 };
         let out = ease(((l.t - l.long()) / 8.0).clamp(0.0, 1.0));
         let lean = 0.20;
@@ -702,11 +751,16 @@ impl App {
             if k <= 0.0 {
                 continue;
             }
-            // Found once: the bodies hold still from here on.
-            let look = self.hud.look[i].unwrap_or_else(|| {
-                let (me, other) = if i == 0 { (a.id, b.id) } else { (b.id, a.id) };
-                self.vantage(me, other, at, yaw, roll, -place)
-            });
+            // Found while the panel is still white: the bodies hold still from
+            // there on.
+            let (me, other) = if i == 0 { (a.id, b.id) } else { (b.id, a.id) };
+            let look = self.hud.look[i].filter(|_| l.t > from + 5.0).unwrap_or_else(|| self.vantage(v, me, other, at, yaw, roll, -place));
+            // Portraits. Whoever threw it has his to himself, with what is in his
+            // hands; whoever took it may have a fist in the face, but nothing that
+            // hides it.
+            let (home, alone) = (if i == 0 { pa } else { pb }, i == 0 || look.other > 0.30);
+            let pick = move |c: &Body| if c.head[3] > 0.0 { c.smear[1] == me as f32 || !alone && c.shadow && c.smear[1] == other as f32 } else { i == 0 && c.shadow && (c.at - home).len() < 0.22 };
+            let (at, tall) = look.whole.map_or((at, tall), |m| (m, 1.70));
             self.hud.look[i] = Some(look);
             // Both run off the page; the street shows between them.
             let (w, h) = (208.0, H + 24.0);
@@ -722,8 +776,12 @@ impl App {
             u.fill(Fin::Speed, x, y, w, h, c4(INK, 1.0), [if dir > 0.0 { 0.0 } else { 1.0 }, 0.0, 0.0, 0.85], lean, 34.0);
             let mut cam = Cam::new(at, 6.0);
             let creep = 1.0 - 0.0032 * l.t;
-            [cam.yaw, cam.pitch, cam.roll] = look;
+            [cam.yaw, cam.pitch, cam.roll] = look.turn;
             cam.slope = 0.0;
+            if i == 1 && look.own > 0.45 && look.whole.is_none() {
+                // An arm of theirs, no matter from where: cut away.
+                cam.near = 6.0 - 0.21;
+            }
             cam.zoom = 2.0 * 6.0 / (FOCAL * tall * creep);
             let (fw, fh) = (w + h * lean, h);
             let pic = self.studio.close(v, pick, cam, field, dir, fw, fh);
@@ -734,7 +792,7 @@ impl App {
 
     /// Solid letters on the studio floor. `cap` is the height of a capital on
     /// the page; the picture comes back with its size.
-    fn word(&mut self, text: &str, cap: f32, turn: [f32; 2], light: Rgb, lamps: Vec<Light>, flash: f32) -> (Pic, f32, f32) {
+    pub(crate) fn word(&mut self, text: &str, cap: f32, turn: [f32; 2], light: Rgb, lamps: Vec<Light>, flash: f32) -> (Pic, f32, f32) {
         let geo = self.art.word(text, 0.150, 0.22, 1.0);
         let pal = self.art.pal("logo", || {
             Palette::build(|n| match n {
@@ -781,9 +839,9 @@ impl App {
                 u.fill(Fin::Brush, MX - 150.0 + x, y, 300.0 * w, h, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
             }
             let rows = self.title_rows();
-            let top = if rows.len() > 6 { 186.0 } else { 198.0 };
+            let (top, step) = match rows.len() { 0..=6 => (198.0, 24.0), 7 => (186.0, 24.0), _ => (184.0, 21.0) };
             for (i, t) in rows.iter().enumerate() {
-                let y = top + i as f32 * 24.0;
+                let y = top + i as f32 * step;
                 let q = ease(((self.t - 60.0 - i as f32 * 2.0) / 9.0).clamp(0.0, 1.0)).max((self.t > 90.0) as i32 as f32);
                 if i == sel {
                     let p = 1.0 + 0.03 * (self.clock * 0.13).sin();
@@ -1028,7 +1086,7 @@ impl App {
             }
         }
         let done = shown >= n.panels[i].text.chars().count() as f32;
-        if done && (self.clock / 22.0) as i32 % 3 != 2 {
+        if done && self.wipe.is_none() && (self.clock / 22.0) as i32 % 3 != 2 {
             let q = "PRESS HIT";
             let qw = self.ty.width(Face::Small, q) + 14.0;
             u.rect(W - qw - 6.0, H - 15.0, qw, 13.0, INK, 1.0);
@@ -1460,7 +1518,7 @@ impl App {
                 self.camp.heroes.get_mut(p).map(|h| h.e.score = a.score + total);
             }
         }
-        if t > 140.0 && (self.clock / 24.0) as i32 % 3 != 2 {
+        if t > 140.0 && self.wipe.is_none() && (self.clock / 24.0) as i32 % 3 != 2 {
             u.text(Face::Small, W - 16.0, if comic { 351.0 } else { 330.0 }, "PRESS HIT TO GO ON", Al::R, if comic { dark } else { WHITE });
         }
         out.push(Page::Flat(u.q));

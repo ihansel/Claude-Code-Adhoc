@@ -106,6 +106,7 @@ const HM = self.HM = { ready: null };
     mus_duck: (k) => audio.duck(k),
     pad_rumble: (who, strong, weak, ms) => HM.input.rumble(who, strong, weak, ms),
     keys_ask: (tab, act) => { setTimeout(() => HM.input.ask(tab, act)); },
+    page_keep: (k, kn, n, nn) => { if (HM.comic) HM.comic.keep(S(k, kn), S(n, nn), canvas); },
     snd_mix: (s, m) => audio.setMix(s, m),
   };
   const put = (bytes) => { const p = ex.alloc(bytes.length); new Uint8Array(ex.memory.buffer, p, bytes.length).set(bytes); return p; };
@@ -127,7 +128,7 @@ const HM = self.HM = { ready: null };
   const loop = (now) => {
     if (failed) return;
     requestAnimationFrame(loop);
-    if (document.hidden) { last = now; return; }
+    if (document.hidden || HM.comic && HM.comic.open) { last = now; return; }
     const dt = last ? now - last : 16.7; last = now;
     try {
       const n = ex.players(), [a, b] = input.poll(n);

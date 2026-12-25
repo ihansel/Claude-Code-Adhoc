@@ -13,6 +13,7 @@ extern "C" {
     fn mus_duck(by: f32);
     fn pad_rumble(who: u32, strong: f32, weak: f32, ms: f32);
     fn keys_ask(tab: u32, act: u32);
+    fn page_keep(k: *const u8, kn: usize, n: *const u8, nn: usize);
     fn snd_mix(sfx: f32, music: f32);
 }
 pub fn log(s: &str) {
@@ -46,6 +47,10 @@ pub fn rumble(who: usize, strong: f32, weak: f32, ms: f32) {
 /// page goes back to how it came.
 pub fn ask_key(tab: usize, act: usize) {
     unsafe { keys_ask(tab as u32, act as u32) }
+}
+/// What is on the canvas right now is a page of the comic. "new" begins an issue.
+pub fn page(kind: &str, name: &str) {
+    unsafe { page_keep(kind.as_ptr(), kind.len(), name.as_ptr(), name.len()) }
 }
 /// The music makes room for a moment.
 pub fn music_duck(by: f32) {

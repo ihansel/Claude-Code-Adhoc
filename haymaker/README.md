@@ -38,6 +38,11 @@ them. Tap dodge just before a blow lands to deflect it. A special costs health
 that you win back by hitting people straight after. The move list is in the pause
 menu.
 
+Every run becomes a comic. A cover with your hero and the number of the issue, the story
+pages, the bosses at the door, every last blow and the best moments of each fight are kept
+as they go by. **Read your comic** on the title page (or **Read issue**, top right) opens it;
+save a page as a picture, or all of it as a PDF.
+
 ## Change it
 
 Press **Workshop**, top right, at any moment. The game keeps running next to it.

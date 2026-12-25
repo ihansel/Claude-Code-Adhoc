@@ -447,7 +447,7 @@
     wear();
     return [
       people(S.who, (id) => { S.who = id; S.ring = [id]; S.kin = 0; S.share = 1; start(); show(); }),
-      box(null, word('Name', d.name, (v) => { put(['name'], v.toUpperCase()); show(); }), word('Known as', d.title, (v) => put(['title'], v.toUpperCase())), d.hero && word('Story', d.bio, (v) => put(['bio'], v), true), h('div', { className: 'w-flips' }, flip('Can be picked by players', d.hero, (v) => { put(['hero'], v); show(); }))),
+      box(null, word('Name', d.name, (v) => { put(['name'], v.toUpperCase()); show(); }), word('Known as', d.title, (v) => put(['title'], v.toUpperCase())), word('In a line', d.tag, (v) => put(['tag'], v.toUpperCase())), d.hero && word('Story', d.bio, (v) => put(['bio'], v), true), d.hero && h('div', { className: 'w-pair' }, pick('On the cover', d.cover || 'idle', N().clips, (v) => { put(['cover'], v); }), tap('See it', () => cmd({ do: 'goto', node: 'cover', heroes: [S.who] }))), h('div', { className: 'w-flips' }, flip('Can be picked by players', d.hero, (v) => { put(['hero'], v); show(); }))),
       box('Colours', h('div', { className: 'w-swatches' }, Object.entries(PAINT).map(([k, l]) => colour(l, L.palette[k], (v) => { put(['look', 'palette', k], v); clearTimeout(freshFaces.t); freshFaces.t = setTimeout(freshFaces, 250); })), d.hero && colour('Signature', d.color, (v) => put(['color'], v)))),
       box('Wardrobe', h('p', { className: 'w-note' }, 'A change here sculpts the body again, in the ring, in a second or two.'), Object.entries(WEAR).map(([k, l]) => pick(nice(k), L[k], l, (v) => put(['look', k], v))), chips('Face', L.face, FACE, (v) => put(['look', 'face'], v)), pick('Shadows on the face', L.blacks, BLACKS, (v) => put(['look', 'blacks'], v)), chips('Gear', L.gear, GEAR, (v) => put(['look', 'gear'], v)), pick('Printed on it', L.mark, MARKS, (v) => put(['look', 'mark'], v)),
         slider('Stands over the head', d.crest, [0, 0.6, 0.01], (v) => put(['crest'], v), 'Hair or a hat, in metres: portraits step back to have it in')),
@@ -644,7 +644,7 @@
     };
     const MOMENT = { big: 'A big hit', combo: 'A long combo', super: 'A finisher', blast: 'An explosion', splat: 'Somebody hits the page', over: 'Somebody goes over the edge', boss: 'A boss comes in', down: 'Somebody goes down', last: 'The last blow' };
     return [
-      box(null, word('Title', s.title, (v) => ed([f, 'title'], v.toUpperCase())), word('Tagline', s.subtitle, (v) => ed([f, 'subtitle'], v.toUpperCase())), pick('Opens with', s.start, to, (v) => ed([f, 'start'], v))),
+      box(null, word('Title', s.title, (v) => ed([f, 'title'], v.toUpperCase())), word('Tagline', s.subtitle, (v) => ed([f, 'subtitle'], v.toUpperCase())), pick('Opens with', s.start, to, (v) => ed([f, 'start'], v)), pick('Behind the hero on the cover', s.villain, [{ id: '', name: 'nobody' }, ...N().fighters], (v) => ed([f, 'villain'], v))),
       s.nodes.map((x, i) => { const p = (...a) => [f, 'nodes', i, ...a]; return h('section', { className: 'w-box w-node ' + x.kind },
         h('h3', {}, `${nice(x.kind)}: ${x.id}`, tap('Show', () => cmd({ do: 'goto', node: x.id }))),
         x.kind === 'stage' && pick('Where', x.stage, n.stages, (v) => ed(p('stage'), v)),

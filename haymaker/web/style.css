@@ -57,7 +57,7 @@ html, body { height: 100%; margin: 0; background: var(--night); color: var(--ink
 .c-run { height: 100%; display: flex; align-items: center; gap: 3vw; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; }
 .c-run::before, .c-run::after { content: ''; flex: none; width: max(1px, calc(50cqw - min(47cqw, 86cqh) - 3vw)); }
 .c-run::-webkit-scrollbar, .c-strip::-webkit-scrollbar { display: none; }
-.c-run figure { flex: none; margin: 0; width: min(94cqw, 172cqh); scroll-snap-align: center; }
+.c-run figure { flex: none; margin: 0; width: min(94cqw, 172cqh); scroll-snap-align: center; scroll-snap-stop: always; }
 .c-run img { display: block; width: 100%; background: #ecdfc4; border: 5px solid #ecdfc4; box-shadow: 0 0 0 2px #0b090c, 0 18px 50px #000a; user-select: none; }
 .c-strip { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: auto hidden; scrollbar-width: none; position: relative; padding: 3px; }
 #comic .c-strip button { flex: none; width: 82px; height: 48px; padding: 0; border: 2px solid transparent; background: none; opacity: .5; }

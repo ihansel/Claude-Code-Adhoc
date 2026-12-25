@@ -12,7 +12,8 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | Field | |
 |---|---|
 | `name` `title` `bio` | Shown on screens and health bars |
-| `tag` | What the page says beside their face and their name the first time anybody meets one of them. Without it nothing is said |
+| `tag` | What the page says beside their face and their name the first time anybody meets one of them, and under a hero's name on the cover. Without it nothing is said |
+| `cover` | The clip a hero strikes on the cover of the comic. Left out: how they stand |
 | `hero` | Players can pick them. Anybody can be played in the Workshop |
 | `order` | Place on the select screen and in the cast roll |
 | `base` | Copy another fighter first. Then write only what differs |
@@ -373,6 +374,8 @@ A `bonus` round is a stage with no fights and one big thing to break:
 for every second left. `call` is shouted at the start. The big thing is a prop whose item has `half`.
 
 ## `story.jsonc`
+
+`villain` is whose face is behind the hero on the cover.
 
 `nodes` is the road: `panels` (pictures with text), `stage`, `choice` (each option names
 the node it leads to, and `views` says what is seen of each: `cam` is place, height and nearness, `cast` is who

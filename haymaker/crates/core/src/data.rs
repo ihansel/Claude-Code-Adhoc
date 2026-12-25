@@ -1431,6 +1431,9 @@ impl GameData {
         if !known(&self.story.start) {
             return Err(format!("story: it starts at \"{}\", which does not exist", self.story.start));
         }
+        if !self.story.villain.is_empty() && !self.fighters.contains_key(&self.story.villain) {
+            return Err(format!("story: \"{}\" is on the cover, whom nobody knows", self.story.villain));
+        }
         for n in &self.story.nodes {
             if let Some(to) = n.choices.iter().map(|c| &c.1).chain([&n.next]).find(|to| !known(to)) {
                 return Err(format!("story: \"{}\" leads to \"{to}\", which does not exist", n.id));

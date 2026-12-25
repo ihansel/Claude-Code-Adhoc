@@ -39,7 +39,7 @@ function makeInput(stage, { load = () => null, save = () => {}, told = () => {} 
     }
     told(names(), true);
   };
-  let players = 1, touched = 0;
+  let players = 1, touched = 0, hands = matchMedia('(pointer: coarse)').matches ? 2 : 0;
   const typing = (e) => e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
   addEventListener('keydown', (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -117,8 +117,12 @@ function makeInput(stage, { load = () => null, save = () => {}, told = () => {} 
       players = n;
       const g = pads();
       if (asking) return [0, 0];
-      if (players < 2) return [read('one') | thumbs() | g.reduce((a, b) => a | b, 0), 0];
-      return g.length > 1 ? [read('left') | thumbs() | g[0], read('right') | g[1]] : [read('left') | thumbs(), read('right') | (g[0] || 0)];
+      const k = read(players < 2 ? 'one' : 'left'), t = thumbs(), p = g.reduce((a, b) => a | b, 0);
+      // Whatever they last touched is what the road is painted for.
+      const now = k ? 0 : p ? 1 : t ? 2 : hands;
+      if (now !== hands) { hands = now; told(names(), false); }
+      if (players < 2) return [k | t | p, 0];
+      return g.length > 1 ? [k | t | g[0], read('right') | g[1]] : [k | t, read('right') | (g[0] || 0)];
     },
     /// Waits for the next key or button, which from then on does this. No
     /// action at all puts a whole page back as it was.
@@ -128,6 +132,7 @@ function makeInput(stage, { load = () => null, save = () => {}, told = () => {} 
       maps[t] = null; settle(); save(JSON.stringify(maps)); told(names(), true);
     },
     names,
+    hands: () => hands,
     /// A knock in the hands: the pad's two motors, or the phone.
     rumble(who, strong, weak, ms) {
       const p = players < 2 ? seen : seen.length > 1 ? [seen[who]] : who === 1 ? seen : [];

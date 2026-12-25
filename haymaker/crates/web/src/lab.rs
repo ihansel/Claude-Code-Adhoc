@@ -498,6 +498,9 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             if let Some(n) = v.get("names").and_then(|n| serde_json::from_value(n.clone()).ok()) {
                 a.keys = n;
             }
+            if let Some(h) = v.get("hands").and_then(|h| h.as_u64()) {
+                a.hands = h as u8;
+            }
             if let (Menu::Keys(s, tab, from, _), true) = (a.menu.clone(), v.get("done").is_some_and(|x| x == true)) {
                 a.menu = Menu::Keys(s, tab, from, false);
                 a.sfx("stamp");

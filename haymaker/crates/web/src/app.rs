@@ -181,6 +181,9 @@ pub struct App {
     pub bots: Vec<Bot>,
     /// What is written on the keys for each action: four pages of ten.
     pub keys: Vec<Vec<String>>,
+    /// What they are playing on: 0 the keyboard, 1 a pad, 2 a touch screen,
+    /// where the buttons say it themselves.
+    pub hands: u8,
     /// How long each player was frozen by the last blow they had a hand in.
     felt: [u32; 2],
     /// Up and down the street by itself, so that somebody can watch: whether at
@@ -278,6 +281,7 @@ impl App {
             menu: Menu::None,
             bots: vec![],
             keys: vec![],
+            hands: 0,
             felt: [0; 2],
             pacing: None,
             hold: 0.0,
@@ -647,6 +651,37 @@ impl App {
         self.fx.bill = Some(crate::bill::Bill::new(&hour, (x + 320.0) * crate::render::M, if dawn { 3.4 } else { 5.6 }));
         dawn
     }
+    /// What is painted on the road for newcomers, with the keys they have.
+    fn teach(&mut self) {
+        let def = &self.world.run.def;
+        if def.lessons.is_empty() || self.camp.long.is_some() || matches!(self.scr, Scr::Play(Mode::Demo)) {
+            return;
+        }
+        let pages: Vec<usize> = if self.camp.heroes.len() > 1 { vec![1, 2] } else if self.hands == 1 { vec![3] } else if self.hands == 2 { vec![] } else { vec![0] };
+        let keys: Vec<Vec<String>> = pages.iter().filter_map(|p| self.keys.get(*p).cloned()).collect();
+        if self.fx.road.is_empty() && self.fx.road_keys.is_empty() || self.fx.road_keys != keys && self.world.tick < 400 {
+            const ACTS: [&str; 5] = ["hit", "jump", "special", "dodge", "super"];
+            self.fx.road = def.lessons.iter().map(|l| {
+                let k: Vec<String> = match ACTS.iter().position(|a| *a == l.deed) {
+                    Some(i) => keys.iter().filter_map(|k| k.get(4 + i)).map(|k| k.split(" / ").next().unwrap_or("").to_string()).collect(),
+                    None => vec![],
+                };
+                crate::bill::Bill::paint(&l.deed, &k, &l.say, l.x * crate::render::M, l.z * crate::render::DEPTH)
+            }).collect();
+            self.fx.road_keys = keys;
+            if self.fx.road_keys.is_empty() {
+                self.fx.road_keys.push(vec![]);
+            }
+        }
+        let mut road = std::mem::take(&mut self.fx.road);
+        for b in &mut road {
+            for (s, k, x) in b.step(&self.world, &mut self.fx) {
+                self.snd.play(s, k, clamp((x - self.world.cam) / W * 2.0 - 1.0, -0.8, 0.8));
+            }
+        }
+        road.retain(|b| !b.over());
+        self.fx.road = road;
+    }
     /// Sets a name in the street, clear of whoever stands at the left.
     fn letters(&mut self, name: &str, brink: [f32; 2]) {
         let (mid, wide) = if brink[1] > brink[0] { ((brink[0] + brink[1]) * 0.5 + 30.0, brink[1] - brink[0] - 60.0) } else { (376.0, 416.0) };
@@ -973,6 +1008,7 @@ impl App {
             }
             self.fx.bill = (!b.over()).then_some(b);
         }
+        self.teach();
         if let Some(s) = self.fx.dark.step(&self.world) {
             self.sfx(s);
         }

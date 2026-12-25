@@ -80,6 +80,9 @@ pub struct Fx {
     pub lift: crate::lift::Lift,
     /// The name of the stage, standing in the street.
     pub bill: Option<crate::bill::Bill>,
+    /// What is painted on the road, and the keys it was painted with.
+    pub road: Vec<crate::bill::Bill>,
+    pub road_keys: Vec<Vec<String>>,
     pub bits: Vec<Bit>,
     pub scraps: Vec<Scrap>,
     pub pops: Vec<Pop>,
@@ -120,6 +123,8 @@ impl Fx {
             dark: Default::default(),
             lift: Default::default(),
             bill: None,
+            road: vec![],
+            road_keys: vec![],
             last: false,
             bits: vec![],
             scraps: vec![],

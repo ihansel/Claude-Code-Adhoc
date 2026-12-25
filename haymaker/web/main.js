@@ -102,7 +102,7 @@ const HM = self.HM = { ready: null };
   };
   HM.fit = fit;
 
-  const input = HM.input = makeInput(stage, { load: () => store.get('keys'), save: (s) => store.set('keys', s), told: (names, done) => { if (ex) HM.cmd({ do: 'keys', names, done }); } });
+  const input = HM.input = makeInput(stage, { load: () => store.get('keys'), save: (s) => store.set('keys', s), told: (names, done) => { if (ex) HM.cmd({ do: 'keys', names, done, hands: HM.input.hands() }); } });
   let last = 0, joined = false;
   const loop = (now) => {
     if (failed) return;
@@ -154,7 +154,7 @@ const HM = self.HM = { ready: null };
     await Promise.race([all, new Promise((r) => { HM.go = r; }), new Promise((r) => setTimeout(r, 12000))]);
     ex.open();
     if (failed) return;
-    HM.cmd({ do: 'keys', names: input.names() });
+    HM.cmd({ do: 'keys', names: input.names(), hands: input.hands() });
     show(1);
     try { const e = JSON.parse(store.get('edits') || '{}'); if (Object.keys(e).length) HM.saved = e; } catch (e) { /* nothing worth keeping */ }
     $('#load').hidden = true;

@@ -54,6 +54,15 @@
     {"item":"barrel","x":2110,"z":14,"holds":"knife"},{"item":"drum","x":2300,"z":70},
     {"item":"crate","x":2560,"z":8,"holds":"chips"},{"item":"barrel","x":3180,"z":10,"holds":"dumplings"},{"item":"icebox","x":2600,"z":12,"holds":"star"}
   ],
+  // For whoever has never been here: what to press, painted on the road.
+  "lessons": [
+    {"deed":"hit","say":"HIT","x":330,"z":84},
+    {"deed":"dodge","say":"DODGE","x":720,"z":84},
+    {"deed":"jump","say":"JUMP","x":1040,"z":84},
+    {"deed":"special","say":"SPECIAL","x":1440,"z":84},
+    {"deed":"grab","say":"WALK IN: GRAB","x":1830,"z":84},
+    {"deed":"super","say":"SUPER","x":2240,"z":84}
+  ],
   "hazards": [
     {"kind":"steam","x":1190,"z":66,"w":46,"d":34,"every":270,"on":64,"dmg":6},
     {"kind":"steam","x":2300,"z":52,"w":46,"d":34,"every":300,"on":64,"dmg":6}

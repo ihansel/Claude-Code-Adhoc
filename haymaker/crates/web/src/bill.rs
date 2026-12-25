@@ -1,6 +1,8 @@
 //! The name of the stage, set in type as tall as a man and dropped in the
 //! street a letter at a time. It throws a shadow, whoever is hit through it
 //! brings it down, and what still stands when the gang arrives goes over.
+//! What a newcomer has to know is painted on the road in the same type, and
+//! comes off it as soon as they have done it.
 
 use crate::fx::Fx;
 use crate::render::{Body, View, M};
@@ -14,12 +16,16 @@ use haymaker_forge::math::*;
 pub const WEIGHT: f32 = 0.135;
 /// Where the type stands, metres out from the wall.
 const Z: f32 = 0.46;
+/// How much longer than wide paint on a road has to be to be read from here.
+const LONG: f32 = 2.5;
 /// The most the lines may measure together, metres.
 const TALL: f32 = 2.16;
 const PULL: f32 = 0.0072;
 
 #[derive(Clone, Copy, PartialEq)]
 enum Way {
+    /// Paint on the road, so many ticks old.
+    Paint(f32),
     /// Still up in the air, until this tick.
     Wait(f32),
     Fall,
@@ -41,10 +47,19 @@ struct Block {
     rot: V3,
     spin: V3,
     way: Way,
+    /// Hot face or paper, half a stroke, how much longer than wide, and how
+    /// thick, as a share of what it would be if it stood.
+    hot: bool,
+    pen: f32,
+    long: f32,
+    thick: f32,
 }
 #[derive(Default)]
 pub struct Bill {
     blocks: Vec<Block>,
+    /// What has to be done before this comes off the road, and whether it has.
+    deed: String,
+    done: bool,
     t: f32,
 }
 
@@ -94,7 +109,7 @@ impl Bill {
             for ch in s.chars() {
                 let w = letter::width(ch) / 6.0 * cap;
                 if ch != ' ' {
-                    blocks.push(Block { ch, row, at: v3(x + w * 0.5, foot + WEIGHT * cap, Z), home: foot + WEIGHT * cap, cap: *cap, half: w * 0.5 + WEIGHT * cap, v: V3::ZERO, rot: V3::ZERO, spin: V3::ZERO, way: Way::Wait(wait) });
+                    blocks.push(Block { ch, row, at: v3(x + w * 0.5, foot + WEIGHT * cap, Z), home: foot + WEIGHT * cap, cap: *cap, half: w * 0.5 + WEIGHT * cap, v: V3::ZERO, rot: V3::ZERO, spin: V3::ZERO, way: Way::Wait(wait), hot: false, pen: WEIGHT, long: 1.0, thick: 1.0 });
                     wait += 2.0;
                 }
                 x += w + 1.7 / 6.0 * cap;
@@ -102,7 +117,64 @@ impl Bill {
             wait += 5.0;
             foot += cap * (1.0 + WEIGHT * 2.0);
         }
-        Bill { blocks, t: 0.0 }
+        Bill { blocks, ..Bill::default() }
+    }
+    /// What to press for something, `keys` of it, painted on the road with its
+    /// middle at `x` and its foot at `z`, metres.
+    pub fn paint(deed: &str, keys: &[String], say: &str, x: f32, z: f32) -> Bill {
+        let mut blocks = vec![];
+        let mut at = 0.0;
+        let mut put = |s: &str, cap: f32, hot: bool, pen: f32, low: f32, at: &mut f32| {
+            for ch in s.chars() {
+                let w = letter::width(ch) / 6.0 * cap;
+                if ch != ' ' {
+                    blocks.push(Block { ch, row: 0, at: v3(*at + w * 0.5, 0.02, z + low * LONG), home: 0.0, cap, half: w * 0.5 + WEIGHT * cap, v: V3::ZERO, rot: v3(-std::f32::consts::FRAC_PI_2, 0.0, 0.0), spin: V3::ZERO, way: Way::Paint(0.0), hot, pen, long: LONG, thick: 0.05 });
+                }
+                *at += w + 1.7 / 6.0 * cap;
+            }
+        };
+        const CAP: f32 = 0.46;
+        for k in keys.iter().filter(|k| !k.is_empty()) {
+            // One letter sits in a cap, a name stands by itself, smaller.
+            let wide = letter::measure(k) / 6.0;
+            if k.chars().count() == 1 {
+                let side = CAP * 1.62;
+                let mut to = at + (side - wide * CAP) * 0.5;
+                put(k, CAP, true, WEIGHT, 0.0, &mut to);
+                put("\u{25a1}", side * 0.75, true, 0.085, (side - CAP) * 0.5, &mut at);
+                at += 0.02;
+            } else {
+                let cap = CAP * (1.5 / wide).min(1.0);
+                put(k, cap, true, WEIGHT, 0.0, &mut at);
+                at += 0.20;
+            }
+        }
+        put(say, CAP, false, WEIGHT, 0.0, &mut at);
+        let half = (at - 1.7 / 6.0 * CAP) * 0.5;
+        blocks.iter_mut().for_each(|b| b.at.x += x - half);
+        Bill { blocks, deed: deed.into(), ..Bill::default() }
+    }
+    /// Has somebody just done what this is about, near enough to be looking at it?
+    fn learnt(&self, w: &World) -> bool {
+        let (lo, hi) = self.blocks.iter().fold((f32::MAX, f32::MIN), |(l, h), b| (l.min(b.at.x / M), h.max(b.at.x / M)));
+        w.heroes().any(|a| {
+            let mv = (a.st == St::Attack).then(|| &w.kits[a.kit].moves[a.mv]);
+            let did = match self.deed.as_str() {
+                "hit" => mv.is_some_and(|m| m.cost_hp == 0.0 && m.cost_meter == 0.0),
+                "jump" => a.st == St::Air || a.st == St::Attack && a.y > 0.0,
+                "special" => mv.is_some_and(|m| m.cost_hp > 0.0),
+                "super" => mv.is_some_and(|m| m.cost_meter >= 100.0),
+                "dodge" => matches!(a.st, St::Dodge | St::Parry),
+                "grab" => a.st == St::Hold,
+                "run" => a.st == St::Run,
+                _ => false,
+            };
+            did && a.x > lo - 330.0 && a.x < hi + 330.0
+        })
+    }
+    /// Where its first letter is, metres.
+    pub fn x(&self) -> Option<f32> {
+        self.blocks.first().map(|b| b.at.x)
     }
     pub fn over(&self) -> bool {
         self.blocks.is_empty()
@@ -110,7 +182,7 @@ impl Bill {
     fn loose(&mut self, i: usize, v: V3, fx: &mut Fx) {
         let r = |fx: &mut Fx, k: f32| fx.rng.range(-k, k);
         let b = &mut self.blocks[i];
-        if matches!(b.way, Way::Loose(_) | Way::Wait(_)) {
+        if matches!(b.way, Way::Loose(_) | Way::Wait(_) | Way::Paint(_)) {
             return;
         }
         b.way = Way::Loose(0.0);
@@ -159,6 +231,22 @@ impl Bill {
         self.t += 1.0;
         let t = self.t;
         let mut say = vec![];
+        if !self.deed.is_empty() && !self.done && t > 30.0 && self.learnt(w) {
+            // Off the road with it, from the middle outwards.
+            self.done = true;
+            let n = self.blocks.len().max(1) as f32;
+            let mid = self.blocks.iter().map(|b| b.at.x).sum::<f32>() / n;
+            for b in self.blocks.iter_mut() {
+                let r = |fx: &mut Fx, k: f32| fx.rng.range(-k, k);
+                b.at = b.at - v3(0.0, 0.5 * b.cap, 0.5 * b.cap * b.long);
+                b.v = v3((b.at.x - mid) * 0.022 + r(fx, 0.012), 0.155 + r(fx, 0.02), 0.012 + r(fx, 0.01));
+                b.spin = v3(0.10 + r(fx, 0.05), r(fx, 0.06), r(fx, 0.09));
+                b.way = Way::Loose(0.0);
+            }
+            fx.ring(mid / M, 4.0, self.blocks.first().map_or(80.0, |b| b.at.z / 0.030), 130.0, [1.0, 0.95, 0.8], 12.0, true);
+            fx.shake = fx.shake.max(2.5);
+            say.push(("crate", 0.7, mid / M));
+        }
         let wet = w.run.def.mood.wet;
         // Blows, and people on their way somewhere else.
         let mut blows: Vec<([f32; 2], [f32; 2], V3)> = vec![];
@@ -197,6 +285,7 @@ impl Bill {
                     b.v.y = -0.30;
                     b.at.y += 3.6;
                 }
+                Way::Paint(n) => *n += 1.0,
                 Way::Wait(_) | Way::Stand => {}
                 Way::Fall => {
                     b.v.y -= 0.022;
@@ -224,6 +313,9 @@ impl Bill {
                 }
                 Way::Loose(age) => {
                     *age += 1.0;
+                    // Paint has no thickness until it is in the air.
+                    b.thick += (1.0 - b.thick) * 0.25;
+                    b.long += (1.0 - b.long) * 0.12;
                     b.v.y -= PULL;
                     b.at = b.at + b.v;
                     b.rot = b.rot + b.spin;
@@ -266,17 +358,18 @@ impl Bill {
         say
     }
     /// Draws it `alpha` of the way to the next tick.
-    pub fn draw(&self, v: &mut View, pal: f32, alpha: f32, mut geo: impl FnMut(char) -> crate::gl::Geo) {
+    pub fn draw(&self, v: &mut View, pal: [f32; 2], alpha: f32, mut geo: impl FnMut(char, f32) -> crate::gl::Geo) {
         for b in &self.blocks {
             if matches!(b.way, Way::Wait(_)) || v.bones.n > 96 {
                 continue;
             }
             let on = b.rot + b.spin * alpha;
-            let r = M3::rot_z(on.z).mul(&M3::rot_y(on.y)).mul(&M3::rot_x(on.x));
+            let mut r = M3::rot_z(on.z).mul(&M3::rot_y(on.y)).mul(&M3::rot_x(on.x));
+            (r.y, r.z) = (r.y * b.long, r.z * b.thick);
             // Tipping, it turns on its foot; in the air, about its middle.
             let c = if matches!(b.way, Way::Loose(_)) { v3(0.0, 0.5 * b.cap, 0.0) } else { V3::ZERO };
             let row = v.bones.rigid(&r, c - r.apply(c), b.cap);
-            let mut q = Body::new(geo(b.ch), pal, row, b.at + b.v * alpha);
+            let mut q = Body::new(geo(b.ch, b.pen), pal[b.hot as usize], row, b.at + b.v * alpha);
             q.ink = 0.9;
             if let Way::Loose(n) = b.way {
                 q.fade = clamp((104.0 - n) / 20.0, 0.0, 1.0);

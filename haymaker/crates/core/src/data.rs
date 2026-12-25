@@ -635,6 +635,18 @@ pub struct PropAt {
     pub holds: String,
 }
 
+/// The key for something, painted on the road as tall as the street is deep.
+/// It jumps up and flies apart as soon as somebody does it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Lesson {
+    /// `hit`, `jump`, `special`, `dodge`, `super`, `grab` or `run`.
+    pub deed: String,
+    pub say: String,
+    pub x: f32,
+    pub z: f32,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Hazard {
@@ -763,6 +775,8 @@ pub struct Stage {
     pub props: Vec<PropAt>,
     pub hazards: Vec<Hazard>,
     pub encounters: Vec<Encounter>,
+    /// Painted on the road for whoever has never played this before.
+    pub lessons: Vec<Lesson>,
     /// Where the floor ends, left and right. Whoever is knocked past it is
     /// gone. Both 0: it doesn't.
     pub brink: [f32; 2],

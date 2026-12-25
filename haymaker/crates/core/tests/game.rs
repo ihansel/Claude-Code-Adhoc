@@ -1187,3 +1187,31 @@ fn every_card_shows_its_trick() {
     }
     assert!(bad.is_empty(), "nothing to see: {bad:?}");
 }
+
+/// "Everything you throw" is everything: her iron as much as his fist.
+#[test]
+fn heavy_hands_hold_a_harpoon_too() {
+    let (g, kits) = game();
+    let p = g.perks["heavy_hands"].clone();
+    for (hero, mv) in [("rook", "haymaker"), ("marlowe", "thrust")] {
+        let e = Entry { fighter: hero.into(), ..Entry::default() };
+        let hurt = |power: bool| {
+            let mut p = p.clone();
+            p.show.gang.truncate(1);
+            p.show.play = vec![(6, 0, mv.into())];
+            if !power {
+                p.stat.clear();
+            }
+            let s = p.shown();
+            let mut w = World::trick(g.clone(), kits.clone(), &e, &p);
+            let full = w.actors[1].hp;
+            for _ in 0..60 {
+                let i = w.cue(&s);
+                w.step(&[i]);
+            }
+            full - w.actors[1].hp
+        };
+        let (with, without) = (hurt(true), hurt(false));
+        assert!(without > 0.0 && (with / without - 1.18).abs() < 0.02, "{hero}'s {mv}: {with} against {without}");
+    }
+}

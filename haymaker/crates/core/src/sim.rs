@@ -2036,7 +2036,7 @@ impl World {
         let mut h = h.clone();
         if h.joint == Joint::Item {
             if let Some(it) = self.data.items.get(self.tool(a)) {
-                dmg = (h.dmg + it.dmg) * kit.def.stats.power * if a.team == 0 { a.mods.get("weapon") * t.hero_damage } else { t.enemy_damage };
+                dmg = (h.dmg + it.dmg) * kit.def.stats.power * if a.team == 0 { a.mods.get("weapon") * a.mods.get("power") * t.hero_damage } else { t.enemy_damage };
                 if a.item.is_some() {
                     h.sfx = it.sfx.clone();
                     if h.react == React::High {
@@ -2737,7 +2737,7 @@ impl World {
                         break;
                     }
                     let owner = self.find(t.owner);
-                    let mul = owner.map(|o| if self.actors[o].team == 0 { self.actors[o].mods.get("weapon") * self.data.tuning.hero_damage } else { self.data.tuning.enemy_damage }).unwrap_or(1.0);
+                    let mul = owner.map(|o| if self.actors[o].team == 0 { self.actors[o].mods.get("weapon") * self.actors[o].mods.get("power") * self.data.tuning.hero_damage } else { self.data.tuning.enemy_damage }).unwrap_or(1.0);
                     let h = Hit {
                         react: if d.react == React::High { React::Low } else { d.react },
                         lift: 4.6,

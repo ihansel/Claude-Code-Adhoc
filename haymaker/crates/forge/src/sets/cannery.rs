@@ -3,19 +3,20 @@
 use super::*;
 
 /// A tin with a band of label round it.
-fn tin(b: &mut B, x: f32, y: f32, z: f32, r: f32, h: f32) {
+fn tin(b: &mut B, x: f32, y: f32, z: f32, r: f32, h: f32, label: u8) {
     let body = Prim::new(Shape::Cyl(h * 0.5, r, 0.01), M3::ID, v(x, y + h * 0.5, z), 0.0);
     let band = Prim::new(Shape::Box(v(r * 3.0, h * 0.30, r * 3.0), 0.0), M3::ID, v(x, y + h * 0.5, z), 0.0);
     let face = Prim::new(Shape::Ellipsoid(v(r * 0.52, h * 0.22, r)), M3::ID, v(x, y + h * 0.52, z + r), 0.0);
     let eye = |s: f32| Prim::new(Shape::Ellipsoid(v(r * 0.10, h * 0.045, r)), M3::ID, v(x + s * r * 0.20, y + h * 0.55, z + r), 0.0);
-    b.push(Part::new(STEEL).add(body).decal(band, RED).decal(face, PAPER).decal(eye(1.0), INK).decal(eye(-1.0), INK));
+    b.push(Part::new(STEEL).add(body).decal(band, label).decal(face, PAPER).decal(eye(1.0), INK).decal(eye(-1.0), INK));
 }
-/// Tins in a heap that somebody was proud of.
+/// Tins in a heap that somebody was proud of. Black labels, and a red one for
+/// the crown: whoever fights in front of them is the colour here.
 fn heap(b: &mut B, c: f32, z: f32, rows: i32, r: f32) {
     let h = r * 2.1;
     for k in 0..rows {
         for i in 0..rows - k {
-            tin(b, c + (i as f32 - (rows - k - 1) as f32 * 0.5) * r * 2.06, k as f32 * h, z, r, h);
+            tin(b, c + (i as f32 - (rows - k - 1) as f32 * 0.5) * r * 2.06, k as f32 * h, z, r, h, if k == rows - 1 { RED } else { INK });
         }
     }
 }
@@ -159,7 +160,7 @@ pub(super) fn cannery(b: &mut B, p: &Piece) {
             let n = ((w - 1.2) / 0.36) as i32;
             for i in 0..n {
                 if b.r.chance(0.82) {
-                    tin(b, 0.65 + i as f32 * 0.36, 1.52, 0.24, 0.15, 0.33);
+                    tin(b, 0.65 + i as f32 * 0.36, 1.52, 0.24, 0.15, 0.33, if i % 5 == 2 { RED } else { INK });
                 }
             }
             heap(b, c - 0.2, 0.42, 5, 0.19);

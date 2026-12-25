@@ -94,6 +94,9 @@ impl World {
             self.set_clip(a, "idle");
             return;
         }
+        if self.hauls(a) {
+            return;
+        }
         let adx = dx.abs();
         let on_screen = a.x > self.cam + 10.0 && a.x < self.cam + VIEW_W - 10.0;
         let resting = matches!(tst, St::Down | St::GetUp | St::Dead | St::Enter | St::Pose | St::Thrown);

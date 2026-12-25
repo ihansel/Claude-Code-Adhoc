@@ -492,7 +492,7 @@ impl Hud {
                 u.pic_in(&pic, fx, fy, fw, fh, LEAN, [1.0; 3], 1.0, [1.0, 1.0, 1.0, clamp(b.flash as f32 / 4.0, 0.0, 0.7)]);
             }
             let (bx, bw, y) = if solo { (W - 262.0, 188.0, 20.0) } else { (W / 2.0 - 150.0, 300.0, 342.0) };
-            u.scaled(Face::Head, bx + bw, y - 4.0, &kit.def.name, Al::R, WHITE, 0.82);
+            u.scaled(Face::Head, bx + bw, y - 4.0, pair(w, b.id).map_or(&kit.def.name, |t| &t.name), Al::R, WHITE, 0.82);
             for (i, m) in team.iter().take(2).enumerate() {
                 let h = if team.len() > 1 { 6.0 } else { 10.0 };
                 let y = y + i as f32 * 9.6;
@@ -642,12 +642,23 @@ impl Hud {
                     }
                     u.fill(Fin::Plain, fx, fy, fw, fh, al([0.86, 0.12, 0.10], k), al([0.50, 0.03, 0.07], k), sl, 0.0);
                     u.fill(Fin::Dots, fx, fy, fw, fh, al([1.0, 0.45, 0.22], 0.55 * k), al([1.0, 0.3, 0.2], 0.0), sl, 7.0);
+                    let mate = w.mate(a.id).map(|i| &w.actors[i]);
+                    if let Some(m) = mate {
+                        // The other one, over the shoulder of the first.
+                        let f = Framing { tall: 0.92 - push, up: -0.33, across: 0.41, yaw: -0.10 + push, side: -1.0 };
+                        let back = st.star(art, &w.data, &w.kits, &w.kits[m.kit].id, &m.tint, "bossb", Mood::Angry, "idle", false, red, f, pw, ph);
+                        u.pic_in(&back, fx, fy, fw, fh, sl, [1.0; 3], k, [0.0; 4]);
+                    }
+                    let f = if mate.is_some() { Framing { across: -0.22, ..f } } else { f };
+                    let pic = if mate.is_some() { st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "bossa", Mood::Angry, "idle", false, red, f, pw, ph) } else { pic };
                     u.pic_in(&pic, fx, fy, fw, fh, sl, [1.0; 3], k, [0.0; 4]);
                     let nx = 46.0 - (1.0 - k) * 300.0;
-                    let z = (330.0 / ty.width(Face::Big, &kit.def.name)).min(2.3);
+                    let tie = pair(w, a.id);
+                    let (name, title) = tie.map_or((&kit.def.name, &kit.def.title), |t| (&t.name, &t.title));
+                    let z = (330.0 / ty.width(Face::Big, name)).min(2.3);
                     let hit = 1.0 + 0.8 * (1.0 - ease(((t0 - 6.0) / 9.0).clamp(0.0, 1.0)));
-                    u.scaled(Face::Big, nx, y + 54.0, &kit.def.name, Al::L, WHITE.alpha(k), z * hit);
-                    u.scaled(Face::Head, nx + 2.0, y + 78.0, &kit.def.title, Al::L, GOLD.alpha(k), 1.2);
+                    u.scaled(Face::Big, nx, y + 54.0, name, Al::L, WHITE.alpha(k), z * hit);
+                    u.scaled(Face::Head, nx + 2.0, y + 78.0, title, Al::L, GOLD.alpha(k), 1.2);
                 }
                 CardKind::Clear => {
                     let k = (t0 / 11.0).min(1.0);
@@ -682,4 +693,9 @@ impl Hud {
 }
 pub fn ease(k: f32) -> f32 {
     1.0 - (1.0 - k).powi(3)
+}
+
+/// What two people on one line are called, if this is one of them.
+fn pair(w: &World, id: u32) -> Option<&haymaker_core::data::Tie> {
+    w.run.tether.as_ref().filter(|t| t.ends.contains(&id) && !t.def.name.is_empty()).map(|t| &t.def)
 }

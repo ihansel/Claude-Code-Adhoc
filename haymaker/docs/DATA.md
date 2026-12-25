@@ -304,6 +304,20 @@ is finished on a stage with a railed press, the press comes for them, wherever t
 A fight can also `wait` some ticks after the last one, which is how several happen in one place, and say
 that the floor is `whole` there, whatever `brink` says. With a `brink`, arrivals from the `left` and `right` leap the gap.
 
+A `tie` ties the first two to come in to each other, whoever they are, and makes one boss of them:
+
+    "tie": {"name":"THE BENDS","title":"TWO MEN, ONE BREATH","len":170,"dmg":13,"every":520,"call":"HEAVE!"}
+
+| field | |
+|---|---|
+| `name`, `title` | On the card, and over the two bars |
+| `len`, `color` | How far apart they can get, and what the line looks like |
+| `every`, `speed`, `call` | How often they take a side of the road each and run the length of it with the line between them (0 for never), how fast, and what one shouts to the other first. Jump it |
+| `dmg` | What that does. Running into it at any other time, when it is tight, does two fifths of it; being dragged off your feet by the other one, more |
+| `bleed`, `alone`, `last` | The share of their health whoever is left loses every second, down to a twentieth; what is written over them, and what they say |
+
+Send one of them flying and the line takes the other along. Stop one in the middle of a run and the other finds the end of it.
+
 A **lift** is a stage one screen long whose walls go by. Wall pieces with `"ride":"shaft"` stand on one another
 in the order they are written, over and over, from the cue `rise` until the cue `top`; then the pieces with
 `"ride":"top"` come down into place and it stops. Pieces without `ride` belong to the platform. Any wall piece

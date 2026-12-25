@@ -48,7 +48,8 @@ impl Bot {
             let p = w.peril(h);
             p.on >= 0.0 && (18.0..46.0).contains(&(p.x - a.x))
         });
-        if wire && a.free() && a.y <= 0.0 && (roll(100) as f32) < 30.0 + 60.0 * self.skill {
+        let trawl = w.sweep(a.z).is_some_and(|x| (14.0..52.0).contains(&((x - a.x) * -w.run.tether.as_ref().map_or(1.0, |t| t.dir))));
+        if (wire || trawl) && a.free() && a.y <= 0.0 && (roll(100) as f32) < 30.0 + 60.0 * self.skill {
             held |= btn::JUMP;
         } else if danger && a.free() && (roll(100) as f32) < 55.0 * self.skill {
             if roll(2) == 0 {

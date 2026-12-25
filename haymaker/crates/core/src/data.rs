@@ -665,6 +665,37 @@ pub struct Encounter {
     pub wait: u32,
     /// The floor is whole here, whatever the stage's `brink` says.
     pub whole: bool,
+    /// The first two to come in are tied together, and are the bosses here.
+    pub tie: Option<Tie>,
+}
+
+/// Two on one line. Each can be anybody at all.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Tie {
+    /// What the two of them are called together, on the card and over the bar.
+    pub name: String,
+    pub title: String,
+    /// How far they can get from each other.
+    pub len: f32,
+    pub color: String,
+    /// What the line does to whoever it catches.
+    pub dmg: f32,
+    /// Ticks between one run down the street with it and the next; 0 for never.
+    pub every: u32,
+    pub speed: f32,
+    /// What one shouts to the other before that.
+    pub call: String,
+    /// Share of their health the last one loses every second.
+    pub bleed: f32,
+    /// What is written over the last one, and what they say.
+    pub alone: String,
+    pub last: String,
+}
+impl Default for Tie {
+    fn default() -> Self {
+        Tie { name: String::new(), title: String::new(), len: 170.0, color: "#ff5a2a".into(), dmg: 14.0, every: 520, speed: 5.2, call: "NOW!".into(), bleed: 0.02, alone: "ONE BREATH LEFT".into(), last: "...".into() }
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]

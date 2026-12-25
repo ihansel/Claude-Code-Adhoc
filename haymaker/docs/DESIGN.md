@@ -23,6 +23,7 @@
 | Will Eisner's The Spirit | The name of the stage stands in the street in letters as tall as you are. Punch them to pieces, or let the gang do it | `bill.rs`, a stage's `name` |
 | Every cartoon with a factory in it | Belts that carry the fight along, and a press at the end that makes tins of the gang. The tin has a portrait on it, and you can throw it | `stages/cannery.jsonc`, the `belt` and `press` hazards |
 | Chaplin's Modern Times | The boss runs the factory floor and not the fight. She turns the belts round, stops them dead, and rides them with her arms folded; the way to beat her is her own machine | `fighters/ma.jsonc`, the `belts:` cues, `belts.rs` |
+| Knights of the Round, two bosses at once | Two divers on one air hose. It trips you, they mow the road with it, and it is how you beat them: whatever sends one of them flying takes the other along | `stages/undercroft.jsonc`, `tie`, `tether.rs` |
 | Every fishing story | A hero with a harpoon on a line. She hauls the light ones in and is pulled feet first into the heavy ones | `fighters/marlowe.jsonc`, `wields`, `reels` |
 | Absolum | Pick one trick of three between stages, and choose your road | `perks.jsonc`, `choice` nodes |
 | Absolum | The Long Night: twenty-four fights nobody wrote, no second go, and a trick every half an hour | `night.jsonc`, `night.rs` |

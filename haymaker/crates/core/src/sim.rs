@@ -2190,7 +2190,8 @@ impl World {
             self.events.push(Ev::Shake(h.shake.max(dmg * 0.18)));
         }
         let dead = v.hp <= 0.0;
-        if dead && first && v.boss {
+        // The first of a pair is not the end of anything.
+        if dead && first && v.boss && self.mate(v.id).is_none() {
             self.slow = t.slowmo_ko * 2;
             self.hush = 14;
             self.super_by = 0;

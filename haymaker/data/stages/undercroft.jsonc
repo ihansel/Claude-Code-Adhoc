@@ -41,6 +41,10 @@
     {"x":780,"start":["page:rust"],"end":["page:"],"waves":[[{"who":"gaff","from":"right","z":60,"hp":1.5}],
       [{"who":"slick","from":"left"},{"who":"slick","tint":"viper","from":"right"},{"who":"grit","tint":"silt","from":"left","delay":10},{"who":"grit","tint":"brack","from":"right","delay":10},{"who":"mudlark","from":"right","delay":70}],
       [{"who":"hatch","tint":"scuttle","from":"right"},{"who":"wick","tint":"ash","from":"left","delay":20}]],"overlap":1},
-    {"x":1460,"boss":true,"before":"divers","after":"divers_down","start":["music:boss","page:deep"],"waves":[[{"who":"bulkhead","from":"right","hp":1.7,"z":30},{"who":"bulkhead","tint":"abyss","from":"right","hp":1.7,"z":90,"delay":30}]]}
+    {"x":1460,"boss":true,"before":"divers","after":"divers_down","start":["music:boss","page:deep"],
+      // Two divers, one air hose. Run into it tight and it trips you; jump it when
+      // they bring it down the street; knock one of them flying and both go.
+      "tie":{"name":"THE BENDS","title":"TWO MEN, ONE BREATH","len":170,"dmg":13,"every":520,"call":"HEAVE!","last":"...HHHHK"},
+      "waves":[[{"who":"bulkhead","from":"right","hp":1.7,"z":30},{"who":"bulkhead","tint":"abyss","from":"right","hp":1.7,"z":90,"delay":30}]]}
   ]
 }

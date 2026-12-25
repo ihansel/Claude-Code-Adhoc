@@ -72,6 +72,87 @@ fn what_is_meant_lands() {
     assert!(bad.is_empty(), "{bad:#?}");
 }
 
+/// Two on one hose: it takes the legs from whoever stands there and passes
+/// under whoever does not, and what sends one of them flying sends the other.
+#[test]
+fn two_on_a_line() {
+    use haymaker_core::tether::Haul;
+    let c = game();
+    let begin = |seed| {
+        let mut w = world(&c, "undercroft", &["rook"], seed);
+        w.jump(1460.0);
+        for _ in 0..2400 {
+            if w.run.tether.as_ref().is_some_and(|t| t.ends[1] != 0) && w.actors.iter().all(|a| a.st != St::Enter) {
+                break;
+            }
+            w.paused = false;
+            w.step(&[Input::default()]);
+        }
+        w
+    };
+    for jump in [false, true] {
+        let mut w = begin(3);
+        let (mut runs, mut caught, mut over, mut was) = (0, 0, 0, Haul::Loose);
+        for _ in 0..4000 {
+            let i = w.actors.iter().position(|a| a.team == 0).unwrap();
+            // Out of everybody's way, and in the best of health.
+            let there = w.run.tether.as_ref().map_or(Haul::Loose, |t| t.haul);
+            w.actors[i].hp = 100.0;
+            if there != Haul::Run {
+                w.actors[i].inv = 5;
+            }
+            runs += (there == Haul::Run && was != Haul::Run) as u32;
+            was = there;
+            let (x, z) = (w.actors[i].x, w.actors[i].z);
+            let near = w.sweep(z).is_some_and(|l| (l - x).abs() < 84.0);
+            let k = if jump && near { btn::JUMP } else { 0 };
+            w.step(&[Input { held: k, pressed: k }]);
+            for e in w.events.drain(..) {
+                if let Ev::Text { text, .. } = e {
+                    caught += (text == "CLOTHESLINED!") as u32;
+                    over += (text == "CLEARED IT!") as u32;
+                }
+            }
+            if runs > 2 {
+                break;
+            }
+        }
+        assert!(runs > 2, "they never run");
+        assert!(if jump { over > 0 && caught == 0 } else { caught > 0 && over == 0 }, "jump {jump}: {caught} caught, {over} over");
+    }
+    // One goes up, both go up; and it takes two last blows to end it.
+    let mut w = begin(4);
+    let [a, b] = w.run.tether.as_ref().unwrap().ends;
+    let (i, k) = (w.find(a).unwrap(), w.find(b).unwrap());
+    (w.actors[k].x, w.actors[k].z) = (w.actors[i].x - 100.0, w.actors[i].z);
+    let mut v = std::mem::take(&mut w.actors[i]);
+    v.st = St::Stun;
+    let by = w.actors.iter().find(|o| o.team == 0).unwrap().id;
+    let h = Hit { react: haymaker_core::data::React::Launch, lift: 6.0, push: 8.0, ..Hit::default() };
+    let at = (v.x, 60.0, v.z);
+    w.wound(&mut v, &h, 5.0, 1.0, by, 0, at);
+    w.actors[i] = v;
+    let mut went = false;
+    for _ in 0..60 {
+        w.step(&[Input::default()]);
+        went |= w.find(b).is_some_and(|k| w.actors[k].st == St::Fly);
+    }
+    assert!(went, "the other end stayed where it was");
+    let mut ends = 0;
+    for id in [a, b] {
+        w.events.clear();
+        let i = w.find(id).unwrap();
+        let mut v = std::mem::take(&mut w.actors[i]);
+        w.wound(&mut v, &h, 9999.0, 1.0, by, 0, at);
+        w.actors[i] = v;
+        ends = ends * 10 + w.events.iter().filter(|e| matches!(e, Ev::Last { boss: true, .. })).count();
+        for _ in 0..30 {
+            w.step(&[Input::default()]);
+        }
+    }
+    assert_eq!(ends, 1, "the last blow is the second one");
+}
+
 /// Every move somebody can do starts, ends, and lands on a dummy if it hits.
 #[test]
 fn every_move_works() {

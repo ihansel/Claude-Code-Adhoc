@@ -43,6 +43,8 @@ pub struct Run {
     pub raised: Vec<String>,
     /// What the belts and the presses are doing.
     pub works: crate::belts::Works,
+    /// Two on one line, if there are any.
+    pub tether: Option<crate::tether::Tether>,
 }
 impl Run {
     /// How far to either side there is something to stand on.
@@ -288,7 +290,8 @@ impl World {
         if d.abs() < 6.0 {
             a.st = St::Idle;
             a.t = 0;
-            if a.boss {
+            // One card for a pair of them, once they are both here.
+            if a.boss && self.run.tether.as_ref().is_none_or(|t| t.ends[0] != a.id) {
                 self.events.push(Ev::BossIntro(a.id));
             }
         }
@@ -478,7 +481,8 @@ impl World {
                     }
                 });
                 for s in due {
-                    self.spawn(&s);
+                    let id = self.spawn(&s);
+                    self.tie(id);
                 }
                 if self.run.queue.is_empty() {
                     let left = self.live_foes();
@@ -492,6 +496,7 @@ impl World {
                         }
                     } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || a.fade > 0.5 || a.st == St::Tinned && a.t > 190 || a.st == St::Pose && a.hp <= 0.0 && a.t > 70 || self.kits[a.kit].def.brain.flees > 0) {
                         self.run.enc += 1;
+                        self.run.tether = None;
                         self.run.t = 0;
                         for f in &e.end {
                             self.raise(f);
@@ -540,6 +545,7 @@ impl World {
             Phase::Done => {}
         }
         self.belts();
+        self.tethers();
         self.hazards();
         self.bulk();
         self.bonus();
@@ -655,6 +661,10 @@ impl World {
         put(self.cam.to_bits());
         put(self.run.works.ran.to_bits());
         put(self.run.works.slide.to_bits());
+        if let Some(t) = &self.run.tether {
+            put(t.x.to_bits());
+            put(t.taut.to_bits());
+        }
         h
     }
 

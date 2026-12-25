@@ -10,6 +10,7 @@ use crate::studio::pant;
 use haymaker_core::data::*;
 use haymaker_core::sim::*;
 use haymaker_core::stage::Phase;
+use haymaker_core::tether::Haul;
 use haymaker_forge::anim::{Cue, Puppet};
 use haymaker_forge::color::{hex, Rgb};
 use haymaker_forge::look::PANTING;
@@ -785,6 +786,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     for a in w.actors.iter().filter(|a| a.id != 0 && a.st == St::Attack) {
         noose(&mut v, crew, w, a, t);
     }
+    hose(&mut v, crew, w, t);
 
     // Props, pickups, missiles.
     for p in w.props.iter().chain(&w.things) {
@@ -1196,6 +1198,71 @@ fn line(v: &mut View, pts: &[V3], c: [f32; 3], sag: f32, hum: f32, t: f32) {
                 v.fx.push(b);
             }
         }
+    }
+}
+
+/// An air hose between two hats: slack it lies in the road in a loop, tight it
+/// hums. Rubber, ink all round, a bead of air on its way along it.
+fn hose(v: &mut View, crew: &Crew, w: &World, t: f32) {
+    let Some(h) = &w.run.tether else { return };
+    let end = |id: u32| {
+        let a = &w.actors[w.find(id)?];
+        let q = crew.acts.get(&id)?;
+        let k = &q.p.skel;
+        // The back of the hat, where the brass elbow is.
+        let p = k.head + k.rh.apply(v3(-0.17, 0.10, 0.0) * k.s);
+        Some((world(a.x, a.y, a.z) + v3(p.x * q.side, p.y, p.z), a.hp > 0.0))
+    };
+    let c = linear(hex(&h.def.color));
+    let (a, b) = (end(h.ends[0]), end(h.ends[1]));
+    let mut draw = |pts: &[V3], bead: f32| {
+        let n = pts.len() - 1;
+        for (r, dark) in [(0.058, true), (0.037, false)] {
+            for i in 0..n {
+                let (p, q) = (pts[i], pts[i + 1]);
+                let d = q - p;
+                let k = i as f32 / n as f32;
+                let fat = 1.0 + 0.85 * (-((k - bead) * 13.0).powi(2)).exp();
+                let rib = if i % 3 == 0 { 0.42 } else { 1.0 };
+                let c = if dark { [0.006, 0.005, 0.009, 1.0] } else { [c[0] * rib, c[1] * rib, c[2] * rib, 1.0] };
+                let mut s = Prim::on(Sh::Box, p.lerp(q, 0.5) + v3(0.0, 0.0, if dark { 0.05 } else { 0.06 }), d.len() * 0.60, r * fat, c);
+                s.rot = d.y.atan2(d.x);
+                v.fx.push(s);
+            }
+        }
+    };
+    match (a, b) {
+        (Some((a, true)), Some((b, true))) => {
+            let l = (b - a).len();
+            let full = h.def.len * M;
+            let loose = (full * full - l * l).max(0.0).sqrt() * 0.62 * (1.0 - h.taut);
+            let hum = 0.07 * (-(h.hum as f32) / 9.0).exp() + if h.haul == Haul::Run { 0.018 } else { 0.0 };
+            let pts: Vec<V3> = (0..=46).map(|i| {
+                let k = i as f32 / 46.0;
+                let bow = k * (1.0 - k) * 4.0;
+                let mut p = a.lerp(b, k) + v3(0.0, -bow * loose + (k * 18.8).sin() * (t * 2.6).cos() * hum * bow, 0.0);
+                if p.y < 0.05 {
+                    // What the air has no room for lies in loops on the stones.
+                    let deep = (0.05 - p.y).min(0.5);
+                    p = v3(p.x + (k * 21.0).sin() * deep * 0.22, 0.05, p.z + (k * 17.0 + 1.0).cos() * deep * 0.34);
+                }
+                p
+            }).collect();
+            let bead = (t / 74.0).fract() * 1.3 - 0.15;
+            draw(&pts, if (t / 74.0) as i32 % 2 == 0 { bead } else { 1.0 - bead });
+        }
+        (Some((p, true)), _) | (_, Some((p, true))) if h.cut > 0 => {
+            // Let go at the other end: it thrashes, and then it hangs.
+            let wild = (-(h.cut as f32) / 70.0).exp();
+            let pts: Vec<V3> = (0..=22).map(|i| {
+                let k = i as f32 / 22.0;
+                let s = (k * 7.0 - t * 0.55).sin() * wild * k;
+                let y = (p.y - k * (1.7 - 1.3 * wild) + s * 0.55 + wild * k * 0.5).max(0.05);
+                v3(p.x + (k * 5.0 - t * 0.42).cos() * wild * k * 0.8 - 0.12 * k, y, p.z + 0.10 * k)
+            }).collect();
+            draw(&pts, -1.0);
+        }
+        _ => {}
     }
 }
 

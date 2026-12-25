@@ -38,7 +38,23 @@ impl World {
                 a.mind.cool = 50;
             }
         }
+        a.mind.signal = a.mind.signal.saturating_sub(1);
+        if let Some(x) = self.orphaned(a) {
+            // Is that... is she...?
+            (a.vx, a.vz, a.st, a.mind.slot, a.mind.act) = (0.0, 0.0, St::Idle, false, 0);
+            a.face = if x >= a.x { 1.0 } else { -1.0 };
+            self.set_clip(a, "idle");
+            return;
+        }
         self.threshold(a, br);
+        if let Some((at, mv)) = br.once.get(a.mind.vowed).filter(|_| !self.calm) {
+            if a.hp <= a.max_hp * at {
+                a.mind.vowed += 1;
+                (a.vx, a.vz) = (0.0, 0.0);
+                self.start(a, mv);
+                return;
+            }
+        }
         if br.flees > 0 && !self.calm {
             self.scram(a, kit);
             return;
@@ -81,6 +97,19 @@ impl World {
         let adx = dx.abs();
         let on_screen = a.x > self.cam + 10.0 && a.x < self.cam + VIEW_W - 10.0;
         let resting = matches!(tst, St::Down | St::GetUp | St::Dead | St::Enter | St::Pose | St::Thrown);
+
+        // The belt under them is about to run out, and they know a remedy.
+        if let Some(t) = br.tactics.iter().find(|t| t.mouth > 0.0).filter(|_| a.mind.signal == 0 && on_screen) {
+            let hp = a.hp / a.max_hp.max(1.0);
+            let v = self.belt(a.x, a.z).abs().max(1.0);
+            if hp <= t.below && hp >= t.above && self.run.works.order.is_none() && self.mouth(a.x, a.z).is_some_and(|d| d < t.mouth * v && d > 0.0) {
+                a.mind.signal = t.cool;
+                (a.vx, a.vz) = (0.0, 0.0);
+                a.face = if dx >= 0.0 { 1.0 } else { -1.0 };
+                self.start(a, &t.mv);
+                return;
+            }
+        }
 
         // The last one of a gang looks left, looks right, and understands.
         if a.mind.alone < LULL && !br.boss && self.forsaken() {
@@ -247,6 +276,22 @@ impl World {
                 gx = out * (88.0 - adx);
             }
         }
+        // Something to kick, and time to get behind it.
+        if let Some((x, z)) = self.underfoot(a, 130.0, 40.0).filter(|_| adx > 74.0 && br.tactics.iter().any(|t| t.loose)) {
+            (gx, gz) = (x - (tx - a.x).signum() * 18.0 - a.x, z - a.z);
+        }
+        // Why walk, in a place like this?
+        let mut borne = false;
+        if br.rides && gx.abs() > 46.0 {
+            if self.belt(a.x, a.z) * gx > 0.0 {
+                (gx, gz, borne) = (0.0, 0.0, true);
+            } else if let Some(z) = self.lift_for(a.x, a.z, gx) {
+                (gx, gz) = (gx * 0.4, z - a.z);
+            }
+        }
+        if br.rides && !borne {
+            (gx, gz) = self.wary(a, (gx, gz));
+        }
         let st = &kit.def.stats;
         let far = gx.abs() > 150.0;
         let run = br.runs && far;
@@ -259,7 +304,7 @@ impl World {
             a.vx = 0.0;
             a.vz = 0.0;
             a.st = St::Idle;
-            self.set_clip(a, "idle");
+            self.set_clip(a, if borne && kit.clip_ix.contains_key("ride") { "ride" } else { "idle" });
         } else {
             let vx = clamp(gx * 0.12, -sp, sp);
             let vz = clamp(gz * 0.12, -st.depth, st.depth) * a.mind.drift.max(1.0);
@@ -447,13 +492,26 @@ impl World {
         }
     }
 
+    /// The nearest weapon lying about within that much of them.
+    fn underfoot(&self, a: &Actor, dx: f32, dz: f32) -> Option<(f32, f32)> {
+        let lies = |t: &&Thing| t.team == 9 && !t.gone && t.y < 4.0 && (t.x - a.x).abs() < dx && (t.z - a.z).abs() < dz && self.data.items.get(&t.item).is_some_and(|d| d.kind == "weapon");
+        self.things.iter().filter(lies).map(|t| (t.x, t.z)).min_by(|p, q| (p.0 - a.x).abs().total_cmp(&(q.0 - a.x).abs()))
+    }
+
     fn pick(&mut self, a: &Actor, br: &Brain, adx: f32) -> Option<(String, u32)> {
         let hp = a.hp / a.max_hp.max(1.0);
         // Crowded for too long? Swing from wherever you are.
         let fed_up = a.mind.slot_t > 80 && adx < 40.0;
         // Close work starts at arm's length: the step in is part of the blow.
         let spare = (self.data.tuning.room - 48.0).max(0.0);
-        let fit: Vec<&Tactic> = br.tactics.iter().filter(|t| (adx >= t.min || fed_up) && adx <= t.max + if t.max < 100.0 { spare } else { 0.0 } && hp <= t.below && hp >= t.above).collect();
+        let loose = self.underfoot(a, 52.0, 18.0).is_some();
+        // Nothing that would still be going on under the press.
+        let room = self.mouth(a.x, a.z).map_or(f32::MAX, |d| d / self.belt(a.x, a.z).abs());
+        let brief = |t: &Tactic| {
+            let k = &self.kits[a.kit];
+            k.move_ix.get(&t.mv).map(|m| &k.moves[*m]).is_none_or(|m| ((m.windup + k.clips[k.clip(&m.clip)].total) as f32) < room)
+        };
+        let fit: Vec<&Tactic> = br.tactics.iter().filter(|t| (!t.loose || loose) && (!br.rides || brief(t)) && (adx >= t.min || fed_up) && adx <= t.max + if t.max < 100.0 { spare } else { 0.0 } && hp <= t.below && hp >= t.above).collect();
         // Armed goons use what they carry.
         if a.item.is_some() && adx < 62.0 {
             let k = &self.kits[a.kit].def.binds;
@@ -494,7 +552,7 @@ impl World {
             if hp <= at {
                 a.mind.called += 1;
                 for i in 0..n {
-                    let from = if i % 2 == 0 { "left" } else { "right" };
+                    let from = if !br.send.is_empty() { &br.send } else if i % 2 == 0 { "left" } else { "right" };
                     self.spawn(&Spawn { who: who.clone(), from: from.into(), hp: 0.7, ..Spawn::default() });
                 }
             }

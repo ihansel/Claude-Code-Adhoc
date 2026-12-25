@@ -26,8 +26,10 @@ vec3 belt(vec2 p, float grit) {
     }
     if (end < .15) return vec3(abs(end - .075) < .035 ? .88 : 0., 1., 0.);
     float x = p.x - uRun[i], s = fract(x / .26), v = .27;
-    float a = fract((x * uWay[i] - abs(p.y - mid) * -.9) / 1.56);
+    float a = fract((x * sign(uWay[i]) - abs(p.y - mid) * -.9) / 1.56);
     float worn = smoothstep(.30, .52, noise(vec2(x, p.y) * 5.) + grit * .22);
+    // Told to do something else, they say so first: every arrow, in the hot colour.
+    if (abs(uWay[i]) > 1.5 && a < .26 && side > .20) return vec3(.7, 1., 2.);
     if (a < .20 && side > .24) v = mix(v, .88, worn);
     v = mix(v, 0., smoothstep(.10, .07, abs(s - .5)) + step(.86, noise(vec2(x * 2.2, p.y * 9.))) * .8);
     return vec3(max(v, 0.), 1., 0.);
@@ -165,7 +167,7 @@ void main() {
   }
   warm = smoothstep(.52, .55, lamp + dry * .14);
   t += warm * .04;
-  warm = mix(warm, bl.z, bl.y);
+  warm = mix(warm, min(bl.z, 1.), bl.y);
   t = mix(t, 0., (1. - sh) * step(.3, t));                 // cast shadows: one flat, brushed at the rim
   // Wet ground keeps black shapes, not a mirror. Rows of the brush break them up.
   float near = smoothstep(-.01, .01, p.y - uDepthZ * .74 + dry * .30);
@@ -184,4 +186,5 @@ void main() {
   // The foot of the page is ink, like the head of it.
   t = mix(t, 0., smoothstep(-.01, .01, p.y - uDepthZ * 1.24 + (dry + big - .5) * .55));
   oC = vec4(value(t, warm) + uFlash * .2, 0.);
+  if (bl.z > 1.5) oC = vec4(.80, .012, .010, 1.);  // told to turn: the red of the lamps, whatever colour the page is
 }

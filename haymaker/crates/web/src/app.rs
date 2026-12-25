@@ -1072,8 +1072,9 @@ impl App {
                         }
                     }
                 }
-                Ev::Tinned { x, z, out } => {
-                    self.fx.shout(x.clamp(self.world.cam + 130.0, self.world.cam + 510.0), 176.0, z, "KA-CHUNK!", haymaker_forge::color::hex("#ffd23a"), 1.0);
+                Ev::Tinned { x, z, out, boss } => {
+                    let (say, big, edge) = if boss { ("KA-CHUNNNK!", 1.25, 230.0) } else { ("KA-CHUNK!", 1.0, 130.0) };
+                    self.fx.shout(x.clamp(self.world.cam + edge, self.world.cam + 640.0 - edge), if boss { 146.0 } else { 176.0 }, z, say, haymaker_forge::color::hex("#ffd23a"), big);
                     self.fx.shake = self.fx.shake.max(0.9 * self.opts.shake as f32);
                     self.fx.scrap("shard", "tin", x + 30.0 * out, 30.0, z, 6);
                     self.fx.dust(x + 40.0 * out, z, true, 0.0);

@@ -22,7 +22,7 @@
      "views":[
       {"cam":[715,84,0.92],"cast":[{"who":"siren","clip":"guard","x":822,"z":14,"left":true},{"who":"grit","tint":"brack","clip":"guard","x":858,"z":54,"left":true},{"who":"lead","clip":"run","x":706,"z":52},{"who":"second","clip":"run","x":630,"z":26}]},
       {"cam":[655,62,1.02],"cast":[{"who":"hatch","clip":"guard","x":742,"z":18,"left":true},{"who":"gaff","clip":"guard","x":566,"z":10,"left":true},{"who":"lead","clip":"idle","x":660,"z":62},{"who":"second","clip":"idle","x":604,"z":46}]},
-      {"cam":[1086,64,0.86],"cast":[{"who":"grit","clip":"ko","x":1030,"z":62},{"who":"ballast","clip":"guard","x":1196,"z":26,"left":true},{"who":"lead","clip":"guard","x":980,"z":20},{"who":"second","clip":"idle","x":930,"z":50}]}]},
+      {"cam":[1086,64,0.86],"cast":[{"who":"grit","clip":"ko","x":1030,"z":62},{"who":"ma","clip":"ride","x":1190,"z":26,"left":true},{"who":"lead","clip":"guard","x":980,"z":20},{"who":"second","clip":"idle","x":930,"z":50}]}]},
     {"kind":"stage","id":"s2a","stage":"tram","next":"p2"},
     {"kind":"stage","id":"s2b","stage":"undercroft","next":"p2"},
     {"kind":"stage","id":"s2d","stage":"cannery","next":"p2"},
@@ -54,11 +54,13 @@
       {"who":"lead","side":"left","text":"@volt","mood":"angry"}],
     "volt_down": [
       {"who":"volt","side":"right","text":"Next stop... Gallows Point. Mind... the gap.","mood":"hurt"}],
-    "foreman": [
-      {"who":"ballast","side":"right","text":"Mother has been on since six and she has not had her supper. Mind the belt.","mood":"smug"},
-      {"who":"lead","side":"left","text":"@foreman","mood":"calm"}],
-    "foreman_down": [
-      {"who":"lead","side":"left","text":"@foreman_down","mood":"calm"}],
+    "ma": [
+      {"who":"ma","side":"right","text":"So you're the one who put my Moe on his back. Good. I've been meaning to.","mood":"calm"},
+      {"who":"lead","side":"left","text":"@ma","mood":"calm"},
+      {"who":"ma","side":"right","text":"Nobody stands about on my floor. You're either packing, or you're packed.","mood":"smug"}],
+    "ma_down": [
+      {"who":"grit","side":"right","text":"We sat down. We all sat down, and nobody shouted.","mood":"hurt"},
+      {"who":"lead","side":"left","text":"@ma_down","mood":"calm"}],
     "divers": [
       {"who":"bulkhead","side":"right","text":"Nobody walks the cut but us.","mood":"angry"},
       {"who":"lead","side":"left","text":"@divers","mood":"calm"}],
@@ -108,7 +110,7 @@
     "rook": {
       "moe":"I've been hit with worse fish than that.","moe_down":"Then he's about to get a visitor.",
       "volt":"I'll stand.","divers":"Good. I was starting to feel lonely.","divers_down":"Nine weeks I've been afraid of that water.",
-      "foreman":"You named the machine?","foreman_down":"I am never eating sardines again.",
+      "ma":"He asked for you, missus. Twice.","ma_down":"Stay sat, lads. Put the kettle on.",
       "car":"He'll need a lift home, then.","car_spared":"Tell him it was lucky.",
       "lorelei":"I heard you, the night we hit. I thought somebody was saving us.","lorelei_down":"Somebody switch that wireless off.",
       "door":"Then watch.","door_down":"A hundred and sixty feet. I've come further.",
@@ -116,7 +118,7 @@
     "juno": {
       "moe":"I've got a delivery for the Point. You're in the way.","moe_down":"Knew it. Express, then.",
       "volt":"I never pay for the tram.","divers":"Shortcut's a shortcut.","divers_down":"Never telling anyone I came this way.",
-      "foreman":"I'm not on the menu.","foreman_down":"Two doors, one shift. Fastest I've ever clocked off.",
+      "ma":"He never mentioned you. Now I see why.","ma_down":"Clock off. I think I'm in charge now.",
       "car":"Sorry. Were you parked here?","car_spared":"Keep it. It's ugly anyway.",
       "lorelei":"I have a request. Stop.","lorelei_down":"Worst gig I ever went to. Nice room, though.",
       "door":"Good. Watch the clock too.","door_down":"Top floor. Always the top floor.",
@@ -124,7 +126,7 @@
     "bosun": {
       "moe":"Your father sold honest fish, Moe.","moe_down":"Thirty-one years I climbed those stairs. One more time.",
       "volt":"Son, I have thrown bigger than you off smaller trains.","divers":"I carried lamp oil down this cut before you were born.","divers_down":"Mind the wiring, lads. It bites.",
-      "foreman":"I fed gulls friendlier than her.","foreman_down":"Somebody ought to switch the old girl off.",
+      "ma":"Evening, Mrs Haddock. You have not changed. I was hoping you might.","ma_down":"Thirty-one years, and nobody ever told me I could, either.",
       "car":"In my day they built them to last longer than that.","car_spared":"I am getting too old for bodywork.",
       "lorelei":"A lamp never had to sing, miss.","lorelei_down":"Boats come home to a light. Not to a tune.",
       "door":"Get your boots off my gallery.","door_down":"The oil lift still works. I greased it every Sunday.",
@@ -132,7 +134,7 @@
     "marlowe": {
       "moe":"You're still holding it by the wrong end, Moe.","moe_down":"He always did like to watch them come in.",
       "volt":"Eject away. I'm tied on.","divers":"I know. I wrote the rota.","divers_down":"They never did change the locks.",
-      "foreman":"She was quieter when somebody oiled her.","foreman_down":"I kept the books here. It was never sardines.",
+      "ma":"Hello, Ma. I still have all ten fingers. I know you count.","ma_down":"I kept the books here. You are owed nine weeks of tea breaks.",
       "car":"I used to drive it. It pulls to the left.","car_spared":"Tell him I know where he parks.",
       "lorelei":"You sang, I threw. Neither of us gets to play innocent.","lorelei_down":"Quiet. Now you can hear the boats.",
       "door":"Then you saw which way I turned the coat.","door_down":"That's all right. I brought rope.",

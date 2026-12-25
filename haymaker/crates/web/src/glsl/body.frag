@@ -298,7 +298,7 @@ void main() {
     PUT(line, eo * smoothstep(ew, -ew, abs(el - .74) - .055 * (1. + er.y)) * step(-.35, er.y - er.x * .6) * (1. - far_));
   }
   // ---- waved hair, a fish's dress, a lantern's glass ----
-  if (vT.y < 21) {
+  if (vT.y < 21 && !(vT.y == 20 && vT.z == 1)) {
     // Nothing drawn: most of everybody, so it is asked first.
   } else if (vT.y == 34) {
     // Set waves: every strand steps forward and back together, so the light
@@ -377,6 +377,27 @@ void main() {
       float y = vQ.y / .0820 + .30 * sin(z * 30.), id = floor(y), d = abs(fract(y) - .5) * .0820;
       PUT(k, smoothstep(w, -w, d - .0190 * smoothstep(.1100, .0300, z)) * step(vQ.x, .0));
     }
+  } else if (vT.y == 20) {
+    // An apron: where she has wiped four fingers and a thumb, all night long.
+    vec2 q = vec2(vQ.z, vQ.y); float w = max(.0010, px * .6), e = 1.;
+    float rag = (noise(vec2(q.x * 90., q.y * 22.)) - .5) * .020;
+    for (int i = 0; i < 4; i++) { float k = float(i); e = min(e, seg(q, vec2(.050 - .036 * k, -.170 - .012 * abs(k - 1.4)), vec2(.100 - .044 * k, -.330 - .060 * hash(vec2(k, 4.))), .0165, .0030)); }
+    e = min(e, seg(q, vec2(-.030, -.120), vec2(.040, -.150), .0250, .0300));
+    for (int i = 0; i < 5; i++) { float k = float(i); e = min(e, length((q - vec2(.16 - .085 * k, -.44 - .13 * hash(vec2(k, 9.)))) * vec2(1., .7)) - .006 - .010 * hash(vec2(k, 5.))); }
+    PUT(vec3(.56, .010, .018), smoothstep(w, -w, e + rag));
+  } else if (vT.y == 38) {
+    // Two bottle ends. What the eyes behind them are up to shows as black lids
+    // across the white, and as nothing else.
+    vec2 e = vec2(abs(vH.z) - .0400, vH.y - .0040) / .0320; float w = max(.02, fwidth(e.y) * .8);
+    float shut = clamp(uMood.x, 0., 1.), mad = clamp(uMood.z, 0., 1.), joy = clamp(uMood.w, 0., 1.), woe = clamp(-uMood.w, 0., 1.);
+    PUT(vec3(.93, .92, .87), 1.);
+    // The upper lid: level when she is bored, down over the nose when not.
+    float lid = mix(.46 - .30 * mad, 1.2, joy) - shut * .52 * (1. - joy) + e.x * mix(.10, .74, mad) * (1. - joy);
+    float d = lid - e.y;
+    // Amused, they are two arches; hurt, two crosses.
+    d = min(d, e.y - .28 + .95 * e.x * e.x + 3. * (1. - joy));
+    if (woe > .4) d = min(seg(e, vec2(-.60, -.56), vec2(.60, .56), .15, .11), seg(e, vec2(-.60, .56), vec2(.60, -.56), .15, .11));
+    PUT(vec3(.010, .008, .013), smoothstep(w, -w, min(d, .97 - length(vec2(e.x * 1.04, e.y)))));
   } else {
     // ---- the pen on hands and arms ----
     float sz = float(vT.z), side = sz < 127.5 ? 1. : -1.; sz = (sz - (side < 0. ? 128. : 0.)) / 50.;
@@ -690,6 +711,12 @@ void main() {
         if ((hurt & 64) != 0) for (int i = 0; i < 3; i++) { float x = .0110 * float(i); LAY(k0, smoothstep(w, -w, seg(q, vec2(.0400 + x, .2300), vec2(.0560 + x, .2720), .0030 * g, .0003))); }
       }
     }
+    if ((hurt & 512) != 0 && vT.y == 38 && vH.z > 0.) {
+      // The near glass, starred.
+      vec2 q = vec2(vH.z - .0480, vH.y - .0100) / .0320; float w = max(.02, fwidth(q.y) * .8), r = length(q), a = atan(q.y, q.x) / 6.2832 * 7. + .12 * sin(r * 9.), id = floor(a + .5);
+      LAY(k0, smoothstep(w, -w, abs(a - id) * r * .90 - .075 * smoothstep(1.5, .0, r)));
+      LAY(k0, smoothstep(w, -w, max(max(dot(q, vec2(.80, .60)) - .22, dot(q, vec2(-.95, .31)) - .20), dot(q, vec2(.15, -.99)) - .24)));
+    }
     if ((hurt & 512) != 0 && m == GLOWM) {
       // Glass, starred by a boot, with a piece out of it.
       // A lantern, a porthole or an eyeglass.
@@ -854,6 +881,7 @@ void main() {
   float line = smoothstep(.47 - af, .47 + af, fk);
   black = max(max(black * (1. - bite), line), seam * (m == EYE ? 0. : 1.));
   if (m == FACE) black *= (1. - ink) * (1. - calm);
+  if (vT.y == 38) black = 0.;
   // What the pen has filled is the same black as what the brush has.
   if (ink > 0.) black = max(black, ink * smoothstep(.030, .012, lum(over)));
   // On the side away from the light the form comes back as one flat of colour,

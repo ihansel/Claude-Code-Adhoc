@@ -85,6 +85,10 @@ When the last of a gang of three or more has been alone for half a second, with 
 play `alone` once, say one of the lines in their brain's `last`, swallow, and come on. The clip ends in
 24 ticks of swallowing: head up, head down, square up.
 
+Two for the factory: `lurch` is what everybody does when the floor stops and they don't, and `sit` what the shift
+does when nobody is left to tell them not to. A boss who has been in a tin plays `untin` on the way
+out instead of `getup`, and one who `rides` belts plays `ride`.
+
 An `idle` can be as long as you like. Give it a few breaths and then one thing only this person
 does: a knife trick, a look over the shoulder, a pat on the belly.
 

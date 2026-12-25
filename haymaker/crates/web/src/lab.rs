@@ -354,6 +354,21 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             }
             done
         }
+        // {"set":{field:value,...}}: another light on this street, until it is left.
+        "mood" => {
+            let m = &mut a.world.run.def.mood;
+            let mut old = serde_json::to_value(&*m).unwrap_or_default();
+            if let (Some(o), Some(n)) = (old.as_object_mut(), v.get("set").and_then(|s| s.as_object())) {
+                o.extend(n.clone());
+            }
+            match serde_json::from_value(old) {
+                Ok(q) => {
+                    *m = q;
+                    done
+                }
+                Err(e) => json!({"err":e.to_string()}),
+            }
+        }
         "clear" => {
             a.world.actors.retain(|x| x.team == 0);
             done
@@ -386,6 +401,8 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             }
             done
         }
+        // Lays the boss, or the first of the gang, under the nearest press.
+        "feed" => json!({"ok": a.world.serve()}),
         // {"who","kin","share"}: draws somebody as this one of the gang with
         // this much of their health, wherever they are; nobody, to stop.
         "wear" => {

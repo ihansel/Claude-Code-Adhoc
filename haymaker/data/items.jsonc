@@ -6,7 +6,14 @@
   "bottle": {"name":"BOTTLE","model":"bottle","dmg":14,"reach":18,"uses":2,"react":"stun","sfx":"glass","palette":{"glow":"#3f9e6a .9","top":"#e6d9b0"}},
   "swordfish": {"name":"FROZEN SWORDFISH","model":"swordfish","dmg":12,"reach":96,"uses":10,"react":"launch","sfx":"hit_fish","fx":"ice",
              "palette":{"legs":"#5f86a8 .8","legs2":"#33506f .5","top":"#dfe9ee .6","metal":"#c6ced6 .8","glow":"#c9f4ff 1 .5"}},
-  "tin":    {"name":"TINNED THUG","model":"tin","dmg":15,"reach":20,"uses":2,"react":"stun","sfx":"hit_metal","palette":{"metal":"#c9ced8 .95","accent":"#d3202a .4","top":"#f6ecd0","ink":"#15121a"}},
+  "tin":    {"name":"TINNED THUG","model":"tin","dmg":15,"reach":20,"uses":2,"react":"stun","sfx":"hit_metal","fx":"spark","palette":{"metal":"#c9ced8 .95","accent":"#d3202a .4","top":"#f6ecd0","ink":"#15121a"}},
+  // The big ones: people are sent for in them, and shut up in them.
+  "bigtin": {"name":"A SHIFT WORKER","kind":"prop","model":"bigtin","palette":{"metal":"#c9ced8 .95","accent":"#d3202a .4","top":"#f6ecd0","ink":"#15121a"}},
+  "matin":  {"name":"MOTHER'S OWN","kind":"prop","model":"matin","palette":{"metal":"#c9ced8 .95","accent":"#d3202a .4","top":"#f6ecd0","ink":"#15121a"}},
+  // Six weeks past its date. It rolls, belts carry it, and a good blow sends it back.
+  "blown":  {"name":"A BLOWN TIN","kind":"shot","model":"blown","dmg":15,"blast":66,"fuse":190,"react":"launch","sfx":"hit_metal","fx":"spark","palette":{"metal":"#c9ced8 .95","accent":"#d3202a .4","top":"#f6ecd0","ink":"#15121a"}},
+  // Out of her hair.
+  "filleter": {"name":"THE LONG ONE","kind":"shot","model":"filleter","dmg":7,"reach":44,"react":"high","sfx":"hit_blade","fx":"slash","gravity":0.02,"palette":{"metal":"#dfe6ea .95","top":"#ffffff .9","accent":"#d3141c .4","ink":"#15121a"}},
   "baton":  {"name":"LIVE BATON","model":"baton","dmg":7,"reach":50,"uses":12,"react":"stun","sfx":"zap","fx":"zap","palette":{"glow":"#7fe9ff .6 1"},"light":["#6fdcff",70]},
   "mic":    {"name":"MICROPHONE STAND","model":"mic","dmg":9,"reach":70,"uses":12,"react":"high","sfx":"hit_metal","palette":{"metal":"#d9dce6 .95","ink":"#15121a .5","accent":"#e0243c","top":"#f3e9d2 .8"}},
   "anchor": {"name":"THE ANCHOR","model":"anchor","dmg":16,"reach":76,"uses":99,"react":"launch","sfx":"hit_metal","palette":{"metal":"#6d7686 .7","accent":"#b03a2e","wood":"#6b4a30"}},

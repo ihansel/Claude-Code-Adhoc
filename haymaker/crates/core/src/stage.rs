@@ -41,6 +41,8 @@ pub struct Run {
     pub brink: [f32; 2],
     /// Every flag raised so far.
     pub raised: Vec<String>,
+    /// What the belts and the presses are doing.
+    pub works: crate::belts::Works,
 }
 impl Run {
     /// How far to either side there is something to stand on.
@@ -352,6 +354,13 @@ impl World {
                 a.fade = 1.0;
                 a.mind.side = ENTER_DOOR;
             }
+            "tin" => {
+                // Dropped on a belt, and carried in.
+                (a.x, a.z) = self.hatch().unwrap_or((self.run.left + s.x, a.z));
+                a.y = 300.0;
+                let ticks = 128 + self.rng.int(16);
+                self.shut(&mut a, ticks);
+            }
             "sea" => {
                 a.x = self.run.left + s.x;
                 a.z = self.depth() + 26.0;
@@ -481,7 +490,7 @@ impl World {
                             self.run.wave += 1;
                             self.run.waves_run += 1;
                         }
-                    } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || a.fade > 0.5 || self.kits[a.kit].def.brain.flees > 0) {
+                    } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || a.fade > 0.5 || a.st == St::Tinned && a.t > 190 || a.st == St::Pose && a.hp <= 0.0 && a.t > 70 || self.kits[a.kit].def.brain.flees > 0) {
                         self.run.enc += 1;
                         self.run.t = 0;
                         for f in &e.end {
@@ -570,6 +579,7 @@ impl World {
     pub fn jump(&mut self, x: f32) {
         let x = x.clamp(0.0, (self.run.def.length - VIEW_W).max(0.0));
         self.run.enc = self.run.def.encounters.iter().filter(|e| e.x < x - 1.0).count();
+        self.run.works = Default::default();
         self.run.phase = if self.run.enc >= self.run.def.encounters.len() && !self.run.def.encounters.is_empty() { Phase::Clear } else { Phase::Roam };
         self.run.queue.clear();
         self.run.wave = 0;
@@ -606,6 +616,9 @@ impl World {
     /// Raises a script flag: the picture hears of it, and so do the hazards.
     pub fn raise(&mut self, f: &str) {
         self.events.push(Ev::Flag(f.into()));
+        if let Some(o) = f.strip_prefix("belts:") {
+            self.order(o);
+        }
         if !self.run.raised.iter().any(|r| r == f) {
             self.run.raised.push(f.into());
         }
@@ -640,6 +653,8 @@ impl World {
             put(t.y.to_bits());
         }
         put(self.cam.to_bits());
+        put(self.run.works.ran.to_bits());
+        put(self.run.works.slide.to_bits());
         h
     }
 
@@ -749,10 +764,19 @@ impl World {
     /// What a hazard is doing this tick, and where.
     pub fn peril(&self, h: &Hazard) -> Peril {
         let every = h.every.max(1) as u64;
-        let at = (self.tick + h.x as u64 * 7) % every;
+        let press = h.kind == "press";
+        let round = press.then(|| self.run.works.round.get(self.nth(h))).flatten();
+        let at = round.map_or((self.tick + h.x as u64 * 7) % every, |r| *r as u64);
         let warn = h.warning() as u64;
         let calm = matches!(self.run.phase, Phase::Clear | Phase::Done);
         let mut p = Peril { x: h.x, z: h.z, w: h.w * 0.5, d: h.d * 0.5, top: 12.0, warn: 0.0, on: -1.0, first: false };
+        if press {
+            p.x = self.hang(h, 1.0).0;
+            p.top = 150.0;
+            if h.rail != 0.0 && self.run.works.shifting() {
+                return p;
+            }
+        }
         if h.kind == "wire" && !(h.x..h.x + h.w).contains(&(self.cam + 320.0)) || calm {
             return p;
         }
@@ -765,7 +789,6 @@ impl World {
         }
         match h.kind.as_str() {
             "steam" => p.top = 74.0,
-            "press" => p.top = 150.0,
             // Over the wall, and across the street towards us.
             "wave" => {
                 p.d = 15.0;
@@ -798,14 +821,14 @@ impl World {
                 continue;
             }
             let p = self.peril(h);
-            if h.kind != "wire" && (h.x - self.cam - 320.0).abs() > 320.0 + p.w {
+            if h.kind != "wire" && (p.x - self.cam - 320.0).abs() > 320.0 + p.w {
                 continue;
             }
             if p.first {
                 let live = p.on >= 0.0;
                 match (h.kind.as_str(), live) {
                     ("shock", true) => self.sfx("zap", h.x),
-                    ("press", false) => self.sfx("press_up", h.x),
+                    ("press", false) => self.sfx("press_up", p.x),
                     ("steam", true) => self.sfx("steam", h.x),
                     ("wave", false) => self.sfx("swell", h.x),
                     ("wave", true) => {

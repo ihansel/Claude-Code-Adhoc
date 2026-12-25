@@ -9,6 +9,9 @@ use crate::rig::*;
 use crate::sdf::*;
 use crate::skin::{finger, zone};
 
+#[path = "trade.rs"]
+mod trade;
+
 /// A hanging thing with its own motion: ponytail, scarf end, coat tail.
 #[derive(Clone, Debug)]
 pub struct ChainSpec {
@@ -148,6 +151,11 @@ pub fn chains(l: &Look) -> Vec<ChainSpec> {
             add(ChainKind::Coat, Anchor::Pelvis, v3(x * wx, 0.055, z * wz), v3(tx * out, -1.0, tz * out), 6, 0.170 * b.leg_len * 5.0 / 6.0, 0.12, 0.040);
         }
     }
+    if l.over == "bell" {
+        for (at, dir, segs, len, stiff) in trade::bell(&l.build) {
+            add(ChainKind::Coat, Anchor::Pelvis, at, dir, segs, len, stiff, 0.040);
+        }
+    }
     if l.over == "cloak" {
         // From one point of the shoulders round the back to the other. It hangs
         // wider than whoever wears it, which is what it is for.
@@ -252,6 +260,7 @@ pub fn sculpt(l: &Look, k: &Skel, chain: &[(ChainSpec, Vec<V3>)]) -> Vec<Part> {
     t.tops();
     t.outer();
     t.gear();
+    t.trade();
     t.head();
     t.hang(chain);
     let mut parts = t.out;
@@ -590,10 +599,11 @@ impl Tailor<'_> {
         let f = &a.end;
         let at = |p: V3| a.c + f.apply(p * hs);
         let z = zone::HAND + i;
-        let gloved = matches!(l.hands.as_str(), "gloves" | "wraps" | "gauntlets" | "opera");
+        let gloved = matches!(l.hands.as_str(), "gloves" | "wraps" | "gauntlets" | "opera" | "rubbers");
         let m = if gloved { mat::GLOVE } else { mat::SKIN };
         let grow = match l.hands.as_str() {
             "gloves" | "gauntlets" | "opera" => 0.0035,
+            "rubbers" => 0.0050,
             "wraps" => 0.002,
             _ => 0.0,
         } * hs;
@@ -1592,6 +1602,7 @@ impl Tailor<'_> {
                 }
                 self.put(q.zone(z));
             }
+            "loaf" | "fallen" => self.loaf(),
             "mohawk" => {
                 // One tall fin of blades, the front ones raked forward.
                 let mut q = hp();
@@ -2323,6 +2334,9 @@ impl Tailor<'_> {
                 q.prims.push(cone(c, c + f.apply(r(sn * 0.041, cs * 0.041, -0.006)), 0.0125 * s, 0.0052 * s, 0.003 * s));
             }
             add.push(q);
+        }
+        if l.has("pebbles") {
+            self.pebbles();
         }
         if l.has("lens") {
             // A lamp where the near eye was, in a brass ring.

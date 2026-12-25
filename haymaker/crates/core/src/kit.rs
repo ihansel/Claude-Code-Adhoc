@@ -25,11 +25,11 @@ impl ClipInfo {
 
 /// Clips every fighter needs whatever its moves are.
 const COMMON: &[&str] = &[
-    "idle", "relax", "walk", "run", "skid", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "folded", "wound", "juggled", "jack", "down", "bounce", "getup", "held", "dangle", "socked", "stun", "hauled",
+    "idle", "relax", "walk", "run", "skid", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "folded", "wound", "juggled", "jack", "down", "bounce", "getup", "held", "dangle", "socked", "stun", "hauled", "lurch",
 ];
 const HERO: &[&str] = &["dodge", "sidestep", "parry", "pickup", "victory", "taunt", "clinch", "eat"];
 /// What people do while it is somebody else's turn, and how they go down.
-const FOE: &[&str] = &["flinch", "jeer", "dare", "alone", "swipe", "crumple", "timber", "twirl", "sitdown", "splat"];
+const FOE: &[&str] = &["flinch", "jeer", "dare", "alone", "swipe", "crumple", "timber", "twirl", "sitdown", "splat", "ride", "untin", "sit"];
 
 #[derive(Clone, Debug)]
 pub struct Kit {
@@ -84,7 +84,7 @@ impl Kit {
         let cocked = moves
             .iter()
             .map(|m| {
-                let first = m.hits.iter().map(|h| h.at).chain(m.shot.iter().map(|s| s.at)).min().unwrap_or(0) as f32;
+                let first = m.hits.iter().map(|h| h.at).chain(m.shot.iter().map(|s| s.at)).chain(m.cues.iter().filter(|c| !c.raise.is_empty()).map(|c| c.at)).min().unwrap_or(0) as f32;
                 let keys: Vec<f32> = tracks[clip_ix[&m.clip]].keys.iter().copied().filter(|t| *t <= first).collect();
                 if m.windup > 0 && keys.len() > 2 { keys[keys.len() - 2] } else { 0.0 }
             })

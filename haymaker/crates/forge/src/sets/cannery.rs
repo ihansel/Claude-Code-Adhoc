@@ -130,7 +130,7 @@ pub(super) fn cannery(b: &mut B, p: &Piece) {
             b.bx(IRON, [x0, 2.70, 0.28], [x1, 2.75, 0.36]);
             heap(b, 0.95, 0.40, 4, 0.17);
             heap(b, w - 0.95, 0.40, 4, 0.17);
-            b.sign(RED, PAPER, p.str("sign", "NO SITTING DOWN"), c, 1.50, 0.10, 0.22, 0.12);
+            b.sign(RED, INK, p.str("sign", "NO SITTING DOWN"), c, 0.98, 0.10, 0.25, 0.12);
         }
         "gate" => {
             // The way in: a mouth, painted by somebody with a sense of humour.

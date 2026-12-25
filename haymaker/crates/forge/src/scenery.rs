@@ -233,6 +233,8 @@ pub fn mesh(parts: &[Part], way: Way) -> Mesh {
     let parts = &parts[..];
     let grid = Grid::new(parts);
     let mut out = Mesh::default();
+    // Print keeps every point it was given: a face is not a thing to round off.
+    let mut print = Mesh::default();
     for part in parts {
         let from = out.v.len();
         let tri = out.i.len();
@@ -256,7 +258,7 @@ pub fn mesh(parts: &[Part], way: Way) -> Mesh {
             let (a, b) = part_box(part);
             let d = b - a;
             let big = d.x.max(d.y).max(d.z);
-            let cell = if way.thing { clamp(big / 36.0, 0.008, 0.03) } else { clamp(big / 30.0, 0.012, 0.062) };
+            let cell = if part.fine > 0.0 { part.fine } else if way.thing { clamp(big / 36.0, 0.008, 0.03) } else { clamp(big / 30.0, 0.012, 0.062) };
             let (pos, nor, idx, _, _) = net(part, cell);
             let base = out.v.len() as u32;
             for (p, n) in pos.iter().zip(&nor) {
@@ -322,12 +324,34 @@ pub fn mesh(parts: &[Part], way: Way) -> Mesh {
         }
         let keep: Vec<u32> = out.i[tri..].chunks(3).filter(|t| !t.iter().all(|i| buried[*i as usize - from])).flatten().copied().collect();
         out.i.truncate(tri);
-        out.i.extend(keep);
+        if part.fine > 0.0 {
+            let base = print.v.len() as u32;
+            print.v.extend(out.v.drain(from..));
+            print.i.extend(keep.iter().map(|i| i - from as u32 + base));
+        } else {
+            out.i.extend(keep);
+        }
     }
     // Things are seen up close; walls are not.
     let k = if way.thing { 1.0 } else { 2.2 };
     thin(&mut out, Limits { drift: 0.0007 * k, edge: 0.25 * k, turn: 0.93, fuss: 1.0 });
     levels(&mut out, &[Limits { drift: 0.0030 * k, edge: 0.6 * k, turn: 0.4, fuss: 0.0 }]);
+    if !print.i.is_empty() {
+        // The same print at every distance.
+        let base = out.v.len() as u32;
+        out.v.extend_from_slice(&print.v);
+        let ends: Vec<usize> = out.cuts.iter().map(|c| *c as usize).chain([out.i.len()]).collect();
+        let (all, mut from) = (std::mem::take(&mut out.i), 0);
+        out.cuts.clear();
+        for (n, end) in ends.iter().enumerate() {
+            if n > 0 {
+                out.cuts.push(out.i.len() as u32);
+            }
+            out.i.extend_from_slice(&all[from..*end]);
+            out.i.extend(print.i.iter().map(|i| i + base));
+            from = *end;
+        }
+    }
     out
 }
 

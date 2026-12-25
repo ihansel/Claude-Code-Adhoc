@@ -657,7 +657,7 @@ fn a_belt_carries_and_a_press_cans() {
     }
 }
 
-/// It happens in a real fight too, and never to a hero or a boss.
+/// It happens in a real fight too, and never to a hero.
 #[test]
 fn the_cannery_cans() {
     let c = game();
@@ -676,4 +676,144 @@ fn the_cannery_cans() {
     }
     println!("{n} canned");
     assert!(n >= 3, "only {n} were canned in six shifts");
+}
+
+/// A hero in the last room of the cannery, with Ma in it and nobody fighting:
+/// she stands where nothing reaches her until a test says otherwise.
+fn shift(c: &Cast, seed: u64) -> World {
+    let mut w = world(c, "cannery", &["rook"], seed);
+    w.skip(2);
+    for _ in 0..400 {
+        w.step(&[Input::default()]);
+        w.paused = false;
+        if w.actors.iter().any(|a| a.boss && a.free()) {
+            break;
+        }
+    }
+    w.actors.retain(|a| a.team == 0 || a.boss);
+    w.run.queue.clear();
+    w.things.clear();
+    assert_eq!(w.actors.len(), 2, "she never came in");
+    w
+}
+
+/// An order to the belts is heard before it is carried out, carried out bit by
+/// bit, and the presses are at the fed end before they bite again.
+#[test]
+fn belts_take_orders() {
+    let c = game();
+    let run = |seed: u64| {
+        let mut w = shift(&c, seed);
+        let hz = w.run.def.hazards.clone();
+        let (b, p) = (hz.iter().rfind(|h| h.kind == "belt").unwrap(), hz.iter().rfind(|h| h.kind == "press").unwrap());
+        let ma = w.actors.iter().position(|a| a.boss).unwrap();
+        let still = |w: &mut World| {
+            // Off the belts, and with nothing on her mind.
+            (w.actors[ma].x, w.actors[ma].z, w.actors[ma].st, w.actors[ma].t) = (b.x, 60.0, St::Pose, 0);
+            (w.actors[0].x, w.actors[0].z) = (b.x, 60.0);
+            w.step(&[Input::default()]);
+            w.paused = false;
+        };
+        for _ in 0..80 {
+            still(&mut w);
+        }
+        let before = w.belt(b.x, b.z);
+        assert!((before - b.speed).abs() < 0.001, "it does not run as it was built to: {before}");
+        w.raise("belts:turn");
+        let mut marks = vec![];
+        for t in 1..belts::ORDER {
+            still(&mut w);
+            assert_eq!(w.belt(b.x, b.z), before, "no warning: it turned {t} ticks after the order");
+        }
+        let (mut last, mut bit, mut turned) = (before, false, 0);
+        for t in 0..160 {
+            still(&mut w);
+            let v = w.belt(b.x, b.z);
+            assert!((v - last).abs() < 0.12, "a jerk from {last} to {v}");
+            assert!(v == last || (v - last).signum() == -before.signum(), "it cannot make up its mind");
+            last = v;
+            if turned == 0 && v == -before {
+                turned = t;
+            }
+            if w.run.works.shifting() {
+                bit |= hz.iter().filter(|h| h.kind == "press" && h.rail != 0.0).any(|h| w.peril(h).on >= 0.0);
+            }
+            marks.push(w.hash());
+        }
+        assert!(turned > 0 && turned < 60, "it never turned");
+        assert!(!bit, "a press bites while it is on the move");
+        assert_eq!(w.hang(p, 1.0).0, p.x + p.rail, "the press is not where the food goes");
+        // Stopped dead: whoever stands on it does not stay standing.
+        w.raise("belts:stop");
+        for _ in 0..belts::ORDER - 1 {
+            still(&mut w);
+        }
+        (w.actors[0].x, w.actors[0].z, w.actors[0].st) = (b.x, b.z, St::Idle);
+        w.step(&[Input::default()]);
+        w.step(&[Input::default()]);
+        assert_eq!(w.belt(b.x, b.z), 0.0, "it did not stop");
+        assert_eq!(w.actors[0].st, St::Hit, "and nobody noticed");
+        assert_eq!(w.actors[0].hp, w.actors[0].max_hp, "a lurch is not a blow");
+        marks.push(w.hash());
+        marks
+    };
+    assert_eq!(run(3), run(3), "two shifts were not the same");
+}
+
+/// The press on a boss: more than any blow of anybody's, but no more than one
+/// bite in a while, and they come out again unless that was the last of them.
+#[test]
+fn a_press_and_a_boss() {
+    let c = game();
+    let shut = |w: &World| w.actors.iter().any(|a| a.boss && a.st == St::Tinned);
+    let mut w = shift(&c, 4);
+    let ma = w.actors.iter().position(|a| a.boss).unwrap();
+    let full = w.actors[ma].hp;
+    let hero = w.actors[0].id;
+    w.actors[ma].by = hero;
+    let best = c.0.fighters.values().filter(|f| f.hero).flat_map(|f| f.moves.values().map(move |m| m.hits.iter().map(|h| h.dmg).fold(0.0, f32::max) * f.stats.power)).fold(0.0, f32::max);
+    assert!(w.serve(), "nowhere to put her");
+    let mut said = false;
+    for _ in 0..60 {
+        w.step(&[Input::default()]);
+        w.paused = false;
+        said |= std::mem::take(&mut w.events).iter().any(|e| matches!(e, sim::Ev::Tinned { boss: true, .. }));
+        if shut(&w) {
+            break;
+        }
+    }
+    assert!(said && shut(&w), "it missed her");
+    let cost = full - w.actors[ma].hp;
+    assert!(cost > best && cost >= full * 0.18, "{cost} is no more than a good punch ({best})");
+    // Nothing reaches her in there, and she does not stay.
+    let mut t = 0;
+    while shut(&w) {
+        (w.actors[0].x, w.actors[0].z, w.actors[0].face) = (w.actors[ma].x - 34.0, w.actors[ma].z, 1.0);
+        let hit = if t % 12 < 2 { Input { held: sim::btn::HIT, pressed: sim::btn::HIT } } else { Input::default() };
+        w.step(&[hit]);
+        w.paused = false;
+        t += 1;
+        assert!(t < belts::SHUT + 60, "she is still in there");
+    }
+    assert!(w.actors[ma].alive(), "it finished her with health to spare");
+    assert_eq!(w.actors[ma].hp, full - cost, "and something got at her");
+    // Not twice running.
+    w.serve();
+    w.actors[ma].fried = 200;
+    for _ in 0..60 {
+        w.step(&[Input::default()]);
+        w.paused = false;
+    }
+    assert!(!shut(&w), "she went in twice running");
+    // With nothing left of her it is for good, and that is the end of the shift.
+    w.actors[ma].hp = 0.0;
+    (w.actors[ma].st, w.actors[ma].t) = (St::Down, 0);
+    let mut shuts = false;
+    for _ in 0..900 {
+        w.step(&[Input::default()]);
+        w.paused = false;
+        shuts |= shut(&w);
+    }
+    assert!(shuts, "nobody came for her");
+    assert!(shut(&w) && matches!(w.run.phase, Phase::Clear | Phase::Done), "she came out again: {:?}", w.run.phase);
 }

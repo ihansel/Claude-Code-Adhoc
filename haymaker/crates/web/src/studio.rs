@@ -35,6 +35,8 @@ pub enum Mood {
     Grim = 4,
     /// Whatever clip was asked for, untouched.
     Act = 5,
+    /// Has heard it before.
+    Smug = 6,
 }
 impl Mood {
     pub fn named(s: &str) -> Mood {
@@ -42,6 +44,7 @@ impl Mood {
             "angry" => Mood::Angry,
             "hurt" => Mood::Hurt,
             "laugh" => Mood::Laugh,
+            "smug" => Mood::Smug,
             _ => Mood::Calm,
         }
     }
@@ -201,6 +204,7 @@ impl Studio {
                 with([42.0, -10.0, 5.0], [1.0, 0.80, 0.10]),
                 with([34.0, 3.0, 0.0], [0.0, 0.05, 0.95]),
                 kit.tracks[act].clone(),
+                with([30.0, -13.0, -7.0], [0.0, 0.20, 0.30]),
             ];
             let old = self.stars.remove(&key).filter(|s| s.key ^ body.key == act as u32 && self.clock >= s.at);
             let p = old.map(|s| s.p).unwrap_or_else(|| Puppet::new(&body.bind));
@@ -211,7 +215,7 @@ impl Studio {
         for i in 0..n {
             let t = self.clock - (n - 1 - i) as f32;
             s.talk += ((if talk { 0.5 + 0.5 * (t * 0.55).sin() * (t * 0.23).cos() } else { 0.0 }) - s.talk) * 0.45;
-            s.mirth += (match mood { Mood::Laugh => 1.0, Mood::Hurt => -1.0, _ => 0.0 } - s.mirth) * 0.20;
+            s.mirth += (match mood { Mood::Laugh => 1.0, Mood::Hurt => -1.0, Mood::Smug => 0.30, _ => 0.0 } - s.mirth) * 0.20;
             s.p.step(&body.bind, &s.tracks, &Cue { clip: mood as usize, t, join: 9.0, face: 1.0, ground: true, ..Cue::default() });
         }
         if n > 0 {
@@ -241,6 +245,9 @@ impl Studio {
         let worn = &g.fighters[who];
         let f = f.under(worn.look.headroom(now.guise.checked_sub(1).and_then(|i| worn.kin.iter().chain(&worn.beaten).nth(i))));
         let f = if slot.starts_with("talk") { Framing { tall: f.tall * 0.74, up: f.up * 0.55, ..f } } else { f };
+        // What stands up over a head belongs to the face.
+        let crest = if f.tall > 0.46 { kit.def.crest } else { 0.0 };
+        let f = Framing { tall: f.tall + crest, up: f.up + crest * 0.55, ..f };
         let dist = 6.0;
         let mut cam = Cam::new(v3((head.x + f.across) * f.side, head.y + f.up, head.z), dist);
         cam.yaw = f.yaw;

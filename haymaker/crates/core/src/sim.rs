@@ -69,6 +69,8 @@ pub enum St {
     /// Beaten, and going down in their own time: see [`ENDS`].
     Reel,
     Pickup,
+    /// Shut up in a tin, until `touch`.
+    Tinned,
     /// Walking on stage.
     Enter,
     Dead,
@@ -111,6 +113,10 @@ pub struct Mind {
     /// Ticks for which there has been nobody left but them.
     pub alone: u32,
     pub cued: usize,
+    /// How many of the moves they make once they have made.
+    pub vowed: usize,
+    /// Ticks until they give another order to the belts because they must.
+    pub signal: u32,
     pub age: u32,
 }
 
@@ -306,7 +312,7 @@ pub enum Ev {
     /// Worth a picture: who is in it, and who did it.
     Beat(Beat, u32, u32),
     /// Somebody went into the press. What is left comes out on this side.
-    Tinned { x: f32, z: f32, out: f32 },
+    Tinned { x: f32, z: f32, out: f32, boss: bool },
     /// Somebody has been knocked past the end of the floor.
     Overboard(u32),
     /// Somebody has hit the page itself, at this x.
@@ -393,6 +399,13 @@ impl World {
             return;
         }
         self.tick += 1;
+        {
+            let w = &mut self.run.works;
+            (w.was, w.slid) = (w.ran, w.slide);
+            if let Some(e) = &mut w.errand {
+                e.was = e.x;
+            }
+        }
         for i in 0..self.actors.len() {
             if let Some(p) = self.actors[i].player {
                 let inp = inputs.get(p).copied().unwrap_or_default();
@@ -488,6 +501,7 @@ impl World {
         a.brake = 0.0;
         a.brace = 0.0;
         a.linked = false;
+        self.sfx(&mv.sfx, a.x);
         a.charge = if a.charge >= 1000 { 0 } else { a.charge };
         if !mv.air && a.grounded() {
             a.vx *= 0.3;
@@ -587,7 +601,8 @@ impl World {
                 }
             }
             St::Thrown => {
-                if a.t > 150 {
+                // Nobody has hold of anybody from inside a tin.
+                if a.t > 150 || self.find(a.by).is_some_and(|i| self.actors[i].st == St::Tinned) {
                     a.st = St::Fly;
                 }
             }
@@ -651,7 +666,18 @@ impl World {
                 a.vx *= 0.8;
                 a.ct += 1.0;
                 let dead = a.hp <= 0.0;
-                if dead {
+                if dead && a.boss && a.t == 16 {
+                    self.send_for(a);
+                }
+                if dead && a.boss && a.t > 40 && self.run.works.errand.is_none() {
+                    self.release(a, a.t - 41);
+                }
+                if let Some(e) = self.run.works.errand.filter(|e| dead && e.who == a.id) {
+                    // Somebody is coming for them.
+                    let z = self.run.def.hazards[e.n].z;
+                    a.z += clamp(z - a.z, -1.4, 1.4);
+                    a.t = a.t.min(40);
+                } else if dead {
                     if a.t > 46 {
                         a.fade = (a.t - 46) as f32 / 30.0;
                         if a.t > 76 {
@@ -736,6 +762,7 @@ impl World {
                 }
             }
             St::Enter => self.entering(a, kit),
+            St::Tinned => self.tinned(a),
             St::Dead => {
                 if a.team == 0 && !a.gone && a.t > 50 && a.lives > 0 {
                     self.respawn(a);
@@ -743,7 +770,7 @@ impl World {
             }
             St::Pose => a.ct += 1.0,
         }
-        if !matches!(a.st, St::Fly | St::Air | St::Thrown | St::Attack | St::Enter) && a.y > 0.0 && a.st != St::Held {
+        if !matches!(a.st, St::Fly | St::Air | St::Thrown | St::Attack | St::Enter | St::Tinned) && a.y > 0.0 && a.st != St::Held {
             a.y = (a.y - 5.0).max(0.0);
         }
         if a.st != St::Thrown && a.st != St::Held {
@@ -1127,6 +1154,9 @@ impl World {
                 if c.turn {
                     a.face = -a.face;
                 }
+                if !c.raise.is_empty() {
+                    self.raise(&c.raise);
+                }
                 if c.hold > 0 {
                     self.hush = self.hush.max(c.hold);
                     self.super_by = a.id;
@@ -1476,6 +1506,9 @@ impl World {
                 }
             }
         }
+        if let Some(z) = th.onto_belt.then(|| self.near_belt(a.x, a.z)).flatten().filter(|_| t < th.release as f32) {
+            a.z += clamp(z - a.z, -1.5, 1.5);
+        }
         let bag: Vec<usize> = (0..self.actors.len()).filter(|i| self.actors[*i].st == St::Thrown && self.actors[*i].by == a.id && self.actors[*i].id != 0).collect();
         let Some(&i) = bag.first() else { return };
         let tr = &th.track;
@@ -1764,13 +1797,22 @@ impl World {
         self.span(a, p[0] as f32, p[1] as f32, h.r * long)
     }
     fn item_reach(&self, a: &Actor) -> f32 {
-        let name = a.item.as_ref().map(|i| &i.item).unwrap_or(&self.kits[a.kit].def.wields);
-        self.data.items.get(name).map(|i| i.reach).unwrap_or(24.0)
+        self.data.items.get(self.tool(a)).map(|i| i.reach).unwrap_or(24.0)
     }
     /// How far the other end of it is behind the hand.
     fn butt(&self, a: &Actor) -> f32 {
-        let name = a.item.as_ref().map(|i| &i.item).unwrap_or(&self.kits[a.kit].def.wields);
-        self.data.items.get(name).map(|i| i.butt).unwrap_or(0.0)
+        self.data.items.get(self.tool(a)).map(|i| i.butt).unwrap_or(0.0)
+    }
+    /// What is in the hand: what they picked up, what this move brings with it,
+    /// or what they always carry.
+    pub fn tool<'a>(&'a self, a: &'a Actor) -> &'a str {
+        let k = &self.kits[a.kit];
+        let with = k.moves.get(a.mv).filter(|m| a.st == St::Attack && m.shot.as_ref().is_none_or(|s| a.ct < s.at as f32)).map_or("", |m| &m.with);
+        match &a.item {
+            Some(h) => &h.item,
+            None if !with.is_empty() => with,
+            None => &k.def.wields,
+        }
     }
     fn span(&self, a: &Actor, x: f32, y: f32, r: f32) -> ([f32; 2], [f32; 2]) {
         // From the body out to the limb, so nobody hides inside a punch.
@@ -1842,6 +1884,7 @@ impl World {
                 }
                 if team == 0 {
                     any |= self.smash(i, hi, h, rx, ry, zr);
+                    any |= self.bat(i, h, rx, ry, zr);
                 }
                 if any {
                     self.actors[i].linked = true;
@@ -1966,8 +2009,7 @@ impl World {
         let mut dmg = h.dmg * kit.def.stats.power * if a.team == 0 { t.hero_damage * a.mods.get("power") } else { t.enemy_damage };
         let mut h = h.clone();
         if h.joint == Joint::Item {
-            let name = a.item.as_ref().map(|x| x.item.clone()).unwrap_or(kit.def.wields.clone());
-            if let Some(it) = self.data.items.get(&name) {
+            if let Some(it) = self.data.items.get(self.tool(a)) {
                 dmg = (h.dmg + it.dmg) * kit.def.stats.power * if a.team == 0 { a.mods.get("weapon") * t.hero_damage } else { t.enemy_damage };
                 if a.item.is_some() {
                     h.sfx = it.sfx.clone();
@@ -2099,6 +2141,9 @@ impl World {
     /// Damage, reaction, credit. Everything that hurts goes through here.
     #[allow(clippy::too_many_arguments)]
     pub fn wound(&mut self, v: &mut Actor, h: &Hit, dmg: f32, dir: f32, by: u32, team: u8, at: (f32, f32, f32)) {
+        if v.st == St::Tinned {
+            return self.clang(v, h, dmg, dir, by, team, at);
+        }
         let t = self.data.tuning.clone();
         let kits = self.kits.clone();
         let kit = &kits[v.kit];
@@ -2340,7 +2385,7 @@ impl World {
     }
 
     /// Rewards for whoever did the hurting.
-    fn credit(&mut self, by: u32, dmg: f32, quiet: bool) {
+    pub(crate) fn credit(&mut self, by: u32, dmg: f32, quiet: bool) {
         let t = self.data.tuning.clone();
         let Some(i) = self.find(by) else { return };
         let a = &mut self.actors[i];
@@ -2538,7 +2583,8 @@ impl World {
                 (t.vx, t.vy, t.vz) = (a.face * s.vx, s.vy, 0.0);
                 t.y = if s.y > 0.0 { s.y } else { t.y.max(40.0) };
                 a.stop = 4;
-                self.events.push(Ev::Hit { x: a.x + a.face * 30.0, y: 70.0, z: a.z + 1.0, dir: a.face, fx: "wood".into(), power: 0.4, dmg: 0.0, team: 9 });
+                let own = self.data.items.get(&t.item).map(|d| d.fx.clone()).filter(|f| !f.is_empty());
+                self.events.push(Ev::Hit { x: a.x + a.face * 30.0, y: if s.y > 0.0 { s.y + 8.0 } else { 70.0 }, z: a.z + 1.0, dir: a.face, fx: own.unwrap_or("wood".into()), power: 0.4, dmg: 0.0, team: 9 });
                 self.sfx("knock", a.x);
             }
             return;
@@ -2610,6 +2656,8 @@ impl World {
             t.age += 1;
             let d = self.data.items.get(&t.item).cloned().unwrap_or_default();
             let live = t.team != 9;
+            let rolls = live && d.fuse > 0;
+            let mut spent = rolls && t.age >= d.fuse;
             if live && d.reels && self.reel(&mut t) {
                 self.things[i] = t;
                 continue;
@@ -2620,6 +2668,12 @@ impl World {
                 t.vy -= g * if live { d.gravity } else { 1.0 };
                 t.y += t.vy;
                 t.spin += t.vx * 5.0 + d.spin * t.vx.signum();
+                if rolls && !spent {
+                    self.roll(&mut t);
+                }
+            }
+            if spent {
+                (t.y, t.vy) = (0.0, -1.0);
             }
             if live {
                 for k in 0..self.actors.len() {
@@ -2711,6 +2765,7 @@ impl World {
                     } else if d.burns > 0 || d.blast > 0.0 {
                         t.y = 0.0;
                         t.vy = -1.0;
+                        spent = true;
                     } else {
                         t.vx *= -0.25;
                         t.vy = 3.0;
@@ -2726,7 +2781,9 @@ impl World {
             }
             if t.y <= 0.0 && t.vy <= 0.0 {
                 t.y = 0.0;
-                if t.team != 9 && (d.burns > 0 || d.blast > 0.0) {
+                if rolls && !spent {
+                    t.vy = if t.vy < -2.0 { -t.vy * 0.3 } else { 0.0 };
+                } else if t.team != 9 && (d.burns > 0 || d.blast > 0.0) {
                     if d.burns > 0 {
                         self.fires.push(Fire { x: t.x, z: t.z, r: 34.0, ttl: d.burns, team: t.team });
                         self.events.push(Ev::Burst { x: t.x, y: 8.0, z: t.z, r: 34.0 });

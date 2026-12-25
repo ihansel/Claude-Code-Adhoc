@@ -232,6 +232,8 @@ pub struct Cue {
     pub turn: bool,
     /// Ticks for which everybody else holds still.
     pub hold: u32,
+    /// Raises a cue, as a fight does at its start: `belts:turn`, `page:brine`.
+    pub raise: String,
     /// A camera angle, kept until the next one or the end of the move:
     /// closeness (1 is the street), tilt in degrees, metres up.
     pub shot: Option<[f32; 3]>,
@@ -261,6 +263,9 @@ pub struct Throw {
     pub net: [f32; 2],
     /// Between these ticks what they wield stands in the floor beside them.
     pub plant: [f32; 2],
+    /// On the way to the release both of them go deeper into the street, or
+    /// nearer, to the nearest belt: that is where the body is put down.
+    pub onto_belt: bool,
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -313,6 +318,11 @@ pub struct Move {
     pub air: bool,
     /// The page is black and white for as long as it lasts.
     pub ink: bool,
+    /// What is heard as it begins, before any warning: a blade drawn.
+    pub sfx: String,
+    /// Key into items: something in the right hand for this move alone, drawn
+    /// from wherever they keep it. A `shot` in the same move takes it out of it.
+    pub with: String,
     /// Clip tick at which the feet are back on the ground. A leap waits just
     /// short of it and goes on from there the moment it lands. 0 for none.
     pub land: u32,
@@ -392,10 +402,16 @@ pub struct Tactic {
     /// Only below this share of health.
     pub below: f32,
     pub above: f32,
+    /// Also done, whatever else is going on, when the belt they stand on has
+    /// less than this many units to go to a press. With a `weight` of 0, only
+    /// then.
+    pub mouth: f32,
+    /// Only with a weapon lying at their feet.
+    pub loose: bool,
 }
 impl Default for Tactic {
     fn default() -> Self {
-        Tactic { mv: String::new(), min: 0.0, max: 44.0, weight: 1.0, cool: 70, below: 1.01, above: -0.01 }
+        Tactic { mv: String::new(), min: 0.0, max: 44.0, weight: 1.0, cool: 70, below: 1.01, above: -0.01, mouth: 0.0, loose: false }
     }
 }
 
@@ -423,15 +439,28 @@ pub struct Brain {
     pub barks: Vec<(f32, String)>,
     /// What they say on finding that everybody else in the gang is gone.
     pub last: Vec<String>,
-    /// Reinforcements at health thresholds: [share, fighter, count].
+    /// Reinforcements at health thresholds: [share, fighter, count]. Those at 0
+    /// come when it is over, to make up the number.
     pub calls: Vec<(f32, String, u32)>,
+    /// How whoever is called arrives: as `from` in an arrival. Left out, from
+    /// the left and the right in turn.
+    pub send: String,
+    /// A clip for the rest of the gang once this one is finished: one after
+    /// the other they stop fighting, do that, and are out of it. Left out,
+    /// they fight on.
+    pub release: String,
     /// Cues raised at health thresholds, as an encounter raises them at its
     /// start: [share, cue].
     pub cues: Vec<(f32, String)>,
+    /// Moves made once, at health thresholds: [share, move].
+    pub once: Vec<(f32, String)>,
+    /// Stands on a belt that goes their way with their arms folded (the clip
+    /// `ride`) instead of walking, and steps on to one if there is one.
+    pub rides: bool,
 }
 impl Default for Brain {
     fn default() -> Self {
-        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], last: vec![], calls: vec![], cues: vec![], flees: 0, sack: vec![] }
+        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], last: vec![], calls: vec![], send: String::new(), release: String::new(), cues: vec![], once: vec![], rides: false, flees: 0, sack: vec![] }
     }
 }
 
@@ -461,6 +490,12 @@ pub struct Fighter {
     pub anims: Value,
     /// Item always in hand (bosses).
     pub wields: String,
+    /// The sculpt of the tin they come in, or are shut up in: `bigtin` if left
+    /// out.
+    pub tin: String,
+    /// How far hair or hat stands up over an ordinary head, metres: portraits
+    /// from the shoulders up step back to have it in.
+    pub crest: f32,
     /// Signature colour: trails, health bar, name plate.
     pub color: String,
     /// Pitch of the chatter under their dialogue; 0 is 1.
@@ -502,6 +537,9 @@ pub struct ItemDef {
     pub burns: u32,
     pub blast: f32,
     pub spin: f32,
+    /// Thrown, it runs along the floor instead of breaking on it, for so many
+    /// ticks, and belts carry it. Then it goes off. A blow sends it back.
+    pub fuse: u32,
     /// Flies on a line and drags whoever it hits back to the thrower.
     pub reels: bool,
     /// How long that line is, how fast it comes home, how fast it drags
@@ -550,6 +588,7 @@ impl Default for ItemDef {
             burns: 0,
             blast: 0.0,
             spin: 0.0,
+            fuse: 0,
             reels: false,
             line: 250.0,
             home: 13.0,
@@ -586,7 +625,7 @@ impl ItemDef {
 pub struct Spawn {
     pub who: String,
     pub tint: String,
-    /// left, right, drop, door, sea, wait
+    /// left, right, drop, door, sea, wait, tin (dropped on a belt in one)
     pub from: String,
     /// Offset from the arena's left edge, for drop, door, sea and wait.
     pub x: f32,
@@ -666,6 +705,12 @@ pub struct Hazard {
     pub every: u32,
     pub on: u32,
     pub dmg: f32,
+    /// A press on a rail: how far along it hangs once the belt has been turned
+    /// round, from `x`. It goes to whichever end the belt feeds.
+    pub rail: f32,
+    /// A press that does not wait for its time when one of the gang lies under
+    /// it.
+    pub keen: bool,
     /// Sleeps until this flag has been raised.
     pub when: String,
     /// A belt's speed, in units a tick, and which way it runs: less than 0 is to
@@ -1022,10 +1067,17 @@ impl GameData {
                     }
                 }
             }
-            for t in &f.brain.tactics {
-                if !f.moves.contains_key(&t.mv) {
-                    return Err(format!("fighters/{k}: tactic uses unknown move \"{}\"", t.mv));
+            if let Some((m, mv)) = f.moves.iter().find(|(_, mv)| !mv.with.is_empty() && !self.items.contains_key(&mv.with)) {
+                return Err(format!("fighters/{k}: move {m} is made with \"{}\", which is no item", mv.with));
+            }
+            for n in f.brain.tactics.iter().map(|t| &t.mv).chain(f.brain.once.iter().map(|o| &o.1)) {
+                if !f.moves.contains_key(n) {
+                    return Err(format!("fighters/{k}: tactic uses unknown move \"{n}\""));
                 }
+            }
+            let said = f.moves.values().flat_map(|m| m.cues.iter().map(|c| &c.raise)).chain(f.brain.cues.iter().map(|c| &c.1));
+            if let Some(c) = said.filter_map(|c| c.strip_prefix("belts:")).find(|c| crate::belts::Works::default().read(c).is_none()) {
+                return Err(format!("fighters/{k}: the belts do not know what \"{c}\" means"));
             }
             let b = &f.binds;
             if f.hero && f.binds.chain.is_empty() {
@@ -1079,7 +1131,7 @@ impl GameData {
             if let Some((n, _)) = s.mood.pages.iter().find(|p| p.1.len() != 5) {
                 return Err(format!("stages/{k}: the page \"{n}\" needs five colours"));
             }
-            let who = s.encounters.iter().flat_map(|e| e.waves.iter().flatten()).filter_map(|p| self.fighters.get(&p.who)).flat_map(|f| f.brain.cues.iter().map(|c| &c.1));
+            let who = s.encounters.iter().flat_map(|e| e.waves.iter().flatten()).filter_map(|p| self.fighters.get(&p.who)).flat_map(|f| f.brain.cues.iter().map(|c| &c.1).chain(f.moves.values().flat_map(|m| m.cues.iter().map(|c| &c.raise))));
             for f in s.encounters.iter().flat_map(|e| e.start.iter().chain(&e.end)).chain(who) {
                 match f.strip_prefix("page:") {
                     Some(n) if !n.is_empty() && !s.mood.pages.contains_key(n) => return Err(format!("stages/{k}: a cue wants the page \"{n}\", which this stage does not have")),

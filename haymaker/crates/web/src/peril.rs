@@ -13,19 +13,29 @@ const INK: [f32; 4] = [0.012, 0.010, 0.018, 1.0];
 pub fn draw(v: &mut View, w: &World, art: &mut Art, t: f32, now: f32) {
     let mid = v.cam.at.x;
     let mut n = 0;
+    let works = &w.run.works;
+    let k = clamp(now + 1.0 - w.tick as f32, 0.0, 1.0);
+    // An order has been given: the arrows show it before the belts do it.
+    let told = works.order.filter(|_| works.due > 0);
+    let blink = told.is_some() && (works.due / 5) % 2 == 0;
     for h in &w.run.def.hazards {
         if h.kind == "belt" {
             // Only so many fit on the page at once, and that is plenty.
             if n < 4 && (h.x * M - mid).abs() < 7.2 + h.w * 0.5 * M {
                 let (x, z, hw, hd) = (h.x * M, h.z * DEPTH, h.w * 0.5 * M, h.d * 0.5 * DEPTH);
                 v.floor.belts[n] = [x - hw, x + hw, z - hd, z + hd];
-                v.floor.run[n] = if w.belt(h.x, h.z) != 0.0 { (h.speed * now * M) % (1.56 * 13.0) } else { 0.0 };
-                v.floor.way[n] = if h.speed < 0.0 { -1.0 } else { 1.0 };
+                v.floor.run[n] = (h.speed * mix(works.was, works.ran, k) * M) % (1.56 * 13.0);
+                let to = told.map_or(if works.want != 0.0 { works.want } else { works.keep }, |o| if o.to != 0.0 { o.to } else { works.keep });
+                v.floor.way[n] = if h.speed * to < 0.0 { -1.0 } else { 1.0 } * if blink { 2.0 } else { 1.0 };
                 n += 1;
             }
             continue;
         }
-        let p = w.peril(h);
+        let mut p = w.peril(h);
+        let mut round = 0.0;
+        if h.kind == "press" {
+            (p.x, round) = w.hang(h, k);
+        }
         if (p.x * M - mid).abs() > 7.2 {
             continue;
         }
@@ -35,7 +45,7 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, t: f32, now: f32) {
             "steam" => steam(v, at, half, p.warn, p.on, t),
             "wave" => wave(v, at, half.0, p.warn, p.on, h.x),
             "wire" => wire(v, at, w.depth() * DEPTH, p.on, t),
-            "press" => press(v, art, at, half, p.warn, p.on, h, now),
+            "press" => press(v, art, at, half, p.warn, p.on, h, round, told.is_some(), now),
             _ => shock(v, at, half, p.warn, p.on, t),
         }
     }
@@ -43,8 +53,11 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, t: f32, now: f32) {
 
 /// The mouth at the end of the belt. It opens, thinks about it, and shuts.
 #[allow(clippy::too_many_arguments)]
-fn press(v: &mut View, art: &mut Art, at: V3, (hw, hd): (f32, f32), warn: f32, on: f32, h: &Hazard, now: f32) {
-    let side = if h.speed < 0.0 { -1.0 } else { 1.0 };
+fn press(v: &mut View, art: &mut Art, at: V3, (hw, hd): (f32, f32), warn: f32, on: f32, h: &Hazard, round: f32, told: bool, now: f32) {
+    // On a rail it swims across the room, and comes about on the way.
+    let side = if (h.speed < 0.0) != (round > 0.5) { -1.0 } else { 1.0 };
+    let swim = (round * std::f32::consts::PI).sin();
+    let about = M3::rot_y(std::f32::consts::PI * if round > 0.5 { round - 1.0 } else { round } * side);
     // Its eyes are lamps, and they turn red when it is about to.
     let hot = warn > 0.0 || (0.0..0.3).contains(&on);
     let pal = art.pal(if hot { "press/hot" } else { "press" }, || {
@@ -58,27 +71,36 @@ fn press(v: &mut View, art: &mut Art, at: V3, (hw, hd): (f32, f32), warn: f32, o
             _ => None,
         })
     });
-    // How far open: down in three ticks, shut for a moment, and up again with
-    // the pressure coming off.
+    // How far open: down in the last three ticks of the warning, so that it is
+    // shut on the tick that hurts; shut for a moment, and up again with the
+    // pressure coming off.
     let held = h.on.max(1) as f32;
     let open = if on >= 0.0 {
-        let k = on * held;
-        if k < 3.0 { 1.0 - (k / 3.0) * (k / 3.0) } else { let u = ((on - 0.42) / 0.58).max(0.0); u * u * (3.0 - 2.0 * u) }
+        let u = ((on - 0.42) / 0.58).max(0.0);
+        u * u * (3.0 - 2.0 * u)
     } else {
         // It draws itself up before it comes down.
-        1.0 + 0.10 * (warn * 3.0).min(1.0)
+        let up = 1.0 + 0.10 * (warn * 3.0).min(1.0);
+        let left = if warn > 0.0 { ((1.0 - warn) * h.warning() as f32 / 3.0).min(1.0) } else { 1.0 };
+        up * (1.0 - (1.0 - left) * (1.0 - left))
     };
     let shake = if warn > 0.0 { 0.012 * (now * 2.7).sin() * warn } else if on >= 0.0 && on * held < 9.0 { 0.03 * (now * 3.9).sin() } else { 0.0 };
     let foot = at + v3(-0.10 * side, 0.0, 0.0);
-    let row = v.bones.rigid(&M3::ID, V3::ZERO, 1.0);
-    let mut b = Body::new(art.thing("press_jaw"), pal, row, foot);
+    let row = v.bones.rigid(&about, V3::ZERO, 1.0);
+    let mut b = Body::new(art.thing("press_jaw"), pal, row, foot + v3(0.0, 0.10 * swim, 0.0));
     (b.side, b.ink) = (side, 1.1);
     v.bodies.push(b);
-    let tilt = M3::rot_z(-0.20 * open.min(1.0));
+    let tilt = about.mul(&M3::rot_z(-0.20 * open.min(1.0) + 0.16 * swim * (now * 0.09).sin()));
     let row = v.bones.rigid(&tilt, V3::ZERO, 1.0);
-    let mut b = Body::new(art.thing("press"), pal, row, foot + v3(shake, 0.24 + 1.90 * open, 0.0));
+    let mut b = Body::new(art.thing("press"), pal, row, foot + v3(shake, 0.24 + 1.90 * open - 0.34 * swim, 0.0));
     (b.side, b.ink) = (side, 1.1);
     v.bodies.push(b);
+    if told {
+        // Something is about to change, and it is not the time to look at the scenery.
+        let c = if (now * 0.42).sin() > 0.0 { 1.0 } else { 0.2 };
+        v.fx.push(glow(Sh::Halo, foot + v3(0.0, 2.55, 0.5), 0.9, 0.6, hex("#ffd23a"), 0.55 * c));
+        v.lights.push(Light { at: at + v3(-0.5 * side, 2.2, 0.8), r: 3.2, c: mul(linear(hex("#ffd23a")), 2.6 * c), cone: 0.0 });
+    }
     // A red lamp says when, and the floor says where.
     if warn > 0.0 {
         let k = if (now * 0.42).sin() > -0.2 { 1.0 } else { 0.25 };
@@ -94,6 +116,84 @@ fn press(v: &mut View, art: &mut Art, at: V3, (hw, hd): (f32, f32), warn: f32, o
             v.fx.push(Prim { life: ph, seed: i as f32 * 0.17, ..q });
         }
     }
+}
+
+/// Somebody shut up in a tin: the tin, its lid, and how they are getting on
+/// with it. `t` is how long they have been in there, `due` when they will be
+/// out; for whoever has given up, there is only the hand that shuts the lid.
+#[allow(clippy::too_many_arguments)]
+pub fn tinned(v: &mut View, w: &World, art: &mut Art, a: &haymaker_core::sim::Actor, at: V3, k: f32, side: f32) {
+    use haymaker_forge::tins::{H, R};
+    let model = w.tin_of(a);
+    let name = w.kits[a.kit].def.name.to_uppercase();
+    let pal = art.item_pal(&w.data, &model);
+    let (t, due) = (a.t as f32 + if a.stop > 0 { 0.0 } else { k }, a.touch as f32);
+    let (gone, boss) = (a.hp <= 0.0, a.boss);
+    // Dented by whatever it met, humming when they get to work on it.
+    let near = clamp((t - due + 34.0) / 34.0, 0.0, 1.0);
+    let hum = if gone { 0.0 } else if boss { clamp((t - 28.0) / 20.0, 0.0, 1.0) * 0.4 + near * 0.6 } else { near };
+    let jolt = if a.stop > 0 { a.jolt * 0.018 * if a.stop / 2 % 2 == 0 { 1.0 } else { -1.0 } } else { 0.0 };
+    let rock = (t * 0.55).sin() * 0.13 * (1.0 - t / 34.0).max(0.0) + jolt + 0.035 * hum * (t * 1.9).sin();
+    let lean = M3::rot_z(rock - a.vx * 0.02 * side);
+    let squash = if a.stop > 0 { 0.96 } else { 1.0 };
+    let put = |v: &mut View, geo: crate::gl::Geo, pal: f32, r: M3, o: V3, size: f32| {
+        let row = v.bones.rigid(&r, V3::ZERO, size);
+        let mut b = Body::new(geo, pal, row, at + lean.apply(o));
+        b.ink = 1.0;
+        if a.flash > 1 {
+            b.tint = [0.92, 0.85, 0.70, 1.0];
+        }
+        v.bodies.push(b);
+    };
+    let can = lean.mul(&M3 { x: v3(1.0, 0.0, 0.0), y: v3(0.0, squash, 0.0), z: v3(0.0, 0.0, 1.0) });
+    put(v, art.thing(&model), pal, can, V3::ZERO, 1.0);
+    // Their name, where a brand would be.
+    let long = name.chars().count().max(4) as f32;
+    let word = art.word(&name, 0.16, 0.0, 2.2);
+    let ink = art.pal("tin/word", || Palette::build(|_| Some("#15121a".into())));
+    let size = (0.76 / (long * 0.74)).min(0.115);
+    put(v, word, ink, can.mul(&M3 { x: v3(1.0, 0.0, 0.0), y: v3(0.0, 1.0, 0.0), z: v3(0.0, 0.0, 0.2) }), v3(0.0, haymaker_forge::tins::NAME - size * 0.50, R + 0.016), size);
+    // Printed, not cast.
+    if let Some(b) = v.bodies.last_mut() {
+        b.ink = 0.0;
+    }
+    // The lid.
+    let (up, tip) = if gone {
+        // A crack, a look round, and shut.
+        let o = smoothstep(84.0, 104.0, t) * (1.0 - smoothstep(158.0, 166.0, t));
+        (0.13 * o, 0.42 * o)
+    } else if boss {
+        let o = clamp((t - 84.0) / (due - 84.0).max(1.0), 0.0, 1.0);
+        (0.16 * o * o, 0.55 * o * o)
+    } else {
+        ((t * 1.3).sin().abs() * 0.07 * near, 0.10 * near * (t * 0.9).sin())
+    };
+    let cap = lean.mul(&M3::rot_z(-tip * side)).mul(&M3::rot_x(tip * 0.45));
+    put(v, art.thing("tinlid"), pal, cap, v3(R * tip * 0.4 * -side, H + 0.004 + up, 0.0), 1.0);
+    if gone && t > 88.0 && t < 168.0 {
+        let reach = smoothstep(90.0, 112.0, t) * (1.0 - smoothstep(156.0, 165.0, t));
+        let pat = if t > 118.0 && t < 146.0 { 0.10 * ((t - 118.0) * 0.45).sin().abs() } else { 0.0 };
+        let red = art.item_pal(&w.data, "filleter");
+        put(v, art.thing("redglove"), red, M3::rot_y(if side > 0.0 { -0.45 } else { std::f32::consts::PI + 0.45 }).mul(&M3::rot_z(-0.40 + pat * 3.0)), v3((R - 0.46 + 0.28 * reach) * side, H - 0.10 + 0.16 * reach + pat, 0.24), 1.3);
+    }
+    if boss && !gone && t > 28.0 && t < 92.0 {
+        // First the point of it, then all the way round.
+        let out = smoothstep(28.0, 31.0, t);
+        let turn = clamp((t - 42.0) / 46.0, 0.0, 1.0) * std::f32::consts::TAU + 1.2;
+        let edge = v3(turn.cos() * (R - 0.07), H - 0.40 + 0.34 * out + 0.03 * (t * 1.7).sin().abs(), turn.sin() * (R - 0.07));
+        let steel = art.item_pal(&w.data, "filleter");
+        put(v, art.thing("filleter"), steel, M3::rot_y(-turn).mul(&M3::rot_z(1.5708 + 0.12)), edge, 1.0);
+        if t > 42.0 {
+            let q = at + lean.apply(v3(edge.x, H + 0.05, edge.z + 0.03));
+            for i in 0..3 {
+                let s = (t as i32) / 2 + i * 7;
+                let p = glow(Sh::Zap, q + v3((hash2(s, i, 5) - 0.5) * 0.24, 0.10 * hash2(s, i, 4), 0.05), 0.16 + 0.16 * hash2(s, i, 7), 0.07, hex("#fff1a8"), 1.0);
+                v.fx.push(Prim { rot: (hash2(s, i, 8) - 0.5) * 2.8, glow: 1.0, seed: hash2(s, i, 9), ..p });
+            }
+        }
+    }
+    let wide = R * 1.25 / (1.0 + at.y.max(0.0) * 0.9);
+    v.fx.push(Prim { flat: true, ..Prim::on(Sh::Halo, v3(at.x, 0.0, at.z), wide, wide * 0.6, [0.0, 0.0, 0.02, 0.62]) });
 }
 
 /// A cable lying in water.

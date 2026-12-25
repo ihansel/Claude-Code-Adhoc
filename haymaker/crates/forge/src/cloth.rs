@@ -39,6 +39,8 @@ struct Cutting<'a> {
     fluke: Option<f32>,
     /// Drawn in under the belt at the top.
     tuck: f32,
+    /// Another colour let into the middle: how much of the way round, and what.
+    panel: Option<(f32, u8)>,
     thick: f32,
     seed: u32,
 }
@@ -155,13 +157,24 @@ impl Cutting<'_> {
         let long_at = |b: f32| long[((b * rows as f32) as usize).min(rows)];
         // `s` runs across the row in three spans (binding, cloth, binding),
         // `r` down it in two.
-        let us: Vec<(usize, f32)> = [0.0, 1.0].iter().map(|x| (0, *x)).chain((0..=cols).map(|c| (1, c as f32 / cols as f32))).chain([0.0, 1.0].iter().map(|x| (2, *x))).collect();
+        // A panel is a span of its own, so that its edge is as clean as a seam.
+        let cloth: Vec<(usize, f32)> = match self.panel {
+            None => (0..=cols).map(|c| (1, c as f32 / cols as f32)).collect(),
+            Some((w, _)) => [(1, 0.0, 0.5 - w * 0.5), (3, 0.5 - w * 0.5, 0.5 + w * 0.5), (4, 0.5 + w * 0.5, 1.0)]
+                .iter()
+                .flat_map(|(id, a, b)| {
+                    let n = ((b - a) * cols as f32).round().max(2.0) as usize;
+                    (0..=n).map(move |i| (*id, a + (b - a) * i as f32 / n as f32))
+                })
+                .collect(),
+        };
+        let us: Vec<(usize, f32)> = [0.0, 1.0].iter().map(|x| (0, *x)).chain(cloth).chain([0.0, 1.0].iter().map(|x| (2, *x))).collect();
         let body_rows = rows - 1;
         let ts: Vec<(usize, f32)> = (0..=body_rows).map(|r| (0, r as f32 / body_rows as f32)).chain([(1, 0.0), (1, 1.0)]).collect();
         let place = |(span, x): (usize, f32), (part, y): (usize, f32)| {
             let b = if part == 0 { y * (1.0 - bind_t) } else { 1.0 - bind_t + y * bind_t };
             let d = (self.trim_w / long_at(b)).min(0.12);
-            let u = match span { 0 => x * d, 1 => d + x * (1.0 - 2.0 * d), _ => 1.0 - d + x * d };
+            let u = match span { 0 => x * d, 2 => 1.0 - d + x * d, _ => d + x * (1.0 - 2.0 * d) };
             (u, b * self.hem(u), d, b)
         };
         let vert = |m: &mut Mesh, u: f32, t: f32, p: V3, n: V3, f: V3, mt: u8, fold: f32, open: f32, seam: f32, line: f32| {
@@ -174,7 +187,7 @@ impl Cutting<'_> {
             m.v.push(Vtx {
                 p: [p.x, p.y, p.z],
                 n: [nn[0], nn[1], nn[2], (clamp(fold, -1.0, 1.0) * 127.0) as i8],
-                m: [mt, (clamp(open, 0.0, 1.0) * 255.0) as u8, if self.fluke.is_some() { crate::sdf::Bump::Scales(0.0).code()[0] } else { SHEET }, if mt == self.lining { 0 } else { (self.fluke.unwrap_or(0.0) * 100.0) as u8 }],
+                m: [mt, (clamp(open, 0.0, 1.0) * 255.0) as u8, if self.fluke.is_some() { crate::sdf::Bump::Scales(0.0).code()[0] } else { SHEET }, if self.panel.is_some_and(|p| p.1 == mt) { 1 } else if mt == self.lining { 0 } else { (self.fluke.unwrap_or(0.0) * 100.0) as u8 }],
                 b,
                 w,
                 q: [q.x as i16, q.y as i16, q.z as i16, (line * 8192.0) as i16],
@@ -187,18 +200,22 @@ impl Cutting<'_> {
             for t_ in &ts {
                 for u_ in &us {
                     let (u, t, d, b) = place(*u_, *t_);
-                    let bound = u_.0 != 1 || t_.0 == 1;
+                    let let_in = self.panel.filter(|_| u_.0 == 3);
+                    let bound = matches!(u_.0, 0 | 2) || t_.0 == 1;
                     let n = self.normal(u, t);
                     let (k, _) = self.fold(u);
                     let deep = smoothstep(0.10, 0.70, t) * smoothstep(0.0, 0.06, u.min(1.0 - u));
                     let valley = smoothstep(0.55, 1.0, -k) * deep;
                     let l = long_at(b);
-                    let seam = ((u - d).abs().min((u - 1.0 + d).abs()) * l).min((b - 1.0 + bind_t).abs() * tall);
+                    let mut seam = ((u - d).abs().min((u - 1.0 + d).abs()) * l).min((b - 1.0 + bind_t).abs() * tall);
+                    if let Some((w, _)) = self.panel {
+                        seam = seam.min(((u_.1 - 0.5).abs() - w * 0.5).abs() * l);
+                    }
                     let p = self.at(u, t);
                     if inside {
                         vert(m, u, t, p - n * th, n * -1.0, n * -1.0, if bound { self.trim } else { self.lining }, 0.0, 0.62 + 0.2 * t, if bound || !self.torn { seam } else { 1.0 }, 1.0);
                     } else {
-                        vert(m, u, t, p, n, n, if bound { self.trim } else { self.face }, 0.30 * smoothstep(0.3, 1.0, k) * deep - valley, 1.0 - 0.45 * valley, if self.torn { 1.0 } else { seam }, 1.0);
+                        vert(m, u, t, p, n, n, if let Some((_, m)) = let_in { m } else if bound { self.trim } else { self.face }, 0.30 * smoothstep(0.3, 1.0, k) * deep - valley, 1.0 - 0.45 * valley, if self.torn { 1.0 } else { seam }, 1.0);
                     }
                 }
             }
@@ -337,7 +354,7 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
         let mut it = coat.into_iter();
         let (a, b, c, d, e) = (it.next().unwrap(), it.next().unwrap(), it.next().unwrap(), it.next().unwrap(), it.next().unwrap());
         let torn = l.has("torn");
-        let (robe, gown, cloak) = (l.over == "robe", l.over == "gown", l.over == "cloak");
+        let (robe, gown, cloak, bell) = (l.over == "robe", l.over == "gown", l.over == "cloak", l.over == "bell");
         let cut = Cutting {
             runs: vec![d, a, b, c, e],
             round: Some(if cloak { bind.skel.neck } else { bind.skel.pelvis }),
@@ -345,13 +362,14 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
             lining: mat::OVER2,
             trim: if robe || (cloak || l.has("highcollar")) && !torn { mat::OVER2 } else { mat::OVER },
             trim_w: if robe { 0.028 } else { 0.019 } * s,
-            pleats: if robe { 8.0 } else if gown { 11.0 } else if cloak { 6.0 } else { 9.0 },
+            pleats: if bell { 7.0 } else if robe { 8.0 } else if gown { 11.0 } else if cloak { 6.0 } else { 9.0 },
             depth: if gown { 0.036 } else if cloak { 0.042 } else { 0.030 } * s,
-            flare: if robe { 0.05 } else if gown { 0.20 } else if cloak { 0.10 } else { 0.07 } * s,
+            flare: if bell { 0.10 } else if robe { 0.05 } else if gown { 0.20 } else if cloak { 0.10 } else { 0.07 } * s,
             fit: if gown { 4.0 } else { 0.0 },
             torn,
             fluke: gown.then_some(s * 0.5),
-            tuck: if gown { 0.05 } else if cloak { 0.0 } else { 0.16 },
+            tuck: if gown || bell { 0.05 } else if cloak { 0.0 } else { 0.16 },
+            panel: bell.then_some((0.30, mat::LEATHER)),
             thick: 0.009 * s,
             seed: 11 + (l.build.height * 100.0) as u32,
         };
@@ -372,6 +390,7 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
             torn: false,
             fluke: None,
             tuck: 0.0,
+            panel: None,
             thick: 0.010 * s,
             seed: 5,
         };

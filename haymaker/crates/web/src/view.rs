@@ -43,6 +43,13 @@ pub fn held(w: &World, a: &Actor) -> Option<String> {
     if let Some(h) = &a.item {
         return Some(h.item.clone());
     }
+    if a.st == St::Attack {
+        // Something this move alone brings with it, until it is thrown.
+        let t = w.tool(a);
+        if w.kits[a.kit].moves.get(a.mv).is_some_and(|m| !m.with.is_empty() && m.with == t) {
+            return Some(t.to_string());
+        }
+    }
     let k = &w.kits[a.kit].def;
     let d = &k.wields;
     // A shield can be lost, and a hook on a line is in one place at a time.
@@ -113,6 +120,7 @@ fn part(k: &Skel, name: &str, side: f32) -> Option<V3> {
         "nape" => k.neck.lerp(k.head, 0.35) + k.rc.apply(v3(-0.07, 0.0, -0.05 * side) * k.s),
         "collar" => k.neck + k.rc.apply(v3(0.125, -0.115, 0.0) * k.s),
         "neck" => k.neck + k.rc.apply(v3(0.05, 0.02, 0.0) * k.s),
+        "ear" => k.head + k.rh.apply(v3(-0.01, 0.10, 0.09 * side) * k.s),
         "chest" => k.chest + k.rc.apply(v3(0.10, 0.0, 0.07 * side) * k.s),
         "back" => k.chest + k.rc.apply(v3(-0.12, 0.0, 0.07 * side) * k.s),
         "belt" => k.pelvis + k.rp.apply(v3(0.10, 0.05, 0.06 * side) * k.s),
@@ -506,7 +514,7 @@ impl Crew {
         let mut speed = 0.045;
         let on = |a: &&Actor| a.alive() && !a.gone && (a.x - w.cam - 320.0).abs() < 330.0;
         let heroes: Vec<&Actor> = w.actors.iter().filter(on).filter(|a| a.team == 0).collect();
-        self.angle = self.angle.filter(|(id, _)| w.actors.iter().any(|a| a.id == *id && a.st == St::Attack && !a.gone));
+        self.angle = self.angle.filter(|(id, _)| w.actors.iter().any(|a| a.id == *id && (a.st == St::Attack || a.st == St::Tinned && a.t < if a.hp <= 0.0 { 176 } else { 40 }) && !a.gone));
         let star = self.angle.and_then(|(id, s)| w.actors.iter().find(|a| a.id == id).map(|a| (a, s)));
         if let Some((a, s)) = star {
             // The move is its own director. Whoever is in it stays in it.
@@ -541,7 +549,7 @@ impl Crew {
             }
         } else if !heroes.is_empty() && w.run.phase == Phase::Fight {
             let hx = heroes.iter().map(|a| a.x).sum::<f32>() / heroes.len() as f32;
-            let near = w.actors.iter().filter(on).filter(|a| a.team == 0 || (a.x - hx).abs() < 420.0);
+            let near = w.actors.iter().filter(on).filter(|a| a.team == 0 || a.boss || (a.x - hx).abs() < 420.0);
             let (lo, hi) = near.fold((f32::MAX, f32::MIN), |(l, h), a| (l.min(a.x), h.max(a.x)));
             let span = hi - lo + 250.0;
             want.zoom = clamp(700.0 / span, 1.04, 1.34);
@@ -610,6 +618,11 @@ pub fn preload(art: &mut Art, w: &World) {
         }
     }
     for k in w.kits.iter() {
+        if ids.iter().any(|i| w.kits[*i].id == k.id) && !k.def.tin.is_empty() {
+            for m in [&*k.def.tin, "bigtin", "tinlid", "redglove"] {
+                art.thing(m);
+            }
+        }
         for (_, who, _) in &k.def.brain.calls {
             if ids.iter().any(|i| w.kits[*i].id == k.id) {
                 ids.push(w.kit_of(who));
@@ -789,6 +802,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         if p.spin != 0.0 {
             rot = M3::rot_z(p.spin.to_radians());
         }
+        let fuse = d.map_or(0, |d| d.fuse);
+        if fuse > 0 && p.team != 9 {
+            at.y += 0.255;
+        }
         if d.is_some_and(|d| d.reels) && p.team != 9 {
             if let Some(o) = w.find(p.owner) {
                 // A rope from the thrower's hand, slack on the way out and
@@ -868,6 +885,15 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         if p.jolt > 5 {
             b.tint = [1.0, 1.0, 1.0, 0.6];
         }
+        if fuse > 0 && p.team != 9 {
+            // It ticks, and it ticks faster.
+            let left = fuse.saturating_sub(p.age) as f32;
+            let k = (0.5 + 0.5 * (900.0 / (left + 34.0)).sin()).powi(2);
+            b.glow = [2.2, 0.28, 0.12, k * clamp(1.4 - left / 150.0, 0.15, 0.95)];
+            b.scale = 1.0 + 0.10 * k * clamp(1.2 - left / 90.0, 0.0, 1.0);
+            b.ink = 1.1;
+            v.fx.push(Prim { flat: true, ..Prim::on(Sh::Halo, v3(at.x, 0.0, at.z), 0.30, 0.18, [0.0, 0.0, 0.02, 0.6]) });
+        }
         v.bodies.push(b);
     }
     if fx.bill.is_some() || !fx.road.is_empty() {
@@ -935,6 +961,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         let kit = &w.kits[a.kit];
         let mut at = act.old.lerp(act.at, alpha) + act.give[0].lerp(act.give[1], alpha);
         if a.gone || !seen(at.x, 1.2) {
+            continue;
+        }
+        if a.st == St::Tinned {
+            crate::peril::tinned(&mut v, w, art, a, at, alpha, act.side);
             continue;
         }
         let glass = a.st == St::Reel && a.end == GLASS;

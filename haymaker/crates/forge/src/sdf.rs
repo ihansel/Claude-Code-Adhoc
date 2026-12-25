@@ -258,6 +258,8 @@ pub enum Bump {
     Scales(f32),
     /// The glass of a lantern, with a flame in it, and a pair of eyes.
     Lamp,
+    /// Spectacles that show nothing of the eyes behind them, and all of the mood.
+    Specs,
     /// The seams, creases and shine of a boxing glove: half its size, and
     /// which hand.
     Mitt(f32, f32),
@@ -311,6 +313,7 @@ impl Bump {
             Bump::Waves(a) => [34, b(a * 100.0)],
             Bump::Scales(a) => [35, b(clamp(a * 100.0, 1.0, 127.0))],
             Bump::Lamp => [36, 0],
+            Bump::Specs => [38, 0],
             Bump::Mitt(a, sd) => [37, b(clamp(a * 100.0, 1.0, 127.0)) + if sd > 0.0 { 0 } else { 128 }],
             Bump::Fish(a) => [38, b(a)],
             Bump::Pane => [39, 0],
@@ -349,6 +352,8 @@ pub struct Part {
     pub line: f32,
     /// Moves on its own, so it cannot be trusted to hide what is under it.
     pub free: bool,
+    /// Grid size for a thing with something printed on it, 0 for whatever suits its size.
+    pub fine: f32,
 }
 
 impl Part {
@@ -367,7 +372,12 @@ impl Part {
             cell: 0.011,
             line: 1.0,
             free: false,
+            fine: 0.0,
         }
+    }
+    pub fn fine(mut self, c: f32) -> Part {
+        self.fine = c;
+        self
     }
     pub fn add(mut self, p: Prim) -> Part {
         self.prims.push(p);

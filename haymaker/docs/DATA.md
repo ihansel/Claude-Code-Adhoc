@@ -23,6 +23,7 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | `binds` | Which move answers which input |
 | `moves` | See below |
 | `brain` | How they fight when nobody is holding the pad. `flees` makes them run off after that many frames, and `sack` lists the items that spill out when somebody stops them |
+| `tin` `crest` | The big tin they come in, or are shut up in (`bigtin`). How many metres hair or hat stands up over an ordinary head: portraits step back to have it in |
 | `wields` | An item that never leaves their hand. Give the poses a `rod` (see ANIMATION.md) and it is held in both |
 | `color` | Their colour in the HUD and in their trails. A hero keeps it when the page goes black and white, so what they wear in it stays lit |
 | `anims` | Own poses and clips, same format as `anims.jsonc` |
@@ -35,16 +36,16 @@ clothes sculpt the body again.
 
 | Field | Takes |
 |---|---|
-| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock quiff whip` |
+| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock quiff whip loaf fallen` |
 | `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne fishhead` |
 | `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
-| `over` | `none vest jacket coat cloak robe gown lifevest plate`; `sleeve` sets its length, 0 to 1 |
+| `over` | `none vest jacket coat cloak robe gown lifevest plate bell`; `sleeve` sets its length, 0 to 1 |
 | `legs` | `jeans cargo baggy camo shorts trunks tights overalls` |
 | `shoes` | `boots ankle sneakers waders heels bare` |
-| `hands` | `bare wraps gloves fingerless gauntlets opera boxing` |
-| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour` |
+| `hands` | `bare wraps gloves fingerless gauntlets opera boxing rubbers` |
+| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour pebbles` |
 | `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt hull` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt pins hull` |
 | `mark` | `none rook moon undertow bones loadline`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, in black on the bib of an `apron` or of `overalls`, or in `legs2` on a `hull` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
@@ -69,6 +70,13 @@ highlight, which is what is left of it on a black page. `seabeard` hangs to the 
 like surf, white over solid ink; a hole opens in it when it speaks, with teeth in it if he is angry. A `mitt` is one boxing glove on the near hand, in
 `accent`, whatever the other hand wears; `boxing` is a pair, in `glove` and `top`. A moustache
 goes up with a laugh and hangs in pain.
+
+`bell` is a rubber apron over a skirt to the floor, in `over`, `over2` and `leather`: nobody sees the
+feet, so keep them within a fifth of a leg of the hips or they come through it. `rubbers` are gauntlets
+to the elbow in `glove`, a size too big. `loaf` is a tall roll of hair, and `fallen` what is left of it
+after a beating; `pins` are filleting knives stuck through it, in `metal`. `pebbles` are spectacles as
+thick as bottle ends, and they do the work of the eyes: the light on them is round when all is well, cut
+off by a lid when it isn't, and an arc for a laugh.
 
 `blacks` is what a face is known by across a street, so give no two people the same: `half`
 loses the far side, `jaw` turns the muzzle to slate, `shards` cuts the cheeks out with a
@@ -163,6 +171,8 @@ outer corners lift (below zero they droop), `brows` the weight of the brows and
 | `cost_hp` `cost_meter` | Specials and supers |
 | `throw` | For throws: the path the body takes (`[tick, x, y, angle]`), when it is let go, how fast |
 | `shot` | Something thrown or fired: an item, and how |
+| `with` | An item in the right hand for this move alone, drawn from wherever they keep it. A `shot` in the same move takes it out of the hand |
+| `sfx` | What is heard as it begins, before the wind-up: a blade drawn |
 | `then` | A move that follows by itself if this one lands |
 | `cues` | What happens on the way: sounds, words, camera. See below |
 | `ink` | `true` keeps the page black and white until the move is over |
@@ -187,6 +197,7 @@ More for a throw:
 | `rope` | Not held by hand but on the line of whatever they `wields`: it is drawn from the fists to what `grip` names first |
 | `sweep` | Whoever they are swung into goes down as well |
 | `net` | `[tick, units]`: at that tick everybody who can be grabbed and is that near is taken along, however many there are. With `rope` it is a loop cast over the lot of them |
+| `onto_belt` | On the way to the release both of them go deeper into the street, or nearer, to the nearest `belt`, and that is where the body is put down |
 | `plant` | `[from, to]`: between these ticks what they wield stands stuck in the floor, and both hands are free |
 
 Bind `hoist` is how far off the floor somebody held is lifted, in units: Bosun's arms can. The clip
@@ -195,7 +206,7 @@ a `pummel` that pulls the left hand in pulls them in with it.
 
 Bind `flick` is for somebody whose hands are full. Hitting with a weapon at their feet picks it up; if
 there is a `flick`, it hops off the floor instead and goes into that move, which throws it on with
-`"shot":{"item":"floor"}`. Marlowe's `jetsam` does it.
+`"shot":{"item":"floor"}`. Marlowe's `jetsam` does it, and Ma's `boot`. The sparks are the item's own `fx`, or splinters.
 
 A cue goes off at clip tick `at`. It can have any of these:
 
@@ -203,6 +214,7 @@ A cue goes off at clip tick `at`. It can have any of these:
 |---|---|
 | `sfx` `fx` | A sound. An effect: `dust`, `quake` or `burst` |
 | `say` `loud` | A word drawn on the picture, and its size (1 is a shout, 2 fills the page). One or two characters count up in one place, for a referee's count |
+| `raise` | A cue for the whole stage, the same ones a fight can raise: `belts:turn`, `page:furnace`, `dark` |
 | `turn` | `true` turns the fighter round |
 | `hold` | Everybody else stands still for this many ticks |
 | `shot` | A camera angle, `[closeness, tilt in degrees, height in metres]`, kept until the next one or the end of the move. 1 is the usual street. Whoever is in the fight stays in the picture |
@@ -219,6 +231,18 @@ distances they suit, a `weight`, and a `cool` rest after. `boss` ignores the que
 are lines shouted at health marks. `last` holds lines for whoever is left when the rest of the gang is
 gone; one is picked, and the `alone` clip plays. `calls` brings friends. `cues`
 raises the same cues an encounter can, at a health mark: `[[0.5,"dark"]]`.
+
+For somebody who runs a place, as Ma Haddock does the cannery:
+
+| Field | |
+|---|---|
+| `once` | Moves made one time, at a health mark: `[[0.5,"overtime"]]` |
+| `send` | How whoever `calls` brings arrives, as `from` in a wave. A call at a mark of `0` comes when it is all over, to make up the number |
+| `release` | A clip for the rest of the gang when this one is finished: they stop fighting, do that one after the other, and are out of it |
+| `rides` | Stands on a belt that goes their way (the clip `ride`) instead of walking, looks for one if there is none underfoot, and walks round a press and not under it |
+
+Two more for `tactics`: `mouth` makes the move, whatever else is going on, when the belt they stand on has less
+than that many units to go to a press; `loose` keeps it for when a weapon lies at their feet, and has them walk over to one that is near.
 
 `cargo run --release --bin haymaker -- crowd 40 0.6` has the bots play every stage and says how
 often the hero was hidden, how often enemies stood in one another, and how fair the blows were.
@@ -255,11 +279,26 @@ post nets bollards arch ferry lifeboat reef beacon drape bandstand bar booth foy
 A fight starts when the camera reaches `x`. `waves` is a list of lists of arrivals:
 `{"who":"grit","tint":"brack","from":"drop","x":300,"delay":20,"item":"pipe","hp":1.2}`.
 `kin` picks one of the gang by number, 0 for the look itself; left out, they take turns.
-`from` is `left right drop door sea wait`. The next wave comes when `overlap` are left
+`from` is `left right drop door sea wait tin`; the last is shut in a big tin and dropped on a belt, and
+whoever hits it or waits long enough has them out. The next wave comes when `overlap` are left
 standing. `before` and `after` name conversations. `start` and `end` raise cues: `thunder`,
 `lamp`, `dark` and `light` (the power goes: ink, paper and a follow-spot that hunts for the
 heroes), `tunnel` (one lamp after another goes by; `light` ends it), `page:<name>` (the scenery is
 printed again in another of the stage's `mood.pages`; `page:` goes back), `music:<song>`, or `music:boss` for the stage's own `boss_music`.
+
+**Belts take orders.** `belts:turn` runs them all the other way, `belts:x1.8` faster by so much, `belts:0.5` at half
+the speed they were built for (less than 0 is backwards), `belts:stop` stops them dead, `belts:jolt` does that for a
+second, and `belts:go` starts them again. Whoever gives the order, a fight, a brain or a move, it is heard first: a klaxon,
+a yellow lamp, and the arrows blink red the way it is going to be. Forty ticks later it happens, and a turn is eased. A
+dead stop is not, and whoever stands on a belt goes on without it.
+
+A `press` with a `rail` hangs at the end that is being fed. `rail` is how far it is to the other end, and
+when the belts turn it runs there and turns round; it never bites on the way. A `keen` press does not wait for
+its time if one of the gang is laid out under it, so putting them there is a plan and not a wager.
+
+A boss under a press is shut in a tin of their own (`tin`), which costs them a fifth of their health or two and a half times
+its `dmg`, whichever is more, and comes out of it again. It will not have the same boss again for seven seconds. When a boss
+is finished on a stage with a railed press, the press comes for them, wherever they lie.
 
 A fight can also `wait` some ticks after the last one, which is how several happen in one place, and say
 that the floor is `whole` there, whatever `brink` says. With a `brink`, arrivals from the `left` and `right` leap the gap.
@@ -361,6 +400,9 @@ grabbed, those with a shield up and those heavier than `pulls` stay where they a
 shot's `"pull"` move is what happens: the thrower comes down the line at *them*, feet first, and its first hit is
 the arrival. Without a `pull` the line lets go. It always comes home: a dodge, a jump or a special lets go of it too,
 and it is back in the hand for the next blow.
+
+A shot with a `fuse` runs along the floor for that many ticks instead of breaking on it, and belts carry it. Any blow sends
+it back to whoever it came from, and then or at the end of its time it goes off.
 
 A prop with `"half": [width, depth]` is big: nobody walks through it, and its `hp` counts damage and
 not blows. `wears` lists the sculpts it goes through on the way down. The last one stays in the road.

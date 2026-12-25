@@ -1052,7 +1052,7 @@ impl App {
                 }
                 Ev::Slow(n) => self.world.slow = self.world.slow.max(n),
                 Ev::Flash(k) => self.fx.white = self.fx.white.max(if self.opts.flash { 0.75 * k } else { 0.2 }),
-                Ev::Text { x, y, z, text, kind } => self.fx.pops.push(crate::fx::Pop { x, y, z, text, kind, t: 0.0 }),
+                Ev::Text { x, y, z, text, kind } => self.fx.pop(x, y, z, text, kind),
                 Ev::Beat(what, who, by) => {
                     let kind = if what == Beat::Deflect { Kind::Eyes } else { Kind::Fell };
                     self.insets.see(kind, who, by, self.world.data.tuning.insets);

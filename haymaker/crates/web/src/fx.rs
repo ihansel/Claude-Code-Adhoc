@@ -52,6 +52,7 @@ pub struct Pop {
     pub text: String,
     pub kind: u8,
     pub t: f32,
+    pub id: u32,
 }
 
 /// A word drawn on the picture itself.
@@ -63,6 +64,7 @@ pub struct Shout {
     pub lean: f32,
     pub t: f32,
     pub max: f32,
+    pub id: u32,
 }
 
 struct Trail {
@@ -96,6 +98,8 @@ pub struct Fx {
     plate_wait: f32,
     /// Big words for big blows.
     pub shouts: Vec<Shout>,
+    /// How many words there have been.
+    said: u32,
     /// Whether the player allows flashes.
     pub flashy: bool,
     pub bolt: f32,
@@ -131,6 +135,7 @@ impl Fx {
             plate: None,
             plate_wait: 0.0,
             shouts: vec![],
+            said: 0,
             flashy: true,
             bolt: 0.0,
             next_bolt: 120.0,
@@ -239,10 +244,30 @@ impl Fx {
             b.drag = 0.8;
         }
     }
-    /// Lettering that was written for this very moment.
+    /// Lettering that was written for this very moment. There is one word on
+    /// the page at a time: the newer one, unless the older is a good deal
+    /// louder or has something to tell you.
     pub fn word(&mut self, at: V3, text: String, c: Rgb, size: f32, max: f32) {
         let lean = self.rng.range(-0.16, 0.10);
-        self.shouts.push(Shout { at, text, c, size, lean, t: 0.0, max });
+        let told = self.pops.iter().any(|p| p.kind >= 1 && p.kind < 3 && p.t < 30.0);
+        if told && size < 1.0 || self.shouts.iter().any(|s| s.t < 10.0 && s.size > size * 1.3) {
+            return;
+        }
+        self.said += 1;
+        self.shouts.clear();
+        self.shouts.push(Shout { at, text, c, size, lean, t: 0.0, max, id: self.said });
+    }
+    /// A number, or a word that says what has happened and what to do about it.
+    pub fn pop(&mut self, x: f32, y: f32, z: f32, text: String, kind: u8) {
+        if kind == 1 || kind == 2 {
+            if self.pops.iter().any(|p| p.kind < 3 && p.kind > kind && p.t < 24.0) {
+                return;
+            }
+            self.pops.retain(|p| p.kind != 1 && p.kind != 2);
+            self.shouts.retain(|s| s.size >= 1.0);
+        }
+        self.said += 1;
+        self.pops.push(Pop { x, y, z, text, kind, t: 0.0, id: self.said });
     }
 
     pub fn hit(&mut self, w: &World, x: f32, y: f32, z: f32, dir: f32, fx: &str, power: f32) {

@@ -84,6 +84,11 @@ pub struct Hud {
     /// How hard each hero was just hit, for the bar to flinch.
     ouch: [f32; 2],
     was: [f32; 2],
+    /// Where each word on the page was put, and the panel it keeps clear of.
+    spots: Vec<(u32, [f32; 2])>,
+    /// The boxes they fill, and whose they are.
+    pub words: Vec<(u32, [f32; 4])>,
+    pub inset: Option<[f32; 4]>,
 }
 
 fn al(c: Rgb, a: f32) -> [f32; 4] {
@@ -103,7 +108,62 @@ fn bar(u: &mut Ui, x: f32, y: f32, w: f32, h: f32, top: Rgb, bot: Rgb, lit: f32)
     }
 }
 
+/// The place for a word `half` wide on either side and `tall` high that hides
+/// the least, not far from where it was meant to be. Boxes are x, y, x, y and
+/// what covering them costs.
+fn settle(want: [f32; 2], half: f32, tall: f32, not: &[([f32; 4], f32)]) -> [f32; 2] {
+    let mut best = (f32::MAX, want);
+    for j in -9..=6 {
+        for i in -14..=14 {
+            let x = clamp(want[0] + i as f32 * 13.0, half + 6.0, (W - half - 6.0).max(half + 6.0));
+            let y = clamp(want[1] + j as f32 * 9.0, tall + 20.0, H - 16.0);
+            let me = [x - half, y - tall, x + half, y + 4.0];
+            let hid: f32 = not
+                .iter()
+                .map(|(b, k)| {
+                    let (dx, dy) = (me[2].min(b[2]) - me[0].max(b[0]), me[3].min(b[3]) - me[1].max(b[1]));
+                    if dx > 0.0 && dy > 0.0 { k * (0.25 + dx * dy / ((b[2] - b[0]) * (b[3] - b[1]))) } else { 0.0 }
+                })
+                .sum();
+            let cost = hid * 4.0 + ((x - want[0]).abs() + (y - want[1]).abs() * 1.2) / 90.0;
+            if cost < best.0 {
+                best = (cost, [x, y]);
+            }
+        }
+    }
+    best.1
+}
+
 impl Hud {
+    /// Everything on the page that a word should not be written over.
+    fn busy(&self, w: &World, cam: &Cam, boss: bool) -> Vec<([f32; 4], f32)> {
+        let two = w.actors.iter().any(|a| a.player == Some(1));
+        let mut not = vec![([0.0, 0.0, 250.0, 60.0], 30.0)];
+        if boss && !two || two {
+            not.push(([W - 254.0, 0.0, W, if two { 60.0 } else { 44.0 }], 30.0));
+        }
+        if boss && two {
+            not.push(([160.0, 322.0, 480.0, H], 30.0));
+        }
+        if self.counts(0) {
+            not.push(([0.0, 86.0, 146.0, 152.0], 10.0));
+        }
+        if self.counts(1) {
+            not.push(([W - 146.0, 86.0, W, 152.0], 10.0));
+        }
+        not.extend(self.inset.map(|b| (b, 20.0)));
+        for a in w.actors.iter().filter(|a| a.id != 0 && !a.gone && a.hp > 0.0) {
+            let tall = w.kits[a.kit].tall;
+            let (foot, top) = (cam.project(world(a.x, a.y, a.z)), cam.project(world(a.x, a.y + tall, a.z)));
+            let h = foot[1] - top[1];
+            let k = if a.player.is_some() || a.stop > 0 || a.boss { 1.0 } else { 0.4 };
+            // The face, and what the arms are doing under it.
+            not.push(([foot[0] - h * 0.15 + a.face * h * 0.06, top[1] - 2.0, foot[0] + h * 0.15 + a.face * h * 0.06, top[1] + h * 0.24], 2.4 * k));
+            not.push(([foot[0] - h * 0.22, top[1] + h * 0.24, foot[0] + h * 0.22, top[1] + h * 0.60], 1.0 * k));
+        }
+        not
+    }
+
     pub fn step(&mut self, w: &World) {
         for a in &w.actors {
             let old = self.hp.insert(a.id, a.hp).unwrap_or(a.hp);
@@ -189,7 +249,9 @@ impl Hud {
 
         // Night above, so the bars read over any sky.
         // Lettering: slams in oversize, holds, and is cut.
-        let mut said: Vec<[f32; 4]> = vec![];
+        let not = self.busy(w, cam, boss.is_some());
+        let was = std::mem::take(&mut self.words);
+        self.spots.retain(|(id, _)| fx.shouts.iter().any(|s| s.id == *id) || pops.iter().any(|p| p.id == *id));
         for s in &fx.shouts {
             let at = cam.project(s.at);
             let z = s.size * 1.55 * [1.55, 1.28, 1.08, 1.0][(s.t as usize).min(3)];
@@ -197,36 +259,18 @@ impl Hud {
             // Between two faces there is less room for it.
             let side = if fx.last { (W * 0.5 - half).clamp(0.0, 196.0) } else { 0.0 };
             let x = clamp(at[0], half + side, W - half - side);
-            // Never cut by the edge, never over the bars or the count of hits:
-            // a word steps aside for them, and only then steps down.
-            let tall = 36.0 * s.size * 1.55;
-            let mut y = at[1].max(14.0 + tall);
-            let mut x = x;
-            let count = self.combo.iter().any(|c| c.0 >= 2 && c.2 > 0.0);
-            for (edge, top, foot, on) in [(244.0, 0.0, 62.0, true), (150.0, 88.0, 156.0, count)] {
-                if on && x - half < edge && y - tall < foot && y > top {
-                    if edge + half * 2.0 < W - 8.0 {
-                        x = edge + half;
-                    } else {
-                        y = foot + tall + 4.0;
-                    }
+            // Over nobody's face, not over the bars, and once put there it stays.
+            let tall = 26.0 * s.size * 1.55;
+            let [x, y] = match self.spots.iter().find(|q| q.0 == s.id) {
+                Some(q) => q.1,
+                None => {
+                    let all: Vec<_> = not.iter().copied().chain(was.iter().filter(|q| q.0 != s.id).map(|q| (q.1, 12.0))).collect();
+                    let p = if fx.last { [x, at[1].max(14.0 + tall)] } else { settle([x, at[1]], half, tall, &all) };
+                    self.spots.push((s.id, p));
+                    p
                 }
-            }
-            // The other corner has a boss in it, or a second player.
-            if (boss.is_some() || w.actors.iter().any(|a| a.player == Some(1))) && x + half > W - 250.0 && y - tall < 40.0 {
-                if x - half > 250.0 && W - 250.0 - half * 2.0 > 250.0 {
-                    x = W - 250.0 - half;
-                } else {
-                    y = 44.0 + tall;
-                }
-            }
-            // Two at once stand one under the other.
-            for q in &said {
-                if x - half < q[1] && x + half > q[0] && y - tall < q[3] && y > q[2] {
-                    y = q[3] + tall + 2.0;
-                }
-            }
-            said.push([x - half, x + half, y - tall, y]);
+            };
+            self.words.push((s.id, [x - half, y - tall, x + half, y + 6.0]));
             let n = s.text.chars().count() as f32;
             let from = u.q.len();
             // Each letter sits on a tilted, uneven line.
@@ -252,7 +296,6 @@ impl Hud {
             out.push(Page::Flat(loud));
             return;
         }
-        let count = self.combo.iter().any(|c| c.0 >= 2 && c.2 > 0.0);
         // Numbers and shouts in the world.
         for p in pops {
             let at = cam.project(world(p.x, p.y, p.z));
@@ -267,9 +310,24 @@ impl Hud {
                 _ => (Face::Small, GOLD, 1.0),
             };
             let half = ty.width(f, &p.text) * z * 0.5;
-            let y = at[1] - rise;
-            // Beside the count of hits, never under it.
-            let x = if p.kind >= 1 && count && at[0] - half < 150.0 && y > 88.0 && y < 160.0 { 150.0 + half } else { at[0] };
+            let (x, y) = if p.kind == 1 || p.kind == 2 {
+                // These have something to say: where it can be read.
+                let q = match self.spots.iter().find(|q| q.0 == p.id) {
+                    Some(q) => q.1,
+                    None => {
+                        let all: Vec<_> = not.iter().copied().chain(self.words.iter().map(|q| (q.1, 12.0))).collect();
+                        let q = settle([at[0], at[1] - 14.0], half + 4.0, 24.0, &all);
+                        self.spots.push((p.id, q));
+                        q
+                    }
+                };
+                if p.t < 56.0 {
+                    self.words.push((p.id, [q[0] - half, q[1] - 24.0, q[0] + half, q[1] + 6.0]));
+                }
+                (q[0], q[1] - rise * 0.3 + 6.0)
+            } else {
+                (at[0], at[1] - rise)
+            };
             u.scaled(f, x, y, &p.text, Al::C, c.alpha(a), z * pop);
         }
         for (id, s, bt) in &self.barks {
@@ -281,7 +339,7 @@ impl Hud {
             let x = clamp(q[0] - bw / 2.0, 6.0, W - bw - 6.0);
             // Beside one hero's bars there is room up to the top of the page, and the
             // hit counter is not to be written over.
-            let mut y = (q[1] - bh - 18.0).max(if x > 270.0 && w.actors.iter().all(|a| a.player.unwrap_or(0) == 0) { 10.0 } else { 59.0 });
+            let mut y = (q[1] - bh - 18.0).max(if x > 270.0 && (boss.is_none() || x + bw < W - 258.0) && w.actors.iter().all(|a| a.player.unwrap_or(0) == 0) { 10.0 } else { 59.0 });
             if x < 124.0 && y + bh > 88.0 && self.combo.iter().any(|c| c.0 >= 2 && c.2 > 0.0) {
                 y = 59.0;
             }

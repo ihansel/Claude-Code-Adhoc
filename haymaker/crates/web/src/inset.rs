@@ -160,6 +160,7 @@ impl App {
         if self.hud.counts(1) {
             taken.push(([W - 124.0, 84.0, W, 150.0], 3.0));
         }
+        taken.extend(self.hud.words.iter().map(|q| (q.1, 3.0)));
         if two {
             taken.push(([160.0, 322.0, 480.0, H], 20.0));
         }
@@ -181,6 +182,7 @@ impl App {
     }
     /// Draws the panel that is open, if there is one.
     pub fn d_inset(&mut self, v: &View, pages: &mut Vec<Page>) {
+        self.hud.inset = None;
         let Some(n) = self.insets.now else { return };
         let (Some(i), Some(at)) = (self.world.find(n.who), self.head(v, n.who)) else {
             return self.insets.clear();
@@ -226,6 +228,7 @@ impl App {
             [near(l[0], yaw), near(l[1], pitch), near(l[2], roll)]
         });
         self.insets.now = Some(Inset { look: Some(look), way, spot: Some(spot), ..n });
+        self.hud.inset = Some([spot[0] - 4.0, spot[1] - 4.0, spot[0] + w + h * 0.20 + 4.0, spot[1] + h + 4.0]);
 
         let lean = 0.20;
         let k = ease((n.t / 5.0).clamp(0.0, 1.0));

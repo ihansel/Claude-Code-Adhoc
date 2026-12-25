@@ -15,7 +15,7 @@
     "finish_lift":"heave","finish_push":"hammer","charge":"hammer","back":"backfist",
     "dash":"bull","air":"splash","air_down":"splash","air_neutral":"air_punch",
     "special":"pound","special_dir":"bullrush","special_air":"","superm":"landfall",
-    "pummel":"butt","throw_fwd":"slam","throw_back":"suplex","swing":"swing","stab":"stab","toss":"toss"
+    "pummel":"butt","hoist":15,"throw_fwd":"slam","throw_back":"suplex","swing":"swing","stab":"stab","toss":"toss"
   },
   "anims": {"poses":{
       // A mooring post: square to the street, feet where they fell, fists hanging low and wide.

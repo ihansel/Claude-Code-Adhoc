@@ -177,7 +177,7 @@ picked up, or `floor`, for the weapon lying at their feet. `"pull"` names a move
 `reels`: see below.
 
 A throw's `"grip":["back","belt"]` says what the right and the left hand have hold of until
-the release: `nape neck chest back belt waist thigh ankle_r ankle_l wrist_r wrist_l`. The hands go
+the release: `collar nape neck chest back belt waist thigh ankle_r ankle_l wrist_r wrist_l`. The hands go
 there whatever size the two bodies are. Leave one empty and the clip moves it.
 
 More for a throw:
@@ -188,6 +188,10 @@ More for a throw:
 | `sweep` | Whoever they are swung into goes down as well |
 | `net` | `[tick, units]`: at that tick everybody who can be grabbed and is that near is taken along, however many there are. With `rope` it is a loop cast over the lot of them |
 | `plant` | `[from, to]`: between these ticks what they wield stands stuck in the floor, and both hands are free |
+
+Bind `hoist` is how far off the floor somebody held is lifted, in units: Bosun's arms can. The clip
+`clinch` says where the hand in the collar is, and whoever is in it stands where the hand is, so
+a `pummel` that pulls the left hand in pulls them in with it.
 
 Bind `flick` is for somebody whose hands are full. Hitting with a weapon at their feet picks it up; if
 there is a `flick`, it hops off the floor instead and goes into that move, which throws it on with

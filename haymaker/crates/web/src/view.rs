@@ -111,6 +111,7 @@ pub fn holds(k: &Skel) -> [Mat; 2] {
 fn part(k: &Skel, name: &str, side: f32) -> Option<V3> {
     Some(match name {
         "nape" => k.neck.lerp(k.head, 0.35) + k.rc.apply(v3(-0.07, 0.0, -0.05 * side) * k.s),
+        "collar" => k.neck + k.rc.apply(v3(0.125, -0.115, 0.0) * k.s),
         "neck" => k.neck + k.rc.apply(v3(0.05, 0.02, 0.0) * k.s),
         "chest" => k.chest + k.rc.apply(v3(0.10, 0.0, 0.07 * side) * k.s),
         "back" => k.chest + k.rc.apply(v3(-0.12, 0.0, 0.07 * side) * k.s),
@@ -166,6 +167,8 @@ pub struct Act {
     lead: f32,
     /// How far they stand in the dark, waiting their turn.
     dusk: f32,
+    /// How far off their feet somebody's arm has them, in metres.
+    up: f32,
     /// How far a blow has moved them out of the way of the fist that is on them,
     /// a tick ago and now: metres along the street and up.
     give: [V3; 2],
@@ -269,12 +272,14 @@ impl Crew {
             let grab = self.grab(w, a, at);
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
-                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, give: [V3::ZERO; 2] });
+                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, up: 0.0, give: [V3::ZERO; 2] });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
             act.old = act.at;
-            act.at = at;
+            let hoist = if a.st == St::Held { w.find(a.by).map_or(0.0, |i| w.kits[w.actors[i].kit].def.binds.hoist) } else { 0.0 };
+            act.up += (hoist * M - act.up) * if hoist > 0.0 { 0.22 } else { 0.35 };
+            act.at = at + v3(0.0, act.up, 0.0);
             act.give = [act.give[1], act.give[1] * if a.stop > 0 { 1.0 } else { 0.88 }];
             // Players are in front of whoever is beside them, except while
             // somebody has a fist, or both hands, on them.
@@ -459,14 +464,10 @@ impl Crew {
         let on = |id: u32| w.find(id).map(|i| &w.actors[i]).and_then(|o| self.acts.get(&id).map(|q| (o, q)));
         // Seen from this body: forward is the way it faces.
         let mine = |q: &Act, o: &Actor, p: V3| {
-            let b = world(o.x, o.y, o.z) + v3(p.x * q.side, p.y, p.z);
-            v3((b.x - at.x) * a.face, b.y - at.y, b.z - at.z)
+            let b = world(o.x, o.y, o.z) + v3(p.x * q.side, p.y + q.up, p.z);
+            v3((b.x - at.x) * a.face, b.y - at.y - self.acts.get(&a.id).map_or(0.0, |q| q.up), b.z - at.z)
         };
         if a.st == St::Held {
-            let Some((o, q)) = on(a.by) else { return out };
-            let k = &q.p.skel;
-            // Clawing at the arms that hold him.
-            out = [Some(mine(q, o, k.arm_l.b.lerp(k.arm_l.c, 0.45))), Some(mine(q, o, k.arm_r.b.lerp(k.arm_r.c, 0.45)))];
             return out;
         }
         let mv = w.kits[a.kit].moves.get(a.mv).filter(|_| a.st == St::Attack);
@@ -474,9 +475,8 @@ impl Crew {
         let names = match mv.map(|m| &m.throw) {
             Some(Some(t)) if t.rope => return out,
             Some(Some(t)) => t.grip.clone(),
-            // One hand will do, if the other has a harpoon in it.
-            _ if self.acts.get(&a.id).is_some_and(|q| q.p.skel.rod.is_some()) && matches!(a.st, St::Hold | St::Attack) => [String::new(), "nape".to_string()],
-            _ if matches!(a.st, St::Hold | St::Attack) => ["nape".to_string(), "nape".to_string()],
+            // One hand will do: the other is for hitting them with.
+            _ if matches!(a.st, St::Hold | St::Attack) => [String::new(), "collar".to_string()],
             _ => return out,
         };
         let k = &q.p.skel;

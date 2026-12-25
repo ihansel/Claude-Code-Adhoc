@@ -8,7 +8,7 @@
 | Ours | The engine keeps pictures of the best moments of your fight, and the clear screen lays them out as a comic page with a narrator beside them. What was a slideshow is drawn panel by panel, inked and then coloured, and every change of screen is a page being turned | `leaf.rs`, `asides` in `story.jsonc` |
 | Frank Miller's Sin City | Three is a crowd: those who wait their turn are ink with an edge of light, and whoever steps into colour is coming for you | `lurk` in tuning, `uDusk` in `body.frag` |
 | Ours | Whoever is hit is drawn where the knuckles are on them, an uppercut takes the chin along, and what sent them decides how they fly: a lift, a shove, a boot in the middle, a hook round the side, or the one that finds them already up there | `Crew::meet` in `view.rs`; `tumble`, `blown`, `folded`, `wound` and `juggled` in `anims.jsonc` |
-| Final Fight | Walk into somebody to grab them. A thrown body is a weapon | `binds.throw_*`, `bowl` |
+| Final Fight | Walk into somebody to grab them: a fist in the collar at arm's length, the other one cocked, and their face where you can see it. A thrown body is a weapon | `binds.throw_*`, `bowl` |
 | Final Fight | Enemies circle and take turns, so a crowd is a puzzle | `attackers` in tuning, `brain.ring` |
 | The Punisher | A combo that ends the way you point: launch, or knock flat | `binds.finish_lift`, `finish_push` |
 | Knights of the Round | Tap dodge just before a blow lands to deflect it. Heavy blows cannot be deflected | `parry_window`, `hits[].heavy` |

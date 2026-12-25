@@ -1219,6 +1219,10 @@ impl World {
         }
         if let Some(th) = &mv.throw {
             self.carry_throw(a, th, t0, t1);
+        } else if let Some(i) = self.find(a.victim).filter(|i| self.actors[*i].st == St::Held && self.actors[*i].by == a.id && self.actors[*i].stop == 0) {
+            let mut v = std::mem::take(&mut self.actors[i]);
+            self.pin(a, &mut v);
+            self.actors[i] = v;
         }
         let end = ct >= clip.total;
         let last_hit = mv.hits.iter().map(|h| h.to).max().unwrap_or(0);
@@ -1356,7 +1360,7 @@ impl World {
         v.vx = 0.0;
         v.vz = 0.0;
         v.mind.slot = false;
-        self.go(&mut v, St::Held, "held");
+        self.go(&mut v, St::Held, if kit.def.binds.hoist > 0.0 { "dangle" } else { "held" });
         self.pin(a, &mut v);
         self.actors[i] = v;
         self.events.push(Ev::Hit { x: a.x + a.face * 18.0, y: 78.0, z: a.z + 1.0, dir: a.face, fx: "grab".into(), power: 0.2, dmg: 0.0, team: 0 });
@@ -1364,10 +1368,10 @@ impl World {
 
     fn pin(&self, a: &Actor, v: &mut Actor) {
         let (k, q) = (&self.kits[a.kit], &self.kits[v.kit]);
-        // Both hands behind his neck, so that is how far off he stands.
-        let c = k.clips[k.clip("clinch")].at(0.0);
-        let hands = (c.hand_r[0] + c.hand_l[0]) as f32 * 0.5;
-        let gap = clamp(hands + q.clips[q.clip("held")].at(0.0).head[0] as f32 - 10.0, 25.0, 76.0);
+        // A fist in the collar, and as far off as the arm behind it reaches: a
+        // blow that pulls the arm in pulls them in with it.
+        let hand = k.clips[a.clip].at(a.ct).hand_l[0] as f32;
+        let gap = clamp(hand + q.clips[q.clip("held")].at(0.0).head[0] as f32 * 0.5 + 6.0, 30.0, 92.0);
         let was = (v.x - a.x) * a.face;
         v.x = a.x + a.face * (was + clamp(gap - was, -6.0, 6.0));
         v.z = a.z - 0.5;
@@ -2161,7 +2165,7 @@ impl World {
         let launch = dead || airborne || matches!(h.react, React::Launch | React::Slam);
         if v.st == St::Held && !launch {
             v.ct = 0.0;
-            v.clip = kit.clip("jack");
+            v.clip = kit.clip(if h.react == React::Low { "jack" } else { "socked" });
             return;
         }
         if dir != 0.0 {

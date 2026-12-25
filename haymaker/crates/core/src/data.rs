@@ -346,6 +346,8 @@ pub struct Binds {
     /// For somebody whose hands are full with what they wield: a weapon on the
     /// floor is not picked up but goes straight into this.
     pub flick: String,
+    /// How far off their feet somebody held is lifted, in units: strong arms.
+    pub hoist: f32,
 }
 
 impl Binds {

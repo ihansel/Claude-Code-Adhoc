@@ -15,7 +15,7 @@
     "finish_lift":"upper","finish_push":"haymaker","charge":"haymaker","back":"backfist",
     "dash":"dash","air":"air_kick","air_down":"air_punch","air_neutral":"air_knee",
     "special":"whirl","special_dir":"flurry","special_air":"meteor","superm":"lastround",
-    "pummel":"knee","throw_fwd":"toss_over","throw_back":"suplex","swing":"swing","stab":"stab","toss":"toss"
+    "pummel":"clout","throw_fwd":"toss_over","throw_back":"suplex","swing":"swing","stab":"stab","toss":"toss"
   },
   "anims": {"poses":{
       // Peek-a-boo: both gloves at the cheekbones, elbows shut, the shoulders do the talking.
@@ -114,6 +114,8 @@
                       {"at":51,"to":53,"joint":"hand_r","r":46,"z":34,"dmg":5,"stun":34,"push":0.6,"stop":3,"react":"low","fx":"spark","sfx":"hit_mid"}, {"at":55,"to":57,"joint":"hand_l","r":46,"z":34,"dmg":5,"stun":34,"push":0.6,"stop":3,"fx":"spark","sfx":"hit_mid"}, {"at":59,"to":61,"joint":"hand_r","r":46,"z":34,"dmg":5,"stun":34,"push":0.6,"stop":2,"fx":"spark","sfx":"hit_mid"},
                       {"at":62,"to":64,"joint":"hand_l","r":46,"z":34,"dmg":4,"stun":34,"push":0.6,"stop":2,"fx":"spark","sfx":"hit_mid"}, {"at":65,"to":67,"joint":"hand_r","r":46,"z":34,"dmg":4,"stun":34,"push":0.6,"stop":2,"react":"low","fx":"spark","sfx":"hit_mid"}, {"at":68,"to":70,"joint":"hand_l","r":46,"z":34,"dmg":4,"stun":34,"push":0.6,"stop":4,"fx":"spark","sfx":"hit_mid"},
                       {"at":91,"to":98,"joint":"hand_r","r":64,"z":44,"dmg":34,"push":4.6,"lift":8.4,"stop":18,"react":"launch","sfx":"hit_super","fx":"super","shake":14,"bowl":true}]},
+    // Collar in the left, and the right does the talking.
+    "clout": {"clip":"clout","hits":[{"at":4,"to":9,"joint":"hand_r","r":22,"dmg":7,"stun":20,"push":0,"stop":9,"sfx":"hit_heavy","fx":"bang","shake":2}],"cancel":11},
     "knee":  {"clip":"clinch_knee","hits":[{"at":5,"to":11,"joint":"knee_r","r":24,"dmg":7,"stun":20,"push":0,"stop":8,"react":"low","sfx":"hit_mid"}]},
     "toss_over": {"name":"BOUNCER","clip":"throw_fwd","invuln":[0,18],"cues":[{"at":9,"sfx":"whoosh"}],"throw":{"grip":["back","belt"],"track":[[0,26,0,0],[7,16,6,-6],[10,34,34,20],[12,52,40,70]],"release":12,"dmg":15,"vx":6.6,"vy":3.4}},
     "suplex": {"name":"LIGHTS OUT","clip":"suplex","invuln":[0,40],"cues":[{"at":8,"sfx":"whoosh"}],"throw":{"grip":["waist","belt"],"track":[[0,26,0,0],[8,24,4,8],[13,16,62,70],[17,-22,66,140],[21,-56,-20,190]],"release":21,"dmg":24,"vx":-1.8,"vy":-3,"quake":60}},

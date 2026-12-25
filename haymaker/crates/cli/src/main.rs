@@ -268,6 +268,55 @@ fn crowd(st: &str, h: &str, runs: u32, skill: f32, lead: f32) -> Crowd {
     c
 }
 
+/// Which presses land on somebody who stands still, from how far away: one
+/// letter for each press, a dot where it found nothing but air.
+fn reach(h: &str, foe: &str) -> Vec<String> {
+    const FROM: [f32; 6] = [36.0, 52.0, 68.0, 84.0, 100.0, 120.0];
+    let g = Rc::new(load());
+    let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+    let r = btn::RIGHT;
+    let seqs: [(&str, Vec<(u16, u32)>); 9] = [
+        ("hit x4", vec![(btn::HIT, 15); 4]),
+        ("hit x3, special", vec![(btn::HIT, 15), (btn::HIT, 15), (btn::HIT, 15), (btn::SPECIAL, 90)]),
+        ("hit x3, forward + special", vec![(btn::HIT, 15), (btn::HIT, 15), (btn::HIT, 15), (btn::SPECIAL | r, 90)]),
+        ("special", vec![(btn::SPECIAL, 90)]),
+        ("forward + special", vec![(btn::SPECIAL | r, 90)]),
+        ("jump, hit at once", vec![(btn::JUMP, 5), (btn::HIT, 90)]),
+        ("jump, hit at the top", vec![(btn::JUMP, 15), (btn::HIT, 90)]),
+        ("jump, hit late", vec![(btn::JUMP, 24), (btn::HIT, 90)]),
+        ("jump forward, hit", vec![(btn::JUMP | r, 10), (btn::HIT | r, 90)]),
+    ];
+    let mut out = vec![];
+    for (name, seq) in &seqs {
+        let mut row = format!("{h:8} {name:28}");
+        for from in FROM {
+            let e = Entry { fighter: h.into(), lives: 9, ..Entry::default() };
+            let mut w = World::new(g.clone(), kits.clone(), "fishmarket", &[e], 5);
+            (w.calm, w.still) = (true, true);
+            for _ in 0..180 {
+                w.step(&[Input::default()]);
+            }
+            let (x, z, face) = w.heroes().next().map(|a| (a.x, a.z, a.face)).unwrap();
+            let id = w.spawn(&data::Spawn { who: foe.into(), ..Default::default() });
+            let i = w.find(id).unwrap();
+            let f = &mut w.actors[i];
+            (f.x, f.z, f.y, f.face, f.st, f.hp) = (x + face * from, z, 0.0, -face, St::Idle, 900.0);
+            let mut hp = 900.0;
+            row.push_str("  ");
+            for (keys, wait) in seq {
+                for t in 0..*wait {
+                    w.step(&[Input { held: if t < 3 { *keys } else { 0 }, pressed: if t == 0 { *keys } else { 0 } }]);
+                }
+                let now = w.find(id).map_or(0.0, |i| w.actors[i].hp);
+                row.push(if now < hp - 0.01 { '#' } else { '.' });
+                hp = now;
+            }
+        }
+        out.push(row);
+    }
+    out
+}
+
 /// How far planted feet slide while each clip plays, from the idle and back to
 /// it, with the ground the move covers under them. Sum and worst tick, in cm.
 fn feet(id: &str, g: &GameData) -> Vec<(String, f32, f32, u32)> {
@@ -547,6 +596,15 @@ fn main() {
                 println!("{st:11} {h:6} {:15.1}% {:17.1}% {:20.1}% {:9.1}% {:7.1}% {:8.2} {:14.1}: {:9.1} {:9.1} {:9.1}", c.lost as f32 / t * 100.0, c.hidden / t * 100.0, c.merged / k * 100.0, c.pairs as f32 / k * 100.0, c.stuck as f32 / k * 100.0, c.swings as f32 / t, c.hits as f32 / m, c.blind as f32 / m, c.double as f32 / m, c.away as f32 / m);
             }
         }
+        "reach" => {
+            // What lands on whom from how far: reach [foe]
+            let foe = a.get(2).cloned().unwrap_or("grit".into());
+            let ids: Vec<String> = g.fighters.iter().filter(|f| f.1.hero).map(|f| f.0.clone()).collect();
+            println!("{:37}  36, 52, 68, 84, 100 and 120 units away", "");
+            for l in parallel(&ids, |h| reach(h, &foe)).into_iter().flatten() {
+                println!("{l}");
+            }
+        }
         "feet" => {
             // Which clips slide their planted feet: feet [how many to list]
             let n: usize = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(30);
@@ -559,6 +617,6 @@ fn main() {
                 println!("{name:26} {sum:6.1} cm in all   worst tick {worst:5.1} cm at {when}");
             }
         }
-        x => eprintln!("unknown command {x}. Try: check, play, night, crowd, feet, apply, dist, songs, sounds"),
+        x => eprintln!("unknown command {x}. Try: check, play, night, crowd, feet, reach, apply, dist, songs, sounds"),
     }
 }

@@ -1184,6 +1184,43 @@ impl World {
                 }
             }
         }
+        // A long weapon keeps its distance, but not a distance it cannot cover.
+        if !airborne && a.team == 0 && mv.throw.is_none() && mv.cost_meter == 0.0 && !gliding && !a.linked {
+            if let Some(h) = mv.hits.first().filter(|h| matches!(h.joint, Joint::Item | Joint::Butt) && ct <= h.at) {
+                if let Some(d) = self.ahead(a, 200.0) {
+                    let mut b = a.clone();
+                    b.ct = h.at as f32 + 1.0;
+                    let want = self.knuckle(&b, h).map_or(d, |t| (t[0] - a.x) * a.face) + h.r * 0.5;
+                    if d > want && d - want < 56.0 {
+                        a.vx = a.face * ((d - want) / ((h.at as f32 - a.ct) / sp).max(1.0)).min(7.0);
+                        gliding = true;
+                    }
+                }
+            }
+        }
+        // A blow for all round needs them in the round: a step towards the
+        // nearest, if there is one within a step.
+        if !airborne && a.team == 0 && mv.throw.is_none() && mv.cost_meter == 0.0 && !gliding && !a.linked {
+            if let Some(h) = mv.hits.first().filter(|h| matches!(h.joint, Joint::Around) && ct <= h.to) {
+                if let Some(d) = self.ahead(a, h.r + 64.0).filter(|d| *d > h.r * 0.75) {
+                    a.vx = a.face * ((d - h.r * 0.75) / ((h.to as f32 - a.ct) * 0.7 / sp).max(1.0)).min(6.0);
+                    gliding = true;
+                }
+            }
+        }
+        // Off the ground they drift that way as well, but only so far.
+        if airborne && a.team == 0 && !gliding && !a.linked && mv.cost_meter == 0.0 {
+            if let Some(h) = mv.hits.first().filter(|h| ct <= h.to) {
+                if let Some(d) = self.ahead(a, 130.0) {
+                    let want = if matches!(h.joint, Joint::Around) { h.r * 0.7 } else { self.knuckle(a, h).map_or(d, |t| ((t[0] - a.x) * a.face).max(12.0)) };
+                    let need = clamp((d - want) * 0.16, 0.0, 3.4);
+                    let now = a.vx * a.face;
+                    if now < need {
+                        a.vx = a.face * (now + (need - now).min(0.7));
+                    }
+                }
+            }
+        }
         if !gliding && !airborne {
             a.vx *= 0.72;
             a.vz *= 0.7;

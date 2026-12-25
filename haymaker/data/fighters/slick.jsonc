@@ -16,7 +16,7 @@
   "stats": {"hp":38,"walk":1.8,"run":4.2,"depth":1.2,"weight":0.85,"score":300},
   "wields": "knife",
   "moves": {
-    "stab":  {"clip":"stab","windup":12,"cues":[{"at":4,"sfx":"whoosh_s"}],"glide":[{"at":4,"to":10,"vx":4}],"hits":[{"at":6,"to":12,"joint":"item","r":12,"dmg":0,"stun":24,"push":2.4,"stop":7,"react":"low","fx":"slash","sfx":"hit_blade"}]},
+    "stab":  {"clip":"icepick","windup":12,"cues":[{"at":4,"sfx":"whoosh_s"}],"glide":[{"at":4,"to":10,"vx":4}],"hits":[{"at":6,"to":12,"joint":"item","r":12,"dmg":0,"stun":24,"push":2.4,"stop":7,"react":"low","fx":"slash","sfx":"hit_blade"}]},
     "slide": {"clip":"dash_slide","windup":14,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":3,"to":22,"vx":5.6}],"hits":[{"at":4,"to":23,"joint":"foot_r","r":14,"dmg":8,"push":1.4,"lift":5,"stop":7,"react":"launch","sfx":"hit_mid"}]},
     "throw": {"clip":"toss","windup":16,"tell":true,"shot":{"at":9,"item":"tknife","vx":6.4,"vy":0.5}}
   },

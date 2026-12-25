@@ -83,8 +83,8 @@
       {"p":"stance","+hip":[-0.03,0.01,0],"+ch":[0,-4,0],"+hl":[0.02,0.06,0],"d":9}]}}},
   "stats": {"hp":46,"walk":1.25,"run":2.9,"depth":0.85,"score":200},
   "moves": {
-    "jab":  {"clip":"jab","windup":13,"cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":7,"joint":"hand_l","dmg":5,"stun":18,"push":1.6,"stop":5}]},
-    "hook": {"clip":"cross","windup":17,"trail":"hand_r","glide":[{"at":2,"to":7,"vx":2}],"cues":[{"at":2,"sfx":"whoosh"}],"hits":[{"at":3,"to":8,"joint":"hand_r","dmg":8,"stun":22,"push":2.6,"stop":7,"sfx":"hit_mid"}]},
+    "jab":  {"clip":"clobber","windup":13,"trail":"hand_r","cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":7,"joint":"hand_r","dmg":5,"stun":18,"push":1.6,"stop":5}]},
+    "hook": {"clip":"bowl","windup":17,"trail":"hand_r","glide":[{"at":2,"to":7,"vx":2}],"cues":[{"at":2,"sfx":"whoosh"}],"hits":[{"at":3,"to":8,"joint":"hand_r","dmg":8,"stun":22,"push":2.6,"stop":7,"sfx":"hit_mid"}]},
     "boot": {"clip":"front_boot","windup":15,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"hits":[{"at":4,"to":10,"joint":"foot_r","dmg":8,"push":4,"lift":3.4,"stop":8,"react":"low","stun":24,"sfx":"hit_mid"}]},
     "swing": {"clip":"swing","windup":15,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":12,"joint":"item","r":12,"dmg":3,"stun":24,"push":3,"stop":8}]}
   },

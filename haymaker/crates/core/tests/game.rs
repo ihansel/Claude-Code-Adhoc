@@ -39,6 +39,39 @@ fn heroes(g: &GameData) -> Vec<String> {
     g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect()
 }
 
+/// A blow, a special or a leap at somebody a step away does not find nothing
+/// but air.
+#[test]
+fn what_is_meant_lands() {
+    let c = game();
+    let mut bad = vec![];
+    for h in heroes(&c.0) {
+        for (name, seq) in [("a hit", vec![(btn::HIT, 40)]), ("a special", vec![(btn::SPECIAL, 90)]), ("a leap", vec![(btn::JUMP, 5), (btn::HIT, 90)]), ("a late leap", vec![(btn::JUMP, 15), (btn::HIT, 90)])] {
+            for from in [40.0, 56.0, 72.0, 84.0] {
+                let mut w = world(&c, "fishmarket", &[&h], 5);
+                (w.calm, w.still) = (true, true);
+                for _ in 0..180 {
+                    w.step(&[Input::default()]);
+                }
+                let (x, z, face) = w.heroes().next().map(|a| (a.x, a.z, a.face)).unwrap();
+                let id = w.spawn(&Spawn { who: "grit".into(), ..Default::default() });
+                let i = w.find(id).unwrap();
+                let f = &mut w.actors[i];
+                (f.x, f.z, f.y, f.face, f.st, f.hp) = (x + face * from, z, 0.0, -face, St::Idle, 900.0);
+                for (keys, wait) in &seq {
+                    for t in 0..*wait {
+                        w.step(&[Input { held: if t < 3 { *keys } else { 0 }, pressed: if t == 0 { *keys } else { 0 } }]);
+                    }
+                }
+                if w.find(id).is_some_and(|i| w.actors[i].hp > 899.0) {
+                    bad.push(format!("{h}: {name} from {from}"));
+                }
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 /// Every move somebody can do starts, ends, and lands on a dummy if it hits.
 #[test]
 fn every_move_works() {

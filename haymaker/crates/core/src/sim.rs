@@ -2208,7 +2208,17 @@ impl World {
             // Being hit from the front rolls the body backwards, and it always
             // comes down on its back: once over for a lift, laid flat for a shove.
             let shove = !was && !slam && push > 4.2 && h.lift < 6.0;
-            v.clip = kit.clip(if shove { "blown" } else { "tumble" });
+            // What it was decides how they go: folded round a boot, spun by a hook.
+            let middle = at.1 - v.y < kit.tall * 0.54;
+            v.clip = kit.clip(match h.joint {
+                _ if was => "juggled",
+                _ if h.lift >= 6.0 => "tumble",
+                Joint::HandL | Joint::ElbowR | Joint::Around if !middle => "wound",
+                _ if middle => "folded",
+                _ if shove => "blown",
+                _ => "tumble",
+            });
+            v.ct = 0.0;
             if shove {
                 v.spin = -8.0;
             }

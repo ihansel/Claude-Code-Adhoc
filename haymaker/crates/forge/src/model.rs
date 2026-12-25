@@ -270,7 +270,7 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
 impl Model {
     /// `detail` stretches the grid: 1 for heroes, more for crowds.
     pub fn new(l: &Look, detail: f32) -> Model {
-        let bind = Bind::new(&l.build, chains(l));
+        let bind = Bind { fist: l.fists(), ..Bind::new(&l.build, chains(l)) };
         let parts = sculpt(l, &bind.skel, &bind.chains);
         let mut mesh = Mesh::default();
         for i in 0..parts.len() {
@@ -287,7 +287,7 @@ impl Model {
         if kin.is_empty() {
             return Model::new(l, detail);
         }
-        let bind = Bind::new(&l.build, chains(l));
+        let bind = Bind { fist: l.fists(), ..Bind::new(&l.build, chains(l)) };
         // Nobody's hair may add a bone: they share the skeleton as well.
         let all: Vec<Vec<Part>> = std::iter::once(l).chain(kin).map(|l| sculpt(l, &bind.skel, &bind.chains)).collect();
         let names: Vec<Vec<String>> = all.iter().map(|v| v.iter().map(|p| format!("{p:?}")).collect()).collect();

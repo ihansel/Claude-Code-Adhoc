@@ -177,7 +177,7 @@ impl Art {
         if shape_key(f) != key || self.who.get(id).is_some_and(|w| w.key == key) {
             return false;
         }
-        let bind = Bind::new(&f.look.build, chains(&f.look));
+        let bind = Bind { fist: f.look.fists(), ..Bind::new(&f.look.build, chains(&f.look)) };
         self.admit(id, f, Model::wrap(mesh, bind, &f.look), key);
         true
     }

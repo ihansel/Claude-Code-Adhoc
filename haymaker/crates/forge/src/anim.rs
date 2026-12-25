@@ -318,6 +318,8 @@ pub struct Puppet {
     pub squash: Spring,
     air: bool,
     limbs: Limp,
+    /// How far each hand gets out of the way of its owner's eyes, in metres.
+    peek: [f32; 2],
     hair: Vec<(Vec<V3>, Vec<V3>)>,
     pub skel: Skel,
     pub now: Vec<Mat>,
@@ -351,6 +353,7 @@ impl Puppet {
             squash: Spring::default(),
             air: false,
             limbs: Limp::default(),
+            peek: [0.0; 2],
             hair: bind.chains.iter().map(|c| (c.1.clone(), c.1.clone())).collect(),
             skel: bind.skel,
             now: vec![],
@@ -495,6 +498,7 @@ impl Puppet {
         p.0[53] = clamp(p.0[53] + self.squash.x, 0.80, 1.22);
         self.stand(bind, &mut p, c, tr, jump);
         self.take(bind, &mut p, c);
+        self.eyes(bind, &mut p, c);
         if c.slack > 0.0 || self.limbs.k > 0.0 {
             self.limbs.step(&bind.build, &mut p, c, jump);
         }
@@ -731,6 +735,38 @@ impl Puppet {
                 toe = toe.max(clamp(back * 130.0, 0.0, 60.0));
             }
             p.0[tq] = p.0[tq].max(toe);
+        }
+    }
+
+    /// A guard is held under the eyes. Whatever is on somebody's hands, and
+    /// whatever the pose says, the page shows a face.
+    fn eyes(&mut self, bind: &Bind, p: &mut Pose, c: &Cue) {
+        let b = &bind.build;
+        let k = solve(b, p);
+        let arm = 0.58 * k.s * b.arm_len;
+        let eye = k.head + k.rh.apply(v3(0.055, 0.010, 0.0) * (k.s * b.head));
+        for (i, (l, q)) in [(k.arm_r, 18usize), (k.arm_l, 21)].into_iter().enumerate() {
+            let fist = l.c + l.end.y * (0.055 * k.s);
+            let d = fist - eye;
+            let r = bind.fist[i] + 0.062 * k.s * b.head;
+            // Only what is between the face and the reader.
+            let front = clamp((d.z + 0.03) / 0.08, 0.0, 1.0) * (1.0 - c.slack).max(0.0);
+            let to = if k.rod.is_some() || d.x.abs() >= r || d.y.abs() >= r {
+                0.0
+            } else {
+                let h = (r * r - d.x * d.x).sqrt();
+                // Down, unless it is nearly over the top already.
+                if d.y > 0.55 * r { h - d.y } else { -h - d.y }
+            };
+            let to = if d.y.abs() >= (r * r - d.x * d.x).max(0.0).sqrt() { 0.0 } else { to * front };
+            self.peek[i] = if self.fresh { to } else { self.peek[i] + (to - self.peek[i]) * if c.stop { 0.35 } else { 0.55 } };
+            if self.peek[i].abs() < 0.002 {
+                continue;
+            }
+            let m = k.root.unapply(v3(0.0, self.peek[i], 0.0)) * (1.0 / arm);
+            p.0[q] += m.x;
+            p.0[q + 1] += m.y;
+            p.0[q + 2] += m.z;
         }
     }
 

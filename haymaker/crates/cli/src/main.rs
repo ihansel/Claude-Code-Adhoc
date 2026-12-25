@@ -280,7 +280,7 @@ fn feet(id: &str, g: &GameData) -> Vec<(String, f32, f32, u32)> {
     let mut out = vec![];
     for (n, c) in kit.clips.iter().enumerate() {
         let name = c.name.as_str();
-        if ["thrown", "tumble", "fly", "down", "blown", "jump_up", "jump_down", "ko"].contains(&name) {
+        if ["thrown", "tumble", "folded", "wound", "juggled", "fly", "down", "blown", "jump_up", "jump_down", "ko"].contains(&name) {
             continue;
         }
         let mv = kit.def.moves.values().find(|m| m.clip == name);

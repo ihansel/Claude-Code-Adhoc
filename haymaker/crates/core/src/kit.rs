@@ -25,7 +25,7 @@ impl ClipInfo {
 
 /// Clips every fighter needs whatever its moves are.
 const COMMON: &[&str] = &[
-    "idle", "relax", "walk", "run", "skid", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "jack", "down", "bounce", "getup", "held", "stun", "hauled",
+    "idle", "relax", "walk", "run", "skid", "jump_up", "jump_down", "land", "hit_high", "hit_low", "hit_turn", "tumble", "blown", "folded", "wound", "juggled", "jack", "down", "bounce", "getup", "held", "stun", "hauled",
 ];
 const HERO: &[&str] = &["dodge", "sidestep", "parry", "pickup", "victory", "taunt", "clinch", "eat"];
 /// What people do while it is somebody else's turn, and how they go down.

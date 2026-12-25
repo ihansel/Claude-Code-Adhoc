@@ -143,6 +143,8 @@ pub struct Bind {
     pub skel: Skel,
     pub frames: Vec<Xf>,
     pub chains: Vec<(ChainSpec, Vec<V3>)>,
+    /// How big each fist is, near and far, in metres from its middle.
+    pub fist: [f32; 2],
 }
 impl Bind {
     pub fn new(build: &Build, specs: Vec<ChainSpec>) -> Bind {
@@ -170,7 +172,7 @@ impl Bind {
         for (c, p) in &chains {
             chain_frames(&c.frame(&skel), p, &mut fr);
         }
-        Bind { build: build.clone(), skel, frames: fr, chains }
+        Bind { build: build.clone(), skel, frames: fr, chains, fist: [0.052 * build.hands * skel.s; 2] }
     }
     pub fn count(&self) -> usize {
         self.frames.len()

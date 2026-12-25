@@ -125,6 +125,22 @@ fn part(k: &Skel, name: &str, side: f32) -> Option<V3> {
     })
 }
 
+/// What a blow lands with, in the body's own space, and how thick it is.
+fn knuckles(k: &Skel, j: Joint, fist: [f32; 2]) -> Option<(V3, f32)> {
+    let hand = |l: &haymaker_forge::rig::Limb| l.c + l.end.y * (0.055 * k.s);
+    let foot = |l: &haymaker_forge::rig::Limb| l.c + l.end.x * (0.10 * k.s);
+    Some(match j {
+        Joint::HandR => (hand(&k.arm_r), fist[0]),
+        Joint::HandL => (hand(&k.arm_l), fist[1]),
+        Joint::FootR => (foot(&k.leg_r), 0.075 * k.s),
+        Joint::FootL => (foot(&k.leg_l), 0.075 * k.s),
+        Joint::KneeR => (k.leg_r.b, 0.085 * k.s),
+        Joint::ElbowR => (k.arm_r.b, 0.055 * k.s),
+        Joint::Head => (k.head, 0.110 * k.s),
+        _ => return None,
+    })
+}
+
 /// One performer.
 pub struct Act {
     pub p: Puppet,
@@ -148,6 +164,9 @@ pub struct Act {
     gait: f32,
     /// How far in front of the crowd a player is drawn, in metres.
     lead: f32,
+    /// How far a blow has moved them out of the way of the fist that is on them,
+    /// a tick ago and now: metres along the street and up.
+    give: [V3; 2],
 }
 
 /// What somebody was wearing until he was half beaten, on its way to the floor
@@ -247,12 +266,13 @@ impl Crew {
             let grab = self.grab(w, a, at);
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
-                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0 });
+                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, give: [V3::ZERO; 2] });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
             act.old = act.at;
             act.at = at;
+            act.give = [act.give[1], act.give[1] * if a.stop > 0 { 1.0 } else { 0.88 }];
             // Players are in front of whoever is beside them, except while
             // somebody has a fist, or both hands, on them.
             let shown = a.player.is_some() && !matches!(a.st, St::Hit | St::Fly | St::Held | St::Thrown | St::Hold | St::Stun);
@@ -262,7 +282,7 @@ impl Crew {
                 let name = kit.clips.get(a.clip).map(|c| c.name.as_str()).unwrap_or("");
                 let k = clamp((act.hp - a.hp) / 7.0, 0.5, 3.2);
                 let turn = if (a.id + self.n) % 2 == 0 { 0.8 } else { -0.8 };
-                act.p.strike(k, name == "hit_high" || name == "hit_turn" || name == "tumble" || name == "blown", turn);
+                act.p.strike(k, name == "hit_high" || name == "hit_turn" || matches!(name, "tumble" | "blown" | "wound"), turn);
             }
             let lost = 1.0 - a.hp / a.max_hp.max(1.0);
             let was = act.hurt;
@@ -358,6 +378,7 @@ impl Crew {
                 fx.trail(a.id, put(piv), put(tip), trail_color(&kit.def));
             }
         }
+        self.meet(w, art);
         if !still {
             for s in &mut self.shed {
                 s.t += 1.0;
@@ -371,6 +392,51 @@ impl Crew {
         let n = self.n;
         self.acts.retain(|_, a| a.seen == n);
         self.frame(w, still);
+    }
+
+    /// A fist stops at the near cheek. Rules of the game reach further than
+    /// arms do, and a pose is drawn for one distance only, so whoever is hit
+    /// is drawn where the knuckles are on them, not in them.
+    fn meet(&mut self, w: &World, art: &mut Art) {
+        let mut moved: Vec<(u32, V3)> = vec![];
+        for a in w.actors.iter().filter(|a| a.st == St::Attack && a.stop > 0 && !a.gone) {
+            let (Some(act), kit) = (self.acts.get(&a.id), &w.kits[a.kit]) else { continue };
+            let Some(m) = kit.moves.get(a.mv).filter(|m| m.throw.is_none()) else { continue };
+            let bind = &art.who(&w.data, &kit.id).bind;
+            for (hi, vid) in &a.done {
+                let Some(h) = m.hits.get(*hi as usize) else { continue };
+                let Some(o) = w.find(*vid).map(|i| &w.actors[i]).filter(|o| o.stop > 0 && o.by == a.id && !o.gone) else { continue };
+                let Some(q) = self.acts.get(vid) else { continue };
+                let Some((tip, r)) = knuckles(&act.p.skel, h.joint, bind.fist) else { continue };
+                let tip = v3(tip.x * act.side, tip.y, tip.z) + act.at + act.give[1];
+                let (k, b) = (&q.p.skel, &w.kits[o.kit].def.look.build);
+                let s = k.s;
+                let way = if (o.x - a.x) * a.face >= -4.0 { a.face } else { -a.face };
+                if h.lift >= 6.0 && o.st == St::Fly {
+                    // From below: the chin sits on the fist, and goes with it.
+                    let chin = v3(k.head.x * q.side, k.head.y, k.head.z) + q.at;
+                    let (r, to) = (0.105 * b.head * s + r * 0.72, tip);
+                    let (x, y) = (to.x + way * r * 0.62 - chin.x, to.y + r * 0.40 - chin.y);
+                    moved.push((*vid, v3(clamp(x * way, -0.16, 0.42) * way, clamp(y, 0.0, 0.62), 0.0)));
+                    continue;
+                }
+                // Whatever of them is at the height of it.
+                let parts = [(k.head, 0.112 * b.head), (k.neck.lerp(k.chest, 0.5), 0.150 * b.chest), (k.pelvis.lerp(k.chest, 0.45), 0.150 + 0.05 * b.belly), (k.pelvis, 0.150)];
+                let near = parts.into_iter().map(|(p, r)| (v3(p.x * q.side, p.y, p.z) + q.at, r * s)).min_by(|x, y| ((x.0.y - tip.y).abs() / x.1).total_cmp(&((y.0.y - tip.y).abs() / y.1)));
+                let Some((at, pr)) = near else { continue };
+                // Knuckles sink into a cheek a little.
+                let (dy, all) = (at.y - tip.y, pr + r * 0.72);
+                if dy.abs() < all {
+                    let want = tip.x + way * (all * all - dy * dy).sqrt();
+                    moved.push((*vid, v3(clamp((want - at.x) * way, -0.10, 0.42) * way, 0.0, 0.0)));
+                }
+            }
+        }
+        for (id, x) in moved {
+            if let Some(q) = self.acts.get_mut(&id) {
+                q.give = [x, x];
+            }
+        }
     }
 
     /// What this fighter's hands are on: the neck of somebody clinched, the
@@ -848,7 +914,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     for a in &w.actors {
         let Some(act) = crew.act(a.id) else { continue };
         let kit = &w.kits[a.kit];
-        let mut at = act.old.lerp(act.at, alpha);
+        let mut at = act.old.lerp(act.at, alpha) + act.give[0].lerp(act.give[1], alpha);
         if a.gone || !seen(at.x, 1.2) {
             continue;
         }

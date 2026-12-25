@@ -239,6 +239,15 @@ impl Look {
         l.palette.extend(k.palette.clone());
         l
     }
+    /// How big their fists are, near and far, with whatever is on them.
+    pub fn fists(&self) -> [f32; 2] {
+        let b = &self.build;
+        let s = b.hands * b.height / 1.82;
+        let of = |near: bool| {
+            if self.hands == "boxing" { 0.088 } else if near && self.has("mitt") { 0.098 } else if self.hands == "gauntlets" { 0.064 } else { 0.052 }
+        };
+        [of(true) * s, of(false) * s]
+    }
     /// How far what this one wears stands over an ordinary hat, in metres.
     /// Whoever films a face steps back by as much.
     pub fn headroom(&self, k: Option<&Kin>) -> f32 {

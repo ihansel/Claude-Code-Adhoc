@@ -4,6 +4,7 @@
 |---|---|---|
 | Final Fight | A blow freezes both people for a moment. Bigger blows freeze longer | `hits[].stop`, `hitstop` in tuning |
 | Ours | The blow that ends a fight gets a page to itself: whoever threw it, whoever took it, and the street between them in black and white | `Ev::Last` in the core, `d_last` in `screens.rs` |
+| Ours | Mid-fight the page finds room for one more picture: a slanted inset with a second camera on the same moment. Your eyes when you turn a blow aside, a jaw meeting a fist, a boss's glare before a heavy blow (which is also a warning), a boss who has just lost half of everything. It looks for the emptiest place on the page and stays away if there is none | `inset.rs`, `insets` in `tuning.jsonc` |
 | Ours | The engine keeps pictures of the best moments of your fight, and the clear screen lays them out as a comic page with a narrator beside them. What was a slideshow is drawn panel by panel, inked and then coloured, and every change of screen is a page being turned | `leaf.rs`, `asides` in `story.jsonc` |
 | Final Fight | Walk into somebody to grab them. A thrown body is a weapon | `binds.throw_*`, `bowl` |
 | Final Fight | Enemies circle and take turns, so a crowd is a puzzle | `attackers` in tuning, `brain.ring` |

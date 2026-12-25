@@ -151,6 +151,10 @@ impl Hud {
         });
         self.cutin = (self.cutin - 1.0).max(0.0);
     }
+    /// Whether a count of hits is on the page.
+    pub fn counts(&self, p: usize) -> bool {
+        self.combo[p].0 >= 2 && self.combo[p].2 > 0.0
+    }
     /// Cards keep moving while the world holds its breath.
     pub fn tick(&mut self) {
         if let Some(l) = &mut self.last {

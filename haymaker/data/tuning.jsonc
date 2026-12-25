@@ -27,5 +27,6 @@
   "arm": 54,             // how far off a struck body is kept
   "slowmo_ko": 40,
   "skid": 0.84,          // speed a runner keeps with every tick of braking
-  "limp": 1.0            // how loose the limbs of a flying body are, 0 to 1
+  "limp": 1.0,           // how loose the limbs of a flying body are, 0 to 1
+  "insets": 1.0          // how long the small panels with a close-up stay; 0 for none
 }

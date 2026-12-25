@@ -535,6 +535,9 @@ impl App {
                     }
                     self.d_bonus(&mut pages);
                 }
+                if self.hud.last.is_none() && self.hud.cutin <= 0.0 && self.dlg.is_none() {
+                    self.d_inset(&v, &mut pages);
+                }
                 self.d_last(&v, &mut pages);
                 self.d_dialog(&mut pages);
                 let mut u = Ui::new(&self.ty);
@@ -598,7 +601,7 @@ impl App {
     }
 
     /// Where a head really is, however its owner is tumbling.
-    fn head(&self, v: &View, id: u32) -> Option<V3> {
+    pub(crate) fn head(&self, v: &View, id: u32) -> Option<V3> {
         let s = self.crew.act(id)?;
         // Where he is drawn, which is on his way to where he will be.
         let (r, at) = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == id as f32).map(|c| (c.head, c.at)).unwrap_or(([0.0, 1.6, 0.0, 0.1], s.at));
@@ -609,8 +612,9 @@ impl App {
     /// Looks for a place to see somebody's face from: three quarters on, with
     /// no arm in the way, his own or anybody's. Gives the lens its yaw, pitch
     /// and roll. `yaw` is where it would like to stand and `way` the side of
-    /// the page the middle is on.
-    fn vantage(&self, id: u32, other: u32, at: V3, yaw: f32, roll: f32, way: f32) -> [f32; 3] {
+    /// the page the middle is on. For `eyes` it looks them in the face, whatever
+    /// is in the way.
+    pub(crate) fn vantage(&self, id: u32, other: u32, at: V3, yaw: f32, roll: f32, way: f32, eyes: bool) -> [f32; 3] {
         let Some(me) = self.crew.act(id) else { return [yaw, 0.0, roll] };
         let turn = |v: V3| v3(v.x * me.side, v.y, v.z);
         let (face, up) = (turn(me.p.skel.rh.apply(v3(1.0, 0.0, 0.0))), turn(me.p.skel.rh.apply(v3(0.0, 1.0, 0.0))));
@@ -650,7 +654,14 @@ impl App {
                 (cam.yaw, cam.pitch, cam.slope) = (i as f32 * 0.1, j as f32 * 0.1, 0.0);
                 let M3 { x: right, y: high, z: to } = cam.turn();
                 let front = to.dot(face);
-                let mut bad = if front < 0.72 { (0.72 - front) * 2.4 } else { (front - 0.72) * 0.5 };
+                let mut bad = if eyes {
+                    // Nearly head on, and level with it.
+                    (front - 0.88).abs() * 9.0 + (to.dot(up) + 0.04).abs() * 3.0
+                } else if front < 0.72 {
+                    (0.72 - front) * 2.4
+                } else {
+                    (front - 0.72) * 0.5
+                };
                 bad += (cam.yaw - yaw).abs() * 0.16 + cam.pitch.abs() * 0.16;
                 // Better looking into the page than out of it.
                 bad += (-right.dot(face) * way).max(0.0) * 0.45;
@@ -662,7 +673,7 @@ impl App {
                         hid += (1.0 - off / (r + 0.125)).max(0.0);
                     }
                 }
-                bad += hid.min(3.0) * 1.5;
+                bad += hid.min(3.0) * if eyes { 0.9 } else { 1.5 };
                 if bad < best.0 {
                     // Nobody's portrait hangs upside down, whatever befell them.
                     let lean = up.dot(right).atan2(up.dot(high));
@@ -702,7 +713,7 @@ impl App {
             // Found once: the bodies hold still from here on.
             let look = self.hud.look[i].unwrap_or_else(|| {
                 let (me, other) = if i == 0 { (a.id, b.id) } else { (b.id, a.id) };
-                self.vantage(me, other, at, yaw, roll, -place)
+                self.vantage(me, other, at, yaw, roll, -place, false)
             });
             self.hud.look[i] = Some(look);
             // Both run off the page; the street shows between them.

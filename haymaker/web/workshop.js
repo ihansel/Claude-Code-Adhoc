@@ -662,7 +662,7 @@
 
   // ---- feel ---------------------------------------------------------------------------
   const FEEL = {
-    'How hits land': { hitstop: ['Freeze on impact', 0, 3, 0.05], shake: ['Screen shake', 0, 3, 0.05], knockback: ['Knockback', 0.2, 3, 0.05], slowmo_ko: ['Slow motion on a last blow', 0, 120, 5], room: ['Room between fighters', 20, 110, 2], skid: ['Slides when stopping a run', 0.6, 0.97, 0.01] },
+    'How hits land': { hitstop: ['Freeze on impact', 0, 3, 0.05], shake: ['Screen shake', 0, 3, 0.05], knockback: ['Knockback', 0.2, 3, 0.05], slowmo_ko: ['Slow motion on a last blow', 0, 120, 5], insets: ['Close-up panels', 0, 2, 0.05], room: ['Room between fighters', 20, 110, 2], skid: ['Slides when stopping a run', 0.6, 0.97, 0.01] },
     'In the air': { gravity: ['Gravity', 0.1, 0.8, 0.01], juggle_weight: ['Bodies get heavier', 0, 0.5, 0.01], wall_bounce: ['Wall bounce', 0, 1.2, 0.02], limp: ['Limp limbs', 0, 1, 0.02] },
     'Under your thumbs': { buffer: ['Early presses kept for', 0, 30, 1], chain_window: ['Time to continue a combo', 6, 80, 1], combo_timeout: ['Combo counter lasts', 30, 400, 5], parry_window: ['Deflect window', 2, 30, 1], dodge_invuln: ['Dodge is safe for', 0, 50, 1], depth_range: ['Depth forgiveness', 4, 50, 1] },
     'The odds': { hero_damage: ['Heroes hit for', 0.2, 4, 0.05], enemy_damage: ['Enemies hit for', 0, 4, 0.05], enemy_hp: ['Enemy health', 0.2, 4, 0.05], attackers: ['Attack at once', 1, 8, 1], aggression: ['Aggression', 0, 1, 0.05], regain: ['Health won back', 0, 2, 0.05] },

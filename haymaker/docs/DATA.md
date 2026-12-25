@@ -313,6 +313,9 @@ The story's panels: a stage file with a `cast` of posed figures, a slow `pan`, a
 
 How the whole game feels. Every value has a slider in the Workshop.
 
+`insets` is how long the small close-up panels stay on the page in a fight, against the usual;
+at 0 there are none. `limp` is how loose a flying body is.
+
 ## `items.jsonc` and `perks.jsonc`
 
 Weapons, food, money, things to break, things that are thrown. Tricks multiply stats

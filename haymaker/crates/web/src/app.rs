@@ -4,6 +4,7 @@ use crate::art::*;
 use crate::env;
 use crate::fx::Fx;
 use crate::hud::*;
+use crate::inset::{Insets, Kind};
 use crate::render::*;
 use crate::snd::Snd;
 use crate::studio::Studio;
@@ -160,6 +161,7 @@ pub struct App {
     pub crew: view::Crew,
     pub studio: Studio,
     pub hud: Hud,
+    pub insets: Insets,
     pub camp: Camp,
     pub wipe: Option<Turn>,
     /// The story page on the table: which node, and its first panel.
@@ -261,6 +263,7 @@ impl App {
             crew: view::Crew::default(),
             studio: Studio::default(),
             hud: Hud::default(),
+            insets: Insets::new(),
             camp: Camp::default(),
             wipe: None,
             sheet: None,
@@ -359,6 +362,7 @@ impl App {
         self.crew.clear();
         self.crew.calm = true;
         self.hud = Hud::default();
+        self.insets = Insets::new();
         self.dlg = None;
         self.beam = 0.0;
         self.stage_id.clear();
@@ -396,6 +400,7 @@ impl App {
         self.fx = Fx::new();
         self.crew.clear();
         self.hud = Hud::default();
+        self.insets = Insets::new();
         self.dlg = None;
         self.menu = Menu::None;
         self.hold = 0.0;
@@ -921,6 +926,9 @@ impl App {
     /// Runs the world for one displayed tick, at whatever speed it is owed.
     pub fn world_tick(&mut self, i: [Input; 2]) {
         self.hud.tick();
+        if self.insets.tick() {
+            self.sfx("stamp");
+        }
         self.album.step();
         if let Some(l) = self.hud.last {
             // Two strips land, then the street comes back with a bang.
@@ -973,6 +981,7 @@ impl App {
             self.snd.play("thunder", 0.7, 0.0);
         }
         self.hud.step(&self.world);
+        self.insets.watch(&self.world, self.world.data.tuning.insets);
         self.events();
         self.knock();
         let hot = match self.world.run.phase {
@@ -1044,8 +1053,15 @@ impl App {
                 Ev::Slow(n) => self.world.slow = self.world.slow.max(n),
                 Ev::Flash(k) => self.fx.white = self.fx.white.max(if self.opts.flash { 0.75 * k } else { 0.2 }),
                 Ev::Text { x, y, z, text, kind } => self.fx.pops.push(crate::fx::Pop { x, y, z, text, kind, t: 0.0 }),
+                Ev::Beat(what, who, by) => {
+                    let kind = if what == Beat::Deflect { Kind::Eyes } else { Kind::Fell };
+                    self.insets.see(kind, who, by, self.world.data.tuning.insets);
+                }
                 Ev::Tell(id) => {
                     if let Some(i) = self.world.find(id) {
+                        if self.world.actors[i].boss {
+                            self.insets.see(Kind::Glare, id, 0, self.world.data.tuning.insets);
+                        }
                         let a = &self.world.actors[i];
                         let h = self.world.kits[a.kit].tall;
                         self.fx.glint(a.x + a.face * 6.0, a.y + h * 0.92, a.z, true);

@@ -242,7 +242,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "calm": w.calm, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
                 "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
                 "cast": w.actors.iter().filter(|x| x.id != 0).map(|x| json!([a.kits[x.kit].id, x.x.round(), x.z.round(), format!("{:?}", x.st), x.hp.round()])).collect::<Vec<_>>(),
-                "last": a.hud.last.map(|l| l.t), "lost": w.actors.iter().filter(|x| x.lost && !x.gone).count(), "fight": w.run.enc,
+                "last": a.hud.last.map(|l| l.t), "inset": a.insets.open(), "lost": w.actors.iter().filter(|x| x.lost && !x.gone).count(), "fight": w.run.enc,
                 "hash": w.hash().to_string(), "tinned": w.things.iter().filter(|t| t.item == "tin").count(),
             })
         }
@@ -402,6 +402,20 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 x.hp = x.hp.min(x.max_hp * share.clamp(0.01, 1.0));
             }
             done
+        }
+        // {"kind":"eyes","who":"rook","by":"grit"}: one of the small panels, now.
+        "inset" => {
+            let find = |n: &str| a.world.actors.iter().find(|x| x.id != 0 && a.world.kits[x.kit].id == n).map_or(0, |x| x.id);
+            let (who, by) = (find(text(v, "who")), find(text(v, "by")));
+            let kind = match text(v, "kind") {
+                "fell" => crate::inset::Kind::Fell,
+                "glare" => crate::inset::Kind::Glare,
+                "brink" => crate::inset::Kind::Brink,
+                "turn" => crate::inset::Kind::Turn,
+                _ => crate::inset::Kind::Eyes,
+            };
+            a.insets = crate::inset::Insets::new();
+            json!({"ok":a.insets.see(kind, who, by, 1.0)})
         }
         "calm" => {
             a.world.calm = v.get("on").and_then(|x| x.as_bool()).unwrap_or(!a.world.calm);

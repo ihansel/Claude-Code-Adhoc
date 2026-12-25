@@ -281,6 +281,13 @@ pub struct Fire {
     pub team: u8,
 }
 
+/// The turns of a fight that a page would find room for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Beat {
+    Deflect,
+    Fell,
+}
+
 #[derive(Clone, Debug)]
 pub enum Ev {
     Hit { x: f32, y: f32, z: f32, dir: f32, fx: String, power: f32, dmg: f32, team: u8 },
@@ -296,6 +303,8 @@ pub enum Ev {
     Tell(u32),
     /// An ordinary blow is on its way, from here.
     Warn { x: f32, y: f32, z: f32 },
+    /// Worth a picture: who is in it, and who did it.
+    Beat(Beat, u32, u32),
     /// Somebody went into the press. What is left comes out on this side.
     Tinned { x: f32, z: f32, out: f32 },
     /// Somebody has been knocked past the end of the floor.
@@ -1883,6 +1892,7 @@ impl World {
             self.events.push(Ev::Text { x: vx, y: 132.0, z: at.2, text: "DEFLECT!".into(), kind: 1 });
             self.events.push(Ev::Shake(4.0));
             self.sfx("parry", at.0);
+            self.events.push(Ev::Beat(Beat::Deflect, id, self.actors[i].id));
             if echo {
                 self.quake(vx, at.2, 110.0, 12.0, id, 0, id);
             }
@@ -2103,6 +2113,8 @@ impl World {
         } else if dead && first && v.team == 1 && self.actors.iter().filter(|a| a.id != 0 && a.id != v.id && a.team == 1 && a.alive()).count() == 0 && self.run.last_wave() {
             self.slow = self.slow.max(t.slowmo_ko / 2);
             self.events.push(Ev::Last { by, who: v.id, x: at.0, y: at.1, z: at.2, boss: false });
+        } else if dead && first && v.team == 1 && stop >= 9 {
+            self.events.push(Ev::Beat(Beat::Fell, v.id, by));
         }
         // Armour and poise decide whether it staggers at all.
         let armored = v.st == St::Attack && kit.moves[v.mv].armor.is_some_and(|w| (v.ct as u32) >= w[0] && (v.ct as u32) <= w[1]);

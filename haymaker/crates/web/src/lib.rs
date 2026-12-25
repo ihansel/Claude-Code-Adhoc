@@ -11,6 +11,7 @@ pub mod fx;
 pub mod gl;
 pub mod hud;
 pub mod lab;
+mod inset;
 pub mod leaf;
 pub mod dark;
 pub mod lift;

@@ -939,7 +939,9 @@ impl Tailor<'_> {
             _ => 0.0125,
         };
         let short = matches!(kind, "shorts" | "trunks");
+        let bells = kind == "bells";
         let tuck: f32 = match l.shoes.as_str() {
+            _ if bells => 1.02,
             "boots" => 0.50,
             "waders" => 0.12,
             _ => 0.94,
@@ -999,6 +1001,10 @@ impl Tailor<'_> {
                     // outline. The long folds between are drawn.
                     rucks(&mut r, g.a, g.b, ((0.080 * t + w) * s, (0.056 * t + w) * s), (0.80, 0.99), 2, 0.009 * s, 31 + i as u32, z);
                     rucks(&mut r, g.b, g.c, ((0.060 * c + w) * s, (0.052 * c + w) * s), ((tuck - 0.34).max(0.0), tuck - 0.02), 3, 0.014 * s, 43 + i as u32, z);
+                    if bells {
+                        // Tight to the knee, and then a sail to each foot.
+                        r.push(cone(sh(0.24, 0.0, 0.004), sh(1.06, -0.004, 0.006), (0.050 * c + loose) * s, 0.112 * s, 0.030 * s));
+                    }
                     if kind == "baggy" {
                         r.push(e(sh(tuck - 0.20, -0.004, 0.006), self.v(0.082, 0.100, 0.080), 0.030 * s));
                     }
@@ -1317,6 +1323,35 @@ impl Tailor<'_> {
                 let c = self.ch(0.128 * b.chest + 0.020 - z.abs() * 0.30, 0.020 + z * 0.80, -z);
                 self.put(Part::new(mat::METAL).add(cone(c - self.v(0.0, 0.020, 0.0), c + self.v(0.0, 0.020, 0.0), 0.0095 * s, 0.0080 * s, 0.0)).group(87).cell(0.006 * s));
             }
+        }
+        if l.has("lifering") {
+            // Hung on the near shoulder with the arm through it, so that whoever
+            // looks on sees the whole round of it.
+            let up = v3(0.0, 0.98, -0.20).norm();
+            let (fw, ax) = (v3(1.0, 0.0, 0.0), v3(1.0, 0.0, 0.0).cross(up).norm());
+            let (r, th) = (0.212 * s, 0.047 * s);
+            let c = self.ch(0.012, -0.052, 0.150 * b.shoulders.min(1.3));
+            let dir = |a: f32| fw * a.cos() + up * a.sin();
+            let run = |a: f32| up * a.cos() - fw * a.sin();
+            for q in 0..8 {
+                let band = q % 2 == 1;
+                let mid = q as f32 * std::f32::consts::FRAC_PI_4 + 0.30;
+                let half = if band { 0.20 } else { 0.60 };
+                let (m, g, th) = if band { (mat::OVER2, 87, th + 0.0035 * s) } else { (mat::OVER, 86, th) };
+                let (lo, hi) = (run(mid - half) * -1.0, run(mid + half));
+                let p = Part::new(m).add(ring(c, ax, r, th, 0.0)).cut(Cut::Plane(lo, c.dot(lo))).cut(Cut::Plane(hi, c.dot(hi))).cut(Cut::Plane(dir(mid) * -1.0, -c.dot(dir(mid))));
+                self.put(p.zone(zone::CHEST).group(g).cell(0.0105 * s));
+            }
+            // The line round it, made fast at every band.
+            let mut p = Part::new(mat::WOOD).group(88).cell(0.0072 * s);
+            let out = |i: usize| {
+                let a = i as f32 * std::f32::consts::TAU / 32.0;
+                c + dir(a) * (r + th + (0.004 + 0.022 * ((a - 0.30 - std::f32::consts::FRAC_PI_4) * 2.0).sin().abs()) * s)
+            };
+            for i in 0..32 {
+                p.prims.push(cone(out(i), out(i + 1), 0.0072 * s, 0.0072 * s, 0.0));
+            }
+            self.put(p.zone(zone::CHEST));
         }
         if l.has("knives") {
             // Four of them, handles up, across the chest.

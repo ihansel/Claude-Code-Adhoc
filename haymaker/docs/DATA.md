@@ -42,12 +42,12 @@ clothes sculpt the body again.
 | `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne fishhead` |
 | `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
 | `over` | `none vest jacket coat cloak robe gown lifevest plate bell`; `sleeve` sets its length, 0 to 1 |
-| `legs` | `jeans cargo baggy camo shorts trunks tights overalls` |
+| `legs` | `jeans cargo baggy bells camo shorts trunks tights overalls` |
 | `shoes` | `boots ankle sneakers waders heels bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets opera boxing rubbers` |
 | `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour pebbles` |
 | `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt pins hull` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt pins hull lifering` |
 | `mark` | `none rook moon undertow bones loadline`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, in black on the bib of an `apron` or of `overalls`, or in `legs2` on a `hull` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
@@ -61,6 +61,8 @@ tip of a `cigar` and the flame of a `candle`. `fur` replaces the collar of a ves
 the near forearm, and `legplaid` checks the trousers with `legs2`. `epaulets` are `accent`.
 `bands` go round a jacket's upper arms, or the cuffs if the sleeves are long, in `over2`.
 `loadline` is a ship's load mark tattooed on a bare belly, in `ink`. `toecaps` are `metal`.
+`lifering` is a life ring worn like a bandolier, `over` with `over2` bands and a line round it in
+`wood`. `bells` are a sailor's trousers: tight to the knee and wide over the boot.
 `horns` are two loudspeakers on a mast, worn on the back, in `over` with `over2` mouths.
 A big belly under a `bare` top is drawn as one. `hull` pulls rubber waders up over it to the
 ribs, in the colour of the `legs`: with a `belly` over 2 and the `mark` `loadline` it is one great

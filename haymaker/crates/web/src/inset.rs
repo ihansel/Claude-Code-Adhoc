@@ -301,7 +301,8 @@ impl App {
             }
             if q > 0.0 {
                 let tw = self.ty.width(Face::Small, tag) + 14.0;
-                let (tx, ty) = (x + 6.0 + (1.0 - q) * 40.0 * side, y + h + 9.0);
+                // However much there is to say, it stays on the page.
+                let (tx, ty) = ((x + 6.0).min(W - 10.0 - tw) + (1.0 - q) * 40.0 * side, y + h + 9.0);
                 u.rect(tx - 1.5, ty - 1.5, tw + 3.0, 17.0, INK, a);
                 u.rect(tx, ty, tw, 14.0, PAPER, a);
                 u.text(Face::Small, tx + 7.0, ty + 10.5, tag, Al::L, ink(INK).bare().alpha(a * q));

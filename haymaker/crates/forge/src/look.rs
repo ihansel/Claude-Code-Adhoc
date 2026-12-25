@@ -51,7 +51,7 @@ pub struct Look {
     pub over: String,
     /// Sleeve length of the outer layer, 0 none .. 1 wrist.
     pub sleeve: f32,
-    /// jeans, cargo, baggy, camo, shorts, trunks, tights, overalls
+    /// jeans, cargo, baggy, bells, camo, shorts, trunks, tights, overalls
     pub legs: String,
     /// boots, ankle, sneakers, waders, heels, bare
     pub shoes: String,

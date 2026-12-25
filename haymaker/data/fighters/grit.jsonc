@@ -1,16 +1,16 @@
 // The deckhand. Basic brawler; three tints from soft to salty.
 {
-  "name": "GRIT", "title": "UNDERTOW DECKHAND", "tag": "THERE ARE ALWAYS MORE", "order": 4,
+  "name": "GRIT", "title": "UNDERTOW DECKHAND", "tag": "SAVED THE RING, NOT THE MAN", "order": 4,
   "look": {
     "build": {"height":1.8,"shoulders":1.36,"chest":1.14,"arms":1.18,"forearms":1.95,"hands":1.66,"waist":1.1,"muscle":0.9,"neck":1.3,"head":0.96,"jaw":1.62,"chin":1.75,"crown":0.86,"feet":1.08,"thighs":1.1,"nose":1.2,"brow":1.4,"gaunt":0.0,"eyes":0.72,"slant":-0.06,"brows":1.35,"mouth":1.3,"arm_len":1.08,"leg_len":0.88,"calves":0.92},
-    "top":"tank","legs":"cargo","shoes":"boots","hands":"bare","hair":"bald","hat":"beanie","face":["stubble","brokennose","plaster","cigar"],"blacks":"jaw","gear":["stripes","belt","anchor"],
-    "palette": {"top":"#e9e1cf","top2":"#17141c","legs":"#85734c","legs2":"#6b5c3c","hat":"#d2452b","skin":"#cf9069 .2","beard":"#8a6650","hair":"#2a1c1a","shoe":"#3a2620 .4","sole":"#a5835a","belt":"#4a2f26 .4","leather":"#4a2f26 .4","ink":"#23303f","wood":"#7a4a2c","glow":"#ff7a2a .4 1"}
+    "top":"tank","legs":"bells","shoes":"boots","hands":"bare","hair":"bald","hat":"beanie","face":["stubble","brokennose","plaster","cigar"],"blacks":"jaw","gear":["stripes","belt","anchor","lifering"],
+    "palette": {"top":"#e9e1cf","top2":"#17141c","legs":"#23283c","legs2":"#171a28","over":"#d2452b .25","over2":"#f3ead6 .2","hat":"#d2452b","skin":"#cf9069 .2","beard":"#8a6650","hair":"#2a1c1a","shoe":"#3a2620 .4","sole":"#a5835a","belt":"#4a2f26 .4","leather":"#4a2f26 .4","ink":"#23303f","wood":"#c9a25c","glow":"#ff7a2a .4 1"}
   },
   // Mussel Row: striped shirts, and one red thing on every head.
   "kin": [
-    {"hat":"none","face":["bigbeard","brokennose"],"blacks":"plain","size":0.97,"bulk":1.0,"build":{"shoulders":1.24,"chest":1.16,"belly":0.3,"arms":1.22,"legs":1.18,"leg_len":0.82},"palette":{"beard":"#c2401c","skin":"#dda47e .2"}},
-    {"hat":"bucket","face":["handlebar","brokennose"],"blacks":"half","size":1.05,"bulk":-0.7,"build":{"shoulders":0.86,"chest":0.86,"arms":0.82,"legs":0.84,"leg_len":1.15},"palette":{"skin":"#8a573a .3","beard":"#17141c","legs":"#4d5566","legs2":"#3a4252"}},
-    {"hat":"durag","hair":"bald","face":["goatee","brokennose","shades"],"blacks":"plain","bulk":0.6,"build":{"shoulders":0.96,"belly":1.25,"legs":1.05,"leg_len":0.94},"palette":{"accent":"#d2452b","skin":"#5f3c2a .4","beard":"#17141c","legs":"#4a3b45","legs2":"#352a33"}}
+    {"hat":"none","face":["bigbeard","brokennose"],"gear":["stripes","belt","suspenders","rope"],"blacks":"plain","size":0.97,"bulk":1.0,"build":{"shoulders":1.24,"chest":1.16,"belly":0.3,"arms":1.22,"legs":1.18,"leg_len":0.82},"palette":{"beard":"#c2401c","skin":"#dda47e .2","legs":"#d9cdb2","legs2":"#a89a7c","accent":"#c9a25c"}},
+    {"hat":"bucket","face":["handlebar","brokennose"],"gear":["stripes","belt","satchel"],"blacks":"half","size":1.05,"bulk":-0.7,"build":{"shoulders":0.86,"chest":0.86,"arms":0.82,"legs":0.84,"leg_len":1.15},"palette":{"skin":"#8a573a .3","beard":"#17141c","accent":"#d2452b","legs":"#4d5566","legs2":"#3a4252"}},
+    {"hat":"durag","hair":"bald","face":["goatee","brokennose","shades"],"gear":["stripes","belt","lifering"],"blacks":"plain","bulk":0.6,"build":{"shoulders":0.96,"belly":1.25,"legs":1.05,"leg_len":0.94},"palette":{"accent":"#d2452b","skin":"#5f3c2a .4","beard":"#17141c","over":"#efe6d0 .25","over2":"#17141c .3","legs":"#4a3b45","legs2":"#352a33"}}
   ],
   "tints": {
     "silt": {"top":"#c9b48a","top2":"#7c3b2a","legs":"#3f4a4c","legs2":"#333c3e","hat":"#3a5a4e","skin":"#8f5a3c .3","beard":"#5f3c2a"},

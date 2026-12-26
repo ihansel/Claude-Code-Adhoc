@@ -53,6 +53,8 @@ pub struct Tuning {
     pub room: f32,
     /// How far off a struck body is kept.
     pub arm: f32,
+    /// How far a fight may spill past its place, on either side.
+    pub give: f32,
     pub slowmo_ko: u32,
     /// The share of their speed a runner keeps with every tick of braking.
     pub skid: f32,
@@ -91,6 +93,7 @@ impl Default for Tuning {
             depth_range: 15.0,
             room: 68.0,
             arm: 54.0,
+            give: 80.0,
             slowmo_ko: 40,
             skid: 0.84,
             limp: 1.0,

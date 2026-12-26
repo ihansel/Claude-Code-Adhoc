@@ -796,8 +796,9 @@ void main() {
   L += edge * .10 - fold * .50 + .42 * bib_;
   L -= (1. - sh) * (m == FACE ? .0 : .30);
   // Whoever waits their turn waits in the dark: what is left of them is an edge
-  // of light, the white of the eyes and whatever glows.
-  L -= uDusk * (m == FACE ? .06 : flesh ? .24 : .46);
+  // of light, the white of the eyes and whatever glows. A pale shirt stays a
+  // shape: five men in a row are told apart by it.
+  L -= uDusk * (m == FACE ? .06 : flesh ? .20 : mix(.46, .10, pale));
   // The skirts of a coat hang behind the light; they stay in colour, and the
   // black goes to the pleats.
   float skirt = float(vT.y == 20 || vT.y == 35);
@@ -930,7 +931,7 @@ void main() {
   if (uDusk > 0.) {
     // Three signs of life: the planes of the face, a hand, and an edge of lamp
     // light down one side that the brush keeps losing.
-    c *= 1. - .30 * uDusk * (1. - rim);
+    c *= 1. - mix(.30, .16, pale) * uDusk * (1. - rim);
     float lost = smoothstep(.36, .46, noise(vec2(vW.y * 5.5 + uAt.x * 3., 4.))), w_ = wide * .62;
     float cut_ = smoothstep(w_ + .7, w_ - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.10, .30, dot(f, vec3(sign(uKeyDir.x + .001) * .90, .36, -.12))) * smoothstep(.10, .25, open);
     c = mix(c, uRim / max(max(uRim.r, max(uRim.g, uRim.b)), .02) * .62, cut_ * lost * uDusk);

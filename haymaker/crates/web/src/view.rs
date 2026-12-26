@@ -590,7 +590,7 @@ impl Crew {
             return;
         }
         let mut want = Shot { base, zoom: 1.13, slide: 0.0, up: -0.04, roll: 0.0 };
-        let mut speed = 0.045;
+        let mut speed: f32 = 0.045;
         let on = |a: &&Actor| a.alive() && !a.gone && (a.x - w.cam - 320.0).abs() < 330.0;
         let heroes: Vec<&Actor> = w.actors.iter().filter(on).filter(|a| a.team == 0).collect();
         self.angle = self.angle.filter(|(id, _)| w.actors.iter().any(|a| a.id == *id && (a.st == St::Attack || a.st == St::Tinned && a.t < if a.hp <= 0.0 { 176 } else { 40 }) && !a.gone));
@@ -609,6 +609,11 @@ impl Crew {
             // Everything stops for a finisher.
             want.zoom = 1.42;
             want.slide = a.x * M - base;
+            // Ten steps to and fro are not worth ten looks: the page only goes
+            // after somebody who is leaving it.
+            if (want.slide - self.now.slide - self.now.base + base).abs() < 0.55 && self.now.zoom > 1.36 {
+                want.slide = self.now.slide + self.now.base - base;
+            }
             want.up = 0.12;
             want.roll = -0.012 * a.face;
             speed = 0.24;
@@ -656,6 +661,19 @@ impl Crew {
         let room = 4.34 * (1.0 - 1.0 / want.zoom) + 0.05;
         if speed < 0.1 {
             want.slide = clamp(want.slide, -room, room);
+        }
+        // And a hero never fights at the very edge of the page while there is
+        // street to spare on the other side of it.
+        if !heroes.is_empty() && w.run.phase == Phase::Fight {
+            let half = 4.0 / want.zoom;
+            let (lo, hi) = heroes.iter().fold((f32::MAX, f32::MIN), |(l, h), a| (l.min(a.x * M - base), h.max(a.x * M - base)));
+            let (most, least) = (lo + half - EDGE, hi - half + EDGE);
+            let to = if least > most { (lo + hi) * 0.5 } else { clamp(want.slide, least, most) };
+            let to = clamp(to, -room - 0.45, room + 0.45);
+            if (to - want.slide).abs() > 0.01 {
+                want.slide = to;
+                speed = speed.max(0.09);
+            }
         }
         if let Some(a) = w.actors.iter().find(|a| a.team == 1 && a.hp <= 0.0 && a.stop > 0) {
             self.fell = Some((a.x, self.n));
@@ -1232,7 +1250,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         fx.rain(&mut v, t, m.rain, m.wind);
     }
     if m.drift > 0.0 && fx.plate.is_none() {
-        rush(&mut v, t, m.drift);
+        rush(&mut v, t, m.drift, w.run.phase == Phase::Fight);
     }
     // Nobody should lose their hero behind the scenery.
     if let Some(h) = w.actors.iter().find(|a| a.player.is_some() && a.alive()) {
@@ -1477,8 +1495,11 @@ fn cord(w: &World, a: &Actor, item: &str) -> Rgb {
     hex(own.or(w.data.items.get(item).and_then(|d| d.palette.get("accent"))).map_or("#ccb075", |c| c.as_str()))
 }
 
+/// How far a hero is kept from the edge of the page, in metres.
+const EDGE: f32 = 1.5;
+
 /// Speed lines and signal gantries, seen from a moving train.
-fn rush(v: &mut View, t: f32, drift: f32) {
+fn rush(v: &mut View, t: f32, drift: f32, busy: bool) {
     let mid = v.cam.at.x;
     for i in 0..16 {
         let sp = drift * M * (2.6 + hash2(i, 1, 4));
@@ -1486,7 +1507,10 @@ fn rush(v: &mut View, t: f32, drift: f32) {
         let at = v3(mid + x, 0.6 + hash2(i, 4, 4) * 3.0, -1.6);
         v.fx.push(glow(Sh::Streak, at, 0.9, 0.010, [1.0, 0.82, 0.66], 0.22));
     }
-    // A gantry whips past, gone before it can hide anything.
+    // A gantry whips past, but never between the reader and a fight.
+    if busy {
+        return;
+    }
     let x = 12.0 - (t * drift * M * 6.5) % 130.0;
     for (dx, wd, a) in [(0.0, 0.13, 1.0), (0.26, 0.10, 0.45), (0.50, 0.07, 0.22), (0.95, 0.04, 0.9)] {
         v.fx.push(Prim::on(Sh::Box, v3(mid + x + dx, 2.0, 5.2), wd, 3.0, [0.02, 0.015, 0.03, a]));

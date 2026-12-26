@@ -66,3 +66,21 @@ this machine** fills the pier with thirteen fighters and writes down the result.
   shorter the picture goes back to full size: a 50 Hz screen, a phone saving its battery or
   a busy processor is not helped by a blur. `crates/core/src/pace.rs` has the reasoning and
   the imaginary machines it is tested on.
+
+## Room to be seen
+
+Three rules keep a crowded page legible, all in `separate` (`crates/core/src/sim.rs`) and all in the
+rules of the game rather than the picture, so that what is seen is what can be hit:
+
+- Whoever is in the middle of a blow, or of falling over, is not moved; everybody else makes room.
+  A body knocked into the next one takes his place.
+- Two who walk opposite ways pass one behind the other. They used to hold each other up like people
+  in a doorway, and that alone was most of the pile-ups.
+- A blow puts its victim at arm's length (`arm`), more for broad people, and some of the way at once.
+
+A fight's place has some give (`give` in `tuning.jsonc`): the page follows its heroes that far past
+either side, and never lets one stand within a metre and a half of its edge while there is street to
+spare on the other.
+
+White flashes are rationed to two bodies a second and one panel (`Fx::pale`, `Fx::panel`), and a
+flurry in black and white gets one star in three.

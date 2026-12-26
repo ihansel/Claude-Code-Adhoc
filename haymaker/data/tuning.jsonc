@@ -25,6 +25,7 @@
   "depth_range": 15,
   "room": 80,            // how far apart fighters stand until somebody swings
   "arm": 54,             // how far off a struck body is kept
+  "give": 80,            // how far a fight may spill past its place, on either side
   "slowmo_ko": 40,
   "skid": 0.84,          // speed a runner keeps with every tick of braking
   "limp": 1.0,           // how loose the limbs of a flying body are, 0 to 1

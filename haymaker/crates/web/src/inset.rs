@@ -103,7 +103,8 @@ impl Insets {
     /// Somebody nobody has met yet, once they are properly in the street: their
     /// face, their name and what is said about them. Says whose.
     pub fn newcomer(&mut self, w: &World, met: &[String], k: f32) -> Option<String> {
-        if self.now.is_some() || self.rest < 24.0 {
+        // Not while somebody has the whole page to themselves.
+        if self.now.is_some() || self.rest < 24.0 || w.hush > 0 {
             return None;
         }
         let a = w.actors.iter().find(|a| {
@@ -226,7 +227,9 @@ impl App {
         // From over the cheek that no hand is in front of.
         let k = &s.p.skel;
         let fists = [&k.arm_r, &k.arm_l].map(|l| v3((l.c.x - k.head.x) * s.side, l.c.y - k.head.y, l.c.z - k.head.z) + v3(l.end.y.x * s.side, l.end.y.y, l.end.y.z) * 0.06);
-        let from = |z: f32| if h < 70.0 { turn(v3(0.88, 0.03, 0.46 * z)).norm() } else { turn(v3(0.76, 0.03, 0.64 * z)).norm() };
+        // Under a brim the eyes are only seen from below.
+        let brim = h < 70.0 && matches!(kit.def.look.hat.as_str(), "souwester" | "bucket" | "bicorne" | "captain" | "drowned");
+        let from = |z: f32| if brim { turn(v3(0.90, 0.02, 0.30 * z)).norm() } else if h < 70.0 { turn(v3(0.88, 0.03, 0.46 * z)).norm() } else { turn(v3(0.76, 0.03, 0.64 * z)).norm() };
         let hid = |to: V3| fists.iter().filter(|p| p.dot(to) > 0.0).map(|p| (0.30 - (*p - to * p.dot(to)).len()).max(0.0)).sum::<f32>();
         let way = if n.way != 0.0 { n.way } else if hid(from(-1.0)) + 0.04 < hid(from(1.0)) { -1.0 } else { 1.0 };
         let to = from(way);
@@ -266,14 +269,18 @@ impl App {
         let mut cam = Cam::new(at, 6.0);
         [cam.yaw, cam.pitch, cam.roll] = look;
         cam.slope = 0.0;
+        if brim {
+            // The brim, both eyes, and where the beard starts.
+            cam.at.y -= 0.018;
+        }
         if n.kind == Kind::Debut {
             // Over their name.
             cam.at.y -= 0.075;
         }
         // Whatever is held up in front of a face is cut away.
-        cam.near = 6.0 - if h < 70.0 { 0.19 } else { 0.27 };
+        cam.near = 6.0 - if brim { 0.30 } else if h < 70.0 { 0.19 } else { 0.27 };
         // Always closing in.
-        cam.zoom = 2.0 * 6.0 / (FOCAL * tall * (1.0 - 0.0030 * n.t));
+        cam.zoom = 2.0 * 6.0 / (FOCAL * tall * if brim { 1.5 } else { 1.0 } * (1.0 - 0.0030 * n.t));
         let (who, by) = (n.who as f32, if n.kind == Kind::Fell { n.by as f32 } else { -1.0 });
         let pick = move |c: &Body| c.shadow && (c.smear[1] == who || c.smear[1] == by);
         let (fw, fh) = (w + h * lean, h);

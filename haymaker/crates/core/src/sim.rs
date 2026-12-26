@@ -839,7 +839,13 @@ impl World {
         if a.team == 0 || a.st == St::Fly {
             a.x = clamp(a.x, lo, hi);
         } else {
-            a.x = clamp(a.x, self.run.left - 60.0, self.run.right + 60.0);
+            let give = self.data.tuning.give;
+            a.x = clamp(a.x, self.run.left - give - 60.0, self.run.right + give + 60.0);
+            if a.boss && a.st != St::Enter && self.run.phase == crate::stage::Phase::Fight {
+                // Wherever the page goes, whoever it is about is on it: the
+                // presses, for one, do not reach beyond it.
+                a.x += clamp(clamp(a.x, lo + 16.0, hi - 16.0) - a.x, -6.0, 6.0);
+            }
         }
     }
 
@@ -2370,9 +2376,14 @@ impl World {
             v.ct = 0.0;
             v.vx = dir * push;
             // Blows land at the end of an arm, not chest to chest.
+            // Two broad people need more of it.
             if let Some(i) = self.find(by) {
-                let d = (v.x - self.actors[i].x) * dir;
-                v.vx += dir * clamp(t.arm - d, 0.0, 30.0) * 0.16;
+                let o = &self.actors[i];
+                let arm = t.arm + (self.kits[o.kit].half + kit.half - 32.0).max(0.0) * 0.8;
+                let short = clamp(arm - (v.x - o.x) * dir, 0.0, 44.0);
+                // Some of the way at once, under the flash of it.
+                v.x += dir * (short * 0.4).min(12.0);
+                v.vx += dir * short * 0.14;
             }
             v.vz = 0.0;
         }
@@ -3154,8 +3165,9 @@ impl World {
                 }
                 // Two caught by the same fist drift apart as they reel.
                 let gives = |o: &Actor| o.free() || matches!(o.st, St::Hit | St::Stun) && o.stop == 0;
-                // Somebody in the middle of a blow is not moved, but is made room for.
-                let swings = |o: &Actor| o.st == St::Attack && o.grounded();
+                // Whoever is in the middle of a blow, or of falling over, is not
+                // moved, but is made room for.
+                let swings = |o: &Actor| matches!(o.st, St::Attack | St::Reel) && o.grounded();
                 let up = |o: &Actor| o.team == 1 && o.id != 0 && (gives(o) || swings(o));
                 if !up(a) || !up(b) || swings(a) && swings(b) {
                     continue;
@@ -3168,14 +3180,20 @@ impl World {
                     let (p, q) = match (a.mind.slot || swings(a), b.mind.slot || swings(b)) {
                         _ if swings(a) => (0.0, 1.0),
                         _ if swings(b) => (1.0, 0.0),
+                        // A body knocked into the next one takes his place.
+                        _ if a.free() != b.free() => if a.free() { (1.0, 0.0) } else { (0.0, 1.0) },
                         (true, false) => (0.0, 1.0),
                         (false, true) => (1.0, 0.0),
                         _ => (0.5, 0.5),
                     };
                     let k0 = (1.0 - dx.abs() / wide) * near.max(0.3);
-                    let hard = if a.free() && b.free() { 4.2 } else { 2.2 };
-                    let s = if dx >= 0.0 { hard } else { -hard } * k0;
-                    let z = if dz >= 0.0 { 0.8 } else { -0.8 } * k0;
+                    let hard = if a.free() || b.free() { 4.6 } else { 3.0 };
+                    // Two who are going opposite ways pass, one behind the other,
+                    // instead of holding each other up.
+                    let walks = |o: &Actor| matches!(o.st, St::Walk | St::Run);
+                    let pass = walks(a) && walks(b) && (b.vx - a.vx) * dx < 0.0 && dz.abs() < 34.0;
+                    let s = if dx >= 0.0 { hard } else { -hard } * if pass { k0 * 0.25 } else { k0 };
+                    let z = if dz >= 0.0 { 1.0 } else { -1.0 } * if pass { 2.4 } else { 0.8 * k0 };
                     let far = self.run.def.depth;
                     let (lo, hi) = (self.cam + 22.0, self.cam + VIEW_W - 22.0);
                     let push = |x: f32, d: f32| if d < 0.0 && x < lo || d > 0.0 && x > hi { x } else { x + d };

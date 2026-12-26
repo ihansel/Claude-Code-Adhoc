@@ -360,7 +360,8 @@ fn no_stage_gets_stuck() {
                             w.step(&[i]);
                             w.paused = false;
                             w.events.clear();
-                            assert!(w.tick < 60 * 60 * 8, "{h} is stuck in {st}, seed {seed}, fight {} wave {}", w.run.enc, w.run.wave);
+                            let left = || w.actors.iter().filter(|a| a.id != 0).map(|a| format!("{} {:?} at {:.0} {:.0} {:.0}, wants {:.0} {:.0}", w.kits[a.kit].id, a.st, a.x - w.cam, a.y, a.z, a.mind.gx - w.cam, a.vx)).collect::<Vec<_>>();
+                            assert!(w.tick < 60 * 60 * 8, "{h} is stuck in {st}, seed {seed}, fight {} wave {}, cam {} of {}, with {:#?}", w.run.enc, w.run.wave, w.cam, w.run.left, left());
                             assert!(w.actors.iter().all(|a| (a.x + a.y + a.z + a.hp).is_finite()), "a number broke in {st}");
                         }
                         wins += (w.run.phase == Phase::Done) as u32;

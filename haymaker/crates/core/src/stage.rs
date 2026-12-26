@@ -445,7 +445,12 @@ impl World {
             let lead = up.iter().map(|u| u.1).sum::<f32>() / n * 34.0;
             let (lo, hi) = match self.run.phase {
                 Phase::Roam => (self.cam, next.max(self.cam)),
-                _ => (self.run.left, (self.run.right - VIEW_W).max(self.run.left)),
+                // A fight has a room, and the room has some give.
+                _ => {
+                    let (give, end) = (self.data.tuning.give, (self.run.def.length - VIEW_W).max(0.0));
+                    let hi = (self.run.right - VIEW_W).max(self.run.left);
+                    ((self.run.left - give).max(0.0).min(self.run.left), (hi + give).min(end).max(hi))
+                }
             };
             let want = clamp(mean + lead - VIEW_W * if self.run.phase == Phase::Roam { 0.42 } else { 0.5 }, lo, hi);
             self.cam += clamp((want - self.cam) * 0.09, -5.0, 5.0);

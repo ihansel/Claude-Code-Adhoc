@@ -13,6 +13,8 @@
     {"hat":"durag","hair":"bald","face":["goatee","brokennose","shades"],"gear":["stripes","belt","lifering"],"blacks":"plain","bulk":0.6,"build":{"shoulders":0.96,"belly":1.25,"legs":1.05,"leg_len":0.94},"palette":{"accent":"#d2452b","skin":"#5f3c2a .4","beard":"#17141c","over":"#efe6d0 .25","over2":"#17141c .3","legs":"#4a3b45","legs2":"#352a33"},"bearing":{"+hip":[0.05,0.06,0],"+pel":[0,-16,0],"+ch":[0,-24,0],"+hd":[4,16,0],"+hr":[0.3,-0.36,0.02],"+hl":[-0.24,-0.34,-0.1],"+fr":[0.06,0,0.05],"+fl":[-0.08,0,-0.05]}}
   ],
   "tints": {
+    // The cannery's own, in what the cannery gives them: white ducks and an iced shirt.
+    "brine": {"top":"#9fd6cc","top2":"#f3ead6","legs":"#e4dac2","legs2":"#b3a88f","hat":"#f3ead6","skin":"#e0ab84 .3","beard":"#5a3a2c"},
     "silt": {"top":"#c9b48a","top2":"#7c3b2a","legs":"#3f4a4c","legs2":"#333c3e","hat":"#3a5a4e","skin":"#8f5a3c .3","beard":"#5f3c2a"},
     "brack": {"top":"#3a3f4c","top2":"#b8402e","legs":"#6a4a3a","legs2":"#563b2e","hat":"#d8a02e","skin":"#e0ab84 .3","beard":"#a9764a"}
   },

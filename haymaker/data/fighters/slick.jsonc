@@ -8,9 +8,9 @@
     "palette": {"over":"#2b2436 .4","over2":"#a6dc2e","top":"#1c1922","legs":"#7a3a96","legs2":"#c6ff3d","shoe":"#1c1920 .5","sole":"#c6ff3d","accent":"#1c1922","beard":"#1c1922","hair":"#c6ff3d .2","skin":"#e2ab84 .2","glove":"#1c1922","metal":"#b4bccb .9","belt":"#1c1922 .5","leather":"#1c1922 .5"}
   },
   "kin": [
-    {"hair":"spiky","size":0.98,"bulk":-0.5,"build":{"shoulders":0.86,"chest":0.86,"arms":0.86,"legs":0.88,"leg_len":1.12},"palette":{"skin":"#8a573a .3","hair":"#f1ead8 .2","legs":"#1c1922 .3"}},
-    {"hair":"bald","face":["gasmask"],"size":1.0,"bulk":1.0,"build":{"shoulders":1.2,"chest":1.16,"belly":0.45,"arms":1.18,"legs":1.12,"leg_len":0.84}},
-    {"hair":"bald","hat":"helmet","build":{"shoulders":1.22,"arms":1.25,"legs":0.95},"palette":{"hat":"#1c1922 .7","accent":"#c6ff3d"}}
+    {"hair":"spiky","size":0.98,"bulk":-0.5,"build":{"shoulders":0.86,"chest":0.86,"arms":0.86,"legs":0.88,"leg_len":1.12},"palette":{"skin":"#8a573a .3","hair":"#f1ead8 .2","legs":"#1c1922 .3"},"bearing":{"+hip":[0.02,0.22,0],"+ch":[0,10,8],"+hd":[0,-8,-14],"+fr":[0.1,0,0.03],"+fl":[-0.1,0,0]}},
+    {"hair":"bald","face":["gasmask"],"size":1.0,"bulk":1.0,"build":{"shoulders":1.2,"chest":1.16,"belly":0.45,"arms":1.18,"legs":1.12,"leg_len":0.84},"bearing":{"+hip":[-0.04,0.08,0],"+pel":[0,-12,0],"+ch":[0,-22,0],"+hd":[0,14,0],"+hl":[-0.12,-0.2,-0.12]}},
+    {"hair":"bald","hat":"helmet","build":{"shoulders":1.22,"arms":1.25,"legs":0.95},"palette":{"hat":"#1c1922 .7","accent":"#c6ff3d"},"bearing":{"+hip":[0.02,0.08,0],"+ch":[20,4,0],"+hd":[-10,-10,14],"+hl":[0.1,0.4,0]}}
   ],
   "tints": {"viper": {"over":"#7a2430 .3","over2":"#ff9d2e .3","hair":"#ff9d2e .3","accent":"#22242e","sole":"#ff9d2e","legs":"#3a3f55","legs2":"#d3364a","skin":"#9a6242 .3"}},
   "stats": {"hp":38,"walk":1.8,"run":4.2,"depth":1.2,"weight":0.85,"score":300},
@@ -20,10 +20,12 @@
     "slide": {"clip":"dash_slide","windup":14,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":3,"to":22,"vx":5.6}],"hits":[{"at":4,"to":23,"joint":"foot_r","r":14,"dmg":8,"push":1.4,"lift":5,"stop":7,"react":"launch","sfx":"hit_mid"}]},
     "throw": {"clip":"toss","windup":16,"tell":true,"shot":{"at":9,"item":"tknife","vx":6.4,"vy":0.5}}
   },
-  "anims": {"poses":{
+  "anims": {"takes":"reed","poses":{
       // Folded nearly to the ground, back leg stretched out behind him like a lizard's tail, knife kept back where you can see it.
       "stance": {"hip":[-0.14,0.50,0],"pel":[62,34,0],"ch":[64,60,0],"hd":[30,-30,0],"hr":[-0.40,0.16,0.66],"hl":[0.76,-0.62,-0.30],"er":[-1,0.5,0.6],"el":[0,0.4,-1],"wp":[14,0],"fr":[-0.74,0,0.20],"fl":[0.32,0,-0.20],"tr":[40,40],"tl":[0,14],"gr":1,"gl":0.1,"face":[0.1,0,1]},"guard":{"hip":[-0.02,0.76,0],"pel":[56,14,0],"ch":[60,28,0],"hd":[34,2,0],"hr":[-0.06,-0.58,0.70],"hl":[0.78,0.02,-0.34],"er":[-1,-0.1,0.8],"el":[0,-0.8,-0.8],"fr":[-0.42,0,0.18],"fl":[0.32,0,-0.18],"tr":[24,32],"tl":[0,16],"gr":1,"gl":0.3,"face":[0,0,1],"wp":[28,0]}},
     "clips":{
+    // Limbo: under it rather than back from it, a hand on the ground behind him.
+    "hit_high": {"like":"hit_high","add":{"+hip":[0.10,-0.24,0],"+hr":[-1.10,-0.72,0.10],"+fr":[0.06,-0.02,0.04],"+fl":[0.10,0.06,0],"+hd":[0,10,-20]}},
     // @alone
     // Comes up out of the grass like a meerkat, and forgets what the knife was for.
     "alone": {"keys":[
@@ -37,7 +39,7 @@
       {"hip":[-0.08,0.88,0],"ch":[50,8,0],"hd":[34,14,0],"face":[0,0.6,0],"d":6},
       {"p":"stance","+hip":[0,-0.02,0],"face":[0.4,0,1],"d":10}]},
     // Nose first, both arms left behind.
-    "run": {"like":"run","stride":2.10,"set":{"hr":[-0.72,-0.06,0.52],"hl":[-0.62,-0.22,-0.44],"er":[-0.4,0.8,0.6],"el":[-0.4,0.8,-0.6],"wp":[150,0]},"add":{"+hip":[0,-0.10,0],"+ch":[0,30,0],"+pel":[0,18,0],"+hd":[0,-26,0]},
+    "run": {"like":"run_low","stride":2.40,"set":{"hr":[-0.72,-0.06,0.52],"hl":[-0.62,-0.22,-0.44],"er":[-0.4,0.8,0.6],"el":[-0.4,0.8,-0.6],"wp":[150,0]},"add":{"+hip":[0,-0.02,0],"+ch":[0,14,0],"+pel":[0,8,0],"+hd":[0,-14,0]},
       "late":{"+hr":[0.05,0.10,0],"+hl":[-0.05,-0.10,0],"+ch":[0,0,7],"+hd":[0,0,-5]},"dip":{"+hr":[0,0.05,0],"+hl":[0,0.05,0]}},
     // Off duty: all his weight on one leg, cleaning his nails with the knife.
     "relax": {"loop":true,"keys":[

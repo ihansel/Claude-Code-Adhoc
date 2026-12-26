@@ -200,6 +200,8 @@ pub struct Actor {
     pub jug: u32,
     pub spin: f32,
     pub spin_v: f32,
+    /// The speed a flight settles to: it leaves the fist at three times that.
+    pub cruise: f32,
     pub bounced: bool,
     pub bowl: bool,
     pub by: u32,
@@ -649,6 +651,9 @@ impl World {
                 let k = self.data.tuning.air_speed;
                 a.vy -= g * heavy * (0.85 + 0.15 * kit.def.stats.weight) * k;
                 a.y += a.vy * k;
+                if a.vx * a.cruise > a.cruise * a.cruise {
+                    a.vx += (a.cruise - a.vx) * 0.15;
+                }
                 if a.lost {
                     a.vx *= 0.97;
                     if a.y < -520.0 {
@@ -2337,6 +2342,11 @@ impl World {
             }
             self.lay(v, -1.0, if shove { 60.0 } else { 150.0 });
             v.bowl = h.bowl || v.vx.abs() > 5.0;
+            // Off the fist like a shot, and then only as far as before.
+            v.cruise = if slam || push < 3.0 { 0.0 } else { v.vx * 0.62 };
+            if v.cruise != 0.0 {
+                v.vx *= 1.82;
+            }
             if v.team == 1 && h.lift >= 7.0 {
                 self.sfx("launch", at.0);
             }
@@ -3075,11 +3085,54 @@ impl World {
         }
     }
 
+    /// Two heroes do not stand in one another, and nobody stands in the picture
+    /// of somebody else's heavy blow.
+    fn share(&mut self, i: usize, k: usize) {
+        let (a, b) = (&self.actors[i], &self.actors[k]);
+        if a.gone || b.gone || a.id == 0 || b.id == 0 {
+            return;
+        }
+        let (dx, dz) = (b.x - a.x, b.z - a.z);
+        let side = if dx >= 0.0 { 1.0 } else { -1.0 };
+        if a.team == 0 && b.team == 0 {
+            let loose = |o: &Actor| o.grounded() && o.stop == 0 && matches!(o.st, St::Idle | St::Walk | St::Run | St::Attack | St::Land);
+            let (la, lb) = (loose(a), loose(b));
+            if dx.abs() < 40.0 && dz.abs() < 30.0 && a.grounded() && b.grounded() && (la || lb) {
+                // A shoulder, not a wall: walking on wins. Whoever is held in a
+                // blow stays put, and the other makes all of the room.
+                let (p, far) = ((1.0 - dx.abs() / 40.0) * 2.6, self.run.def.depth);
+                let z = if dz >= 0.0 { 0.7 } else { -0.7 } * (1.0 - dz.abs() / 30.0);
+                let (wa, wb) = match (la, lb) {
+                    (true, true) => (1.0, 1.0),
+                    (true, false) => (1.6, 0.0),
+                    _ => (0.0, 1.6),
+                };
+                self.actors[i].x -= side * p * wa;
+                self.actors[k].x += side * p * wb;
+                self.actors[i].z = clamp(self.actors[i].z - z * wa, 0.0, far);
+                self.actors[k].z = clamp(self.actors[k].z + z * wb, 0.0, far);
+            }
+            return;
+        }
+        // Whoever is held in a big hit, and whoever happens to be next to them.
+        let held = |o: &Actor| o.stop >= 4 && matches!(o.st, St::Hit | St::Fly | St::Stun | St::Attack);
+        let by = |o: &Actor| o.team == 1 && !o.boss && o.stop == 0 && o.grounded() && (o.free() || o.st == St::Hit);
+        let (one, away) = if held(a) && by(b) { (k, side) } else if held(b) && by(a) { (i, -side) } else { return };
+        if dx.abs() < 58.0 && dz.abs() < 46.0 {
+            let far = self.run.def.depth;
+            let o = &mut self.actors[one];
+            o.x += away * (58.0 - dx.abs()).min(3.4);
+            // Better behind it than in front of it.
+            o.z = clamp(o.z - 0.7, 0.0, far);
+        }
+    }
+
     fn separate(&mut self) {
         const WIDE: f32 = 56.0;
         self.clear();
         for i in 0..self.actors.len() {
             for k in i + 1..self.actors.len() {
+                self.share(i, k);
                 let (a, b) = (&self.actors[i], &self.actors[k]);
                 if a.team != b.team && a.id != 0 && b.id != 0 && a.grounded() && b.grounded() {
                     let (h, f) = if a.team == 0 { (i, k) } else { (k, i) };
@@ -3100,8 +3153,11 @@ impl World {
                     continue;
                 }
                 // Two caught by the same fist drift apart as they reel.
-                let up = |o: &Actor| o.team == 1 && (o.free() || matches!(o.st, St::Hit | St::Stun) && o.stop == 0);
-                if !up(a) || !up(b) {
+                let gives = |o: &Actor| o.free() || matches!(o.st, St::Hit | St::Stun) && o.stop == 0;
+                // Somebody in the middle of a blow is not moved, but is made room for.
+                let swings = |o: &Actor| o.st == St::Attack && o.grounded();
+                let up = |o: &Actor| o.team == 1 && o.id != 0 && (gives(o) || swings(o));
+                if !up(a) || !up(b) || swings(a) && swings(b) {
                     continue;
                 }
                 let (dx, dz) = (b.x - a.x, b.z - a.z);
@@ -3109,13 +3165,15 @@ impl World {
                 let near = 1.0 - dz.abs() / 96.0;
                 if dx.abs() < wide && near > 0.0 {
                     // Whoever's turn it is walks on; the other makes way.
-                    let (p, q) = match (a.mind.slot, b.mind.slot) {
+                    let (p, q) = match (a.mind.slot || swings(a), b.mind.slot || swings(b)) {
+                        _ if swings(a) => (0.0, 1.0),
+                        _ if swings(b) => (1.0, 0.0),
                         (true, false) => (0.0, 1.0),
                         (false, true) => (1.0, 0.0),
                         _ => (0.5, 0.5),
                     };
                     let k0 = (1.0 - dx.abs() / wide) * near.max(0.3);
-                    let hard = if a.free() && b.free() { 3.4 } else { 1.5 };
+                    let hard = if a.free() && b.free() { 4.2 } else { 2.2 };
                     let s = if dx >= 0.0 { hard } else { -hard } * k0;
                     let z = if dz >= 0.0 { 0.8 } else { -0.8 } * k0;
                     let far = self.run.def.depth;

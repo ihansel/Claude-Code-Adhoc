@@ -114,6 +114,12 @@ void main() {
     float keep = s.a * smoothstep(.74, .82, sat) * step(own.b, own.r) * smoothstep(.16, .24, mx) * uStark.z;
     keep = max(keep, s.a * step(.01, dot(uHot, uHot)) * smoothstep(.955, .975, dot(normalize(own + .0001), normalize(uHot + .0001))) * smoothstep(.70, .80, sat) * smoothstep(.10, .20, mx) * uStark.z);
     vec3 two = mix(P[0], P[3], q);
+    // Black cloth on a black page is nobody. One flat tone holds a body
+    // together, with a hint of what colour it was; only folds are ink.
+    vec3 hue = own / max(max(own.r, max(own.g, own.b)), .02);
+    float body = step(.6, s.a) * smoothstep(.150 - w, .150 + w, v) * (1. - q);
+    if (uGloom.y > .5) body = max(body * inside, step(.6, s.a) * (1. - inside) * (1. - q) * .30);
+    two = mix(two, mix(P[0], P[3], .30) * mix(vec3(1.), hue * 1.25, .55), body);
     two = mix(two, P[4], far * step(.5, warm) * step(.30, t));
     c = mix(two, own, keep);
   }

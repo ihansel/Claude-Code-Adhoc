@@ -19,7 +19,7 @@
     "volley": {"clip":"toss","windup":20,"tell":true,"shot":{"at":9,"item":"flare","vx":4,"vy":5.4,"count":3,"lob":true}},
     "rage":   {"clip":"power_up","windup":8,"glide":[{"at":0,"to":7,"vx":-4.2}],"armor":[0,40],"tell":true,"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":18,"joint":"around","r":110,"z":50,"dmg":8,"push":7,"lift":4,"stop":8,"react":"launch","heavy":true}]}
   },
-  "anims": {"poses":{
+  "anims": {"takes":"lord","poses":{
       // A mast. The anchor is stood out in front of him like a cane, the other hand is behind his back, and he has already stopped listening.
       "stance": {"hip":[-0.03,0.99,0],"pel":[34,-2,0],"ch":[34,-7,0],"hd":[34,-13,0],"hr":[0.68,-0.76,0.20],"hl":[-0.34,-0.72,-0.04],"er":[-0.8,-0.3,0.6],"el":[-0.6,0.1,-1],"wp":[-90,0],"fr":[-0.05,0,0.09],"fl":[0.05,0,-0.09],"tr":[0,50],"tl":[0,16],"gr":0.9,"gl":0.8,"face":[0,0.3,0.7]},"guard":{"hip":[-0.02,0.95,0],"pel":[36,-3,0],"ch":[40,-6,0],"hd":[36,6,0],"hr":[-0.10,-0.46,0.66],"hl":[0.20,-0.88,-0.44],"er":[-0.8,-0.8,0.5],"el":[-0.6,-0.2,-1],"fr":[-0.24,0,0.18],"fl":[0.24,0,-0.16],"tr":[0,28],"tl":[0,16],"gr":1,"gl":1,"face":[0,0,1],"wp":[118,0]}},
     "clips":{

@@ -155,3 +155,39 @@ browser's console, `HM.cmd({do:"ko",way:"timber"})` puts an enemy down that way.
 5. **Come back slower than you went.**
 
 The Workshop's Moves tab plays a move over and over while you change it, at any speed.
+
+## Taking a blow
+
+What somebody does when hit says more about them than how they hit. `anims.jsonc` has eight ways of
+it, each in four clips: `hit_high`, `hit_turn` (round the side), `hit_low` and `blown` (off the feet).
+A fighter picks one with a word:
+
+```jsonc
+"anims": { "takes": "ox", "poses": {}, "clips": {} }
+```
+
+`boxer` rolls with it, `ox` stands where he stood and only the head goes, `reed` whips back from the
+hips, `staff` has the weapon knocked wide, `imp` leaves the floor, `diva` makes a scene, `lord` is
+moved without bending. Leave it out for a brawler. A new one is four clips called `hit_high_yours`
+and so on. To change one thing only, write `"hit_high":{"like":"hit_high","add":{…}}`, which starts
+from whatever `takes` says. The first key is the picture: it is held for as long as the blow is, and
+goes on a little by itself meanwhile, further from the pose at rest.
+
+Off the feet, a body leaves the fist at 1.8 times its speed and settles to 0.6 of it, so it goes as
+far as it ever did and looks three times as hard (`cruise` in `sim.rs`).
+
+## Three ways to run
+
+`run` for most people, `run_heavy` for those who never leave the ground, `run_low` for those who
+nearly touch it. `"run":{"like":"run_heavy","stride":1.4,"add":{…}}` makes one of them somebody's own.
+
+## Bearing
+
+One of a gang (`kin`) can carry themselves in their own way without a clip of their own:
+
+```jsonc
+{"hat":"bucket", "bearing":{"+hip":[0,0.08,0], "+ch":[0,20,0], "+hr":[0.4,0,0]}}
+```
+
+Channels are written with a plus and laid over standing, walking and running. Legs count only while
+they stand still, and none of it once a blow is on its way.

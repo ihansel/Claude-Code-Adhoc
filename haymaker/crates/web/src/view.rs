@@ -431,7 +431,7 @@ impl Crew {
             act.p.step(
                 &who.bind,
                 &kit.tracks,
-                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, brace: if a.st == St::Attack { a.brace } else { 0.0 }, limp: matches!(a.st, St::Fly | St::Thrown), slack: slack(a) * w.data.tuning.limp, high: at.y, fall: w.data.tuning.gravity * M, side: act.at.z - act.old.z, grab, loose: if matches!(a.st, St::Idle | St::Walk | St::Run | St::Air | St::Land | St::Squat | St::Stun) { 1.0 } else { 0.0 } },
+                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, struck: a.stop > 0 && !still && matches!(a.st, St::Hit | St::Fly | St::Stun | St::Held), brace: if a.st == St::Attack { a.brace } else { 0.0 }, limp: matches!(a.st, St::Fly | St::Thrown), slack: slack(a) * w.data.tuning.limp, high: at.y, fall: w.data.tuning.gravity * M, side: act.at.z - act.old.z, grab, loose: if matches!(a.st, St::Idle | St::Walk | St::Run | St::Air | St::Land | St::Squat | St::Stun) { 1.0 } else { 0.0 }, bearing: kit.bearing(a.kin as usize) },
             );
             let k = &act.p.skel;
             let hand = k.arm_r.c + k.arm_r.end.y * (0.055 * k.s);
@@ -521,13 +521,19 @@ impl Crew {
                 }
                 // Whatever of them is at the height of it.
                 let parts = [(k.head, 0.112 * b.head), (k.neck.lerp(k.chest, 0.5), 0.150 * b.chest), (k.pelvis.lerp(k.chest, 0.45), 0.150 + 0.05 * b.belly), (k.pelvis, 0.150)];
-                let near = parts.into_iter().map(|(p, r)| (v3(p.x * q.side, p.y, p.z) + q.at, r * s)).min_by(|x, y| ((x.0.y - tip.y).abs() / x.1).total_cmp(&((y.0.y - tip.y).abs() / y.1)));
+                // Anything above the collar is for the head.
+                let parts = if tip.y > k.neck.y + q.at.y { &parts[..1] } else { &parts[..] };
+                let near = parts.iter().map(|(p, r)| (v3(p.x * q.side, p.y, p.z) + q.at, r * s)).min_by(|x, y| ((x.0.y - tip.y).abs() / x.1).total_cmp(&((y.0.y - tip.y).abs() / y.1)));
                 let Some((at, pr)) = near else { continue };
                 // Knuckles sink into a cheek a little.
-                let (dy, all) = (at.y - tip.y, pr + r * 0.72);
+                // A big one sends the head off the knuckles, a jab stays in it.
+                let sink = if h.stop >= 8 { 0.95 } else { 0.72 };
+                let (dy, all) = (at.y - tip.y, pr + r * sink);
                 if dy.abs() < all {
-                    let want = tip.x + way * (all * all - dy * dy).sqrt();
-                    moved.push((*vid, v3(clamp((want - at.x) * way, -0.10, 0.42) * way, 0.0, 0.0)));
+                    // Then the blow goes on through, and takes them along.
+                    let through = 0.009 * (h.stop as f32).min(14.0) * (1.0 - (-0.20 * act.p.frozen()).exp());
+                    let want = tip.x + way * ((all * all - dy * dy).sqrt() + through);
+                    moved.push((*vid, v3(clamp((want - at.x) * way, -0.10, 0.62) * way, 0.0, 0.0)));
                 }
             }
         }
@@ -762,6 +768,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     let inked = |a: &Actor| a.id == w.super_by && a.st == St::Attack && w.kits[a.kit].moves.get(a.mv).is_some_and(|m| m.ink);
     let still = def.stark || (w.hush > 0 && w.super_by != 0) || fx.last || w.actors.iter().any(inked);
     v.stark = if bolt { [1.0, 1.0, 0.0] } else if still { [1.0, 0.0, 1.0] } else { [0.0; 3] };
+    if still {
+        // Black on white shakes twice as hard as colour does.
+        v.shake = v.shake.map(|s| s * 0.45);
+    }
     v.flash = if fx.flashy { 0.0 } else { fx.bolt * 0.3 };
     v.white = fx.white;
     v.kick = fx.kick;
@@ -1106,7 +1116,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             // Whoever is being hit is paper; everybody else is shadow.
             let c = linear(*c);
             b.tint = if a.stop > 0 && a.st != St::Attack { [0.92, 0.85, 0.68, 1.0] } else { [c[0] * 0.55, c[1] * 0.45, c[2] * 0.45, 1.0] };
-        } else if a.flash > 2 && fx.flashy {
+        } else if a.flash > 2 && fx.flashy && fx.pale(a.id) {
             b.tint = [0.92, 0.85, 0.70, 1.0];
         }
         if a.tell > 0 {

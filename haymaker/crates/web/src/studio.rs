@@ -344,7 +344,7 @@ impl Studio {
         while s.at < t {
             s.at += 1.0;
             let on = s.at >= 0.0;
-            s.p.step(&body.bind, &kit.tracks, &Cue { clip: if on { act } else { rest }, t: if on { s.at } else { s.at + 200.0 }, join: 5.0, face: 1.0, ground: true, ..Cue::default() });
+            s.p.step(&body.bind, &kit.tracks, &Cue { clip: if on { act } else { rest }, t: if on { s.at } else { s.at + 200.0 }, join: 5.0, face: 1.0, ground: true, bearing: kit.bearing(now.guise), loose: (!on || kit.clips[act].looped) as i32 as f32, ..Cue::default() });
         }
         let row = self.bones.push(&s.p.now, &s.p.was);
         let e = s.p.pose.0;
@@ -430,7 +430,7 @@ impl Studio {
         let last = from + step * (n as i32 - 1);
         for t in -20..=last {
             let on = t >= 0 && t < end;
-            let cue = Cue { clip: if on { act } else { idle }, t: if on { t as f32 * speed } else { (t + 20) as f32 }, join: if on { 3.0 } else { 9.0 }, face: 1.0, ground: true, spin: if on { t as f32 * 14.0 } else { 0.0 }, ..Cue::default() };
+            let cue = Cue { clip: if on { act } else { idle }, t: if on { t as f32 * speed } else { (t + 20) as f32 }, join: if on { 3.0 } else { 9.0 }, face: 1.0, ground: true, spin: if on { t as f32 * 14.0 } else { 0.0 }, bearing: kit.bearing(now.guise), loose: (!on || info.looped) as i32 as f32, ..Cue::default() };
             p.step(&body.bind, &kit.tracks, &cue);
             let (was, now_at) = (had, holds(&p.skel));
             had = now_at;
@@ -476,7 +476,7 @@ impl Studio {
         let (hung, mut bob) = (g.items.get(it).and_then(|d| d.hangs.clone()), crate::bob::Bob::default());
         for i in -20..=t {
             let on = i >= 0;
-            p.step(&body.bind, &kit.tracks, &Cue { clip: if on { act } else { idle }, t: if on { i as f32 } else { (i + 20) as f32 }, join: 3.0, face: 1.0, ground: true, ..Cue::default() });
+            p.step(&body.bind, &kit.tracks, &Cue { clip: if on { act } else { idle }, t: if on { i as f32 } else { (i + 20) as f32 }, join: 3.0, face: 1.0, ground: true, bearing: kit.bearing(now.guise), loose: (!on || kit.clips[act].looped) as i32 as f32, ..Cue::default() });
             if let Some(h) = &hung {
                 bob.step(h, &holds(&p.skel)[0], V3::ZERO, f.side, false);
             }

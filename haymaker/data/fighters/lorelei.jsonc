@@ -19,7 +19,7 @@
     "verse":  {"clip":"sing","windup":16,"tell":true,"cues":[{"at":8,"sfx":"sing"}],"shot":{"at":10,"item":"note","vx":5.0,"vy":0,"y":70,"count":3}},
     "aria":   {"clip":"sing","windup":22,"tell":true,"armor":[0,44],"cues":[{"at":8,"sfx":"sing","fx":"sing"}],"hits":[{"at":10,"to":30,"joint":"around","r":128,"z":60,"dmg":14,"push":6,"lift":5,"stop":10,"react":"launch","fx":"sing","sfx":"glass","heavy":true,"shake":7}]}
   },
-  "anims": {"poses":{
+  "anims": {"takes":"diva","poses":{
       // The verse before the chorus: all the weight on one hip, the other knee let go, the microphone stand across her like a partner.
       "stance": {"hip":[-0.05,0.94,0.05],"pel":[72,-4,-16],"ch":[66,-10,12],"hd":[30,2,-8],"hr":[-0.24,-0.68,0.52],"hl":[0.66,0.10,-0.26],"er":[-1,0.2,0.5],"el":[0.1,-1,-0.4],"wl":0,"fr":[-0.10,0,0.10],"fl":[0.24,0,0.04],"kl":[1,0,0.7],"tr":[0,54],"tl":[26,30],"gr":0.8,"gl":0.1,"face":[0.15,0.3,0]},"guard":{"hip":[-0.03,0.94,0.03],"pel":[62,-4,5],"ch":[52,-8,-5],"hd":[30,-2,4],"hr":[0.46,-0.72,0.42],"hl":[-0.10,-0.66,-0.66],"er":[-0.6,-0.6,1],"el":[-0.8,-0.2,-1],"fr":[-0.12,0,0.10],"fl":[0.20,0,-0.08],"tr":[0,30],"tl":[14,8],"gr":1,"gl":0.1,"face":[0.2,0,0.3],"wp":[-88,0]}},
     "clips":{

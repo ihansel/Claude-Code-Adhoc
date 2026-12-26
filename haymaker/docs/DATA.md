@@ -46,9 +46,9 @@ clothes sculpt the body again.
 | `legs` | `jeans cargo baggy bells camo shorts trunks tights overalls` |
 | `shoes` | `boots ankle sneakers waders heels bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets opera boxing rubbers` |
-| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour pebbles` |
-| `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe lamplit` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt pins hull lifering` |
+| `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour pebbles roundcheeks` |
+| `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe lamplit slash salt` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo blackwork stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe rows spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt pins hull lifering` |
 | `mark` | `none rook moon undertow bones loadline`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, in black on the bib of an `apron` or of `overalls`, or in `legs2` on a `hull` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
@@ -69,8 +69,13 @@ A big belly under a `bare` top is drawn as one. `hull` pulls rubber waders up ov
 ribs, in the colour of the `legs`: with a `belly` over 2 and the `mark` `loadline` it is one great
 ball that says how deep it may be loaded. An `apron` is as wide as the `waist` of whoever wears it.
 
-`quiff` is a prow of greased hair over shaved sides, and `whip` a tail nearly as long as its
-owner, taped along its length in `accent`. Dark hair with a shine over `.6` takes a white
+`quiff` is a prow of greased hair over shaved sides, and `whip` eight plaits out of one knot,
+bound and beaded in `accent`, which hang down the back and stream out behind a run. With `rows`
+hair that is tied back is plaited flat to the head, and the scalp shows in the partings. A
+`tattoo` is a tentacle round the near arm, `blackwork` the whole of that arm filled in but for
+three rings, both in `ink`. Blacks of `slash` are a cut under each cheekbone and one under the
+brow; `salt` is `weathered` with a hole in the cheek. A woman's eyes and mouth are made up,
+except under `shards`, `slash` and `salt`. Dark hair with a shine over `.6` takes a white
 highlight, which is what is left of it on a black page. `seabeard` hangs to the belt and moves
 like surf, white over solid ink; a hole opens in it when it speaks, with teeth in it if he is angry. A `mitt` is one boxing glove on the near hand, in
 `accent`, whatever the other hand wears; `boxing` is a pair, in `glove` and `top`. A moustache

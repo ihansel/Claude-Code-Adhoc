@@ -6,7 +6,7 @@
     "build": {"height":2.46,"shoulders":0.80,"chest":0.66,"waist":0.56,"hips":0.72,"arms":0.56,"forearms":0.62,"hands":1.26,"thighs":0.52,"calves":0.56,"feet":0.86,"neck":0.74,"head":0.82,"jaw":0.60,"chin":1.40,"nose":1.6,"brow":1.3,"gaunt":2.0,"muscle":0.2,"eyes":0.8,"slant":0.0,"brows":0.8,"mouth":1.0,"leg_len":1.10,"arm_len":1.20,"torso_len":1.06},
     "top":"longsleeve","over":"oilskin","sleeve":0.9,"legs":"tights","shoes":"boots","hands":"bare","hair":"long","hat":"drowned","face":["hooknose"],"blacks":"lamplit","gear":[],
     "hurt":[["scuffs"],["cuts"],["nosebleed","panting"]],
-    "palette": {"top":"#14151d .3","top2":"#23252f","over":"#1a1c26 .7","over2":"#232632 .5","leather":"#3a3138 .3","belt":"#6d6452 .2","legs":"#17181f","legs2":"#17181f","shoe":"#15161d .6","sole":"#0c0c12","glove":"#1a1c26","accent":"#2a2d38 .4","hair":"#23262b .5","beard":"#c9c6b8","skin":"#a9a58f .1","lip":"#5a4a48","hat":"#1a1c26 .5","metal":"#8a8f9c .7","eye":"#f3ecd8 .4","glow":"#ffc42e .2 1","ink":"#15121a .5","wood":"#6d4a33"}
+    "palette": {"top":"#14151d .3","top2":"#23252f","over":"#3a4a5e .7","over2":"#2f8f86 .5","leather":"#3a3138 .3","belt":"#6d6452 .2","legs":"#17181f","legs2":"#17181f","shoe":"#15161d .6","sole":"#0c0c12","glove":"#33425a","accent":"#2a2d38 .4","hair":"#23262b .5","beard":"#c9c6b8","skin":"#a9a58f .1","lip":"#5a4a48","hat":"#33425a .5","metal":"#8a8f9c .7","eye":"#f3ecd8 .4","glow":"#ffc42e .2 1","ink":"#15121a .5","wood":"#6d4a33"}
   },
   "stats": {"hp":430,"walk":1.35,"run":2.9,"depth":0.8,"weight":2.6,"poise":50,"power":1.0,"grab":false,"score":14000},
   "wields": "gallows", "color": "#ffb02a",
@@ -48,7 +48,7 @@
     "boots": {"name":"MAYPOLE","clip":"boots","windup":16,"trail":"foot_r","cues":[{"at":5,"sfx":"slam"},{"at":9,"sfx":"whoosh"}],"glide":[{"at":8,"to":20,"vx":5.4,"home":1.0}],
       "hits":[{"at":11,"to":21,"joint":"foot_r","r":18,"dmg":11,"push":7,"lift":3.2,"stop":13,"react":"launch","sfx":"hit_heavy","shake":6}]}
   },
-  "anims": {"poses":{
+  "anims": {"takes":"lord","poses":{
     "stance": {"hip":[-0.02,0.96,0],"pel":[34,6,0],"ch":[42,24,0],"hd":[38,4,0],"hr":[-0.52,-0.40,0.32],"er":[-1,-0.3,0.8],"hl":[0.16,-0.94,-0.22],"el":[-0.3,-1,-0.6],"wp":[90,0],"rod":[0,0,-0.45,0],"fr":[-0.10,0,0.10],"fl":[0.10,0,-0.08],"kr":[1,0,0.45],"kl":[1,0,0.1],"tr":[0,40],"tl":[0,14],"gr":1,"gl":0.06,"wr":0,"wl":0,"face":[0,0,0.3]},
     "guard":  {"hip":[-0.02,0.96,0],"pel":[34,6,0],"ch":[42,24,0],"hd":[38,4,0],"hr":[-0.52,-0.40,0.32],"er":[-1,-0.3,0.8],"hl":[0.16,-0.94,-0.22],"el":[-0.3,-1,-0.6],"wp":[90,0],"rod":[0,0,-0.45,0],"fr":[-0.10,0,0.10],"fl":[0.10,0,-0.08],"kr":[1,0,0.45],"kl":[1,0,0.1],"tr":[0,40],"tl":[0,14],"gr":1,"gl":0.06,"wr":0,"wl":0,"face":[0,0,0.3]}},
    "clips":{

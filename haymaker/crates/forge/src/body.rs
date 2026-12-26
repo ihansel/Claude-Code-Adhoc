@@ -1540,15 +1540,16 @@ impl Tailor<'_> {
             // Nose: a flat bridge with an edge each side, then the tip.
             cone(h(0.074, 0.018, 0.0), h(if fem { 0.094 } else { 0.100 } + 0.008 * n, -0.022, 0.0), 0.0080 * s, 0.0098 * s * n, 0.007 * s),
             block(h(if fem { 0.086 } else { 0.092 } + 0.004 * n, -0.004, 0.0), r(0.0085, 0.0230, 0.0058 * n), 0.0025 * s, M3::rot_z(0.44), if fem { 0.007 } else { 0.004 } * s),
-            e(h(if fem { 0.096 } else { 0.102 } + 0.008 * n, -0.0235, 0.0), r(0.0120 * n, 0.0095 * n, 0.0098 * n), if fem { 0.009 } else { 0.005 } * s),
+            e(h(if fem && l.has("hooknose") { 0.088 } else if fem { 0.096 } else { 0.102 } + 0.008 * n, -0.0235, 0.0), r(0.0120 * n, 0.0095 * n, 0.0098 * n), if fem { 0.009 } else { 0.005 } * s),
             // Lips.
             e(h(if fem { 0.0865 } else { 0.0835 }, -0.0560, 0.0), r(0.0095, if fem { 0.0080 } else { 0.0050 }, if fem { 0.0175 } else { 0.0205 }), 0.005 * s),
             e(h(if fem { 0.0850 } else { 0.0815 + 0.012 * ch.max(0.0) }, -0.0680, 0.0), r(0.0110, if fem { 0.0095 } else { 0.0068 + 0.002 * ch.max(0.0) }, if fem { 0.0150 } else { 0.0175 + 0.004 * ch.max(0.0) }), 0.005 * s),
           ]);
           if l.has("hooknose") {
             // A beak: high at the bridge, and the tip hangs.
-            p.prims.push(cone(h(0.080, 0.014, 0.0), h(0.108 + 0.008 * n, -0.004, 0.0), 0.0085 * s, 0.0092 * s, 0.006 * s));
-            p.prims.push(cone(h(0.108 + 0.008 * n, -0.004, 0.0), h(0.112 + 0.010 * n, -0.0325, 0.0), 0.0092 * s, 0.0080 * n * s, 0.004 * s));
+            let (x, w) = if fem { (0.099, 0.74) } else { (0.108, 1.0) };
+            p.prims.push(cone(h(0.080, 0.014, 0.0), h(x + 0.008 * n, -0.004, 0.0), 0.0085 * w * s, 0.0092 * w * s, 0.006 * s));
+            p.prims.push(cone(h(x + 0.008 * n, -0.004, 0.0), h(x + 0.003 + 0.010 * n, if fem { -0.0300 } else { -0.0325 }, 0.0), 0.0092 * w * s, 0.0080 * w * n * s, 0.004 * s));
           }
           if l.has("broadnose") {
             // Low in the bridge, and the wings as wide as an eye.

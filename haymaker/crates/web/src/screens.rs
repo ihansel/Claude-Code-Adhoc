@@ -1005,7 +1005,9 @@ impl App {
             cam.zoom = 2.0 * 6.0 / (FOCAL * tall * creep);
             let (fw, fh) = (w + h * lean, h);
             let pic = self.studio.close(v, pick, cam, field, dir, fw, fh);
-            u.pic_in(&pic, x, y, w, h, lean, [1.0; 3], 1.0, [1.0, 1.0, 1.0, (1.0 - (l.t - from) / 7.0).clamp(0.0, 1.0)]);
+            // It comes in out of the ink, not out of a white flash: the page has
+            // just flashed, and three in a second is all anybody's eyes should get.
+            u.pic_in(&pic, x, y, w, h, lean, [1.0; 3], 1.0, [0.02, 0.02, 0.03, (1.0 - (l.t - from) / 7.0).clamp(0.0, 1.0) * 0.8]);
         }
         pages.push(Page::Flat(u.q));
     }

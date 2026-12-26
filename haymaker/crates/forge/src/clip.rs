@@ -42,16 +42,21 @@ pub fn parse_jsonc(s: &str) -> Result<Value, String> {
     serde_json::from_str(&out).map_err(|e| format!("line {}, column {}: {}", e.line(), e.column(), e))
 }
 
+/// Blows taken on the feet, and the one that takes them off. Everybody has a way of taking them.
+pub const HITS: [&str; 4] = ["hit_high", "hit_turn", "hit_low", "blown"];
+
 #[derive(Clone, Debug, Default)]
 pub struct Library {
     pub poses: Map<String, Value>,
     pub clips: Map<String, Value>,
+    /// How they take a blow: `"ox"` means `hit_high` is `hit_high_ox`, and so on.
+    pub takes: String,
 }
 
 impl Library {
     pub fn parse(v: &Value) -> Library {
         let g = |k: &str| v.get(k).and_then(|x| x.as_object()).cloned().unwrap_or_default();
-        Library { poses: g("poses"), clips: g("clips") }
+        Library { poses: g("poses"), clips: g("clips"), takes: v.get("takes").and_then(|x| x.as_str()).unwrap_or_default().to_string() }
     }
     /// A copy with another library's entries laid over it. Poses merge channel
     /// by channel, so a character can restyle one hand of a shared stance.
@@ -65,8 +70,14 @@ impl Library {
                 }
             }
         }
+        for k in HITS {
+            if let Some(v) = self.clips.get(&format!("{k}_{}", o.takes)) {
+                r.clips.insert(k.to_string(), v.clone());
+            }
+        }
         for (k, v) in &o.clips {
             let v = match v.get("like").and_then(|x| x.as_str()).and_then(|b| self.clips.get(b)) {
+                Some(_) if HITS.contains(&k.as_str()) && v["like"] == k.as_str() => restyle(&r.clips[k], v),
                 Some(b) => restyle(b, v),
                 None => v.clone(),
             };

@@ -18,7 +18,7 @@
     "special":"room","special_dir":"line","special_air":"plumb","superm":"catch",
     "pummel":"nudge","throw_fwd":"turn","throw_back":"aft","swing":"swing","stab":"stab","toss":"toss","flick":"jetsam"
   },
-  "anims": {"poses":{
+  "anims": {"takes":"staff","poses":{
       // Leaning on the thing like a lamp post, one toe down, waiting for a tram.
       "stance": {"hip":[-0.02,0.955,0.02],"pel":[58,0,-4],"ch":[60,2,5],"hd":[30,4,-2],"hr":[0.66,0.02,0.26],"er":[0,-1,0.7],"hl":[0.60,-0.40,0.0],"el":[0,-1,-0.6],"wp":[88,0],"rod":[1,-0.62,-0.76,0],"fr":[-0.22,0,0.16],"kr":[1,0,0.8],"tr":[0,60],"fl":[0.20,0,0.05],"tl":[34,10],"gr":1,"gl":1,"face":[0,0.1,0.2]},
       "stand":  {"hip":[-0.02,0.965,0.02],"pel":[58,0,-4],"ch":[60,0,5],"hd":[30,4,-2],"hr":[0.62,-0.10,0.26],"er":[0,-1,0.7],"hl":[0.02,-0.94,-0.36],"el":[-1,-0.3,-0.5],"wp":[90,0],"rod":[0,0,-0.68,0],"fr":[-0.16,0,0.16],"tr":[0,60],"fl":[0.16,0,-0.02],"tl":[0,16],"gr":1,"gl":0.6,"face":[0,0.1,0]},
@@ -31,9 +31,13 @@
       "clinch": {"p":"guard","hip":[0.04,0.89,0],"pel":[44,4,0],"ch":[36,10,0],"hd":[34,14,0],"hr":[-0.34,-0.46,0.46],"er":[-1,0.2,0.4],"hl":[1.12,0.10,0.04],"el":[0,-1,-0.5],"wp":[-14,0],"rod":[0,0,-0.9,0],"gr":1,"gl":1}},
     "clips":{
     // Breathes, looks along the street, breathes. The pole does the standing.
+    // The weight goes from one leg to the other, as on a deck, and the shaft
+    // turns over in her fingers while she looks along it.
     "idle": {"loop":true,"keys":[
-      {"p":"stance","d":26,"n":2,"e":"io"},
-      {"p":"stance","+hip":[-0.024,-0.018,0.008],"+ch":[3,6,2],"+hd":[0,-5,0],"+hr":[0,-0.040,0],"+hl":[0,-0.034,0],"+wp":[2.4,0],"d":26,"n":2,"e":"io"}]},
+      {"p":"stance","+hip":[0.035,0.004,0.03],"+pel":[4,0,5],"+ch":[-4,-2,-4],"+hd":[-4,-3,2],"+hr":[0.03,0.03,0],"+wp":[-3,0],"d":20,"n":2,"e":"io"},
+      {"p":"stance","+hip":[0.012,-0.030,0.01],"+ch":[2,5,0],"+hd":[2,-4,0],"+hr":[0.01,-0.06,0],"+hl":[0.03,-0.05,0],"+wp":[4,0],"d":18,"n":2,"e":"io"},
+      {"p":"stance","+hip":[-0.050,-0.006,-0.02],"+pel":[-5,0,-5],"+ch":[7,-1,5],"+hd":[4,2,-3],"+hr":[-0.04,0.02,0],"+hl":[-0.03,0.04,0],"+wp":[7,0],"d":22,"n":2,"e":"io"},
+      {"p":"stance","+hip":[-0.020,-0.030,0],"+ch":[2,6,1],"+hd":[0,-5,0],"+hr":[0,-0.06,0],"+hl":[0,-0.04,0],"+wp":[-5,0],"d":18,"n":2,"e":"io"}]},
     // Nobody to hit: the weight goes on one hip and the free hand into the small of the back.
     "relax": {"loop":true,"keys":[
       {"p":"stand","hip":[-0.06,0.945,0.06],"pel":[64,-2,-12],"ch":[62,0,12],"hd":[36,2,-10],"hr":[0.60,0.14,0.22],"er":[0.2,-1,0.6],"hl":[-0.16,-0.76,-0.34],"el":[-1,0.1,-0.5],"wp":[95,0],"rod":[0,0,-0.90,0],"fr":[-0.10,0,0.14],"tr":[0,62],"fl":[0.26,0,0.10],"tl":[52,-30],"kl":[1,0,-0.4],"d":54,"n":2,"e":"io"},

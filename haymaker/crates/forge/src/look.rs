@@ -151,6 +151,10 @@ pub struct Kin {
     pub bulk: f32,
     /// The proportions he does not share with them.
     pub build: Stature,
+    /// How they carry it when nothing is happening to them: pose channels, all
+    /// of them written `"+hip"`, laid over standing, walking and running.
+    #[serde(skip_serializing_if = "serde_json::Value::is_null")]
+    pub bearing: serde_json::Value,
 }
 /// How one of a gang is built beside the body they are all sculpted from. It
 /// is laid over the bones while he moves, so it costs no sculpture, and it
@@ -184,7 +188,7 @@ impl Default for Stature {
 }
 impl Default for Kin {
     fn default() -> Self {
-        Kin { hair: None, hat: None, face: None, gear: None, blacks: None, palette: BTreeMap::new(), size: 1.0, bulk: 0.0, build: Stature::PLAIN }
+        Kin { hair: None, hat: None, face: None, gear: None, blacks: None, palette: BTreeMap::new(), size: 1.0, bulk: 0.0, build: Stature::PLAIN, bearing: serde_json::Value::Null }
     }
 }
 impl Default for Look {

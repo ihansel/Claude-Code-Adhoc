@@ -45,6 +45,8 @@ pub struct Kit {
     pub cocked: Vec<f32>,
     pub half: f32,
     pub tall: f32,
+    /// What each of the gang adds to how the rest of them stand.
+    pub bearings: Vec<haymaker_forge::rig::Pose>,
 }
 
 impl Kit {
@@ -91,6 +93,14 @@ impl Kit {
                 if m.windup > 0 && keys.len() > 2 { keys[keys.len() - 2] } else { 0.0 }
             })
             .collect();
+        let mut bearings = vec![];
+        for (i, k) in def.kin.iter().enumerate() {
+            let mut p = haymaker_forge::rig::Pose([0.0; haymaker_forge::rig::SLOTS]);
+            if !k.bearing.is_null() {
+                p.apply(&k.bearing).map_err(|e| format!("fighters/{id}: bearing of kin {}: {e}", i + 1))?;
+            }
+            bearings.push(p);
+        }
         let b = &def.look.build;
         Ok(Kit {
             id: id.into(),
@@ -103,7 +113,12 @@ impl Kit {
             cocked,
             half: 15.0 * (0.5 + 0.5 * b.chest.max(b.waist)) * b.height / 1.82,
             tall: b.height * 80.0,
+            bearings,
         })
+    }
+    /// Of kin number `n`, as actors count them: 0 is the look they all share.
+    pub fn bearing(&self, n: usize) -> Option<haymaker_forge::rig::Pose> {
+        self.bearings.get(n.checked_sub(1)?).copied()
     }
     pub fn clip(&self, n: &str) -> usize {
         self.clip_ix.get(n).copied().unwrap_or(0)

@@ -247,6 +247,8 @@ pub struct Cue {
     pub spin: f32,
     pub ground: bool,
     /// Frozen by a hit.
+    /// Held at the moment a blow arrives.
+    pub struck: bool,
     pub stop: bool,
     /// How far through a wind-up, from 0 to 1: the pose that is held keeps
     /// going the way it was going, and starts to shake.
@@ -266,6 +268,8 @@ pub struct Cue {
     /// How freely head and hands trail behind the body, from 0 to 1. A blow
     /// has none of it.
     pub loose: f32,
+    /// How this one of a gang carries themselves, over whatever the rest do.
+    pub bearing: Option<Pose>,
 }
 
 /// A foot that knows where it stood. Poses say where feet should be; the
@@ -299,6 +303,8 @@ pub struct Puppet {
     grip: [(V3, f32); 2],
     /// How long this body has been frozen.
     held: f32,
+    /// How much of their own bearing shows: none of it in a fight.
+    own: [f32; 2],
     shake: f32,
     face: f32,
     /// What is left of a turn-round, in degrees: hips, chest and head. They
@@ -340,6 +346,7 @@ impl Puppet {
             heading: [1.0, 0.0],
             grip: [(V3::ZERO, 0.0); 2],
             held: 0.0,
+            own: [0.0; 2],
             shake: 0.0,
             face: 0.0,
             turn: [Spring::default(); 3],
@@ -360,6 +367,10 @@ impl Puppet {
             was: vec![],
             fresh: true,
         }
+    }
+    /// For how many ticks this body has been held.
+    pub fn frozen(&self) -> f32 {
+        self.held
     }
     /// A blow: strength about 1 for a jab, 3 for a haymaker; `high` for the head.
     pub fn strike(&mut self, power: f32, high: bool, twist: f32) {
@@ -388,6 +399,14 @@ impl Puppet {
             self.shake = if self.shake > 0.0 { -1.0 } else { 1.0 } * (c.brace - 0.45).max(0.0) * 0.05;
             p.0[19] += self.shake;
             p.0[22] -= self.shake;
+        }
+        if c.struck {
+            // And whoever is on the end of it is still being hit: the head
+            // goes on going round for as long as the page is held.
+            let (rest, k) = (&tr.rest, 0.26 * (1.0 - (-0.16 * self.held).exp()));
+            for i in 6..24 {
+                p.0[i] += (p.0[i] - rest.0[i]) * if (15..18).contains(&i) { k * 1.7 } else { k };
+            }
         }
         // Join clips by carrying over the difference and the momentum, and
         // letting both die away: a fist on its way round keeps going round.
@@ -486,6 +505,22 @@ impl Puppet {
         self.facing(&mut p);
         for (i, k) in [(18, 0), (19, 1), (21, 2), (22, 3), (16, 4)] {
             p.0[i] += self.drag[k].x * c.loose;
+        }
+        if !c.stop {
+            // Legs only while they stand: a stride has its own.
+            let to = [c.loose, if tr.looped && tr.stride == 0.0 { c.loose } else { 0.0 }];
+            for (o, to) in self.own.iter_mut().zip(to) {
+                *o += (to - *o) * if self.fresh { 1.0 } else { 0.24 };
+            }
+        }
+        if let Some(b) = c.bearing.as_ref().filter(|_| self.own[0] > 0.01) {
+            for i in 6..SLOTS {
+                p.0[i] += b.0[i] * match i {
+                    30..=45 => self.own[1],
+                    6..=8 => 0.35 * self.own[0] + 0.65 * self.own[1],
+                    _ => self.own[0],
+                };
+            }
         }
         let lean = clamp(self.lean.x, -16.0, 16.0);
         p.0[13] += lean + self.hit[0].x;

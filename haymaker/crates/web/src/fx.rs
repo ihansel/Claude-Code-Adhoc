@@ -99,6 +99,10 @@ pub struct Fx {
     /// An impact panel: ticks left, colour, the blow.
     pub plate: Option<(f32, Rgb, V3)>,
     plate_wait: f32,
+    /// Until when a flurry has to do without another star.
+    flurry: Option<f32>,
+    /// Who went white, and when: see [`Fx::pale`].
+    pales: Vec<(u32, f32)>,
     /// Big words for big blows.
     pub shouts: Vec<Shout>,
     /// How many words there have been.
@@ -139,6 +143,8 @@ impl Fx {
             white: 0.0,
             plate: None,
             plate_wait: 0.0,
+            pales: vec![],
+            flurry: None,
             shouts: vec![],
             said: 0,
             flashy: true,
@@ -207,16 +213,27 @@ impl Fx {
         b.p = 0.20;
         b.floor = flat;
     }
-    fn burst(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {
+    fn burst(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) -> bool {
+        // Ten blows a second in black and white would be ten white flashes.
+        if let Some(next) = self.flurry {
+            if self.t < next {
+                return false;
+            }
+            self.flurry = Some(self.t + 22.0);
+        }
         let rot = self.rng.range(0.0, 6.0);
         let b = self.bit(Sh::Burst, x, y, z, [0.0; 3], r * 1.45, r * 1.25, c, t);
         b.rot = rot;
         b.grow = r * 0.03;
+        true
     }
     /// A blow on a body: a big star behind it and a small one on the knuckles.
     fn crack(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {
-        self.burst(x, y, z, r * 1.7, c, t);
+        if !self.burst(x, y, z, r * 1.7, c, t) {
+            return;
+        }
         self.bits.last_mut().unwrap().back = true;
+        self.flurry = self.flurry.map(|_| 0.0);
         self.burst(x, y, z, r * 0.42, c, (t * 0.6).max(4.0));
     }
     /// Lines rushing in on a blow.
@@ -231,6 +248,20 @@ impl Fx {
             self.plate = Some((t, c, world(x, y, z)));
             self.plate_wait = 54.0;
         }
+    }
+    /// Whether somebody hit may turn white for it. A flurry of blows would have
+    /// the page flicker, so it gets two of these a second, and a panel makes three.
+    pub fn pale(&mut self, id: u32) -> bool {
+        let t = self.t;
+        self.pales.retain(|p| t - p.1 < 60.0);
+        if self.pales.iter().any(|p| p.0 == id && t - p.1 < 6.0) {
+            return true;
+        }
+        let go = self.pales.len() < 2 && self.pales.iter().all(|p| t - p.1 > 14.0);
+        if go {
+            self.pales.push((id, t));
+        }
+        go
     }
     pub fn shout(&mut self, x: f32, y: f32, z: f32, text: &'static str, c: Rgb, size: f32) {
         if self.shouts.iter().any(|s| s.t < 9.0) {
@@ -276,6 +307,7 @@ impl Fx {
     }
 
     pub fn hit(&mut self, w: &World, x: f32, y: f32, z: f32, dir: f32, fx: &str, power: f32) {
+        self.flurry = if w.hush > 0 { Some(self.flurry.unwrap_or(0.0)) } else { None };
         // The camera takes the punch too.
         self.shove[0].v += dir * power * 0.034;
         self.shove[2].v += power * 0.016;

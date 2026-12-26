@@ -51,6 +51,7 @@ void main() {
     if ((hurt & 4) != 0 && sd > 0.) shut = max(shut, .52);
     bool fem = has(1);
     int laid = (int(uGaze.w + .5) >> 17) & 15; // how the blacks lie: see Look::blacks
+    bool doll = fem && laid != 3 && laid < 12;   // made up: lashes, liner, a painted mouth
     vec3 line = vec3(.010, .008, .013), pale_ = vec3(.90, .90, .88);
     bool old = has(32);
     float far_ = smoothstep(.0012, .0040, aa);     // small on screen: fewer, bolder marks
@@ -91,13 +92,25 @@ void main() {
       bk_ = max(bk_, .028 - z) + .002 * dry;
       bk_ = min(bk_, max(max(dot(sp - vec2(.052, .020), vec2(.25, -.97)), dot(sp - vec2(.052, .020), vec2(-.42, .91)) - .010), .040 - z));
       bk_ = min(bk_, seg(q2, vec2(.0085, .0170), vec2(.0030, .0560), .0052, .0002));
-    } else if (laid == 4) {
+    } else if (laid == 4 || laid == 13) {
       // Weather: crow's feet, bags, and a furrow for every winter.
       for (int i = 0; i < 4; i++) { float k = float(i), a = .62 - .42 * k; bk_ = min(bk_, seg(sp, vec2(.046, .0010 - .0022 * k), vec2(.046 - .040 * cos(a), .0010 - .0022 * k + .034 * sin(a)), .0021, .0002)); }
       bk_ = max(bk_, .044 - z);
       // One short stroke a side: a whole ring of it is a pair of spectacles.
       { vec2 u = (q2 - vec2(.0330, .0050)) * vec2(.80, 1.); float t_ = clamp(u.x / .0125, -1., 1.); bk_ = min(bk_, max(abs(length(u) - .0215) - .0015 * (1. - t_ * t_), max(u.y, abs(u.x) - .0125))); }
       for (int i = 0; i < 3; i++) { float k = float(i); bk_ = min(bk_, max(seg(sp, vec2(.034 - .013 * k, -.0220 - .003 * k), vec2(.042 - .013 * k, -.0560 - .002 * k), .0024, .0002), .028 - z)); }
+      if (laid == 13) {
+        // And she has not eaten since Tuesday: the cheek is a hole.
+        float c_ = seg(sp, vec2(.000, -.0240), vec2(.0440, -.0640), .0098, .0004) + .0030 * dry;
+        bk_ = min(bk_, max(c_, .026 - z));
+      }
+    } else if (laid == 12) {
+      // A cut of ink under the cheekbone, down to the corner of the jaw, and
+      // the brow throws one of its own. On the far side it takes the lot.
+      float c_ = max(max(dot(sp - vec2(-.004, -.0240), vec2(.345, .939)), dot(sp - vec2(.0500, -.0430), vec2(.62, -.785)) - .0010), dot(sp - vec2(-.010, -.0400), vec2(-.90, .43)) - .0140);
+      bk_ = max(c_ + .0045 * dry, .034 - z);
+      bk_ = min(bk_, max(max(.0530 - .10 * (y + .03) - z, y - .0100), step(.0, vH.z)) + .0040 * dry);
+      bk_ = min(bk_, seg(q2, vec2(.0100, .0135), vec2(.0480, .0165), .0036, .0008));
     } else if (laid == 5) {
       // Soot round the eyes, run by the rain.
       vec2 u = q2 - vec2(.0350, .0020);
@@ -149,11 +162,11 @@ void main() {
     if (front > 0.) {
       vec2 p = vec2(z - .0350, y - .0015);
       p.y -= p.x * ((fem ? .20 : .16) + uCast.y);  // a lift at the outer corner
-      float hw = fem ? .0195 : .0165, up = (fem ? .0108 : .0056 + .0020 * (1. - mad)) * (1. - shut), lo = (fem ? .0050 : .0040) * (1. - shut * .9);
+      float hw = doll ? .0195 : fem ? .0178 : .0165, up = (doll ? .0108 : fem ? .0084 : .0056 + .0020 * (1. - mad)) * (1. - shut), lo = (fem ? .0050 : .0040) * (1. - shut * .9);
       up *= uCast.x; lo *= mix(1., uCast.x, .6);
       // Laughter pushes the lower lid up; pain opens the other eye wide.
       lo *= 1. - 1.5 * mirth; up *= 1. + .35 * pain * step(sd, 0.) - .25 * mirth;
-      up = max(up, far_ * (fem ? .0100 : .0062) * (1. - shut));
+      up = max(up, far_ * (doll ? .0100 : fem ? .0084 : .0062) * (1. - shut));
       float t = p.x / hw, arch = sqrt(max(0., 1. - t * t));
       float top = up * pow(arch, .7), bot = -lo * arch;
       bool sunk = laid == 5 || laid > 6;       // the eye is in the dark already
@@ -192,7 +205,7 @@ void main() {
       }
       vec2 g = p - vec2(uGaze.x * sd, uGaze.y) * .0056 - vec2(-.0010, up * .22);
       if (fem) g.y -= up * .16;                      // the lid rests on the iris
-      float r = length(g * vec2(1., .92)), ir = fem ? .0068 : .0054 / max(1., uCast.x * uCast.x * .85);
+      float r = length(g * vec2(1., .92)), ir = doll ? .0068 : fem ? .0060 : .0054 / max(1., uCast.x * uCast.x * .85);
       if (has(16384)) ir = .0026;                    // pinpricks: nobody home
       if (laid == 9) PUT(ramp(row, 17., 3.4), inside * smoothstep(ir + aa, ir - aa, r))
       else PUT(mix(ramp(row, 5., 2.6), line, fem ? .15 : .6), inside * smoothstep(ir + aa, ir - aa, r) * (1. - far_));
@@ -200,7 +213,7 @@ void main() {
       PUT(line, inside * max(smoothstep(.0034 + aa, .0034 - aa, r * (has(16384) ? 1.6 : 1.)), smoothstep(aa, .0, abs(r - ir) - .0005)) * (1. - far_ * (sunk ? 1. : .5)));
       if (fem) PUT(vec3(1.2), inside * smoothstep(.0016 + aa, .0016 - aa, length(g - vec2(.0026 * sd, .0030))) * (1. - far_));
       // Lids.
-      float w = fem ? .0050 : .0020;
+      float w = doll ? .0050 : fem ? .0028 : .0020;
       PUT(line, smoothstep(aa, -aa, abs(p.y - top - w * .4) - w * (.60 + .5 * clamp(t, -1., 1.))) * smoothstep(1.16, 1.06, abs(t)) * open_);
       // Shut: a brush mark, sprung upwards by a laugh, a tick when it hurts.
       // Where the socket is black already it is cut out in white, and bolder.
@@ -208,8 +221,8 @@ void main() {
       float bend = mirth * .0072 * bold * (1. - t * t) - pain * .0050 * (1. - abs(t)) * sign(t + .4) - .0020;
       PUT(slit, smoothstep(aa, -aa, abs(p.y - bend) - (.0026 * bold + far_ * .0008) * (1. - .7 * t * t)) * smoothstep(1.15, 1.05, abs(t)) * (1. - open_) * step(.5, shut + mirth));
       if (pain > .3) PUT(slit, smoothstep(aa, -aa, min(seg(p, vec2(.0170, .0040), vec2(.0280, .0110), .0018, .0002), seg(p, vec2(.0170, -.0040), vec2(.0290, -.0080), .0018, .0002))) * (1. - open_) * (1. - far_));
-      if (fem) PUT(line, smoothstep(aa, -aa, seg(p, vec2(hw * .72, .0030), vec2(hw * 1.62, .0105), .0046, .0002)));
-      if (fem) PUT(line, smoothstep(aa, -aa, abs(p.y - top - .0092 + .0030 * t * t) - .0007) * smoothstep(.95, .6, abs(t - .15)) * (1. - far_) * open_);
+      if (doll) PUT(line, smoothstep(aa, -aa, seg(p, vec2(hw * .72, .0030), vec2(hw * 1.62, .0105), .0046, .0002)));
+      if (doll) PUT(line, smoothstep(aa, -aa, abs(p.y - top - .0092 + .0030 * t * t) - .0007) * smoothstep(.95, .6, abs(t - .15)) * (1. - far_) * open_);
       PUT(line, smoothstep(aa, -aa, abs(p.y - bot + .0008) - .0010) * smoothstep(1.05, .7, abs(t)) * open_);
       // Bags under the eyes of men who do not sleep.
       if (!fem && !sunk || old) PUT(line, smoothstep(aa, -aa, seg(p, vec2(-.0120, -.0098), vec2(.0110, -.0088), .0003, .0010) ) * (old ? 1. : .55) * (1. - far_));
@@ -243,10 +256,10 @@ void main() {
       float wide_ = smoothstep(.05, .16, opn);
       if (fem) {
         // The upper lip lies in shadow, the lower one shines.
-        float full_ = has(2097152) ? 1.35 : 1., bow = full_ * .0068 * pow(body, 1.3) - .0022 * exp(-z * z * 60000.), fat = full_ * .0094 * body;
+        float full_ = has(2097152) ? 1.35 : doll ? 1. : .62, bow = full_ * .0068 * pow(body, 1.3) - .0022 * exp(-z * z * 60000.), fat = full_ * .0094 * body;
         float rise = smoothstep(-aa, aa, my + bow - yy) * step(my, yy), fall = smoothstep(-aa, aa, yy - low_ + fat) * step(yy, low_ + .0004);
-        PUT(ramp(row, 2., has(2) ? 2.1 : 1.7), rise * step(lt, 1.));
-        PUT(ramp(row, 2., has(2) ? 3.3 : 2.9), fall * step(lt, 1.));
+        PUT(doll || has(2097152) ? ramp(row, 2., has(2) ? 2.1 : 1.7) : ramp(row, 1., 1.25), rise * step(lt, 1.));
+        PUT(doll || has(2097152) ? ramp(row, 2., has(2) ? 3.3 : 2.9) : ramp(row, 1., 2.3), fall * step(lt, 1.));
         PUT(ramp(row, 2., 4.6), smoothstep(aa, -aa, seg(vec2(vH.z, yy - low_), vec2(-.0055 * uFront, -.0050), vec2(.0015 * uFront, -.0054), .0013, .0004)) * (1. - far_));
       } else if (has(2)) {
         float e = smoothstep(aa, -aa, abs(yy - my + .0008) - .0074 * sqrt(max(0., 1. - z * z / (mw * mw))) * (yy > my ? .80 - .25 * exp(-z * z * 60000.) : 1.)) * step(z, mw);
@@ -777,7 +790,7 @@ void main() {
   L -= (1. - sh) * (m == FACE ? .0 : .30);
   // Whoever waits their turn waits in the dark: what is left of them is an edge
   // of light, the white of the eyes and whatever glows.
-  L -= uDusk * (m == FACE ? .40 : flesh ? .50 : .62);
+  L -= uDusk * (m == FACE ? .06 : flesh ? .30 : .62);
   // The skirts of a coat hang behind the light; they stay in colour, and the
   // black goes to the pleats.
   float skirt = float(vT.y == 20 || vT.y == 35);
@@ -907,6 +920,14 @@ void main() {
   float wide = 6. * clamp(.0042 / mpp, .7, 3.);
   float rim = smoothstep(wide + .7, wide - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.05, .25, dot(f, vec3(-uFront * .90, .36, -.22)));
   rim *= smoothstep(.20, .50, heat) * smoothstep(.12, .30, open) * (m == EYE ? 0. : 1.);
+  if (uDusk > 0.) {
+    // Three signs of life: the planes of the face, a hand, and an edge of lamp
+    // light down one side that the brush keeps losing.
+    c *= 1. - .42 * uDusk * (1. - rim);
+    float lost = smoothstep(.36, .46, noise(vec2(vW.y * 5.5 + uAt.x * 3., 4.))), w_ = wide * .62;
+    float cut_ = smoothstep(w_ + .7, w_ - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.10, .30, dot(f, vec3(sign(uKeyDir.x + .001) * .90, .36, -.12))) * smoothstep(.10, .25, open);
+    c = mix(c, uRim / max(max(uRim.r, max(uRim.g, uRim.b)), .02) * .62, cut_ * lost * uDusk);
+  }
   c = mix(c, uGlow.rgb, rim);
   if (m == GLOWM) {
     c = ramp(row, mat, 3.) * (1. + glow * 1.4);

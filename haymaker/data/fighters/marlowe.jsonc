@@ -5,8 +5,8 @@
   "bio": "The Undertow's best harpoon, until they pointed at a lifeboat. She wears the coat inside out now.",
   "power": 3, "speed": 2, "reach": 5,
   "look": {
-    "build": {"height":1.92,"bust":0.6,"shoulders":1.02,"chest":0.84,"waist":0.62,"hips":0.94,"arms":0.84,"forearms":0.98,"hands":1.16,"muscle":0.8,"neck":0.94,"jaw":0.93,"chin":1.0,"nose":0.96,"thighs":0.98,"calves":0.9,"feet":1.04,"leg_len":1.18,"arm_len":1.08,"head":0.95,"gaunt":0.75,"brows":1.1,"eyes":0.96,"slant":-0.05,"mouth":1.0},
-    "top":"longsleeve","over":"coat","sleeve":1.0,"legs":"tights","shoes":"boots","hands":"fingerless","hair":"mane","face":["heavylids","scar","fulllips"],"gear":["belt","turtle","highcollar"],"mark":"none","blacks":"weathered",
+    "build": {"height":1.92,"bust":0.6,"shoulders":1.02,"chest":0.84,"waist":0.62,"hips":0.94,"arms":0.84,"forearms":0.98,"hands":1.16,"muscle":0.8,"neck":0.94,"jaw":0.93,"chin":1.04,"nose":0.92,"thighs":0.98,"calves":0.9,"feet":1.04,"leg_len":1.18,"arm_len":1.08,"head":0.95,"gaunt":0.8,"brows":0.95,"eyes":0.92,"slant":-0.05,"mouth":1.14},
+    "top":"longsleeve","over":"coat","sleeve":1.0,"legs":"tights","shoes":"boots","hands":"fingerless","hair":"mane","face":["heavylids","scar","hooknose"],"gear":["belt","turtle","highcollar","earrings"],"mark":"none","blacks":"salt",
     "palette": {"over":"#e8e2d2 .1","over2":"#1d2b57","top":"#16141d","top2":"#26232e","legs":"#23222c .2","legs2":"#2f7bff","shoe":"#1b1920 .4","sole":"#d8cdb4","skin":"#c99a78 .2","lip":"#7c3a36","hair":"#c3c9cf .5","beard":"#7c8088","accent":"#2f7bff .2","leather":"#4a2f26 .4","belt":"#3a2620 .4","metal":"#cfd6de .8","glove":"#1b1920 .3"}
   },
   "tints": {"p2": {"over":"#2b2a35 .1","over2":"#e2b23a","top":"#efe6d0","top2":"#d8cdb4","accent":"#e2b23a .2","legs2":"#e2b23a","hair":"#2a2226 .7"}},

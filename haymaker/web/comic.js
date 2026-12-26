@@ -122,11 +122,15 @@
     const to = { ArrowLeft: at - 1, ArrowUp: at - 1, PageUp: at - 1, ArrowRight: at + 1, ArrowDown: at + 1, PageDown: at + 1, Space: at + 1, Home: 0, End: pages.length - 1 }[e.code];
     if (e.code === 'Escape') { e.preventDefault(); close(); } else if (to != null && !on) { e.preventDefault(); if (!e.repeat) go(to); }
   };
+  let opening = false;
   const open = async () => {
-    if (box || !pages.length) return;
+    // One reader, however often it is asked for while the pages still dry.
+    if (box || opening || !pages.length) return;
+    opening = true;
     HM.ex.away();
     [at, held, leaving] = [0, ~0, false];
     await Promise.all(pages.map((p) => p.done));
+    opening = false;
     const pic = (p, i, big) => el('img', { src: p.url, alt: p.kind === 'story' && p.name ? p.name : label(p), draggable: false, decoding: 'async', loading: big && i > 2 ? 'lazy' : 'eager' });
     box = el('div', { id: 'comic', role: 'dialog', tabIndex: -1, ariaLabel: `Issue ${issue}` },
       el('header', {}, el('strong', {}, `Issue ${issue}`), el('span', { className: 'c-what', role: 'status' }), el('span', { className: 'c-say', role: 'status' }),

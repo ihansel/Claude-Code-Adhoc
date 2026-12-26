@@ -79,7 +79,7 @@ pub struct Look {
     /// lipstick, warpaint, stripesface, plaster, wisps (a beard of strings),
     /// cigar, ruddy (drink, or weather), freckles, mole, a set of the mouth: smirk, sour,
     /// a set of the eyes: heavylids, stare (pinpricks), fulllips, and a nose:
-    /// bulbnose, hooknose, brokennose, broadnose
+    /// bulbnose, hooknose, brokennose, broadnose; roundcheeks
     pub face: Vec<String>,
     /// How the blacks lie on the face, which is what it is known by across a
     /// street: plain, half (the far side in the dark), jaw (a slate muzzle, with
@@ -87,14 +87,16 @@ pub struct Look {
     /// from below in the glow colour), brim (dark down to the cheekbones), night
     /// (all of it, but for the ridges), fringe (dark down to the eyes, which
     /// take the accent colour), lamplit (all of it, but for what looks down at a
-    /// lamp, and two slits in the glow colour)
+    /// lamp, and two slits in the glow colour), slash (a cut of ink under each
+    /// cheekbone and under the brow), salt (weathered, and hollow in the cheek).
+    /// A woman's eyes are made up, but not under shards, slash or salt
     pub blacks: String,
     /// Any of: belt (with disc, clasp, studs or title for a buckle), sash, rope, chain, scarf, suspenders, bandolier,
     /// satchel, pouches, pockets, backpack, tank (air bottle), apron, padr
     /// (near pauldron), padl, epaulets, armband, bracers, kneepads,
     /// longwraps, rings, earrings, badge, tattoo, stripe, stripes, plaid,
     /// floral, legcamo, highcollar, turtle, tight, panel (dark flanks), long (coat tails), torn,
-    /// nofringe, spikes (shoulder caps), fur (a ruff on a vest or a coat),
+    /// nofringe, rows (hair that is tied back is plaited flat to the head), spikes (shoulder caps), fur (a ruff on a vest or a coat),
     /// knives (a belt of them across the chest), loot (a sack with a ship's
     /// horn in it), candle (on the brim of a hat), anchor (on the near
     /// forearm), legplaid, loadline (a ship's load mark on a bare belly), bands (round
@@ -212,7 +214,7 @@ impl Look {
     }
     /// The number the shader knows the blacks of the face by.
     pub fn laid(&self) -> i32 {
-        ["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe", "", "lamplit"].iter().position(|m| *m == self.blacks).unwrap_or(0) as i32
+        ["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe", "", "lamplit", "slash", "salt"].iter().position(|m| *m == self.blacks).unwrap_or(0) as i32
     }
     /// Which marks show when this much of their health is left, 1 to 0, one
     /// bit each.

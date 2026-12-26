@@ -887,7 +887,9 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
     let (a, d) = c.root(k);
     let seg = c.len * k.s;
     let sheet = matches!(c.kind, ChainKind::Coat | ChainKind::Apron);
-    let light = match c.kind { ChainKind::Cloth => 0.55, ChainKind::Coat => 0.80, _ => 1.0 };
+    let light = match c.kind { ChainKind::Cloth => 0.55, ChainKind::Coat => 0.80, ChainKind::Whip => 1.9, _ => 1.0 };
+    // How hard it is being swung: a stride does not count, a kick does.
+    let swung = clamp((a - pts[0]).len() / k.s * 22.0 - 1.10, 0.0, 1.0);
     let n = pts.len();
     if stop {
         // Frozen with the body, but never off its peg.
@@ -898,7 +900,7 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
         return;
     }
     for i in 1..n {
-        let v = (pts[i] - old[i]) * if sheet { 0.93 } else { 0.90 };
+        let v = (pts[i] - old[i]) * if sheet { 0.93 } else if c.kind == ChainKind::Whip { 0.86 } else { 0.90 };
         old[i] = pts[i];
         // A wave that travels down the cloth, stronger the faster it is dragged.
         let gust = (t * 0.13 - i as f32 * 0.8).sin() * (0.5 + 0.10 * (air[0].abs() + air[1].abs()).min(9.0));
@@ -907,6 +909,18 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
     }
     pts[0] = a;
     old[0] = a;
+    if c.kind == ChainKind::Whip {
+        // Below its knot and behind it, unless something has thrown it: it is
+        // led back there, and never snaps.
+        let (f, up) = (c.frame(k).x, c.frame(k).y);
+        let led = 0.45 * (1.0 - swung) * clamp(up.y * 2.0, 0.0, 1.0);
+        for (i, p) in pts.iter_mut().enumerate().skip(1) {
+            let far = i as f32 * seg;
+            p.y = mix(p.y, p.y.min(a.y + 0.02 * k.s - 0.66 * far), led);
+            let fore = (*p - a).dot(f) + 0.02 * k.s;
+            *p = *p - f * (fore.max(0.0) * led);
+        }
+    }
     let balls = [
         (k.head, 0.112 * k.s * b.head * crate::body::HEAD),
         (k.chest + k.rc.y * (0.04 * k.s), 0.170 * k.s * b.chest),

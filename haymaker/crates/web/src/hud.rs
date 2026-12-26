@@ -86,6 +86,9 @@ pub struct Hud {
     foe_t: u32,
     boss: Lag,
     combo: [(u32, f32, f32); 2],
+    /// How far each count has moved over to the other side of the page, out of
+    /// the way of whoever fights where it stood: 0 to 1.
+    over: [f32; 2],
     hp: std::collections::HashMap<u32, f32>,
     pub cards: Vec<Card>,
     pub barks: Vec<(u32, String, f32)>,
@@ -156,12 +159,7 @@ impl Hud {
         if boss && two {
             not.push(([160.0, 322.0, 480.0, H], 30.0));
         }
-        if self.counts(0) {
-            not.push(([0.0, 86.0, 146.0, 152.0], 10.0));
-        }
-        if self.counts(1) {
-            not.push(([W - 146.0, 86.0, W, 152.0], 10.0));
-        }
+        not.extend((0..2).filter_map(|p| self.count(p)).map(|b| (b, 10.0)));
         not.extend(self.inset.map(|b| (b, 20.0)));
         for a in w.actors.iter().filter(|a| a.id != 0 && !a.gone && a.hp > 0.0) {
             let tall = w.kits[a.kit].tall;
@@ -209,6 +207,17 @@ impl Hud {
                 self.meter_full[p] = if a.meter >= 100.0 { self.meter_full[p] + 1.0 } else { 0.0 };
             }
         }
+        // A number is not to be written over a fight.
+        let crowd = |lo: f32, hi: f32| w.actors.iter().filter(|a| a.id != 0 && !a.gone && a.st != St::Down && (lo..hi).contains(&(a.x - w.cam))).count();
+        let (l, r) = (crowd(-10.0, 136.0), crowd(W - 136.0, W + 10.0));
+        let two = w.actors.iter().any(|a| a.player == Some(1));
+        for p in 0..2 {
+            let (home, away) = if p == 0 { (l, r) } else { (r, l) };
+            let there = self.over[p] > 0.5;
+            let (here, other) = if there { (away, home) } else { (home, away) };
+            let go = if !two && here > 0 && other < here { !there } else { there };
+            self.over[p] = if self.combo[p].0 < 2 { 0.0 } else { clamp(self.over[p] + if go { 0.17 } else { -0.17 }, 0.0, 1.0) };
+        }
         self.foe_t = self.foe_t.saturating_sub(1);
         if let Some(a) = w.find(self.foe.id).map(|i| &w.actors[i]) {
             self.foe.step(a.id, a.hp.max(0.0));
@@ -222,9 +231,10 @@ impl Hud {
         });
         self.cutin = (self.cutin - 1.0).max(0.0);
     }
-    /// Whether a count of hits is on the page.
-    pub fn counts(&self, p: usize) -> bool {
-        self.combo[p].0 >= 2 && self.combo[p].2 > 0.0
+    /// Where a count of hits is on the page, if it is.
+    pub fn count(&self, p: usize) -> Option<[f32; 4]> {
+        let right = (p == 1) != (self.over[p] > 0.5);
+        (self.combo[p].0 >= 2 && self.combo[p].2 > 0.0).then_some(if right { [W - 124.0, 84.0, W, 150.0] } else { [0.0, 84.0, 124.0, 150.0] })
     }
     /// Cards keep moving while the world holds its breath.
     pub fn tick(&mut self) {
@@ -355,7 +365,7 @@ impl Hud {
             // Beside one hero's bars there is room up to the top of the page, and the
             // hit counter is not to be written over.
             let mut y = (q[1] - bh - 18.0).max(if x > 270.0 && (boss.is_none() || x + bw < W - 258.0) && w.actors.iter().all(|a| a.player.unwrap_or(0) == 0) { 10.0 } else { 59.0 });
-            if x < 124.0 && y + bh > 88.0 && self.combo.iter().any(|c| c.0 >= 2 && c.2 > 0.0) {
+            if y + bh > 88.0 && (0..2).filter_map(|p| self.count(p)).any(|b| x < b[2] && x + bw > b[0]) {
                 y = 59.0;
             }
             let k = ease((bt / 7.0).min(1.0));
@@ -459,7 +469,11 @@ impl Hud {
             // Combo.
             let (n, bump, fade) = self.combo[p];
             if n >= 2 && fade > 0.0 {
-                let out = (1.0 - fade) * 60.0;
+                // Out at one side and in at the other.
+                let slip = 1.0 - (2.0 * self.over[p] - 1.0).abs();
+                let (r, out) = (r != (self.over[p] > 0.5), (1.0 - fade) * 60.0 + slip * 130.0);
+                let mx = |x: f32, wd: f32| if r { W - x - wd } else { x };
+                let side = if r { Al::R } else { Al::L };
                 let x = mx(18.0, 0.0) + if r { out } else { -out };
                 let word = match n {
                     0..=7 => "",
@@ -487,7 +501,7 @@ impl Hud {
                 // How long the chain has left.
                 let k = clamp(a.combo_t as f32 / w.data.tuning.combo_timeout.max(1) as f32, 0.0, 1.0);
                 let y = if word.is_empty() { y + 6.0 } else { y + 23.0 };
-                u.grad(mx(18.0, 70.0 * k), y, 70.0 * k, 2.2, c2.top, c2.bot, fade, LEAN);
+                u.grad(mx(18.0, 70.0 * k) + if r { out } else { -out }, y, 70.0 * k, 2.2, c2.top, c2.bot, fade, LEAN);
             }
         }
         // Boss: opposite corner when it is free, foot of the screen when not.

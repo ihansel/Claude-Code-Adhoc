@@ -69,5 +69,8 @@ void main() {
     else if (m == NEON || m == NEON2) oC = on > .3 ? vec4(mix(uSpot, vec3(.80, .76, .66), core * .80), 1.) : vec4(value(T[1], 0.), 0.);
     else oC = vec4(value(on > .3 ? (m == PANE ? .74 : .95) : T[1], 1.), 0.);
   }
+  // Behind the lane, up to the height of a head, a wall keeps its voice down:
+  // see the quiet in grade.frag. True black belongs to people.
+  if (oC.a < .5) oC.a = .04 * keep * step(vW.z, .58) * smoothstep(2.05, 1.85, vW.y + big * .3 + dry * .2);
   oC.rgb += uFlash * vec3(.35) * lit;
 }

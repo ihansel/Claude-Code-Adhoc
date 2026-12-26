@@ -19,7 +19,7 @@
     {"kit":"tunnel","x":1260,"w":420,"color":"#566660","seed":4,"grate":true},
     {"kit":"tunnel","x":1680,"w":420,"color":"#5a6a5e","seed":5,"stash":true}
   ],
-  "front": [{"kit":"post","x":820}],
+  "front": [],
   "lamps": [
     {"x":210,"y":125,"z":2,"color":"#ffb45a","r":200,"power":1.1,"mode":"flame"},{"x":630,"y":125,"z":2,"color":"#ffb45a","r":200,"power":1.1,"mode":"flame"},
     {"x":1050,"y":125,"z":2,"color":"#ffb45a","r":200,"power":1.1,"mode":"flame"},{"x":1470,"y":125,"z":2,"color":"#ffb45a","r":200,"power":1.1,"mode":"flame"},

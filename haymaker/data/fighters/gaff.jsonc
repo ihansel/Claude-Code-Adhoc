@@ -4,7 +4,7 @@
   "name": "GAFF", "title": "UNDERTOW HARPOONER", "tag": "THE WHALE HAS THE OTHER LEG", "order": 11, "voice": 1.12, "tread": "peg", "wields": "harpoon",
   "look": {
     "build": {"height":1.84,"shoulders":1.04,"chest":0.94,"waist":0.66,"hips":1.1,"arms":1.02,"forearms":1.2,"hands":1.3,"thighs":1.34,"calves":1.1,"feet":1.2,"neck":0.88,"head":0.96,"jaw":1.25,"chin":1.25,"nose":1.0,"bust":0.8,"muscle":0.95,"eyes":0.82,"slant":-0.02,"brows":1.6,"mouth":1.3},
-    "top":"tank","over":"coat","sleeve":1.0,"legs":"baggy","shoes":"boots","hands":"fingerless","hair":"braid","face":["warpaint","smirk"],"blacks":"half","gear":["belt","peg","jaws","long"],
+    "top":"tank","over":"coat","sleeve":1.0,"legs":"baggy","shoes":"boots","hands":"fingerless","hair":"braid","face":["warpaint","smirk","brokennose"],"blacks":"shards","gear":["belt","peg","jaws","long"],
     "palette": {"top":"#8f1d18","over":"#1b1a24 .3","over2":"#1f7f7a","legs":"#4a4650","legs2":"#38343e","hair":"#e8420f .4","skin":"#eab892 .2","accent":"#e0521c","lip":"#9c2424","shoe":"#4a2f26 .4","sole":"#f2e8d2 .2","leather":"#4a2f26 .4","glove":"#2b2a33 .3","metal":"#cfd6de .8","belt":"#4a2f26"}
   },
   "kin": [

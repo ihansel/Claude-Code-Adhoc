@@ -168,12 +168,7 @@ impl App {
         let mid = mid / f32::max(m, 1.0);
         let two = self.world.actors.iter().any(|a| a.player == Some(1));
         // The two counts of hits, and the bar of a boss that two are fighting.
-        if self.hud.counts(0) {
-            taken.push(([0.0, 84.0, 124.0, 150.0], 3.0));
-        }
-        if self.hud.counts(1) {
-            taken.push(([W - 124.0, 84.0, W, 150.0], 3.0));
-        }
+        taken.extend((0..2).filter_map(|p| self.hud.count(p)).map(|b| (b, 3.0)));
         taken.extend(self.hud.words.iter().map(|q| (q.1, 3.0)));
         if two {
             taken.push(([160.0, 322.0, 480.0, H], 20.0));

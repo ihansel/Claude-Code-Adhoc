@@ -160,15 +160,26 @@ pub fn parts(model: &str) -> Vec<Part> {
         // child, flat against the back. The middle is where the back is.
         "coil0" | "coil1" | "coil2" | "coil3" => {
             let left = 3 - (model.as_bytes()[4] - b'0') as usize;
-            let turn = |r: f32, z: f32| Prim::new(Shape::Torus(r, 0.0215), M3::rot_z(-1.5708), v3(z, 0.0, 0.0), 0.0);
-            let lay = [(0.360, 0.0), (0.322, 0.012), (0.396, 0.010), (0.340, -0.034), (0.380, -0.032), (0.300, -0.022), (0.418, -0.018)];
-            let mut v: Vec<Part> = lay.iter().take([1, 3, 5, 7][left]).enumerate().map(|(i, (r, z))| part(mat::ACCENT).add(turn(*r, *z)).group(1 + i as u8).cell(0.010)).collect();
-            for i in 0..3 {
+            let turn = |r: f32, z: f32, y: f32, x: f32| Prim::new(Shape::Torus(r, 0.0190), M3::rot_z(-1.5708), v3(z, y, x), 0.0);
+            // No two turns the same, and none quite round the same middle.
+            let lay = [(0.212, 0.0, 0.0, 0.0), (0.186, 0.012, 0.012, -0.010), (0.230, 0.010, -0.020, 0.006), (0.200, -0.032, -0.014, 0.012), (0.222, -0.030, 0.006, -0.014), (0.178, -0.020, 0.022, 0.006), (0.244, -0.016, -0.034, -0.004)];
+            let mut v: Vec<Part> = lay.iter().take([1, 3, 5, 7][left]).enumerate().map(|(i, (r, z, y, x))| part(mat::ACCENT).add(turn(*r, *z, *y, *x)).group(1 + i as u8).cell(0.0085)).collect();
+            for i in 0..2 {
                 // Stopped with tarred twine, as a coil has to be.
-                let a = i as f32 * 2.0944 + 0.4;
-                let k = [0.024, 0.045, 0.062, 0.078][left];
+                let a = i as f32 * 2.7 + 0.5;
+                let k = [0.022, 0.036, 0.046, 0.052][left];
                 let m = M3::rot_x(a);
-                v.push(part(mat::LEATHER).add(Prim::new(Shape::Box(v3(0.034 + k * 0.2, k, 0.028), 0.012), m, m.apply(v3(-0.008, 0.360, 0.0)), 0.0)).group(20 + i));
+                v.push(part(mat::LEATHER).add(Prim::new(Shape::Box(v3(0.030 + k * 0.2, k, 0.020), 0.010), m, m.apply(v3(-0.008, 0.212, 0.0)), 0.0)).group(20 + i));
+            }
+            if left == 3 {
+                // The end of it hangs out, as the end always does.
+                let p = [v3(-0.020, -0.215, 0.050), v3(-0.030, -0.300, 0.075), v3(-0.026, -0.385, 0.060), v3(-0.034, -0.455, 0.082)];
+                let mut q = part(mat::ACCENT).group(30).cell(0.0085);
+                for w in p.windows(2) {
+                    q = q.add(rod(w[0], w[1], 0.0180, 0.0180));
+                }
+                v.push(q);
+                v.push(part(mat::LEATHER).add(rod(p[3], p[3] + v3(-0.004, -0.028, 0.004), 0.021, 0.019)).group(31));
             }
             v
         }

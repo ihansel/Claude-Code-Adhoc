@@ -160,7 +160,7 @@ impl Bind {
                     let mut p = a;
                     for i in 0..c.segs {
                         let t = (i as f32 + 0.5) / c.segs as f32;
-                        let dir = d.lerp(v3(d.x * 0.3, -1.0, d.z * 0.3), if c.kind == ChainKind::Hair || c.kind == ChainKind::Braid { t } else { 0.0 }).norm();
+                        let dir = d.lerp(v3(d.x * 0.3, -1.0, d.z * 0.3), if matches!(c.kind, ChainKind::Hair | ChainKind::Braid | ChainKind::Whip) { t } else { 0.0 }).norm();
                         p += dir * (c.len * skel.s);
                         v.push(p);
                     }

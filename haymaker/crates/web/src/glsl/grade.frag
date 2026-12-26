@@ -79,7 +79,11 @@ void main() {
   float drag = noise(q * vec2(.012, .19)) - .5, spot = smoothstep(-.012, .012, t - .205 - drag * .11 - mott * .10);
   vec3 c = washes(max(t, .16) * spot + mott * .16 * smoothstep(.1, .3, t), warm);
   c *= 1. - rim * .22;
-  c = mix(c, own, s.a);
+  // Where people stand the wall behind them has half its contrast, round a dark
+  // tint of the page: they are cut out of it, whatever they wear.
+  float quiet = smoothstep(.020, .036, s.a) * smoothstep(.12, .06, s.a);
+  c = mix(c, washes(.25, warm * .6), .55 * quiet);
+  c = mix(c, own, smoothstep(.04, 1., s.a));
 #ifdef CUE
   // Before the great lamp is lit nothing has a colour of its own.
   if (uCone.z > .5 && lamp < .5) c = mix(c, washes(val(own * own) * .8, 0.), s.a);

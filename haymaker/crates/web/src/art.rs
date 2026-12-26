@@ -286,7 +286,7 @@ impl Art {
         if n > 0 && g.fighters[who].wields == it {
             let m = &d.coil[((clamp(out, 0.0, 1.0) * n as f32).ceil() as usize).min(n - 1)];
             // The wheel goes round as the line runs off it.
-            let spin = M3::rot_x(out * d.line * M / 0.36);
+            let spin = M3::rot_x(out * d.line * M / 0.21);
             let b = back.map(|b| {
                 let f = M3 { x: v3(b[0][0], b[1][0], b[2][0]), y: v3(b[0][1], b[1][1], b[2][1]), z: v3(b[0][2], b[1][2], b[2][2]) };
                 rigid(&f.mul(&spin), v3(b[0][3], b[1][3], b[2][3]) + f.apply(v3(-d.hang[0], d.hang[1], 0.0)), 1.0)

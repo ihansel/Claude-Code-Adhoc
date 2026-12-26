@@ -33,6 +33,9 @@ pub struct ChainSpec {
 pub enum ChainKind {
     Hair,
     Braid,
+    /// A tail of hair with some weight to it: it hangs down the back, streams
+    /// out behind a run, and stands up for nobody but a high kick.
+    Whip,
     /// A beard long enough to swing.
     Beard,
     Cloth,
@@ -92,7 +95,7 @@ pub fn chains(l: &Look) -> Vec<ChainSpec> {
     }
     match l.hair.as_str() {
         "ponytail" => add(ChainKind::Hair, Anchor::Head, v3(-0.104, 0.090, 0.0) * h, v3(-1.0, 0.55, 0.0), 8, 0.078, 0.03, 0.060),
-        "whip" => add(ChainKind::Hair, Anchor::Head, v3(-0.104, 0.090, 0.0) * h, v3(-1.0, 0.62, 0.0), 12, 0.100, 0.05, 0.064),
+        "whip" => add(ChainKind::Whip, Anchor::Head, v3(-0.108, 0.052, 0.0) * h, v3(-1.0, 0.05, 0.0), 11, 0.078, 0.04, 0.056),
         "braid" => add(ChainKind::Braid, Anchor::Head, v3(-0.106, 0.070, 0.0) * h, v3(-1.0, 0.1, 0.0), 13, 0.060, 0.07, 0.027),
         "twintails" => {
             for z in [1.0f32, -1.0] {
@@ -1555,6 +1558,11 @@ impl Tailor<'_> {
             p.prims.push(e(h(0.0880, -0.0550, 0.0), r(0.0110, 0.0090, 0.0185), 0.004 * s));
             p.prims.push(e(h(0.0865, -0.0685, 0.0), r(0.0125, 0.0105, 0.0170), 0.004 * s));
           }
+          if l.has("roundcheeks") {
+            for sd in [1.0f32, -1.0] {
+                p.prims.push(e(h(0.050, -0.030, 0.041 * sd), r(0.030, 0.027, 0.023), 0.014 * s));
+            }
+          }
           if l.has("bulbnose") {
             // Every penny of it paid for, a glass at a time.
             p.prims.push(e(h(0.106 + 0.010 * n, -0.0200, 0.0), r(0.0170 * n, 0.0155 * n, 0.0165 * n), 0.005 * s));
@@ -1584,6 +1592,9 @@ impl Tailor<'_> {
                 p.cuts.push(Cut::Carve(e(h(0.034, 0.040, 0.082 * sd), r(0.026, 0.026, 0.016), 0.0), 0.014 * s));
             }
             // Hollow cheek, then the socket, then the brow that roofs it.
+            if fem && b.gaunt > 0.7 {
+                p.cuts.push(Cut::Carve(er(h(0.040, -0.050, 0.064 * sd), r(0.030, 0.021, 0.0135), M3::rot_y(0.45 * sd), 0.0), 0.016 * s));
+            }
             if !fem {
                 p.cuts.push(Cut::Carve(er(h(0.044, -0.048, (0.066 + 0.022 * (j - 1.0).max(0.0) - 0.007 * gn) * sd), r(0.030, 0.024, 0.0110 + 0.0115 * gn), M3::rot_y(0.45 * sd), 0.0), 0.022 * s));
             }
@@ -1693,6 +1704,34 @@ impl Tailor<'_> {
             }
             "slick" | "ponytail" | "whip" | "braid" | "undercut" | "twintails" | "bun" | "topknot" => {
                 let tied = !matches!(l.hair.as_str(), "slick" | "undercut");
+                if tied && l.has("rows") {
+                    // Plaited flat to the head, nine rows from the brow to the
+                    // knot, and skin in the partings.
+                    let c = h(-0.016, 0.040, 0.0);
+                    let on = |x: f32, y: f32, z: f32| c + v3(x, y, z).norm().mul_el(r(0.0925, 0.0985, 0.0805));
+                    let mut q = Part::new(mat::HAIR).group(100).cell(0.0046 * s);
+                    for i in 0..9 {
+                        let a = (i as f32 - 4.0) / 4.0;
+                        let start = if i & 1 == 0 { 0.05 } else { -0.05 };
+                        let pts = [on(0.90 - 0.42 * a * a, 0.50 + start - 0.30 * a * a, 0.92 * a), on(0.40, 0.92 - 0.42 * a * a, 1.05 * a), on(-0.42, 0.86 - 0.52 * a * a, 0.98 * a), on(-0.98, 0.20 - 0.10 * a * a, 0.30 * a)];
+                        let at = |t: f32| {
+                            let x = clamp(t, 0.0, 1.0) * 3.0;
+                            let (j, u) = ((x as usize).min(2) as i32, x - (x as usize).min(2) as f32);
+                            let p = |n: i32| pts[n.clamp(0, 3) as usize];
+                            let (a, b, c, d) = (p(j - 1), p(j), p(j + 1), p(j + 2));
+                            (b * 2.0 + (c - a) * u + (a * 2.0 - b * 5.0 + c * 4.0 - d) * (u * u) + (b * 3.0 - a - c * 3.0 + d) * (u * u * u)) * 0.5
+                        };
+                        let m = 14;
+                        let w = |t: f32| 0.0112 * s * (0.40 + 0.60 * (t * 5.0).min(1.0)) * (1.0 + 0.10 * ((t * m as f32 * std::f32::consts::PI).cos())) * (1.0 - 0.25 * smoothstep(0.7, 1.0, t));
+                        for n in 0..m * 2 {
+                            let (t0, t1) = (n as f32 / (2 * m) as f32, (n + 1) as f32 / (2 * m) as f32);
+                            q.prims.push(cone(at(t0), at(t1), w(t0), w(t1), 0.0004 * s));
+                        }
+                    }
+                    self.put(q.zone(z));
+                    // The nape, where it is too short to plait.
+                    self.put(hp().add(cap(0.001)).cut(self.above(h(0.0, 0.030, 0.0).y)).cut(Cut::Plane(v3(1.0, 0.0, 0.0), h(-0.040, 0.0, 0.0).x)).zone(z));
+                } else {
                 let q = line(hp().add(cap(0.006)), 0.074, 0.062);
                 if l.hair == "undercut" || l.hair == "topknot" {
                     self.put(line(Part::new(mat::HAIR).add(cap(0.002)).group(99).cell(0.0065 * s), 0.066, 0.052).zone(z));
@@ -1752,6 +1791,7 @@ impl Tailor<'_> {
                     }
                     self.put(q.zone(z));
                     self.put(Part::new(mat::ACCENT).add(ring(c.lerp(o, 0.24), c - o, 0.026 * s, 0.008 * s, 0.0)).zone(z).group(103).cell(0.006 * s));
+                }
                 }
             }
             "mane" => {
@@ -2442,39 +2482,37 @@ impl Tailor<'_> {
             let i = (x as usize).min(n - 1);
             pts[i].lerp(pts[i + 1], x - i as f32)
         };
-        // Bound like a rope's end, in long turns of tape: black hair is lost on
-        // a black page, and the tape is not.
-        let (ties, tape) = ([0.030f32, 0.235, 0.435, 0.615], 0.095);
-        // Drawn in where it is bound, full between, and to a point at the end.
-        let r = |t: f32| {
-            let slim = 1.0 - 0.30 * t;
-            for w in ties.windows(2) {
-                if t < w[1] {
-                    return r0 * slim * (0.44 + 0.62 * (clamp((t - w[0] - tape) / (w[1] - w[0] - tape), 0.0, 1.0) * std::f32::consts::PI).sin().powf(0.6));
-                }
+        // Eight plaits out of one knot, no two of a length, and a bead on the
+        // end of each: black hair is lost on a black page, and the beads are not.
+        let mut p = Part::new(mat::HAIR).group(120).cell(0.0074 * s);
+        let mut q = Part::new(mat::ACCENT).group(121).cell(0.0074 * s);
+        (p.free, q.free) = (true, true);
+        for j in 0..8 {
+            let a = j as f32 * 0.7854 + 0.3;
+            let end = [1.0f32, 0.84, 0.93, 0.78, 0.97, 0.80, 0.90, 0.86][j];
+            let way = |t: f32| {
+                let x = clamp(t, 0.0, 1.0) * n as f32;
+                let i = (x as usize).min(n - 1);
+                let d = (pts[i + 1] - pts[i]).norm();
+                let side = v3(0.0, 0.0, 1.0);
+                let out = side.cross(d).norm();
+                // Out of the knot together, and each hangs as it likes.
+                let w = r0 * (0.30 + 0.62 * smoothstep(0.02, 0.35, t) + 0.30 * smoothstep(0.55, 1.0, t));
+                at(t) + (out * a.sin() * 0.8 + side * a.cos() * 1.15) * (w * (1.0 + 0.22 * (t * 9.0 + j as f32 * 2.1).sin()))
+            };
+            let m = 24;
+            let r = |t: f32| r0 * (0.300 - 0.105 * t) * (1.0 + 0.15 * (t * m as f32 * std::f32::consts::PI).cos());
+            for i in 0..m {
+                let (u, v) = (end * i as f32 / m as f32, end * (i + 1) as f32 / m as f32);
+                p.prims.push(cone(way(u), way(v), r(i as f32 / m as f32), r((i + 1) as f32 / m as f32), 0.0006 * s));
             }
-            let u = ((t - ties[3] - tape) / (1.0 - ties[3] - tape)).max(0.0);
-            r0 * (0.30 + 0.86 * (u * 3.0 + 0.10).sin().max(0.0)) * (1.0 - u * u) + 0.003 * s
-        };
-        let mut p = Part::new(mat::HAIR).group(120).cell(0.0090 * s);
-        p.free = true;
-        let m = 30;
-        for i in 0..m {
-            let (a, b) = (i as f32 / m as f32, (i + 1) as f32 / m as f32);
-            p.prims.push(cone(at(a), at(b), r(a), r(b), 0.004 * s));
+            let (u, v) = (way(end - 0.045), way(end));
+            q.prims.push(cone(u, v + (v - u) * 0.35, 0.0165 * s, 0.0150 * s, 0.0));
         }
-        // Two loose ends, so that the tip is a brush and not a carrot.
-        for (sd, u) in [(1.0f32, 0.90f32), (-1.0, 0.84)] {
-            p.prims.push(cone(at(0.72) + v3(0.0, 0.0, 0.014 * sd) * s, at(u) + v3(0.030 * sd, 0.0, 0.026 * sd) * s, 0.024 * s, 0.003 * s, 0.006 * s));
-        }
-        self.put(p.bump(Bump::Hair(1.0, 90.0), M3::rot_z(1.2), pts[0]).zone(z));
-        let mut q = Part::new(mat::ACCENT).group(121).cell(0.0086 * s);
-        q.free = true;
-        for t in ties {
-            for i in 0..3 {
-                let (a, b) = (t + tape * i as f32 / 3.0, t + tape * (i + 1) as f32 / 3.0);
-                q.prims.push(cone(at(a), at(b), r(a) + 0.0100 * s, r(b) + 0.0100 * s, 0.0));
-            }
+        self.put(p.zone(z));
+        for i in 0..2 {
+            let (a, b) = (i as f32 * 0.055, (i + 1) as f32 * 0.055);
+            q.prims.push(cone(at(a), at(b), r0 * 0.66, r0 * 0.70, 0.0));
         }
         self.put(q.zone(z));
     }
@@ -2544,7 +2582,7 @@ impl Tailor<'_> {
                 // Woven, not sculpted: see `cloth`.
                 ChainKind::Coat | ChainKind::Apron | ChainKind::Cloth | ChainKind::Mast => continue,
                 ChainKind::Hair if self.l.hair == "waves" => continue,
-                ChainKind::Hair if self.l.hair == "whip" => {
+                ChainKind::Whip => {
                     self.whip(pts, r0, z);
                     continue;
                 }

@@ -978,6 +978,17 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     if fx.bill.is_some() || !fx.road.is_empty() {
         // Paper faces, and sides in the one colour the stage has to spare.
         let side = m.page.get(4).cloned().unwrap_or_else(|| "#d3151c".into());
+        // What is painted on the road has been driven over: chalk, and less of it.
+        let chalk = [false, true].map(|hot| {
+            art.pal(&format!("road/{hot}"), || {
+                let face = if hot { "#d9cfb8" } else { "#a9a498" };
+                haymaker_forge::color::Palette::build(|n| match n {
+                    "top" | "accent" => Some(format!("{face} .0 .10")),
+                    "ink" => Some("#0c0a12 .0".into()),
+                    _ => None,
+                })
+            })
+        });
         let pal = [false, true].map(|hot| {
             art.pal(&format!("bill/{side}/{hot}"), || {
                 let (face, side) = if hot { (side.as_str(), "#efe2c6") } else { ("#efe2c6", side.as_str()) };
@@ -990,7 +1001,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             })
         });
         let near = |x: f32| (x - (w.cam + 320.0) * M).abs() < 9.0;
-        for b in fx.bill.iter().chain(&fx.road).filter(|b| b.x().is_none_or(near)) {
+        for (b, pal) in fx.bill.iter().map(|b| (b, pal)).chain(fx.road.iter().map(|b| (b, chalk))).filter(|(b, _)| b.x().is_none_or(near)) {
             b.draw(&mut v, pal, alpha, |c, pen| art.word(&c.to_string(), pen, 0.0, 2.2));
         }
     }

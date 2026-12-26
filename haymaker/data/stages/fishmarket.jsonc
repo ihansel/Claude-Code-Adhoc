@@ -28,7 +28,7 @@
     {"kit":"icehouse","x":2490,"w":750,"color":"#50647a","sign":"HADDOCK AND SONS","neon":"#8fe6ff"}
   ],
   "front": [
-    {"kit":"post","x":180},{"kit":"post","x":1240},{"kit":"bollards","x":1700},{"kit":"post","x":2300}
+    {"kit":"bollards","x":180},{"kit":"bollards","x":1700}
   ],
   "lamps": [
     {"x":126,"y":128,"z":-4,"color":"#ff6a4a","r":190,"power":1.0,"mode":"buzz"},

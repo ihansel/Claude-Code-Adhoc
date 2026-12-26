@@ -133,7 +133,7 @@ impl Bill {
                 *at += w + 1.7 / 6.0 * cap;
             }
         };
-        const CAP: f32 = 0.46;
+        const CAP: f32 = 0.32;
         for k in keys.iter().filter(|k| !k.is_empty()) {
             // One letter sits in a cap, a name stands by itself, smaller.
             let wide = letter::measure(k) / 6.0;

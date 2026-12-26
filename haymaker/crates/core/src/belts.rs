@@ -674,6 +674,8 @@ impl World {
         v.by = by;
         v.jolt = 5.0;
         v.stop = 5;
+        // Beating on the lid does not keep it shut.
+        v.touch = v.touch.saturating_sub(5);
         v.flash = 3;
         v.vx = dir * (2.0 + h.push * 0.7);
         self.credit(by, d.max(1.0), false);

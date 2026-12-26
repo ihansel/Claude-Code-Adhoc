@@ -103,6 +103,10 @@ pub struct Hud {
     /// The boxes they fill, and whose they are.
     pub words: Vec<(u32, [f32; 4])>,
     pub inset: Option<[f32; 4]>,
+    /// Whose head is where in the scene, metres, as they are drawn.
+    pub heads: Vec<(u32, V3)>,
+    /// How many heads the lettering lies over, and how many boxes of it there are.
+    pub hid: [u32; 2],
 }
 
 fn al(c: Rgb, a: f32) -> [f32; 4] {
@@ -166,6 +170,12 @@ impl Hud {
             let (foot, top) = (cam.project(world(a.x, a.y, a.z)), cam.project(world(a.x, a.y + tall, a.z)));
             let h = foot[1] - top[1];
             let k = if a.player.is_some() || a.stop > 0 || a.boss { 1.0 } else { 0.4 };
+            // Few of them stand up straight in a brawl: it is where the head is.
+            if let Some(q) = self.heads.iter().find(|q| q.0 == a.id) {
+                let c = cam.project(q.1);
+                let r = h * if a.boss { 0.15 } else { 0.12 };
+                not.push(([c[0] - r, c[1] - r * 1.1, c[0] + r, c[1] + r], if a.st == St::Down { 0.6 } else { 3.2 } * k));
+            }
             // The face, and what the arms are doing under it.
             not.push(([foot[0] - h * 0.15 + a.face * h * 0.06, top[1] - 2.0, foot[0] + h * 0.15 + a.face * h * 0.06, top[1] + h * 0.24], 2.4 * k));
             not.push(([foot[0] - h * 0.22, top[1] + h * 0.24, foot[0] + h * 0.22, top[1] + h * 0.60], 1.0 * k));
@@ -272,7 +282,7 @@ impl Hud {
         // Lettering: slams in oversize, holds, and is cut.
         let not = self.busy(w, cam, boss.is_some());
         let was = std::mem::take(&mut self.words);
-        self.spots.retain(|(id, _)| fx.shouts.iter().any(|s| s.id == *id) || pops.iter().any(|p| p.id == *id));
+        self.spots.retain(|(id, _)| fx.shouts.iter().any(|s| s.id == *id) || pops.iter().any(|p| p.id == *id) || self.barks.iter().any(|b| u32::MAX - b.0 == *id));
         for s in &fx.shouts {
             let at = cam.project(s.at);
             let z = s.size * 1.55 * [1.55, 1.28, 1.08, 1.0][(s.t as usize).min(3)];
@@ -337,8 +347,17 @@ impl Hud {
             let half = ty.width(f, &p.text) * z * 0.5;
             let (x, y) = if p.kind == 1 || p.kind == 2 {
                 // These have something to say: where it can be read.
-                let q = match self.spots.iter().find(|q| q.0 == p.id) {
-                    Some(q) => q.1,
+                let faces: Vec<_> = self.heads.iter().map(|h| cam.project(h.1)).collect();
+                let q = match self.spots.iter_mut().find(|q| q.0 == p.id) {
+                    Some(q) => {
+                        let o = q.1;
+                        if faces.iter().any(|c| (c[0] - o[0]).abs() < half + 9.0 && c[1] > o[1] - 33.0 && c[1] < o[1] + 14.0) {
+                            let all: Vec<_> = not.iter().copied().chain(self.words.iter().map(|q| (q.1, 12.0))).collect();
+                            let to = settle(o, half + 4.0, 24.0, &all);
+                            q.1 = [o[0] + (to[0] - o[0]) * 0.34, o[1] + (to[1] - o[1]) * 0.34];
+                        }
+                        q.1
+                    }
                     None => {
                         let all: Vec<_> = not.iter().copied().chain(self.words.iter().map(|q| (q.1, 12.0))).collect();
                         let q = settle([at[0], at[1] - 14.0], half + 4.0, 24.0, &all);
@@ -368,6 +387,35 @@ impl Hud {
             if y + bh > 88.0 && (0..2).filter_map(|p| self.count(p)).any(|b| x < b[2] && x + bw > b[0]) {
                 y = 59.0;
             }
+            // Over nobody's face, and once it is said it stays where it was said.
+            let key = u32::MAX - *id;
+            // Somebody's head has come up under it: it slides off.
+            let shy = self.spots.iter().find(|q| q.0 == key).map(|q| q.1).filter(|p| {
+                self.heads.iter().map(|h| cam.project(h.1)).any(|c| (c[0] - p[0]).abs() < bw / 2.0 + 9.0 && c[1] > p[1] - bh - 9.0 && c[1] < p[1] + 11.0)
+            });
+            if let Some(p) = shy {
+                let all: Vec<_> = not.iter().copied().chain(self.words.iter().map(|q| (q.1, 12.0))).collect();
+                let to = settle(p, bw / 2.0, bh, &all);
+                if let Some(q) = self.spots.iter_mut().find(|q| q.0 == key) {
+                    q.1 = [p[0] + (to[0] - p[0]) * 0.34, p[1] + (to[1] - p[1]) * 0.34];
+                }
+            }
+            let (x, y) = match self.spots.iter_mut().find(|q| q.0 == key) {
+                // Unless they walk away from it: then it goes with them.
+                Some(q_) => {
+                    let p = &mut q_.1;
+                    p[0] = clamp(clamp(p[0], q[0] - bw / 2.0 - 4.0, q[0] + bw / 2.0 + 4.0), 6.0 + bw / 2.0, W - 6.0 - bw / 2.0);
+                    p[1] = clamp(p[1], (q[1] - 84.0).max(bh + 10.0), (q[1] + 40.0).max(bh + 10.0));
+                    (p[0] - bw / 2.0, p[1] - bh)
+                }
+                None => {
+                    let all: Vec<_> = not.iter().copied().chain(self.words.iter().map(|q| (q.1, 12.0))).collect();
+                    let p = settle([x + bw / 2.0, y + bh], bw / 2.0, bh, &all);
+                    self.spots.push((key, p));
+                    (p[0] - bw / 2.0, p[1] - bh)
+                }
+            };
+            self.words.push((key, [x, y, x + bw, y + bh]));
             let k = ease((bt / 7.0).min(1.0));
             let (cx, cy) = (x + bw / 2.0, y + bh);
             let (sw, sh) = (bw * k, bh * k);
@@ -389,6 +437,9 @@ impl Hud {
                 }
             }
         }
+
+        let heads: Vec<_> = self.heads.iter().map(|h| cam.project(h.1)).collect();
+        self.hid = [self.words.iter().filter(|b| heads.iter().any(|c| c[0] > b.1[0] && c[0] < b.1[2] && c[1] > b.1[1] && c[1] < b.1[3])).count() as u32, self.words.len() as u32];
 
         let first = u.q.len();
         for a in &w.actors {

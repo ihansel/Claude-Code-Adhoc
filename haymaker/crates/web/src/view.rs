@@ -286,6 +286,10 @@ impl Crew {
     pub fn angle(&mut self, id: u32, s: [f32; 3]) {
         self.angle = Some((id, s));
     }
+    /// Where somebody's head is in the scene.
+    pub fn head(&self, id: u32) -> Option<V3> {
+        self.acts.get(&id).map(|q| v3(q.p.skel.head.x * q.side, q.p.skel.head.y, q.p.skel.head.z) + q.at)
+    }
     pub fn act(&self, id: u32) -> Option<&Act> {
         self.acts.get(&id)
     }
@@ -636,7 +640,9 @@ impl Crew {
             let near = w.actors.iter().filter(on).filter(|a| a.team == 0 || a.boss || (a.x - hx).abs() < 420.0);
             let (lo, hi) = near.fold((f32::MAX, f32::MIN), |(l, h), a| (l.min(a.x), h.max(a.x)));
             let span = hi - lo + 250.0;
-            want.zoom = clamp(700.0 / span, 1.04, 1.34);
+            // Two or three people do not need a whole street: the page comes in.
+            let few = w.foes().filter(|a| a.alive()).count() <= 2;
+            want.zoom = if few { clamp(740.0 / span, 1.10, 1.46) } else { clamp(700.0 / span, 1.04, 1.34) };
             want.slide = ((lo + hi) * 0.5 * M - base) * clamp((want.zoom - 1.0) / 0.20, 0.0, 1.0) * 0.8;
             // The eye goes with whoever is flying, and stays for the landing.
             let far = |a: &&&Actor| (a.x - hx).abs() as i32;
@@ -659,8 +665,10 @@ impl Crew {
         }
         // Nobody may be cut off by a clever shot.
         let room = 4.34 * (1.0 - 1.0 / want.zoom) + 0.05;
+        // Where the page is at the end of its room, the eye goes on a little.
+        let past = w.run.past.map(|p| p * M);
         if speed < 0.1 {
-            want.slide = clamp(want.slide, -room, room);
+            want.slide = clamp(want.slide, -room - past[0], room + past[1]);
         }
         // And a hero never fights at the very edge of the page while there is
         // street to spare on the other side of it.
@@ -669,7 +677,7 @@ impl Crew {
             let (lo, hi) = heroes.iter().fold((f32::MAX, f32::MIN), |(l, h), a| (l.min(a.x * M - base), h.max(a.x * M - base)));
             let (most, least) = (lo + half - EDGE, hi - half + EDGE);
             let to = if least > most { (lo + hi) * 0.5 } else { clamp(want.slide, least, most) };
-            let to = clamp(to, -room - 0.45, room + 0.45);
+            let to = clamp(to, -room - past[0].max(0.45), room + past[1].max(0.45));
             if (to - want.slide).abs() > 0.01 {
                 want.slide = to;
                 speed = speed.max(0.09);

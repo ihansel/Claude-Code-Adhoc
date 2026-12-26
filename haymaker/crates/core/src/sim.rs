@@ -836,7 +836,9 @@ impl World {
         }
         a.z = clamp(a.z, 0.0, self.depth());
         let (lo, hi) = (self.cam + 14.0, self.cam + VIEW_W - 14.0);
-        if a.team == 0 || a.st == St::Fly {
+        if a.st == St::Fly {
+            a.x = clamp(a.x, lo - self.run.past[0], hi + self.run.past[1]);
+        } else if a.team == 0 {
             a.x = clamp(a.x, lo, hi);
         } else {
             let give = self.data.tuning.give;
@@ -1635,7 +1637,7 @@ impl World {
     // ---- flight and landing ---------------------------------------------------------
 
     fn walls(&mut self, a: &mut Actor) {
-        let (lo, hi) = (self.cam + 15.0, self.cam + VIEW_W - 15.0);
+        let (lo, hi) = (self.cam - self.run.past[0] + 15.0, self.cam + VIEW_W + self.run.past[1] - 15.0);
         if (a.x + a.vx <= lo && a.vx < -2.4) || (a.x + a.vx >= hi && a.vx > 2.4) {
             a.vx = -a.vx * self.data.tuning.wall_bounce;
             a.vy = a.vy.max(3.3);
@@ -2373,6 +2375,11 @@ impl World {
                 (_, Joint::HandL | Joint::Around) if h.stop >= 5 => "hit_turn",
                 _ => "hit_high",
             });
+            // Two of a trade struck by one blow do not take it as twins.
+            let kit_ = v.kit;
+            if self.actors.iter().any(|o| o.id != 0 && o.id != v.id && o.kit == kit_ && o.st == St::Hit && o.clip == v.clip && o.ct < 3.0) {
+                v.clip = kit.clip(if h.react == React::Low { "hit_high" } else if v.clip == kit.clip("hit_turn") { "hit_low" } else { "hit_turn" });
+            }
             v.ct = 0.0;
             v.vx = dir * push;
             // Blows land at the end of an arm, not chest to chest.
@@ -3150,6 +3157,22 @@ impl World {
                     let (o, e) = (&self.actors[h], &self.actors[f]);
                     let (dx, dz) = (e.x - o.x, (e.z - o.z).abs());
                     let away = if dx >= 0.0 { 1.0 } else { -1.0 };
+                    // Nobody is worn by anybody. Whoever can be caught hold of may
+                    // come close enough for it, and a boss may not even do that.
+                    let loose = |o: &Actor| o.stop == 0 && matches!(o.st, St::Idle | St::Walk | St::Run | St::Land | St::Hit | St::Stun | St::Attack);
+                    let body = if self.kits[e.kit].def.stats.grab && !e.boss { 20.0 } else { (self.kits[o.kit].half + self.kits[e.kit].half).max(34.0) };
+                    if dx.abs() < body && dz < 16.0 && loose(o) && loose(e) {
+                        let short = body - dx.abs();
+                        // The one who is swinging keeps their feet.
+                        let (p, q) = match (o.st == St::Attack, e.st == St::Attack) {
+                            (true, false) => (0.0, 1.0),
+                            (false, true) => (1.0, 0.0),
+                            _ => (0.5, 0.5),
+                        };
+                        self.actors[h].x -= away * (short * 0.5).min(4.0) * p;
+                        self.actors[f].x += away * (short * 0.5).min(4.0) * q;
+                        continue;
+                    }
                     if o.free() && e.free() {
                         // Fighters size each other up at arm's length. Only the
                         // hero may close that gap, by walking into a hold.

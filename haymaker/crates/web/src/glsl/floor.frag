@@ -7,6 +7,7 @@ uniform vec3 uTone[6];
 uniform int uKind;        // 0 asphalt, 1 flags, 2 deck, 3 water, 4 tiles
 uniform float uSeed, uWet, uRain, uKerb, uDepthZ, uDrift;
 uniform vec2 uBrink;      // where it ends
+uniform int uCast;        // what stands between the great lamp and this floor: 1 window, 2 crane, 3 rigging, 4 pillars
 uniform vec4 uMark;       // paint colour, amount
 uniform vec4 uBelt[4];    // moving floors: from and to, along and across
 uniform vec4 uRun, uWay;  // how far each has gone, and which way it goes
@@ -56,6 +57,32 @@ vec3 rings(vec2 w) {
     o += vec3(normalize(d + .0001) * a, a);
   }
   return o;
+}
+// Something large that is never seen lays its shadow over the ground: black,
+// on the slant, and never two alike side by side.
+float thrown(vec2 p) {
+  float P = uCast == 4 ? 5.2 : 8.6, n = floor(p.x / P + .5), k = hash(vec2(n, uSeed + 7.));
+  float x = p.x - (n + (k - .5) * .30) * P, y = p.y, u = x + y * 1.35, w = fwidth(p.x + p.y * 1.35) + .012;
+  if (uCast == 1) {
+    // A wall in the way, and the light that comes through its panes.
+    vec2 q = vec2((u + .2) / .92, (y - .10) / .62), f = abs(fract(q) - .5);
+    float pane = step(max(f.x * .92, f.y * .62) , 0.) + smoothstep(0., .02, min(.39 - f.x * .92, .25 - f.y * .62));
+    float on = step(0., q.y) * step(q.y, 2.) * step(-1., q.x) * step(q.x, 2.);
+    return smoothstep(w, 0., abs(u - .2) - 2.1) * (1. - pane * on);
+  }
+  if (uCast == 2) {
+    // The arm of a crane: two rails and the lattice between them.
+    float a = abs(u) - .50, r = smoothstep(w, 0., abs(a) - .115);
+    float z = abs(fract(y * 1.25 + k) - .5) * 2., br = smoothstep(w, 0., abs(u - (z - .5) * 1.0) - .075) * step(a, 0.);
+    return max(max(r, br), smoothstep(w, 0., abs(u - 1.5 - y * .5) - .05));
+  }
+  if (uCast == 3) {
+    // A mast, its yard, and ropes that run together at the top.
+    float m = smoothstep(w, 0., abs(u) - .20), o = 0.;
+    for (int i = 1; i < 4; i++) { float s = float(i) * .52; o = max(o, smoothstep(w, 0., abs(abs(u) - s * (.35 + y * .55)) - .022)); }
+    return max(m, o);
+  }
+  return smoothstep(w, 0., abs(u) - .34 - .12 * k);
 }
 void main() {
   if (vW.x < uBrink.x || vW.x > uBrink.y) discard;
@@ -148,6 +175,7 @@ void main() {
   // ---- ink and wash ----
   float dry = noise(p * vec2(2.6, 40.)) * .6 + noise(p * vec2(7., 95.)) * .4 - .5;
   float sh = smoothstep(.38, .62, shadowFlat(vW + vec3(dry * .16, 0., dry * .03), vec3(0., 1., 0.)));
+  if (uCast > 0 && bl.y < .5) sh *= 1. - thrown(p + vec2(dry * .10, 0.));
   float t = .74, warm = 0.;                                  // the lightest big shape on the page
   if (uKind == 3) t = s < .75 ? 0. : s < 1.9 ? T[1] : T[2];
   else {

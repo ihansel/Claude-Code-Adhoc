@@ -12,7 +12,7 @@
   "sky": {"kit":"night","stars":0.4,"moon":420},
   "far": [{"kit":"skyline","seed":3,"color":"#26305c","light":"#ffcf7a","height":120}],
   "mid": [{"kit":"harbor","seed":9,"color":"#1c2348","light":"#ff9a5a","height":150}],
-  "floor": {"kit":"asphalt","color":"#4a4d62","curb":true,"seed":4},
+  "floor": {"kit":"asphalt","shadow":"crane","color":"#4a4d62","curb":true,"seed":4},
   "wall": [
     {"kit":"shop","x":0,"w":250,"color":"#7a4238","sign":"NOODLES","neon":"#ff5a4a","awning":["#c8382e","#efe2c4"],"goods":"noodle","floors":2},
     {"kit":"alley","x":250,"w":110,"color":"#4a4a66","steam":true},

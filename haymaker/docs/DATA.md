@@ -277,6 +277,7 @@ often the hero was hidden, how often enemies stood in one another, and how fair 
 | `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move, `page`, and more sets of inks by name in `pages` |
 | `stark` | Print it in ink and paper, keeping only the hottest colours |
 | `floor` `sky` | `asphalt deck flags tiles water void`, and `night stormsky` |
+| `floor.shadow` | What lies between the great lamp and the ground: `window crane rigging pillars`. It is never seen, only its shadow, in black across the floor |
 | `far` `mid` | Scrolling backdrops: `skyline harbor sea rooftops` |
 | `wall` `front` | Scenery behind the fight, and in front of it |
 | `lamps` | Real lights: they light the fighters. `mode`: `steady buzz flame ember pulse` |
@@ -459,6 +460,8 @@ How the whole game feels. Every value has a slider in the Workshop.
 
 `insets` is how long the small close-up panels stay on the page in a fight, against the usual;
 at 0 there are none. `lurk` is how far those who wait their turn stand in the dark, 0 to 1. `limp` is how loose a flying body is.
+`give` is how far a fight may spill over the edge of its own room, in units, before the page stops following it: it never
+reaches the ground of the next one. What a fighter's `anims.takes` and a kin's `bearing` do is in `ANIMATION.md`.
 
 ## `items.jsonc` and `perks.jsonc`
 

@@ -437,6 +437,8 @@ pub struct Floor {
     pub tone: [[f32; 3]; 6],
     pub seed: f32,
     pub kerb: f32,
+    /// What lays its shadow over all of it: 0 nothing, 1 window, 2 crane, 3 rigging, 4 pillars.
+    pub cast: i32,
     pub depth: f32,
     pub mark: [f32; 4],
     pub drift: f32,
@@ -565,6 +567,8 @@ struct Lit {
     aspect: f32,
     /// Metres to a pixel, a metre away.
     px: f32,
+    /// Metres to a unit of the page, a metre away: how small a thing is drawn.
+    unit: f32,
 }
 impl Lit {
     /// How finely somebody needs to be drawn: full detail only when a
@@ -740,6 +744,7 @@ impl Gfx {
         p.tex("uShadow", 2, self.shadow.depth);
         p.f3("uEye", [l.eye.x, l.eye.y, l.eye.z]);
         p.f("uPx", l.px);
+        p.f("uUnit", l.unit);
         p.f3("uKey", t.key);
         p.f3("uKeyDir", t.key_dir);
         p.f3("uSky", t.sky_light);
@@ -829,7 +834,7 @@ impl Gfx {
         let half = 4.6 * v.cam.dist / 16.0 / v.cam.zoom.min(1.0) * 1.15;
         let mid = v3(v.cam.at.x, 1.4, 1.2);
         let shadow = ortho(kd, mid, half + 1.4, 4.4, 14.0, SHADOW as f32);
-        let l = Lit { shadow, vp, eye: v.cam.eye(), aspect, px: 2.0 / (h * FOCAL * v.cam.zoom) };
+        let l = Lit { shadow, vp, eye: v.cam.eye(), aspect, px: 2.0 / (h * FOCAL * v.cam.zoom), unit: 2.0 / (H * FOCAL * v.cam.zoom) };
         if v.bones.n > 0 {
             self.bones.put_f(BONES * 3, v.bones.n * 2, &v.bones.px);
         }
@@ -1038,6 +1043,7 @@ impl Gfx {
             p.f3(n, t[i]);
         }
         p.i("uKind", g.kind);
+        p.i("uCast", g.cast);
         p.f2("uBrink", g.brink);
         for (i, n) in ["uBelt[0]", "uBelt[1]", "uBelt[2]", "uBelt[3]"].into_iter().enumerate() {
             p.f4(n, g.belts[i]);
@@ -1292,7 +1298,7 @@ impl Gfx {
                 q[k * 4] = m[k * 4] * gk + m[k * 4 + 3] * ((tx as f32 * 2.0 + 1.0) * gk - 1.0);
                 q[k * 4 + 1] = m[k * 4 + 1] * gk + m[k * 4 + 3] * ((ty as f32 * 2.0 + 1.0) * gk - 1.0);
             }
-            lit.push(Lit { shadow: q, vp: c.matrix(aspect), eye: c.eye(), aspect, px: 2.0 / (t.win[3] as f32 * FOCAL * c.zoom) });
+            lit.push(Lit { shadow: q, vp: c.matrix(aspect), eye: c.eye(), aspect, px: 2.0 / (t.win[3] as f32 * FOCAL * c.zoom), unit: 0.0 });
         }
         self.film.begin(Some([0.0; 4]), true);
         for (t, l) in s.takes.iter().zip(&lit) {

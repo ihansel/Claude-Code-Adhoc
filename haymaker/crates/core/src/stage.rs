@@ -49,6 +49,9 @@ pub struct Run {
     pub sea: crate::wreck::Sea,
     /// What is said before this fight, until whoever says it is there.
     pub speak: String,
+    /// How far to the left and right of the page there is still something to see:
+    /// where the page itself may go no further, and the street does.
+    pub past: [f32; 2],
     /// Lives each player has lost here.
     pub falls: [u32; 2],
 }
@@ -65,6 +68,9 @@ impl Run {
         self.phase == Phase::Fight && self.queue.is_empty() && self.def.encounters.get(self.enc).is_some_and(|e| self.wave >= e.waves.len())
     }
 }
+
+/// How far a fight at the end of its room is looked after, in units.
+pub const PAST: f32 = 110.0;
 
 /// How a player comes into a stage.
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -351,7 +357,7 @@ impl World {
         let inset = 40.0 + self.rng.range(0.0, 70.0);
         match s.from.as_str() {
             "left" => {
-                a.x = self.cam - 46.0;
+                a.x = self.cam - self.run.past[0] - 46.0;
                 a.face = 1.0;
                 a.mind.gx = self.cam + inset;
             }
@@ -387,7 +393,7 @@ impl World {
                 a.st = St::Idle;
             }
             _ => {
-                a.x = self.cam + VIEW_W + 46.0;
+                a.x = self.cam + VIEW_W + self.run.past[1] + 46.0;
                 a.mind.gx = self.cam + VIEW_W - inset;
             }
         }
@@ -449,7 +455,9 @@ impl World {
                 _ => {
                     let (give, end) = (self.data.tuning.give, (self.run.def.length - VIEW_W).max(0.0));
                     let hi = (self.run.right - VIEW_W).max(self.run.left);
-                    ((self.run.left - give).max(0.0).min(self.run.left), (hi + give).min(end).max(hi))
+                    // Not as far as the next one, or that would begin on top of it.
+                    let then = self.run.def.encounters.get(self.run.enc + 1).map_or(end, |e| if e.x > self.run.left { e.x - 12.0 } else { end });
+                    ((self.run.left - give).max(0.0).min(self.run.left), (hi + give).min(end).min(then).max(hi))
                 }
             };
             let want = clamp(mean + lead - VIEW_W * if self.run.phase == Phase::Roam { 0.42 } else { 0.5 }, lo, hi);
@@ -457,6 +465,9 @@ impl World {
             if (want - self.cam).abs() < 0.3 {
                 self.cam = want;
             }
+            let fight = self.run.phase == Phase::Fight && self.run.brink[1] <= 0.0;
+            let past = |stuck: bool, spare: f32| if fight && stuck { clamp(spare, 0.0, PAST) } else { 0.0 };
+            self.run.past = [past(self.cam <= lo + 2.0, self.cam), past(self.cam >= hi - 2.0, self.run.def.length - VIEW_W - self.cam)];
         }
         if self.run.phase == Phase::Roam {
             self.run.left = self.cam;
@@ -583,14 +594,32 @@ impl World {
             return true;
         }
         let (lo, hi) = (self.cam + 220.0, self.cam + VIEW_W - 220.0);
-        let mut here = false;
+        let (mut here, mut at) = (false, 0.0);
         for a in self.actors.iter_mut().filter(|a| a.team == 1 && !a.gone && says(&self.kits[a.kit].id)) {
+            at = a.x;
             if a.st == St::Enter && a.mind.gx > 0.0 && a.mind.side == 0.0 {
                 a.mind.gx = clamp(a.mind.gx, lo, hi);
             }
             here |= a.st != St::Enter && a.y <= 0.0 && a.fade < 0.2;
         }
+        if here {
+            self.stand_back(at);
+        }
         here
+    }
+
+    /// Before a word is said, the heroes stand where they can be told apart from
+    /// whoever says it, and look at them.
+    fn stand_back(&mut self, b: f32) {
+        let (lo, hi) = (self.cam + 60.0, self.cam + VIEW_W - 60.0);
+        for (i, a) in self.actors.iter_mut().filter(|a| a.team == 0 && a.alive() && a.free()).enumerate() {
+            let need = 118.0 + 52.0 * i as f32;
+            if (a.x - b).abs() < need {
+                let side = if a.x < b && b - need > lo || b + need > hi { -1.0 } else { 1.0 };
+                a.x = b + side * need;
+            }
+            a.face = if b > a.x { 1.0 } else { -1.0 };
+        }
     }
 
     /// Another coin: everybody back in.

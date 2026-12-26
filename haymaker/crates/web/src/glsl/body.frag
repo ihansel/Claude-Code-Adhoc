@@ -3,6 +3,7 @@ in vec3 vW, vN, vQ, vH, vM, vF;
 in float vJ;            // how far the jaw has carried this point, on the face map
 flat in ivec3 vT;
 uniform vec4 uAt;
+uniform float uUnit;    // metres to a unit of the page, a metre away; 0 in a portrait
 uniform float uPalRow, uFade, uWet, uFront, uPx, uDusk;   // uFront: which way the body looks
 uniform vec4 uTint;     // hit flash or status: colour, amount
 uniform vec4 uGlow;     // aura: colour, amount
@@ -759,6 +760,9 @@ void main() {
   bool flesh = m == SKIN || m == FACE, mane = m == HAIR || m == BEARD, hard = m == METAL;
   vec3 f = normalize(vF);
   float mpp = uPx * length(uEye - vW);           // metres to a pixel
+  // A figure in a street is drawn with half the lines of a portrait: one flat,
+  // one black, and only the folds that say how the body is bent.
+  float few = smoothstep(.0045, .0090, uUnit * length(uEye - vW));
   // People carry their own light, as they do in a comic: high, in front of
   // them, whatever the street lamps say.
   vec3 kd = normalize(vec3(uFront * .74, .60, .34) + uKeyDir * vec3(.12, .10, .10));
@@ -827,7 +831,7 @@ void main() {
   st = pow(st, 5.);
   float env = smoothstep(.45, .62, noise(vec2(y / (w0 * 5.), 2.7))) * (.35 + .65 * noise(vec2(y / w0 * 1.1, 9.)));
   float gr = max(length(vec2(dFdx(base), dFdy(base))), 1e-4);
-  float len = hard ? 0. : min(.80, (m == FACE ? 10. : mane ? 34. : 60.) * gr) * env * (1. - .7 * skirt) * (vT.y < 21 ? 1. : flesh ? .7 : .4);
+  float len = hard ? 0. : min(.80, (m == FACE ? 10. : mane ? 34. : 60.) * gr) * env * (1. - .7 * skirt) * (vT.y < 21 ? 1. : flesh ? .7 : .4) * (1. - .5 * few);
   float aa = clamp(fwidth(L) * .75, .0015, .10), Lk = L - len * st, ab_ = clamp(fwidth(Lk) * .75, .006, .30);
   float black = 1. - smoothstep(-ab_, ab_, Lk);
   // Seams, straps and hems get a line of their own, thinner in the light.
@@ -836,7 +840,7 @@ void main() {
   // The edge between the two flats is brushed as well, or it would show the
   // corners of the net it is measured on.
   float Lq = L - .20 * len * st;
-  float lit = smoothstep(-aa, aa, Lq - (flesh ? .34 : mix(.40, .24, pale))) * mix(.0, 1., sh);
+  float lit = smoothstep(-aa, aa, Lq - (flesh ? .34 : mix(.40, .24, pale)) * (1. - .55 * few)) * mix(.0, 1., sh);
 
   if (mane && vT.y != 34) {
     float k = ang / .0125 + (noise(vec2(vQ.y * 9., floor(ang / .0125) * 3.1)) - .5) * 1.1, id = floor(k);
@@ -845,7 +849,7 @@ void main() {
     seam = max(seam, smoothstep(w + .5 * mpp / .0125, w - .5 * mpp / .0125, abs(fract(k) - .5)) * run * step(.02, run) * smoothstep(.0100, .0050, mpp));
   }
   // Pigment.
-  float wash = (noise3(vQ * 7. + 3.) - .5) * .12;
+  float wash = (noise3(vQ * 7. + 3.) - .5) * .12 * (1. - .7 * few);
   float tone = mix(1.95, 3.15, lit) + shift * .7 + wash + edge * .25;
   vec3 alb = ramp(row, mat, tone);
   if (pt.z > 0.) {
@@ -909,7 +913,7 @@ void main() {
   // on the outside of the big form only.
   // Ink is black or it is not there: a grey crease looks like dirt.
   float fk = fold * (m == FACE ? .72 : mane ? 0. : vT.y > 27 ? .7 : 1.), af = clamp(fwidth(fk) * .7, .01, .25);
-  float line = smoothstep(.47 - af, .47 + af, fk);
+  float line = smoothstep(.47 - af, .47 + af, fk - (m == FACE ? 0. : .15 * few));
   black = max(max(black * (1. - bite), line), seam * (m == EYE ? 0. : 1.));
   if (m == FACE) black *= (1. - ink) * (1. - calm);
   if (vT.y == 38) black = 0.;

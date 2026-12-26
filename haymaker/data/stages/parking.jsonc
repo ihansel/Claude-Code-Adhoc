@@ -11,7 +11,7 @@
   "sky": {"kit":"night","stars":0.1,"moon":600},
   "far": [{"kit":"sea","seed":8,"color":"#262c40","height":60}],
   "mid": [],
-  "floor": {"kit":"asphalt","color":"#4a4c5a","curb":true,"seed":19},
+  "floor": {"kit":"asphalt","shadow":"pillars","color":"#4a4c5a","curb":true,"seed":19},
   "wall": [
     {"kit":"parapet","x":0,"w":190,"color":"#646a7c","seed":5},
     {"kit":"warehouse","x":190,"w":400,"color":"#5c6070","sign":"NO PARKING","number":"1"},

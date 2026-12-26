@@ -93,7 +93,7 @@ impl Default for Tuning {
             depth_range: 15.0,
             room: 68.0,
             arm: 54.0,
-            give: 80.0,
+            give: 230.0,
             slowmo_ko: 40,
             skid: 0.84,
             limp: 1.0,

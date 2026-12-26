@@ -600,6 +600,7 @@ impl App {
                 let m = *m;
                 let solo = self.camp.heroes.len() < 2;
                 if self.dlg.is_none() {
+                    self.hud.heads = self.world.actors.iter().filter_map(|a| self.crew.head(a.id).map(|h| (a.id, h))).collect();
                     self.hud.draw(&self.world, &v.cam, &mut self.art, &mut self.studio, &self.ty, self.clock, solo, m == Mode::Story, &mut pages, &self.fx);
                     self.d_bonus(&mut pages);
                 }

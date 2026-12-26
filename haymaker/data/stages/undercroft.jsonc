@@ -11,7 +11,7 @@
   },
   "sky": {"kit":"void"},
   "far": [], "mid": [],
-  "floor": {"kit":"flags","color":"#4e5f5c","seed":12},
+  "floor": {"kit":"flags","shadow":"pillars","color":"#4e5f5c","seed":12},
   "wall": [
     {"kit":"tunnel","x":0,"w":420,"color":"#5a6a5e","seed":1},
     {"kit":"tunnel","x":420,"w":420,"color":"#566660","seed":2,"grate":true},

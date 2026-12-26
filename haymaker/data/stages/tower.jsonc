@@ -15,7 +15,7 @@
   "sky": {"kit":"stormsky"},
   "far": [{"kit":"sea","seed":5,"color":"#1f3a5a","height":70}],
   "mid": [],
-  "floor": {"kit":"deck","color":"#7a5f44","seed":17},
+  "floor": {"kit":"deck","shadow":"rigging","color":"#7a5f44","seed":17},
   "wall": [
     // The shaft, over and over, from the bottom up.
     {"kit":"shaft","ride":"shaft","kind":"landing","x":0,"w":640,"color":"#9a6a52","sign":"40 FT","glow":[330,262,-24]},

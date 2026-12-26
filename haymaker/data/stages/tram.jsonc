@@ -12,7 +12,7 @@
   "sky": {"kit":"night","stars":0.15,"moon":0},
   "far": [{"kit":"skyline","seed":21,"color":"#5a3558","light":"#ffd08a","height":130}],
   "mid": [{"kit":"rooftops","seed":14,"color":"#33203f","light":"#ffb45a","height":120}],
-  "floor": {"kit":"deck","color":"#6e5a4c","seed":8},
+  "floor": {"kit":"deck","shadow":"crane","color":"#6e5a4c","seed":8},
   "wall": [
     {"kit":"tramcab","x":0,"w":240,"color":"#a8382e","sign":"47"},
     {"kit":"rail","x":240,"w":300,"color":"#4b4f5e"},

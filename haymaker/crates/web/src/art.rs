@@ -373,6 +373,7 @@ impl StageArt {
             tone: ramp(hex(c)).map(linear),
             seed: p.num("seed", 1.0),
             kerb,
+            cast: ["window", "crane", "rigging", "pillars"].iter().position(|q| *q == p.str("shadow", "")).map_or(0, |i| i as i32 + 1),
             depth: s.depth.max(60.0) * DEPTH,
             mark: [paint[0], paint[1], paint[2], if kerb > 0.0 { 0.8 } else { 0.0 }],
             drift: 0.0,

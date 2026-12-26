@@ -12,7 +12,7 @@
   },
   "sky": {"kit":"void"},
   "far": [], "mid": [],
-  "floor": {"kit":"asphalt","color":"#5b5a56","seed":31},
+  "floor": {"kit":"asphalt","shadow":"window","color":"#5b5a56","seed":31},
   "wall": [
     {"kit":"cannery","x":0,"w":400,"show":"gate","color":"#6b5b45","seed":1},
     {"kit":"cannery","x":400,"w":420,"show":"tins","color":"#6b5b45","seed":2},

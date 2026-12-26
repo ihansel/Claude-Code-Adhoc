@@ -84,3 +84,12 @@ spare on the other.
 
 White flashes are rationed to two bodies a second and one panel (`Fx::pale`, `Fx::panel`), and a
 flurry in black and white gets one star in three.
+
+Where the page can go no further, the eye does: `Run::past` says how much street is left beyond it, and the walls that
+bodies bounce off move out as far, so nobody is ever pinned to the edge of a picture. Nobody wears anybody: two who are
+awake keep a body's width, a boss always. Before a boss says a word, the heroes take two steps back. Lettering looks for
+the heads as they are drawn, not where a head would be on somebody standing up straight, and slides off one that comes
+up under it.
+
+A figure in the street is drawn with half the lines of a portrait (`few` in `body.frag`): one flat, one black, and the
+folds that say how the body is bent. And every floor has something large lying across it that is never seen itself.

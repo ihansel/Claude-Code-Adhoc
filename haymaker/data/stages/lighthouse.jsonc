@@ -13,7 +13,7 @@
   "sky": {"kit":"stormsky"},
   "far": [{"kit":"sea","seed":5,"color":"#1f3a5a","height":70}],
   "mid": [],
-  "floor": {"kit":"flags","color":"#5a6478","seed":31},
+  "floor": {"kit":"flags","shadow":"rigging","color":"#5a6478","seed":31},
   "wall": [
     {"kit":"parapet","x":0,"w":620,"color":"#5f6a80","seed":1},
     {"kit":"hut","x":620,"w":260,"color":"#7a4a3e","sign":"BOAT CREW"},

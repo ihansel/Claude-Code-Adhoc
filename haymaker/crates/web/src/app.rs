@@ -1083,7 +1083,10 @@ impl App {
         }
         if self.hold > 0.0 {
             self.hold -= 1.0;
-            self.crew.step(&self.world, &mut self.art, &mut self.fx, true);
+            // Once the last blow is in print nobody nods in their portrait.
+            if self.hud.last.is_none_or(|l| l.t < 13.0 || l.t >= l.long()) {
+                self.crew.step(&self.world, &mut self.art, &mut self.fx, true);
+            }
             self.fx.step(false);
             return;
         }

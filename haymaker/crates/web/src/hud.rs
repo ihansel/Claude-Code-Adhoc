@@ -266,17 +266,21 @@ impl Hud {
         for s in &fx.shouts {
             let at = cam.project(s.at);
             let z = s.size * 1.55 * [1.55, 1.28, 1.08, 1.0][(s.t as usize).min(3)];
-            let half = ty.width(Face::Big, &s.text) * z * 0.53 + 9.0;
-            // Between two faces there is less room for it.
-            let side = if fx.last { (W * 0.5 - half).clamp(0.0, 196.0) } else { 0.0 };
-            let x = clamp(at[0], half + side, W - half - side);
+            // Between two faces there is less room for it: it shrinks to fit.
+            let wide = ty.width(Face::Big, &s.text) * 0.53;
+            let z = if fx.last { z.min(92.0 / wide.max(1.0)) } else { z };
+            let half = wide * z + 9.0;
+            let x = clamp(at[0], half, W - half);
             // Over nobody's face, not over the bars, and once put there it stays.
             let tall = 26.0 * s.size * 1.55;
-            let [x, y] = match self.spots.iter().find(|q| q.0 == s.id) {
+            // Over the heads, where the gutters leave the middle of the strip.
+            let top = [354.0, 24.0 + 17.0 * z.min(1.8)];
+            let [x, y] = match self.spots.iter().find(|q| q.0 == s.id).filter(|_| !fx.last) {
                 Some(q) => q.1,
+                None if fx.last => top,
                 None => {
                     let all: Vec<_> = not.iter().copied().chain(was.iter().filter(|q| q.0 != s.id).map(|q| (q.1, 12.0))).collect();
-                    let p = if fx.last { [x, at[1].max(14.0 + tall)] } else { settle([x, at[1]], half, tall, &all) };
+                    let p = settle([x, at[1]], half, tall, &all);
                     self.spots.push((s.id, p));
                     p
                 }

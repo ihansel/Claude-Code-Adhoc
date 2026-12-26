@@ -524,10 +524,17 @@ impl App {
         v.t = self.clock / 60.0;
         if let Some(l) = self.hud.last.filter(|_| self.fx.last) {
             // The wide shot is a panel too: cut to it.
-            let on = |id| self.crew.act(id).map(|a| a.at.x).unwrap_or(l.at.x);
-            v.cam.at.x = (on(l.by) + on(l.who)) * 0.5;
-            v.cam.at.y = 0.98;
-            v.cam.zoom = 1.42 + 0.004 * l.t;
+            let on = |id| self.crew.act(id).map(|a| a.at).unwrap_or(l.at);
+            let (a, b) = (on(l.by), on(l.who));
+            // Between two portraits there is room for two metres of street. If
+            // the blow has thrown them further apart than that, stand back; and
+            // if that is not enough, it is about whoever was thrown.
+            let (gap, up) = ((a.x - b.x).abs(), a.y.max(b.y).max(0.0));
+            let zoom = (1.42 * f32::min(2.1 / (gap + 1.0), 2.6 / (up + 1.9))).clamp(0.74, 1.42);
+            let room = (2.1 * 1.42 / zoom - 1.0).max(0.0);
+            v.cam.at.x = (a.x + b.x) * 0.5 + (b.x - a.x).signum() * (gap - room).max(0.0) * 0.5;
+            v.cam.at.y = 0.98 + (up * 0.5).min(1.0);
+            v.cam.zoom = zoom + 0.004 * l.t;
             v.cam.roll = 0.0;
         }
         if matches!(self.scr, Scr::Play(_)) {

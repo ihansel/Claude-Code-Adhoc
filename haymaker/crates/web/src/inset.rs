@@ -287,7 +287,7 @@ impl App {
         let pic = self.studio.close(v, pick, cam, hue, a.face, fw, fh);
         // Shut from below: the picture keeps its size.
         let part = Pic { uv: [pic.uv[0], pic.uv[1], pic.uv[2], pic.uv[3] * open / h] };
-        u.pic_in(&part, x, y, w, open, lean, [1.0; 3], 1.0, [1.0, 1.0, 1.0, (1.0 - n.t / 8.0).clamp(0.0, 1.0)]);
+        u.pic_in(&part, x, y, w, open, lean, [1.0; 3], 1.0, [0.02, 0.02, 0.03, (1.0 - n.t / 8.0).clamp(0.0, 1.0)]);
         if n.kind == Kind::Debut {
             // The name is a strip of ink across their chest, and the line a
             // caption stuck on after it.

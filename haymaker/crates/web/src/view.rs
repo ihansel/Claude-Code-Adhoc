@@ -689,7 +689,8 @@ impl Crew {
         }
         s.base = base;
         s.zoom += (want.zoom - s.zoom) * speed;
-        s.slide += (want.slide - s.slide) * speed;
+        // However much there is to see, a page is not dragged past the eye.
+        s.slide += clamp((want.slide - s.slide) * speed, -PAN, PAN);
         s.up += (want.up - s.up) * speed;
         s.roll += (want.roll - s.roll) * speed;
     }
@@ -1495,6 +1496,8 @@ fn cord(w: &World, a: &Actor, item: &str) -> Rgb {
     hex(own.or(w.data.items.get(item).and_then(|d| d.palette.get("accent"))).map_or("#ccb075", |c| c.as_str()))
 }
 
+/// The most the page moves sideways of its own accord in a tick, in metres.
+const PAN: f32 = 0.055;
 /// How far a hero is kept from the edge of the page, in metres.
 const EDGE: f32 = 1.5;
 

@@ -771,6 +771,13 @@ void main() {
   if (abs(gz) < .09) gz += (noise3(vQ * 46.) - .5) * .06;   // further off, it is decided already
   float ga_ = clamp(fwidth(gz), .001, .05);
   sh *= smoothstep(-ga_, ga_, gz);
+  float bib_ = 0.;
+  if (!mane && m != FACE && has(1 << 23)) {
+    // A beard to the belt and a brim over it would leave a hole where the
+    // chest is.
+    float k = smoothstep(-.10, -.15, vH.y) * smoothstep(-.62, -.42, vH.y);
+    bib_ = k; fold *= 1. - k; sh = mix(sh, 1., .85 * k); open = mix(open, 1., .7 * k);
+  }
   // Two ways of lighting a face are for the whole of it: from below, by whatever
   // it is he carries, and not at all, but for the bones.
   int lay = m == FACE ? (int(uGaze.w + .5) >> 17) & 15 : 0;
@@ -786,7 +793,7 @@ void main() {
   float pale = smoothstep(.18, .45, lum(local));
   L += (mane ? mix(-.26, .10, pale) : m == FACE ? (girl ? .22 : .12) : flesh ? (has(1) ? .02 : -.10) : hard ? .05 : mix(-.13, .02, dark));
   L -= (1. - smoothstep(.05, .50, open)) * (m == FACE ? .40 : mane ? mix(.52, .12, pale) : .52);
-  L += edge * .10 - fold * .50;
+  L += edge * .10 - fold * .50 + .42 * bib_;
   L -= (1. - sh) * (m == FACE ? .0 : .30);
   // Whoever waits their turn waits in the dark: what is left of them is an edge
   // of light, the white of the eyes and whatever glows.
@@ -801,7 +808,7 @@ void main() {
   // the tail is one dark shape whenever it swings out of the light.
   if (m == 17 && vH.x < -.11 && vH.x > -20. && vH.y > -.12) { L = max(L, mix(.10, .60, smoothstep(-.34, -.26, base))); sh = 1.; }
   // White hair is paper with lines on it, in any light.
-  if (mane) L = mix(L, max(L, .16 + .30 * base), pale);
+  if (mane) L = mix(L, max(L, m == BEARD ? .23 + .20 * base : .16 + .30 * base), pale);
   // The far arm and the far leg go into the dark: one big shape, and the near
   // side reads. A bare shoulder is one shape with the chest: it goes dark from
   // where the arm begins.
@@ -824,7 +831,7 @@ void main() {
   float black = 1. - smoothstep(-ab_, ab_, Lk);
   // Seams, straps and hems get a line of their own, thinner in the light.
   float lw = mix(1.55, .75, smoothstep(0., .5, L));
-  float seam = 1. - smoothstep(lw - .6, lw + .6, vM.z / max(mpp, 1e-5));
+  float seam = (1. - smoothstep(lw - .6, lw + .6, vM.z / max(mpp, 1e-5)));
   // The edge between the two flats is brushed as well, or it would show the
   // corners of the net it is measured on.
   float Lq = L - .20 * len * st;

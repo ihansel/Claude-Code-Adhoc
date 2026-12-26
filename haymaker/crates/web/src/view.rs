@@ -942,7 +942,13 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             at.x += (p.jolt as f32 * 2.7).sin() * 0.05 * k;
         }
         if let Some(d) = d {
-            if !solid && p.team == 9 {
+            let slab = d.model == "hatch";
+            if slab && !solid && p.team == 9 {
+                // A door does not float. It lies where it fell, handle up.
+                rot = M3::rot_y(0.35).mul(&M3::rot_x(-1.5708));
+                at.y += 0.05;
+                v.fx.push(Prim { flat: true, ..glow(Sh::Halo, v3(at.x, 0.0, at.z), 0.62, 0.42, [1.0, 0.86, 0.5], 0.20 + 0.06 * (t * 0.1).sin()) });
+            } else if !solid && p.team == 9 {
                 // Something worth having floats and turns.
                 let food = d.kind != "weapon";
                 at.y += if food { 0.16 } else { 0.08 } + (t * 0.06 + p.x).sin() * 0.045;

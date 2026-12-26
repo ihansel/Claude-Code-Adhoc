@@ -44,13 +44,28 @@ vec4 pattern(int k, float s, vec3 q, vec3 n, float px) {
   if (k == 17) { float d = abs(atan(q.x, abs(q.z))) * .09; o.z = smoothstep(s / 1000. + .002, s / 1000. - .002, d); return o; }
   if (k == 18) { vec3 p = q / (s / 1000.); float a = noise3(p * 1.4), b = noise3(p * 2.9 + 4.); o.x = (a * .7 + b * .3) * .016; o.y = (a - .5) * 1.8 + (b - .5) * .9; return o; }
   if (k == 19) {
-    // Ink: waves, a rope and a compass star around the arm.
-    vec2 u = vec2(atan(q.z, q.x) * .06, q.y) / (s / 1000.);
-    float w = abs(fract(u.y * 1.3 + .18 * sin(u.x * 9.)) - .5), a = smoothstep(.13, .10, w);
-    vec2 f = vec2(fract(u.x + .5) - .5, fract(u.y * .42) - .5); f.y /= .42;
-    float t = abs(f.x) * abs(f.y) * 40. + length(f) * 1.3;
-    a = max(a * step(1.15, t), smoothstep(.95, .85, t));
-    o.z = -a * smoothstep(-.02, .01, q.y) * smoothstep(.40, .36, q.y); return o;
+    float a = atan(q.z, q.x) / 6.2832, y = q.y, e = .0016 + px;
+    if (s > 55.) {
+      // Blackwork: the whole sleeve filled in, but for three rings of skin and
+      // a row of teeth where it ends at the shoulder.
+      float t = .035 + .040 * abs(fract(a * 7.) - .5) * 2.;
+      float m = smoothstep(-e, e, y - t);
+      for (int i = 0; i < 3; i++) m *= smoothstep(-e, e, abs(y - .150 - .115 * float(i)) - .0085 + .004 * float(i));
+      o.z = -m; return o;
+    }
+    // A tentacle, twice round the arm from the shoulder down, thinner as it
+    // goes, with a row of suckers along its under edge.
+    float turn = .235, f = fract(y / turn - a + .30) - .5, d = f * turn, down = clamp((y + .02) / .50, 0., 1.);
+    float w = mix(.056, .020, down);
+    float body = abs(d) - w;
+    float along = (a + floor(y / turn - a + .30)) * 6., g = abs(fract(along) - .5) * .058;
+    float suck = length(vec2(g, d - w * .40)) - w * .34;
+    float eye = length(vec2(g, d - w * .40)) - w * .13;
+    float m = smoothstep(e, -e, body) * smoothstep(-e, e, suck);
+    m = max(m, smoothstep(e, -e, eye) * step(px, .004));
+    // The back of it catches a light.
+    m *= 1. - smoothstep(e, -e, abs(d + w * .62) - w * .07) * step(.35, noise(vec2(along * .7, 3.)));
+    o.z = -m * smoothstep(-.050, -.030, y) * step(y, .56); return o;
   }
   // Masonry and carpentry lie on the face they are looked at from.
   vec3 an = abs(n);

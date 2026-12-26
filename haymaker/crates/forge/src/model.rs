@@ -45,12 +45,13 @@ impl Around {
     }
     /// Distance to the nearest part, if any is within `far`. With `own`, what
     /// runs on from that part does not count. What hangs loose shuts out no
-    /// light: it is somewhere else by the time it is looked at.
-    fn near(&self, parts: &[Part], own: Option<usize>, p: V3, far: f32) -> f32 {
+    /// light, nor is any shut out from it: it is somewhere else by the time it is
+    /// looked at.
+    fn near(&self, parts: &[Part], own: Option<usize>, loose: bool, p: V3, far: f32) -> f32 {
         let mut d = far;
         for (i, v) in &self.list {
             let q = &parts[*i as usize];
-            if own.is_some_and(|o| o != *i as usize && kin(q, &parts[o])) || q.free && own != Some(*i as usize) {
+            if own.is_some_and(|o| o != *i as usize && kin(q, &parts[o])) || q.free != loose {
                 continue;
             }
             if (p - q.bound.0).len() - q.bound.1 < d {
@@ -65,7 +66,8 @@ impl Around {
         let mut d = far;
         for (i, v) in &self.list {
             let (q, o) = (&parts[*i as usize], &parts[own]);
-            if *i as usize == own || kin(q, o) || (q.mat == o.mat && q.line_group == o.line_group) {
+            // Nor does it draw a line round where it happens to hang.
+            if *i as usize == own || q.free != o.free || kin(q, o) || (q.mat == o.mat && q.line_group == o.line_group) {
                 continue;
             }
             if (p - q.bound.0).len() - q.bound.1 < d {
@@ -95,10 +97,10 @@ impl Around {
         let mut open = 0.0;
         for (h, w) in [(0.034, 0.42), (0.110, 0.58)] {
             let h = h * s;
-            open += w * clamp(self.near(parts, None, p + n * h, h) / h, 0.0, 1.0);
+            open += w * clamp(self.near(parts, None, parts[own].free, p + n * h, h) / h, 0.0, 1.0);
         }
         let h = 0.0105 * s;
-        let dip = 1.0 - clamp(self.near(parts, Some(own), p + n * h, h) / h, 0.0, 1.0);
+        let dip = 1.0 - clamp(self.near(parts, Some(own), parts[own].free, p + n * h, h) / h, 0.0, 1.0);
         let h2 = 0.0080 * s;
         let edge = match self.list.iter().find(|q| q.0 as usize == own) {
             Some((_, v)) => 1.0 - clamp(-parts[own].dist_of(v, p - n * h2) / h2, 0.0, 1.0),
@@ -186,7 +188,7 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
             let p = pos[k];
             hidden[k] = a.list.iter().any(|(j, v)| {
                 let (j, q) = (*j as usize, &parts[*j as usize]);
-                j != i && !q.free && (q.line_group != part.line_group || q.mat != part.mat) && (p - q.bound.0).len() < q.bound.1 && q.dist_of(v, p) < if kin(q, part) { -0.020 * s } else { deep }
+                j != i && q.free == part.free && (q.line_group != part.line_group || q.mat != part.mat) && (p - q.bound.0).len() < q.bound.1 && q.dist_of(v, p) < if kin(q, part) { -0.020 * s } else { deep }
             });
             // Under its own trunk a limb is not under anything: no line there,
             // and enough of it goes on inside that no pose can pull them apart.

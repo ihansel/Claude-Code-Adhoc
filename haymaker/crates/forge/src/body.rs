@@ -446,11 +446,11 @@ impl Tailor<'_> {
             let mut p = Part::new(mat::SKIN).all(&upper).all(&fore).zone(z).group(g).cell(0.0095 * s);
             if l.has("anchor") && sd > 0.0 {
                 p = p.bump(Bump::Anchor(s * 0.5, sd), M3::along(up, front), a.a);
-            } else if mu > 0.7 {
+            } else if mu > 0.7 || b.belly > 1.0 {
                 p = p.bump(Bump::Sinew(s * 0.5, sd), M3::along(up, front), a.a);
             }
-            if l.has("tattoo") && sd > 0.0 {
-                p = p.bump(Bump::Ink(0.05), M3::along(up, front), a.a);
+            if (l.has("tattoo") || l.has("blackwork")) && sd > 0.0 {
+                p = p.bump(Bump::Ink(if l.has("blackwork") { 0.06 } else { 0.05 }), M3::along(up, front), a.a);
             }
             self.put(p);
             let mitt = l.hands == "boxing" || sd > 0.0 && l.has("mitt");

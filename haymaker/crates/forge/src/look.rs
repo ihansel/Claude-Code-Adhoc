@@ -94,7 +94,8 @@ pub struct Look {
     /// Any of: belt (with disc, clasp, studs or title for a buckle), sash, rope, chain, scarf, suspenders, bandolier,
     /// satchel, pouches, pockets, backpack, tank (air bottle), apron, padr
     /// (near pauldron), padl, epaulets, armband, bracers, kneepads,
-    /// longwraps, rings, earrings, badge, tattoo, stripe, stripes, plaid,
+    /// longwraps, rings, earrings, badge, tattoo (a tentacle round the near arm),
+    /// blackwork (the near arm filled in, but for three rings), stripe, stripes, plaid,
     /// floral, legcamo, highcollar, turtle, tight, panel (dark flanks), long (coat tails), torn,
     /// nofringe, rows (hair that is tied back is plaited flat to the head), spikes (shoulder caps), fur (a ruff on a vest or a coat),
     /// knives (a belt of them across the chest), loot (a sack with a ship's

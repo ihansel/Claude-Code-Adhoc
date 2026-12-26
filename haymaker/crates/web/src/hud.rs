@@ -492,7 +492,7 @@ impl Hud {
             let team: Vec<&Actor> = w.actors.iter().filter(|a| a.boss && a.team == 1 && !a.gone).collect();
             let red = [1.0, 0.20, 0.20];
             if solo {
-                let (fx, fy, fw, fh) = (W - 62.0, 6.0, 46.0, 40.0);
+                let (fx, fy, fw, fh) = (W - 67.0, 6.0, 46.0, 40.0);
                 u.grad(fx - 2.4, fy - 2.0, fw + 4.8, fh + 4.0, DARK, DARK, 1.0, LEAN);
                 u.grad(fx - 1.0, fy - 0.9, fw + 2.0, fh + 1.8, [1.0, 0.65, 0.5], red, 1.0, LEAN);
                 u.grad(fx, fy, fw, fh, [0.55, 0.10, 0.14], [0.10, 0.02, 0.06], 1.0, LEAN);
@@ -502,7 +502,7 @@ impl Hud {
                 let pic = st.star(art, &w.data, &w.kits, &kit.id, &b.tint, "hudb", if pain { Mood::Hurt } else { Mood::Angry }, "idle", None, red, f, fw + fh * LEAN, fh);
                 u.pic_in(&pic, fx, fy, fw, fh, LEAN, [1.0; 3], 1.0, [1.0, 1.0, 1.0, clamp(b.flash as f32 / 4.0, 0.0, 0.7)]);
             }
-            let (bx, bw, y) = if solo { (W - 262.0, 188.0, 20.0) } else { (W / 2.0 - 150.0, 300.0, 342.0) };
+            let (bx, bw, y) = if solo { (W - 267.0, 188.0, 20.0) } else { (W / 2.0 - 150.0, 300.0, 342.0) };
             u.scaled(Face::Head, bx + bw, y - 4.0, pair(w, b.id).map_or(&kit.def.name, |t| &t.name), Al::R, WHITE, 0.82);
             for (i, m) in team.iter().take(2).enumerate() {
                 let h = if team.len() > 1 { 6.0 } else { 10.0 };

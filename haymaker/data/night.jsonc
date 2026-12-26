@@ -35,9 +35,9 @@
   "hours": [
     ["haddock"],
     ["volt", "lorelei"],
-    ["lorelei", "volt", "bulkhead+bulkhead"],
-    ["haddock+gaff", "bulkhead+wick+bulkhead"],
-    ["haddock+volt", "volt+lorelei"],
+    ["lorelei", "volt", "ma", "bulkhead+bulkhead"],
+    ["tallow", "haddock+gaff", "ma", "bulkhead+wick+bulkhead"],
+    ["haddock+volt", "volt+lorelei", "tallow+wick"],
     ["vane"]
   ],
   "twists": [

@@ -704,6 +704,10 @@ impl App {
         if def.lessons.is_empty() || self.camp.long.is_some() || matches!(self.scr, Scr::Play(Mode::Demo)) {
             return;
         }
+        // Not under the name of the place: one thing to read at a time.
+        if self.hud.cards.iter().any(|c| matches!(c.kind, CardKind::Stage(..)) && c.t < 150.0) {
+            return;
+        }
         let pages: Vec<usize> = if self.camp.heroes.len() > 1 { vec![1, 2] } else if self.hands == 1 { vec![3] } else if self.hands == 2 { vec![] } else { vec![0] };
         let keys: Vec<Vec<String>> = pages.iter().filter_map(|p| self.keys.get(*p).cloned()).collect();
         if self.fx.road.is_empty() && self.fx.road_keys.is_empty() || self.fx.road_keys != keys && self.world.tick < 400 {

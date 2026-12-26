@@ -70,7 +70,7 @@ void main() {
         // up to a line from the ear lobe to the nose.
         float up_ = mix(-.0400, -.0180, smoothstep(.060, -.010, vH.x)) + .0040 * sin(vH.x * 60.);
         b = max(smoothstep(aa, -aa, y - up_ + .004 * dry) * step(.018, z), smoothstep(aa, -aa, y + .0415) * step(z, .0185));
-        PUT(mix(ramp(row, 1., .9), vec3(.050, .070, .110), .66) * mix(.55, 1.15, smoothstep(.30, .36, dot(normalize(vF), normalize(vec3(uFront * .74, .60, .34))))), b * .92);
+        PUT(mix(ramp(row, 1., .9), vec3(.040, .050, .080), .80) * mix(.12, .62, smoothstep(.30, .36, dot(normalize(vF), normalize(vec3(uFront * .74, .60, .34))))), b * .92);
       } else shift -= b * uGaze.z * .85;
       vec2 c = vec2(atan(vH.z, vH.x) * .07, y) * vec2(330., 210.), id = floor(c), g = fract(c) - .5;
       float tick = step(.42, hash(id)) * smoothstep(.16, .05, abs(g.x + g.y * .4)) * step(abs(g.y), .36);
@@ -766,6 +766,9 @@ void main() {
   // People carry their own light, as they do in a comic: high, in front of
   // them, whatever the street lamps say.
   vec3 kd = normalize(vec3(uFront * .74, .60, .34) + uKeyDir * vec3(.12, .10, .10));
+  // In the street the lamp stands further round to the side: one half of a body
+  // is colour, and the other is not drawn at all.
+  kd = normalize(mix(kd, vec3(uFront * .88, .52, .16), m == FACE ? 0. : few));
   vec3 local = ramp(row, mat, 3.);
   float dark = 1. - smoothstep(.012, .060, lum(local));
   float edge = clamp(crease * 1.5 - .22, 0., 1.), fold = clamp(-crease * 1.35 - .12, 0., 1.);
@@ -788,7 +791,7 @@ void main() {
   if (lay == 6 || lay == 11) { kd = normalize(lay == 6 ? vec3(uFront * .62, -.70, .34) : vec3(uFront * .34, -.92, .20)); sh = 1.; open = mix(open, 1., .8); }
   float base = dot(f, kd);
   bool girl = m == FACE && has(1);
-  float L = mix(base, dot(n, kd), girl ? .14 : m == FACE ? .75 : flesh ? .26 : hard ? .8 : .18);
+  float L = mix(base, dot(n, kd), (girl ? .14 : m == FACE ? .75 : flesh ? .26 : hard ? .8 : .18) * (m == FACE ? 1. : 1. - .6 * few));
   if (girl) sh = max(sh, calm * smoothstep(.0, .2, base));  // the nose throws no smudge under the eye
   // By night only what looks up is seen, whichever way he turns.
   if (lay == 8) L = dot(n, normalize(vec3(uFront * .22, .90, .30))) - .66;
@@ -821,6 +824,12 @@ void main() {
   // The lining of a coat is what a coat is opened for: colour, never black.
   if (vT.y == 20 && m == 9) { L = max(L, .10 + .30 * smoothstep(-.2, .5, base)); sh = 1.; }
 
+  // What is lost is lost in one piece, and what is lit keeps no small change.
+  if (m != EYE && !hard && !mane) L -= few * (m == FACE ? -.05 : .02) * (1. - .8 * skirt) * (1. - .6 * bib_);
+
+  // What hangs over is heavy: undersides go first.
+  if (m != EYE && m != FACE && !mane) L -= few * .30 * smoothstep(.20, .75, -f.y) * (1. - .8 * skirt);
+
   // The brush. Strokes follow the hair, or run round the limb; they keep their
   // width on the page at any distance, and end like needles.
   float ang = atan(vQ.z, vQ.x) * .10;
@@ -850,7 +859,7 @@ void main() {
   }
   // Pigment.
   float wash = (noise3(vQ * 7. + 3.) - .5) * .12 * (1. - .7 * few);
-  float tone = mix(1.95, 3.15, lit) + shift * .7 + wash + edge * .25;
+  float tone = mix(1.95, 3.15 + .75 * few, lit) + shift * .7 + wash + edge * .25;
   vec3 alb = ramp(row, mat, tone);
   if (pt.z > 0.) {
     float mate = m == 6 ? 7. : m == 8 ? 9. : m == 10 ? 11. : mat;
@@ -866,6 +875,9 @@ void main() {
   vec3 amb = mix(uGround, uSky, .62), key = mix(uKey, vec3(lum(uKey)), .45);
   vec3 lightc = amb * .52 + key * .90;
   if (uTone > 0.) lightc = mix(vec3(1.), lightc / max(lum(lightc), .02), .30) * uTone;
+  // And what is lit is lit: paper white and full colour next to the black.
+  alb = mix(alb, max(mix(vec3(lum(alb)), alb, 1.22), 0.), few);
+  lightc *= 1. + .26 * few * lit * (1. - uDusk);
   vec3 c = alb * lightc;
 
   // Lamps lay a second colour over the flats and cut into the black.
@@ -922,7 +934,7 @@ void main() {
   // On the side away from the light the form comes back as one flat of colour,
   // cut hard: black lies between two lights, and no body sinks into the night.
   float bk = dot(normalize(vN), normalize(vec3(-uFront * .92, .22, .05))), ba = clamp(fwidth(bk), .01, .2);
-  float back_ = smoothstep(.72 - ba, .72 + ba, bk) * (m == FACE || mane || hard ? 0. : 1.) * step(.35, open);
+  float back_ = smoothstep(.72 + .10 * few - ba, .72 + .10 * few + ba, bk) * (m == FACE || mane || hard ? 0. : 1.) * step(.35, open);
   vec3 far2 = ramp(row, mat, 1.7) * mix(vec3(1.), uRim / max(lum(uRim), .02), .45) * lum(lightc) * .85;
   c = mix(c, vec3(.0060, .0052, .0090), black);
   c = mix(c, far2, black * back_ * (1. - line) * (1. - seam));

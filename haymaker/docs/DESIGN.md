@@ -93,3 +93,10 @@ up under it.
 
 A figure in the street is drawn with half the lines of a portrait (`few` in `body.frag`): one flat, one black, and the
 folds that say how the body is bent. And every floor has something large lying across it that is never seen itself.
+
+**The slab.** Miller's figures are cut out against something. Behind every fight there is one hard slab of light, thrown
+from above the page: in it the wall is paper and line, outside it the ink closes in. Scenery reaches `grade.frag` as bare
+values, so this costs a few sums a pixel and never touches a person. `Crew::shine` keeps it: slow to follow, wide enough
+for whoever is there, opened like a shutter when the first of them has come in, and held back while the page is dragged
+about, because paper against ink flickers. It is also why the lit half of a body is lighter than it was and the other
+half blacker: they are now seen against paper.

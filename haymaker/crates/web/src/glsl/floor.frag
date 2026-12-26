@@ -61,8 +61,8 @@ vec3 rings(vec2 w) {
 // Something large that is never seen lays its shadow over the ground: black,
 // on the slant, and never two alike side by side.
 float thrown(vec2 p) {
-  float P = uCast == 4 ? 5.2 : 8.6, n = floor(p.x / P + .5), k = hash(vec2(n, uSeed + 7.));
-  float x = p.x - (n + (k - .5) * .30) * P, y = p.y, u = x + y * 1.35, w = fwidth(p.x + p.y * 1.35) + .012;
+  float P = uCast == 4 ? 5.2 : 8.6, s = p.x + p.y * 1.35, n = floor(s / P + .5), k = hash(vec2(n, uSeed + 7.));
+  float y = p.y, u = s - (n + (k - .5) * .30) * P, w = fwidth(p.x + p.y * 1.35) + .012;
   if (uCast == 1) {
     // A wall in the way, and the light that comes through its panes.
     vec2 q = vec2((u + .2) / .92, (y - .10) / .62), f = abs(fract(q) - .5);

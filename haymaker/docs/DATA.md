@@ -274,7 +274,7 @@ often the hero was hidden, how often enemies stood in one another, and how fair 
 |---|---|
 | `name` `place` `clock` | The title. `name` is set in type and dropped into the street, in as many lines as make it biggest; its sides take the spot colour of `mood.page` |
 | `length` `depth` | Size of the walkable street |
-| `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move, `page`, and more sets of inks by name in `pages` |
+| `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move, `page`, more sets of inks by name in `pages`, and `slab`, how strong the light is that a fight stands against (1 if left out, 0 for none) |
 | `stark` | Print it in ink and paper, keeping only the hottest colours |
 | `floor` `sky` | `asphalt deck flags tiles water void`, and `night stormsky` |
 | `floor.shadow` | What lies between the great lamp and the ground: `window crane rigging pillars`. It is never seen, only its shadow, in black across the floor |

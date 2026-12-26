@@ -10,6 +10,7 @@ uniform vec3 uWere[5];  // the inks being painted over
 uniform float uTurn;    // how far the brush has got
 uniform vec4 uLens;
 uniform vec4 uBeam;     // a follow-spot: middle and radii
+uniform vec4 uSlab;     // the light a fight stands against: middle, foot, half its width, how strong
 uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec4 uSweep;    // the great lamp going by: left, right, how much, how deep people stand
 uniform vec3 uWedge;    // a lamp somebody holds: where it is, and where the ground is
@@ -77,12 +78,25 @@ void main() {
   // Blacks are spotted, not shaded: whatever is dark enough goes all the way,
   // with the drag of a dry brush along its edge.
   float drag = noise(q * vec2(.012, .19)) - .5, spot = smoothstep(-.012, .012, t - .205 - drag * .11 - mott * .10);
-  vec3 c = washes(max(t, .16) * spot + mott * .16 * smoothstep(.1, .3, t), warm);
+  float inky = max(t, .16) * spot, hush = 1.;
+  if (uSlab.w > 0. && s.a < .5) {
+    // Behind a fight there is one hard slab of light, thrown from above the
+    // page: in it the wall is paper and line, outside of it the ink closes in.
+    float tear = (noise(q * vec2(.010, .13)) - .5) * .05, k = clamp((1.35 - u.y) / (1.35 - uSlab.y), 0., 1.);
+    float in1 = smoothstep(.0025, -.0025, abs(u.x - uSlab.x + .17 * (.80 - k)) - uSlab.z * k + tear) * step(uSlab.y, u.y);
+    in1 = max(in1, smoothstep(.02, -.02, length((u - uSlab.xy) / vec2(uSlab.z, uSlab.z * .62)) - 1. + tear * 3.));
+    in1 *= step(.001, uSlab.z);
+    float paper = spot * (.57 + .32 * smoothstep(.28, .62, t));
+    inky = mix(inky, mix(inky * .62, paper, in1), uSlab.w);
+    warm = mix(warm, 1., in1 * uSlab.w);
+    hush = 1. - in1 * uSlab.w;
+  }
+  vec3 c = washes(inky + mott * .16 * smoothstep(.1, .3, t), warm);
   c *= 1. - rim * .22;
   // Where people stand the wall behind them has half its contrast, round a dark
   // tint of the page: they are cut out of it, whatever they wear.
   float quiet = smoothstep(.020, .036, s.a) * smoothstep(.12, .06, s.a);
-  c = mix(c, washes(.25, warm * .6), .55 * quiet);
+  c = mix(c, washes(.25, warm * .6), .55 * quiet * hush);
   c = mix(c, own, smoothstep(.04, 1., s.a));
 #ifdef CUE
   // Before the great lamp is lit nothing has a colour of its own.

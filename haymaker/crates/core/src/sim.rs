@@ -2719,6 +2719,11 @@ impl World {
             }
             if t.y > 0.0 || t.vy > 0.0 || live {
                 t.x += t.vx;
+                if t.team == 9 {
+                    // What is to be picked up stays where somebody can stand.
+                    let (lo, hi) = self.run.rim();
+                    t.x = clamp(t.x, lo, hi);
+                }
                 t.z = clamp(t.z + t.vz, 0.0, self.depth());
                 t.vy -= g * if live { d.gravity } else { 1.0 };
                 t.y += t.vy;

@@ -871,6 +871,10 @@ pub struct Lamp {
 
 pub use haymaker_forge::sets::Piece;
 
+fn full() -> f32 {
+    1.0
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Mood {
@@ -896,6 +900,9 @@ pub struct Mood {
     pub contrast: f32,
     /// Background scroll in pixels per tick, for stages that move.
     pub drift: f32,
+    /// The slab of light a fight stands against: 0 none, 1 as strong as it goes.
+    #[serde(default = "full")]
+    pub slab: f32,
 }
 
 /// A round against the clock: take the big thing apart before time is up.

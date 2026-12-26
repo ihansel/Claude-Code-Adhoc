@@ -465,8 +465,10 @@ impl World {
             if (want - self.cam).abs() < 0.3 {
                 self.cam = want;
             }
-            let fight = self.run.phase == Phase::Fight && self.run.brink[1] <= 0.0;
-            let past = |stuck: bool, spare: f32| if fight && stuck { clamp(spare, 0.0, PAST) } else { 0.0 };
+            let fight = self.run.phase == Phase::Fight;
+            // Beyond a brink there is nothing underfoot, but plenty to look at.
+            let airy = self.run.brink[1] > 0.0;
+            let past = |stuck: bool, spare: f32| if fight && stuck { if airy { PAST } else { clamp(spare, 0.0, PAST) } } else { 0.0 };
             self.run.past = [past(self.cam <= lo + 2.0, self.cam), past(self.cam >= hi - 2.0, self.run.def.length - VIEW_W - self.cam)];
         }
         if self.run.phase == Phase::Roam {

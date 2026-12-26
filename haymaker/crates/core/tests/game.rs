@@ -1218,3 +1218,27 @@ fn heavy_hands_hold_a_harpoon_too() {
         assert!(without > 0.0 && (with / without - 1.18).abs() < 0.02, "{hero}'s {mv}: {with} against {without}");
     }
 }
+
+/// Food that has gone over the side is food nobody will ever have.
+#[test]
+fn nothing_drops_where_nobody_can_stand() {
+    let c = game();
+    let mut w = world(&c, "tower", &["rook"], 3);
+    for _ in 0..400 {
+        w.step(&[Input::default()]);
+        w.paused = false;
+    }
+    let (lo, hi) = w.run.rim();
+    assert!(hi - lo < 640.0, "the tower has no brink");
+    for (i, x) in [lo - 60.0, hi + 60.0].into_iter().enumerate() {
+        w.things.push(sim::Thing { id: 9000 + i as u32, item: "dumplings".into(), x, y: 40.0, z: 20.0, vx: if i == 0 { -2.0 } else { 2.0 }, vy: 3.0, uses: 1, team: 9, ..Default::default() });
+    }
+    w.actors.retain(|a| a.team == 0);
+    for _ in 0..90 {
+        w.step(&[Input::default()]);
+        w.paused = false;
+    }
+    let left: Vec<f32> = w.things.iter().filter(|t| t.id >= 9000).map(|t| t.x).collect();
+    assert_eq!(left.len(), 2, "one of them was lost");
+    assert!(left.iter().all(|x| (lo..=hi).contains(x)), "out of reach: {left:?} of {lo}..{hi}");
+}

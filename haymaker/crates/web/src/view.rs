@@ -256,6 +256,11 @@ pub struct Crew {
     shed: Vec<Shed>,
     now: Shot,
     was: Shot,
+    /// The light behind a fight, now and a tick ago: its middle and half its
+    /// width, metres, and how far it is open.
+    slab: [[f32; 3]; 2],
+    /// How much of it is held back while the page is on the move.
+    hurry: f32,
     n: u32,
     /// Whoever was just sent flying, and when he was last in the air.
     chase: Option<(f32, u32)>,
@@ -581,7 +586,33 @@ impl Crew {
 
     // ---- the camera -----------------------------------------------------------
 
+    /// Keeps the light behind a fight. It is slow to follow, as a lamp on a
+    /// stand would be, and gives nobody away before the fight begins.
+    fn shine(&mut self, w: &World) {
+        self.slab[1] = self.slab[0];
+        let near: Vec<f32> = w.actors.iter().filter(|a| a.alive() && !a.gone && a.st != St::Enter && (a.x - w.cam - 320.0).abs() < 380.0).map(|a| a.x * M).collect();
+        let on = w.run.phase == Phase::Fight && w.foes().any(|a| a.alive() && a.st != St::Enter) && !near.is_empty() && !self.calm;
+        let s = &mut self.slab[0];
+        if on {
+            let n = near.len() as f32;
+            let mid = near.iter().sum::<f32>() / n;
+            let wide = clamp((near.iter().map(|x| (x - mid).powi(2)).sum::<f32>() / n).sqrt() * 1.3 + 1.0, 1.5, 2.5);
+            if s[2] <= 0.0 {
+                (s[0], s[1]) = (mid, wide);
+            }
+            s[0] += clamp((mid - s[0]) * 0.045, -0.05, 0.05);
+            s[1] += (wide - s[1]) * 0.03;
+            s[2] = (s[2] + 0.07).min(1.0);
+        } else {
+            s[2] = (s[2] - 0.05).max(0.0);
+        }
+        // While the page is dragged about, paper against ink would flicker.
+        let fast = (self.now.zoom - self.was.zoom).abs() * 14.0 + (self.now.slide + self.now.base - self.was.slide - self.was.base).abs() * 9.0;
+        self.hurry += (clamp(fast - 0.18, 0.0, 0.62) - self.hurry) * if fast - 0.18 > self.hurry { 0.35 } else { 0.05 };
+    }
+
     fn frame(&mut self, w: &World, still: bool) {
+        self.shine(w);
         let first = self.now.zoom == 0.0;
         self.was = self.now;
         let base = (w.cam + 320.0) * M;
@@ -1278,6 +1309,14 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
     if low {
         v.danger = 0.55 + 0.35 * (t * 0.12).sin();
+    }
+    let (s, o) = (crew.slab[0], crew.slab[1]);
+    if s[2] > 0.0 && w.run.def.mood.slab > 0.0 {
+        let k = mix(o[2], s[2], alpha);
+        let q = v.cam.project(v3(mix(o[0], s[0], alpha), 0.0, w.depth() * 0.45 * DEPTH));
+        // It opens like a shutter.
+        let half = mix(o[1], s[1], alpha) * q[2] * (1.0 - (1.0 - k) * (1.0 - k));
+        v.slab = [q[0] / W, 1.0 - q[1] / H, half / W, w.run.def.mood.slab.min(1.0) * (1.0 - crew.hurry) * if fx.flashy { 1.0 } else { 0.55 }];
     }
     fx.dark.light(m, &mut v, fx.flashy);
     if v.stark[0] > 0.0 {

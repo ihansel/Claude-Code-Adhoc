@@ -1385,9 +1385,20 @@ impl App {
             to[2] = 0.22;
             if let Some(a) = who {
                 let mut cam = self.crew.cam(&self.world, 1.0);
+                // Whoever they say it to belongs in the picture, and so do both
+                // their hats.
+                let hero = self.world.heroes().filter(|h| h.alive() && (h.x - a.x).abs() < 330.0).min_by(|p, q| (p.x - a.x).abs().total_cmp(&(q.x - a.x).abs()));
+                let tall = |a: &Actor| self.world.kits[a.kit].tall * 1.08;
+                let head = tall(a).max(hero.map_or(0.0, tall));
+                let fits = 226.0 / (head * crate::render::M * cam.project(crate::render::world(a.x, 0.0, a.z))[2]);
+                to[2] = (fits - 1.0).clamp(-0.18, 0.22);
                 cam.zoom *= 1.0 + to[2];
                 let q = cam.project(crate::render::world(a.x, 0.0, a.z));
-                let (x, y) = (if l.side == "right" { 290.0 } else { 376.0 }, 272.0);
+                let (mut x, y): (f32, f32) = (if l.side == "right" { 290.0 } else { 376.0 }, 262.0);
+                if let Some(h) = hero {
+                    let o = cam.project(crate::render::world(h.x, 0.0, h.z))[0] - q[0];
+                    x = if l.side == "right" { x.max(74.0 - o).min(420.0) } else { x.min(566.0 - o).max(220.0) };
+                }
                 // Never past an end of the street.
                 let (lo, hi) = (320.0 / q[2] - cam.at.x, self.world.run.def.length * crate::render::M - 320.0 / q[2] - cam.at.x);
                 to[0] = ((q[0] - x) / q[2]).clamp(-2.4, 2.4).min(hi).max(lo);

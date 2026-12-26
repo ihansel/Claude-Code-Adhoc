@@ -487,6 +487,8 @@ pub struct View {
     pub spot: [f32; 4],
     /// The light a fight stands against: middle, foot, half its width, how strong.
     pub slab: [f32; 4],
+    /// Which shape that light has: a place in `data::LIGHTS`.
+    pub shape: f32,
     /// Where its shaft comes from, and whether they are.
     pub gloom: [f32; 2],
     /// The great lamp going by: the left and right of its light on the page, 0
@@ -548,6 +550,7 @@ impl Default for View {
             hot: [0.0; 3],
             spot: [0.0, -9.0, 0.0, 0.0],
             slab: [0.0; 4],
+            shape: 0.0,
             gloom: [0.5, 0.0],
             sweep: [0.0; 3],
             wedge: [0.0; 3],
@@ -1197,6 +1200,7 @@ impl Gfx {
         p.f3("uHot", v.hot);
         p.f4("uBeam", v.spot);
         p.f4("uSlab", v.slab);
+        p.f("uLamp", v.shape);
         p.f2("uGloom", v.gloom);
         p.f3("uWedge", v.wedge);
         p.f4("uSweep", [v.sweep[0], v.sweep[1], v.sweep[2], v.cam.deep(WALL_Z - 0.6)]);

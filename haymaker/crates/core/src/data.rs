@@ -871,6 +871,9 @@ pub struct Lamp {
 
 pub use haymaker_forge::sets::Piece;
 
+/// What the light behind a fight falls through.
+pub const LIGHTS: [&str; 7] = ["lamp", "blinds", "door", "arch", "headlamps", "beam", "spot"];
+
 fn full() -> f32 {
     1.0
 }
@@ -903,6 +906,8 @@ pub struct Mood {
     /// The slab of light a fight stands against: 0 none, 1 as strong as it goes.
     #[serde(default = "full")]
     pub slab: f32,
+    /// The shape of it, one of [`LIGHTS`]; left out, a street lamp.
+    pub light: String,
 }
 
 /// A round against the clock: take the big thing apart before time is up.
@@ -1488,6 +1493,9 @@ impl GameData {
                         return Err(format!("stages/{k}: unknown scene \"{sc}\""));
                     }
                 }
+            }
+            if !s.mood.light.is_empty() && !LIGHTS.contains(&s.mood.light.as_str()) {
+                return Err(format!("stages/{k}: no light called \"{}\"; there are {}", s.mood.light, LIGHTS.join(", ")));
             }
             if let Some(b) = &s.bonus {
                 for sc in [&b.win, &b.lose] {

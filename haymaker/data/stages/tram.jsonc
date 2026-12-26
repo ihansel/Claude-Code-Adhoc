@@ -7,7 +7,7 @@
     "haze":"#8a4a52","haze_amount":0.42,"sky":["#1a1433","#4a2a55","#a8485a","#f08a4a"],
     "page":["#120a18","#6a5088","#ea6a34","#ffe0ac","#7ff0e6"],
     "pages":{"live":["#050a16","#1f4f94","#4f9ac6","#e6f6ff","#ffd23a"]},
-    "rain":0.0,"wind":1.0,"wet":0.25,"saturation":1.12,"contrast":1.05,"drift":7.0
+    "rain":0.0,"wind":1.0,"wet":0.25,"light":"lamp","saturation":1.12,"contrast":1.05,"drift":7.0
   },
   "sky": {"kit":"night","stars":0.15,"moon":0},
   "far": [{"kit":"skyline","seed":21,"color":"#5a3558","light":"#ffd08a","height":130}],

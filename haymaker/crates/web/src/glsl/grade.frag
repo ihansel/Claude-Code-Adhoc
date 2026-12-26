@@ -11,6 +11,7 @@ uniform float uTurn;    // how far the brush has got
 uniform vec4 uLens;
 uniform vec4 uBeam;     // a follow-spot: middle and radii
 uniform vec4 uSlab;     // the light a fight stands against: middle, foot, half its width, how strong
+uniform float uLamp;    // and what it falls through: data::LIGHTS
 uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec4 uSweep;    // the great lamp going by: left, right, how much, how deep people stand
 uniform vec3 uWedge;    // a lamp somebody holds: where it is, and where the ground is
@@ -38,6 +39,49 @@ float val(vec3 c) { return pow(max(lum(c), 0.), .4545); }
 vec3 washes(float t, float warm) {
   vec3 w = mix(P[1], P[2], warm);
   return mix(mix(P[0], w, clamp(t / .50, 0., 1.)), P[3], smoothstep(.54, .90, t));
+}
+// How much of the light a fight stands against is here. `near` is one on the
+// wall behind the lane, where a bar may not shout over what is being done.
+float slab(vec2 u, float tear, float near) {
+  if (uSlab.z < .001) return 0.;
+  vec2 v = (u - uSlab.xy) * vec2(1., .5625);
+  float h = uSlab.z, aa = .0025, up = step(0., v.y), on;
+  // On the ground it is a pool, whatever it came through.
+  float pool = smoothstep(.02, -.02, length((u - uSlab.xy) / vec2(h, h * .62)) - 1. + tear * 3.);
+#define IN(d) smoothstep(aa, -aa, d)
+  if (uLamp < .5) {
+    // A lamp above the page.
+    float k = clamp((1.35 - u.y) / (1.35 - uSlab.y), 0., 1.);
+    on = IN(abs(v.x + .17 * (.80 - k)) - h * k + tear) * up;
+  } else if (uLamp < 1.5) {
+    // A tall window with its blinds half shut.
+    float x = v.x + v.y * .16, y = v.y + v.x * .10;
+    on = IN(abs(x) - h * .98 + tear * .6) * IN(y - .385) * up;
+    float bar = smoothstep(.10, .06, abs(fract(y / .047) - .5) - .09 + tear * .8);
+    on *= 1. - bar * (1. - .45 * near) * smoothstep(.02, .04, y);
+    float lie = smoothstep(.10, .06, abs(fract((v.y + v.x * .12) / .040) - .5) - .07 + tear * .8);
+    pool *= 1. - .8 * lie * smoothstep(-.050, -.070, v.y);
+  } else if (uLamp < 2.5) {
+    // A door that somebody has left open.
+    on = IN(abs(v.x + v.y * .10) - h * .84 + tear * .6) * IN(v.y - .345 - v.x * .06) * up;
+    pool = max(IN(abs(v.x - v.y * .35) - h * .84 + v.y * 1.1 + tear) * (1. - up) * smoothstep(-.200, -.192, v.y + tear * .5), pool * up);
+  } else if (uLamp < 3.5) {
+    // The mouth of a vault.
+    float w = h * .92, s = max(.30 - w * .62, .08);
+    on = v.y < s ? IN(abs(v.x) - w + tear * .6) * up : IN(length(vec2(v.x, (v.y - s) * 1.55)) - w + tear * .6);
+  } else if (uLamp < 4.5) {
+    // Two headlamps, low, from over the left edge of the page.
+    float x = u.x + .12;
+    on = max(IN(abs(v.y - .085 - .03 * x) - .012 - .150 * x + tear * .8), pool * (1. - up));
+    pool = max(pool, IN(abs(v.y + .030 + .035 * x) - .018 - .065 * x + tear * .5) * (1. - up));
+  } else if (uLamp < 5.5) {
+    // The great lamp, slantwise through the rain.
+    on = IN(abs(v.x - v.y * .95) - h * (.98 - v.y * .9) + tear) * up;
+  } else {
+    // A follow spot on a curtain.
+    on = IN(length(v - vec2(0., .150)) - max(h * .86, .19) + tear * .35) * up;
+  }
+  return max(on, pool);
 }
 void main() {
   vec2 u = vU, d = u - .5, px = gl_FragCoord.xy;
@@ -82,10 +126,7 @@ void main() {
   if (uSlab.w > 0. && s.a < .5) {
     // Behind a fight there is one hard slab of light, thrown from above the
     // page: in it the wall is paper and line, outside of it the ink closes in.
-    float tear = (noise(q * vec2(.010, .13)) - .5) * .05, k = clamp((1.35 - u.y) / (1.35 - uSlab.y), 0., 1.);
-    float in1 = smoothstep(.0025, -.0025, abs(u.x - uSlab.x + .17 * (.80 - k)) - uSlab.z * k + tear) * step(uSlab.y, u.y);
-    in1 = max(in1, smoothstep(.02, -.02, length((u - uSlab.xy) / vec2(uSlab.z, uSlab.z * .62)) - 1. + tear * 3.));
-    in1 *= step(.001, uSlab.z);
+    float in1 = slab(u, (noise(q * vec2(.010, .13)) - .5) * .05, smoothstep(.016, .030, s.a));
     float paper = spot * (.57 + .32 * smoothstep(.28, .62, t));
     inky = mix(inky, mix(inky * .62, paper, in1), uSlab.w);
     warm = mix(warm, 1., in1 * uSlab.w);

@@ -8,7 +8,7 @@
     "page":["#0a0c14","#4b6886","#9aa6a8","#eef0ea","#ffc42e"],
     // `ink`: his, ink and paper and one lamp. `blaze`: what it looks like once that lamp is out.
     "pages":{"ink":["#07080c","#2a313d","#7f8890","#f0eee4","#ffc42e"],"blaze":["#120404","#8a1410","#ee5a18","#ffe9b8","#ffc42e"]},
-    "rain":1.0,"wind":1.4,"wet":1.0,"storm":true,"saturation":1.05,"contrast":1.1
+    "rain":1.0,"wind":1.4,"wet":1.0,"storm":true,"light":"beam","saturation":1.05,"contrast":1.1
   },
   "sky": {"kit":"stormsky"},
   "far": [{"kit":"sea","seed":5,"color":"#1f3a5a","height":70}],

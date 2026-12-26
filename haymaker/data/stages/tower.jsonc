@@ -10,7 +10,7 @@
     "haze":"#3a3350","haze_amount":0.0,"sky":["#070b18","#121c38","#26406a","#4a6a8c"],
     "page":["#0c0a12","#5a5270","#d99a4a","#f3e7cc","#ffc42e"],
     "pages":{"storm":["#0a0c14","#3f5f86","#8fa6b4","#eef0ea","#ffc42e"],"wrath":["#0c0406","#6e1220","#b02a2c","#f8e9da","#ffc42e"]},
-    "rain":0.0,"wind":0.6,"wet":0.0,"saturation":1.05,"contrast":1.1
+    "rain":0.0,"wind":0.6,"wet":0.0,"light":"door","saturation":1.05,"contrast":1.1
   },
   "sky": {"kit":"stormsky"},
   "far": [{"kit":"sea","seed":5,"color":"#1f3a5a","height":70}],

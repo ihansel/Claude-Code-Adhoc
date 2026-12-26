@@ -259,8 +259,6 @@ pub struct Crew {
     /// The light behind a fight, now and a tick ago: its middle and half its
     /// width, metres, and how far it is open.
     slab: [[f32; 3]; 2],
-    /// How much of it is held back while the page is on the move.
-    hurry: f32,
     n: u32,
     /// Whoever was just sent flying, and when he was last in the air.
     chase: Option<(f32, u32)>,
@@ -590,25 +588,35 @@ impl Crew {
     /// stand would be, and gives nobody away before the fight begins.
     fn shine(&mut self, w: &World) {
         self.slab[1] = self.slab[0];
-        let near: Vec<f32> = w.actors.iter().filter(|a| a.alive() && !a.gone && a.st != St::Enter && (a.x - w.cam - 320.0).abs() < 380.0).map(|a| a.x * M).collect();
-        let on = w.run.phase == Phase::Fight && w.foes().any(|a| a.alive() && a.st != St::Enter) && !near.is_empty() && !self.calm;
+        let here = |a: &&Actor| !a.gone && a.st != St::Enter && (a.x - w.cam - 320.0).abs() < 400.0;
+        // The heroes, whoever is at their elbow, and whoever has just been hit,
+        // alive or not: nobody is struck in the dark.
+        let heroes: Vec<f32> = w.actors.iter().filter(here).filter(|a| a.team == 0 && a.alive()).map(|a| a.x).collect();
+        let by = |x: f32, d: f32| heroes.iter().any(|h| (h - x).abs() < d);
+        let foe = |a: &&Actor| a.team == 1 && if matches!(a.st, St::Hit | St::Fly | St::Stun | St::Held | St::Thrown) { by(a.x, 330.0) } else { a.alive() && by(a.x, 200.0) };
+        let mut at: Vec<f32> = w.actors.iter().filter(here).filter(foe).map(|a| a.x).chain(heroes.iter().copied()).collect();
+        let big = w.run.def.bonus.is_some();
+        if big {
+            at.extend(w.props.iter().filter(|p| p.hp > 0.0 && w.data.items.get(&p.item).is_some_and(|d| d.half[0] > 0.0)).map(|p| p.x));
+        }
+        let on = !heroes.is_empty() && !self.calm && (big || w.run.phase == Phase::Fight && w.foes().any(|a| a.alive() && a.st != St::Enter));
         let s = &mut self.slab[0];
         if on {
-            let n = near.len() as f32;
-            let mid = near.iter().sum::<f32>() / n;
-            let wide = clamp((near.iter().map(|x| (x - mid).powi(2)).sum::<f32>() / n).sqrt() * 1.3 + 1.0, 1.5, 2.5);
+            let (lo, hi) = at.iter().fold((f32::MAX, f32::MIN), |(l, h), x| (l.min(x * M), h.max(x * M)));
+            let mid = (lo + hi) * 0.5;
+            let wide = clamp((hi - lo) * 0.5 + 0.95, 1.6, 3.0);
             if s[2] <= 0.0 {
                 (s[0], s[1]) = (mid, wide);
             }
-            s[0] += clamp((mid - s[0]) * 0.045, -0.05, 0.05);
-            s[1] += (wide - s[1]) * 0.03;
+            // It drifts, unless somebody is about to be left outside.
+            let out = (lo - (s[0] - s[1])).min(s[0] + s[1] - hi);
+            let k = if out < 0.35 { 0.11 } else { 0.035 };
+            s[0] += clamp((mid - s[0]) * k, -0.10, 0.10);
+            s[1] += (wide - s[1]) * if wide > s[1] { 0.10 } else { 0.02 };
             s[2] = (s[2] + 0.07).min(1.0);
         } else {
             s[2] = (s[2] - 0.05).max(0.0);
         }
-        // While the page is dragged about, paper against ink would flicker.
-        let fast = (self.now.zoom - self.was.zoom).abs() * 14.0 + (self.now.slide + self.now.base - self.was.slide - self.was.base).abs() * 9.0;
-        self.hurry += (clamp(fast - 0.18, 0.0, 0.62) - self.hurry) * if fast - 0.18 > self.hurry { 0.35 } else { 0.05 };
     }
 
     fn frame(&mut self, w: &World, still: bool) {
@@ -705,8 +713,10 @@ impl Crew {
         // street to spare on the other side of it.
         if !heroes.is_empty() && w.run.phase == Phase::Fight {
             let half = 4.0 / want.zoom;
+            // On a deck with a brink the corners are part of the fight.
+            let edge = if w.run.def.brink[1] > w.run.def.brink[0] { EDGE + 0.6 } else { EDGE };
             let (lo, hi) = heroes.iter().fold((f32::MAX, f32::MIN), |(l, h), a| (l.min(a.x * M - base), h.max(a.x * M - base)));
-            let (most, least) = (lo + half - EDGE, hi - half + EDGE);
+            let (most, least) = (lo + half - edge, hi - half + edge);
             let to = if least > most { (lo + hi) * 0.5 } else { clamp(want.slide, least, most) };
             let to = clamp(to, -room - past[0].max(0.45), room + past[1].max(0.45));
             if (to - want.slide).abs() > 0.01 {
@@ -1316,7 +1326,8 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         let q = v.cam.project(v3(mix(o[0], s[0], alpha), 0.0, w.depth() * 0.45 * DEPTH));
         // It opens like a shutter.
         let half = mix(o[1], s[1], alpha) * q[2] * (1.0 - (1.0 - k) * (1.0 - k));
-        v.slab = [q[0] / W, 1.0 - q[1] / H, half / W, w.run.def.mood.slab.min(1.0) * (1.0 - crew.hurry) * if fx.flashy { 1.0 } else { 0.55 }];
+        v.slab = [q[0] / W, 1.0 - q[1] / H, half / W, w.run.def.mood.slab.min(1.0) * if fx.flashy { 1.0 } else { 0.55 }];
+        v.shape = haymaker_core::data::LIGHTS.iter().position(|l| *l == w.run.def.mood.light).unwrap_or(0) as f32;
     }
     fx.dark.light(m, &mut v, fx.flashy);
     if v.stark[0] > 0.0 {

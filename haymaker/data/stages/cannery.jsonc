@@ -8,7 +8,7 @@
     "haze":"#5a5320","haze_amount":0.35,"sky":["#0c0b08","#1a180e","#2a2610","#3a3414"],
     "page":["#0b0a0c","#4a4740","#e8b91c","#fbf3d6","#d81e1a"],
     "pages":{"furnace":["#120506","#6a1c14","#f0641a","#ffe9b4","#fff25a"],"brine":["#04100f","#17504a","#4fb09a","#eaf8e0","#ff3a22"]},
-    "rain":0.0,"wind":0.0,"wet":0.45,"saturation":1.1,"contrast":1.12
+    "rain":0.0,"wind":0.0,"wet":0.45,"light":"blinds","saturation":1.1,"contrast":1.12
   },
   "sky": {"kit":"void"},
   "far": [], "mid": [],

@@ -155,7 +155,7 @@ impl App {
             }
             // The head and the hands matter, the boots less.
             let ahead = a.face * half * 0.8;
-            taken.push(([foot[0] - half + ahead.min(0.0), top[1] - 6.0, foot[0] + half + ahead.max(0.0), top[1] + (foot[1] - top[1]) * 0.62], if hero { 5.0 } else if a.id == n.who || a.boss { 3.0 } else { 1.0 }));
+            taken.push(([foot[0] - half + ahead.min(0.0), top[1] - 6.0, foot[0] + half + ahead.max(0.0), top[1] + (foot[1] - top[1]) * 0.62], if hero { 5.0 } else if a.id == n.who || a.boss || self.world.heroes().any(|h| (h.x - a.x).abs() < 80.0) { 3.5 } else { 1.0 }));
             // What they are saying, or what is said about them, goes over them.
             let says = self.hud.barks.iter().any(|b| b.0 == a.id);
             if says || a.id == n.who && n.kind == Kind::Eyes {

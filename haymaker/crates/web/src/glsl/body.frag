@@ -805,7 +805,7 @@ void main() {
   // Whoever waits their turn waits in the dark: what is left of them is an edge
   // of light, the white of the eyes and whatever glows. A pale shirt stays a
   // shape: five men in a row are told apart by it.
-  L -= uDusk * (m == FACE ? .06 : flesh ? .20 : mix(.46, .10, pale));
+  L -= uDusk * (m == FACE ? .06 : flesh ? .14 : mix(.27, .04, pale));
   // The skirts of a coat hang behind the light; they stay in colour, and the
   // black goes to the pleats.
   float skirt = float(vT.y == 20 || vT.y == 35);
@@ -828,7 +828,9 @@ void main() {
   if (m != EYE && !hard && !mane) L -= few * (m == FACE ? -.05 : .02) * (1. - .8 * skirt) * (1. - .6 * bib_);
 
   // What hangs over is heavy: undersides go first.
-  if (m != EYE && m != FACE && !mane) L -= few * .30 * smoothstep(.20, .75, -f.y) * (1. - .8 * skirt);
+  if (m != EYE && m != FACE && !mane) L -= few * mix(.26, .08, pale) * smoothstep(.20, .75, -f.y) * (1. - .8 * skirt);
+  // White boots, a white coat: what somebody is known by stays paper.
+  if (!mane && !hard && m != EYE) L += few * (m == FACE ? 0. : flesh ? .03 : .04 + .13 * pale);
 
   // The brush. Strokes follow the hair, or run round the limb; they keep their
   // width on the page at any distance, and end like needles.

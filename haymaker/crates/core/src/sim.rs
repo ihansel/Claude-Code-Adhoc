@@ -3151,7 +3151,7 @@ impl World {
     }
 
     fn separate(&mut self) {
-        const WIDE: f32 = 56.0;
+        const WIDE: f32 = 100.0;
         self.clear();
         for i in 0..self.actors.len() {
             for k in i + 1..self.actors.len() {
@@ -3202,7 +3202,7 @@ impl World {
                 }
                 let (dx, dz) = (b.x - a.x, b.z - a.z);
                 let wide = WIDE + (self.kits[a.kit].half + self.kits[b.kit].half - 32.0) * 0.8;
-                let near = 1.0 - dz.abs() / 96.0;
+                let near = 1.0 - dz.abs() / 160.0;
                 if dx.abs() < wide && near > 0.0 {
                     // Whoever's turn it is walks on; the other makes way.
                     let (p, q) = match (a.mind.slot || swings(a), b.mind.slot || swings(b)) {

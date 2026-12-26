@@ -7,7 +7,7 @@
     "key":"#ffd9b0","ambient":"#5a3a4a","rim":"#ffe0b8","key_dir":[-0.42,0.74,0.6],"rim_dir":[0.82,0.34,-0.44],
     "haze":"#5a1a2c","haze_amount":0.3,"sky":["#0c0408","#1a060e","#2a0a16","#3a0e1c"],
     "page":["#0e0509","#6e1a2e","#b9762c","#f4e4c6","#ff2b4e"],
-    "rain":0.0,"wind":0.0,"wet":0.75,"saturation":1.1,"contrast":1.1
+    "rain":0.0,"wind":0.0,"wet":0.75,"light":"spot","saturation":1.1,"contrast":1.1
   },
   "sky": {"kit":"void"},
   "far": [], "mid": [],

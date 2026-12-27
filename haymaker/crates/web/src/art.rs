@@ -198,7 +198,7 @@ impl Art {
         if let Some(g) = self.geo.get(&key) {
             return *g;
         }
-        let m = scenery::mesh(&props::parts(model), Way { row: 0, px: 0.006, wall: false, thing: true });
+        let m = scenery::mesh(&props::parts(model), Way { row: 0, px: props::fine(model), wall: false, thing: true });
         let g = Geo::new(&m);
         self.geo.insert(key, g);
         g

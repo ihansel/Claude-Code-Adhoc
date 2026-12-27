@@ -417,6 +417,102 @@ pub fn bottles(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
     }
 }
 
+/// What hangs over the street, what holds it there, and what is left of it.
+pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
+    use haymaker_core::hoist::Load;
+    const HOOK: f32 = 1.50;
+    for (n, (h, r)) in w.run.def.hoists.iter().zip(&w.run.rigs).enumerate() {
+        if (h.x * M - v.cam.at.x).abs() > 7.5 {
+            continue;
+        }
+        let (wheel, paint) = (art.thing("drumwheel"), art.item_pal(&w.data, &h.item));
+        let mut thing = |v: &mut View, id: &str, at: V3, rot: M3, k: f32| {
+            let geo = art.thing(w.data.items.get(id).map(|d| d.shape(1.0)).unwrap_or(""));
+            let row = v.bones.rigid(&rot, V3::ZERO, k);
+            let mut b = Body::new(geo, art.item_pal(&w.data, id), row, at);
+            b.ink = 0.9;
+            // Its shade is where it will come down, not where the lamp has it.
+            b.shadow = id != h.load;
+            v.bodies.push(b);
+        };
+        // The drum of the winch, and how far it has run out.
+        let [wx, wz] = h.winch;
+        let hub = world(wx, 0.0, wz) + v3(0.0, 0.56, 0.0);
+        let ran = if r.ran > 0 { r.ran as f32 - 1.0 + alpha } else { 0.0 };
+        let turn = 46.0 * (1.0 - (-ran / 34.0).exp());
+        let row = v.bones.rigid(&M3::rot_z(-turn + 0.3), V3::ZERO, 1.0);
+        let mut b = Body::new(wheel, paint, row, hub);
+        b.ink = 0.9;
+        v.bodies.push(b);
+        let top = |x: f32| v3(x, 7.2, world(0.0, 0.0, h.z).z);
+        if let Some((x, y, lean)) = w.slung(n, alpha) {
+            let foot = world(x, 0.0, h.z);
+            let up = y * M;
+            let hook = foot + v3(0.0, up + HOOK, 0.0);
+            let shiver = if r.load == Load::Falls { 0.0 } else { 0.012 * (t * 0.9).sin() };
+            let rot = M3::rot_z(0.13 * lean + shiver).mul(&M3::rot_y(0.5 + 0.12 * (t * 0.021).sin()));
+            thing(v, &h.load, hook - rot.y * HOOK, rot, 1.0);
+            let falls = r.load == Load::Falls;
+            let gap = (1.0 - up / (h.high * M).max(0.1)).clamp(0.0, 1.0);
+            // The rope it hangs on, and the one that goes back to the winch.
+            let far = top(h.x * M + (x - h.x) * M * 0.35);
+            taut(v, hook, far, if falls { 0.16 * gap } else { 0.0 }, t);
+            taut(v, hub + v3(0.10, 0.10, 0.0), top(wx * M + (h.x - wx).signum() * 0.5) + v3(0.0, 0.0, hub.z - far.z), if falls { 0.10 } else { 0.0 }, t);
+            // Where it would come down: people look at the street, not at the sky.
+            let k = 0.55 + 0.45 * gap;
+            let (rx, rz) = (h.r * M * (0.70 + 0.30 * gap), h.r * M * 0.40 * (0.70 + 0.30 * gap));
+            for j in 0..2 {
+                v.fx.push(Prim { flat: true, life: 0.06, seed: 0.21 + 0.4 * j as f32, ..Prim::on(Sh::Puff, foot + v3(0.0, 0.004 + 0.002 * j as f32, 0.0), rx * 1.22, rz * 1.22, [INK[0], INK[1], INK[2], k]) });
+            }
+            if falls {
+                v.fx.push(Prim { flat: true, p: 0.10, ..Prim::on(Sh::Ring, foot + v3(0.0, 0.013, 0.0), rx * (2.0 - gap), rz * (2.0 - gap), [0.95, 0.88, 0.66, 0.9]) });
+            }
+            continue;
+        }
+        // Down. It lands flat, thinks about it, and settles.
+        let age = r.t as f32 + alpha;
+        let k = if age < 14.0 { 1.0 + 0.30 * (-age * 0.22).exp() * (age * 0.75).cos() } else { 1.0 };
+        let left = if h.again > 0 { 1.0 - smoothstep(h.again as f32 - 50.0, h.again as f32 - 6.0, age) } else { 1.0 };
+        if left <= 0.02 {
+            continue;
+        }
+        let foot = world(r.x, 0.0, h.z);
+        thing(v, &h.heap, foot - v3(0.0, 0.42 * (1.0 - left), 0.0), M3 { x: v3(2.0 - k, 0.0, 0.0), y: v3(0.0, k, 0.0), z: v3(0.0, 0.0, 1.0) }, 1.0);
+        // Some of it is not dead yet.
+        for i in 0..9 {
+            let a = hash2(i, n as i32, 1) * std::f32::consts::TAU;
+            let far = (0.75 + 0.75 * hash2(i, n as i32, 2)) * (1.0 - (-age * 0.16).exp());
+            let at = foot + v3(a.cos() * far * h.r * M * 1.15, 0.0, a.sin() * far * h.r * M * 0.62);
+            let beat = 26.0 + 22.0 * hash2(i, n as i32, 3);
+            let q = age / beat + hash2(i, n as i32, 4);
+            let tired = 1.0 - smoothstep(0.35 * h.slick as f32, h.slick as f32, age);
+            let u = (q.fract() * 2.2).min(1.0);
+            let hop = 4.0 * u * (1.0 - u) * tired * (0.16 + 0.22 * hash2(i, q as i32, 5));
+            // The first of it is thrown there.
+            let throw = (1.0 - age / 18.0).max(0.0);
+            let hop = hop + 2.2 * throw * (1.0 - throw) * hash2(i, n as i32, 7);
+            let side = if (q as i32 + i) % 2 == 0 { 1.0 } else { -1.0 };
+            let rot = M3::rot_y(hash2(i, n as i32, 6) * 6.3).mul(&M3::rot_x(side * std::f32::consts::PI * u * if tired > 0.0 { 1.0 } else { 0.0 })).mul(&M3::rot_z(0.5 * (u * 9.4).sin() * tired));
+            thing(v, &h.bits, at + v3(0.0, hop + 0.03 - 0.3 * (1.0 - left), 0.0), rot, 1.0);
+        }
+    }
+}
+/// A rope under load, or one that has just lost it.
+fn taut(v: &mut View, a: V3, b: V3, slack: f32, t: f32) {
+    let n = if slack > 0.0 { 18 } else { 1 };
+    let at = |i: i32| {
+        let k = i as f32 / n as f32;
+        a.lerp(b, k) + v3((k * 21.0 - t * 1.9).sin() * slack * (0.3 + k), 0.0, 0.0)
+    };
+    for (w, c) in [(0.036, INK), (0.017, [0.80, 0.70, 0.46, 1.0])] {
+        for i in 0..n {
+            let (p, q) = (at(i), at(i + 1));
+            let d = q - p;
+            v.fx.push(Prim { rot: d.y.atan2(d.x), ..Prim::on(Sh::Box, p.lerp(q, 0.5), d.len() * 0.52, w, c) });
+        }
+    }
+}
+
 /// The sea, come in by the back door: a skin of water at first, then a front
 /// with teeth, then a street that is a river with people standing in it.
 pub fn flood(v: &mut View, w: &World, alpha: f32, t: f32) {

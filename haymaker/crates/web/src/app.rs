@@ -1207,6 +1207,22 @@ impl App {
                         self.fx.dust(x + dx * 1.6, z, true, 0.0);
                     }
                 }
+                Ev::Dropped { n, x, z, got } => {
+                    let call = self.world.run.def.hoists.get(n).map(|h| h.call.clone()).unwrap_or_default();
+                    let at = x.clamp(self.world.cam + 150.0, self.world.cam + 490.0);
+                    if got >= 2 {
+                        self.fx.word(crate::render::world(at, 170.0, z), format!("{call} x{got}"), [1.0, 0.82, 0.23], 0.62, 70.0);
+                    } else {
+                        self.fx.shout(at, 150.0, z, "SPLATCH!", haymaker_forge::color::hex("#bfe6f5"), 1.0);
+                    }
+                    self.fx.shake = self.fx.shake.max(1.1 * self.opts.shake as f32);
+                    for dx in [-44.0, 0.0, 44.0] {
+                        self.fx.splash(x + dx, z);
+                        self.fx.dust(x + dx * 1.5, z, true, 0.0);
+                    }
+                    self.fx.ring(x, 1.0, z, 230.0, haymaker_forge::color::hex("#dff2f0"), 20.0, true);
+                    self.fx.scrap("shard", "icebox", x, 40.0, z, 12);
+                }
                 Ev::Tinned { x, z, out, boss } => {
                     let (say, big, edge) = if boss { ("KA-CHUNNNK!", 1.25, 230.0) } else { ("KA-CHUNK!", 1.0, 130.0) };
                     self.fx.shout(x.clamp(self.world.cam + edge, self.world.cam + 640.0 - edge), if boss { 146.0 } else { 176.0 }, z, say, haymaker_forge::color::hex("#ffd23a"), big);

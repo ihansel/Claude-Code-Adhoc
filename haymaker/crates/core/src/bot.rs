@@ -95,6 +95,15 @@ impl Bot {
             }
         } else if let Some(food) = w.things.iter().find(|t| t.team == 9 && (t.x - w.cam - VIEW_W * 0.5).abs() < VIEW_W * 0.5 - 20.0 && w.data.items.get(&t.item).is_some_and(|d| d.kind == "food") && a.hp < a.max_hp * 0.7 && self.t % 600 < 420) {
             toward(food.x, food.z, 6.0, &mut held);
+        } else if let Some((x, z)) = w.ripe(a.x, 2).filter(|_| a.free() && self.skill > 0.5 && !w.calm) {
+            // Three birds, one stone.
+            let side = if a.x < x { -1.0 } else { 1.0 };
+            if toward(x + side * 34.0, z, 8.0, &mut held) || (a.x - x).abs() < 52.0 && (a.z - z).abs() < 14.0 {
+                held = if side < 0.0 { btn::RIGHT } else { btn::LEFT };
+                if self.t % 6 == 0 {
+                    held |= btn::HIT;
+                }
+            }
         } else if let Some(f) = foe {
             let reach = arm(w, a);
             let there = toward(f.x, f.z, reach, &mut held);

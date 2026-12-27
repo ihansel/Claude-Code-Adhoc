@@ -248,7 +248,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             let cam = a.crew.cam(w, 1.0);
             json!({
                 "screen": match &a.scr { Scr::Title{..}=>"title", Scr::Select{..}=>"select", Scr::Cover{..}=>"cover", Scr::Panels{..}=>"panels", Scr::Choice{..}=>"choice", Scr::Perk{..}=>"perk", Scr::Play(Mode::Lab)=>"lab", Scr::Play(Mode::Train)=>"train", Scr::Play(Mode::Demo)=>"demo", Scr::Play(_)=>"play", Scr::Tally{..}=>"tally", Scr::Continue{..}=>"continue", Scr::Over=>"over", Scr::Cast{..}=>"credits" },
-                "menu": a.menu != Menu::None, "dialog": a.dlg.is_some(), "wipe": a.wipe.is_some(),
+                "menu": a.menu != Menu::None, "dialog": a.dlg.is_some(), "loads": a.world.run.rigs.iter().map(|r| (r.load as u8, r.t)).collect::<Vec<_>>(), "wipe": a.wipe.is_some(),
                 "stage": a.stage_id, "tick": w.tick, "cam": w.cam, "foes": w.foes().count(), "haul": w.haul.1, "song": a.song, "phase": format!("{:?}", w.run.phase),
                 "hero": p.map(|p| json!({"x":p.x,"z":p.z,"y":p.y,"hp":p.hp,"green":p.green,"meter":p.meter,"combo":p.combo,"clip":a.kits[p.kit].clips[p.clip].name,"ct":p.ct,"frames":a.kits[p.kit].clips[p.clip].total,"lives":p.lives,"score":p.score})),
                 "calm": w.calm, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),

@@ -1515,3 +1515,53 @@ fn nothing_is_called_the_same_twice() {
     let e = haymaker_forge::clip::parse_jsonc("{\"a\":1, // one\n\"b\":{\"c\":1,\"c\":2}}").unwrap_err();
     assert!(e.contains("two called \"c\"") && e.contains("line 2"), "{e}");
 }
+
+/// What hangs over the street comes down on whoever is under it, when somebody
+/// hits the winch; people slip on it afterwards, and against a boss there is
+/// another.
+#[test]
+fn half_a_ton_of_mackerel() {
+    use haymaker_core::hoist::Load;
+    let c = game();
+    let mut w = world(&c, "fishmarket", &["rook"], 5);
+    let n = 1;
+    w.run.def.hoists[n].again = 300;
+    let h = w.run.def.hoists[n].clone();
+    w.skip(2);
+    w.calm = true;
+    for _ in 0..400 {
+        tick(&mut w);
+        w.actors[0].hp = w.actors[0].max_hp;
+    }
+    let at = w.slung(n, 1.0).unwrap().0;
+    assert!((at - h.x).abs() <= h.swing + 1.0);
+    w.actors[0].x = h.winch[0] - 40.0;
+    let gang: Vec<usize> = (0..w.actors.len()).filter(|i| w.actors[*i].id != 0 && w.actors[*i].team == 1 && w.actors[*i].alive()).collect();
+    assert!(gang.len() >= 2);
+    let k = w.props.iter().position(|p| p.item == h.item && (p.x - h.winch[0]).abs() < 1.0).expect("no winch");
+    w.hurt_prop(k, 5.0, 20.0);
+    assert_eq!(w.run.rigs[n].load, Load::Falls);
+    let (mut fell, mut ticks) = (0, 0);
+    while w.run.rigs[n].load == Load::Falls {
+        for (j, i) in gang.iter().enumerate() {
+            let a = &mut w.actors[*i];
+            (a.st, a.x, a.z, a.y, a.inv) = (St::Idle, w.run.rigs[n].x + if j == 0 { 0.0 } else { h.r * 4.0 }, h.z, 0.0, 0);
+        }
+        ticks += 1;
+        for e in tick(&mut w).iter() {
+            if let Ev::Dropped { got, .. } = e {
+                fell += got;
+            }
+        }
+    }
+    assert!((12..40).contains(&ticks), "{ticks} ticks in the air");
+    assert_eq!(fell, 1, "it came down on one of them");
+    assert!(w.props.iter().any(|p| p.item == h.item && !p.gone && p.x == h.winch[0]), "the winch is made of iron");
+    // Nothing on the hook: nothing comes of hitting it.
+    w.hurt_prop(k.min(w.props.len() - 1), 5.0, 20.0);
+    assert_eq!(w.run.rigs[n].load, Load::Lies);
+    for _ in 0..h.again + 2 {
+        tick(&mut w);
+    }
+    assert_eq!(w.run.rigs[n].load, Load::Up);
+}

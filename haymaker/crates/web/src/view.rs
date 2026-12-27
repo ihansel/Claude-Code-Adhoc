@@ -817,13 +817,19 @@ pub fn preload(art: &mut Art, w: &World) {
     for i in ids {
         art.who(&w.data, &w.kits[i].id);
     }
-    for d in w.data.items.values().filter(|d| d.wears.is_empty()) {
+    // What hangs from cranes is big, and only wanted where there are any.
+    let slung = |k: &String| w.data.stages.values().flat_map(|s| &s.hoists).any(|h| [&h.item, &h.load, &h.heap, &h.bits].contains(&k));
+    let here = |k: &String| w.run.def.hoists.iter().any(|h| [&h.item, &h.load, &h.heap, &h.bits].contains(&k));
+    for (_, d) in w.data.items.iter().filter(|(k, d)| d.wears.is_empty() && (here(k) || !slung(k))) {
         art.thing(&d.model);
     }
     for d in w.props.iter().filter_map(|p| w.data.items.get(&p.item)) {
         d.wears.iter().for_each(|m| {
             art.thing(m);
         });
+    }
+    if !w.run.def.hoists.is_empty() {
+        art.thing("drumwheel");
     }
     art.thing("plank");
     art.thing("shard");
@@ -993,7 +999,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         let solid = d.is_some_and(|d| d.kind == "prop");
         let back = (1.0 - alpha) * if p.team == 9 && p.y <= 0.0 { 0.0 } else { 1.0 };
         let mut at = world(p.x - p.vx * back, p.y - p.vy * back, p.z);
-        let mut rot = if big { M3::ID } else if solid { M3::rot_y(0.35 + (p.id as f32 * 1.7).sin() * 0.3) } else { M3::rot_y(0.25) };
+        let mut rot = if big || w.run.winches.contains(&p.id) { M3::ID } else if solid { M3::rot_y(0.35 + (p.id as f32 * 1.7).sin() * 0.3) } else { M3::rot_y(0.25) };
         if p.spin != 0.0 {
             rot = M3::rot_z(p.spin.to_radians());
         }
@@ -1358,6 +1364,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
     if def.sluice.is_some() {
         crate::peril::flood(&mut v, w, alpha, t);
+    }
+    if !w.run.rigs.is_empty() {
+        crate::peril::hoists(&mut v, w, art, alpha, t);
     }
     if def.house.is_some() {
         crate::peril::bottles(&mut v, w, art, alpha, t);

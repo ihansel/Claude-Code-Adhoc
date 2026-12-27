@@ -995,6 +995,46 @@ impl Sluice {
     }
 }
 
+/// A load that swings over the street from a crane, and the winch at the wall
+/// that has the other end of the rope.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Hoist {
+    /// The place it hangs over, how far to either side it swings, and in how
+    /// many ticks there and back.
+    pub x: f32,
+    pub z: f32,
+    pub swing: f32,
+    pub beat: u32,
+    /// How high the bottom of it is.
+    pub high: f32,
+    /// Half as wide as what it comes down on, and what that costs. A hero pays
+    /// less than half.
+    pub r: f32,
+    pub dmg: f32,
+    /// Where the winch is, and which prop.
+    pub winch: [f32; 2],
+    pub item: String,
+    /// What hangs there, what that is once it has come down, and what lies about
+    /// by itself.
+    pub load: String,
+    pub heap: String,
+    pub bits: String,
+    /// For how many ticks people slip on it.
+    pub slick: u32,
+    /// After how many ticks there is another one; 0, never.
+    pub again: u32,
+    /// Shouted when two or more were under it.
+    pub call: String,
+    /// What the winch says for itself, the first times it is worth hitting.
+    pub hint: String,
+}
+impl Default for Hoist {
+    fn default() -> Self {
+        Hoist { x: 0.0, z: 60.0, swing: 70.0, beat: 220, high: 168.0, r: 62.0, dmg: 34.0, winch: [0.0, 6.0], item: "winch".into(), load: "net".into(), heap: "heap".into(), bits: "fish".into(), slick: 420, again: 0, call: "CATCH OF THE DAY!".into(), hint: "HIT THE WINCH!".into() }
+    }
+}
+
 /// An audience. While the lights are out its follow-spot goes after the heroes,
 /// and whoever stands in it for long enough has bottles thrown at them,
 /// whichever side they are on.
@@ -1090,6 +1130,8 @@ pub struct Stage {
     pub brake: Option<Brake>,
     /// It lies lower than the sea, behind a gate.
     pub sluice: Option<Sluice>,
+    /// Loads over people's heads.
+    pub hoists: Vec<Hoist>,
     /// Somebody is watching, and not for free.
     pub house: Option<House>,
     /// No fight, only something to break and a clock.
@@ -1518,6 +1560,10 @@ impl GameData {
             }
             if let Some(h) = s.hazards.iter().find(|h| h.kind == "press" && !self.items.contains_key(&h.makes)) {
                 return Err(format!("stages/{k}: the press makes \"{}\", which is no item", h.makes));
+            }
+            let things = s.hoists.iter().flat_map(|h| [&h.item, &h.load, &h.heap, &h.bits]).chain(s.sluice.iter().map(|s| &s.keg)).chain(s.house.iter().map(|h| &h.item)).chain(s.props.iter().map(|p| &p.item));
+            if let Some(i) = things.into_iter().find(|i| !i.is_empty() && !self.items.contains_key(*i)) {
+                return Err(format!("stages/{k}: \"{i}\" is no item"));
             }
         }
         for (k, p) in &self.perks {

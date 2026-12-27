@@ -102,6 +102,7 @@ fn playtest(st: &str, h: &str, runs: u32, skill: f32) -> String {
     let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
     let mut out = String::new();
     let mut falls: std::collections::BTreeMap<String, u32> = Default::default();
+    let mut loads: Vec<usize> = vec![];
     let (mut clear, mut time, mut deaths, mut best, mut dealt) = (0, 0, 0, 0, 0.0);
     for seed in 0..runs {
         let e = Entry { fighter: h.into(), lives: 3, ..Entry::default() };
@@ -112,7 +113,7 @@ fn playtest(st: &str, h: &str, runs: u32, skill: f32) -> String {
             let i = b.play(&w, 0);
             w.step(&[i]);
             w.paused = false;
-            w.events.clear();
+            loads.extend(w.events.drain(..).filter_map(|e| if let sim::Ev::Dropped { got, .. } = e { Some(got) } else { None }));
             // Note who was swinging when a life was lost.
             if let Some(p) = w.actors.iter().find(|a| a.player == Some(0)).filter(|a| a.lives < left) {
                 left = p.lives;
@@ -145,7 +146,7 @@ fn playtest(st: &str, h: &str, runs: u32, skill: f32) -> String {
         }
     }
     let r = runs as f32;
-    let _ = writeln!(out, "{st:11} {h:6} cleared {clear}/{runs}  avg {:>4.0}s  lives lost {:.1}  taken {:>4.0}  best combo {best}  lost at {}", time as f32 / r / 60.0, deaths as f32 / r, dealt / r, falls.iter().map(|(k, n)| format!("{k} x{n}")).collect::<Vec<_>>().join(", "));
+    let _ = writeln!(out, "{st:11} {h:6} cleared {clear}/{runs}  avg {:>4.0}s  lives lost {:.1}  taken {:>4.0}  best combo {best}  lost at {}{}", time as f32 / r / 60.0, deaths as f32 / r, dealt / r, falls.iter().map(|(k, n)| format!("{k} x{n}")).collect::<Vec<_>>().join(", "), if loads.is_empty() { String::new() } else { format!("  loads {:.1}, on {:.1} each", loads.len() as f32 / r, loads.iter().sum::<usize>() as f32 / loads.len() as f32) });
     out
 }
 

@@ -51,6 +51,12 @@ pub struct Run {
     pub train: crate::house::Train,
     pub crowd: crate::house::Crowd,
     pub gate: crate::sluice::Gate,
+    /// What the loads over the street are doing, and the winch of each.
+    pub rigs: Vec<crate::hoist::Rig>,
+    pub winches: Vec<u32>,
+    /// How often somebody has been told about them, and when.
+    pub hinted: u32,
+    pub hint: u64,
     /// What is said before this fight, until whoever says it is there.
     pub speak: String,
     /// How far to the left and right of the page there is still something to see:
@@ -173,6 +179,7 @@ impl World {
                 w.things.push(Thing { id, item: p.item, x: p.x, z: p.z, uses: d.uses, team: 9, age: 99, ..Thing::default() });
             }
         }
+        w.rig_up();
         w
     }
 
@@ -596,6 +603,7 @@ impl World {
         self.tide();
         self.rooms();
         self.sluice();
+        self.hoists();
         self.shine();
         self.hazards();
         self.bulk();
@@ -724,6 +732,13 @@ impl World {
         }
         if f == "sluice" {
             self.turn_wheel();
+        }
+        if f == "hoist" {
+            for n in 0..self.run.rigs.len() {
+                if (self.run.def.hoists[n].x - self.cam - VIEW_W * 0.5).abs() < VIEW_W * 0.5 {
+                    self.let_go(n, true);
+                }
+            }
         }
         if matches!(f, "dark" | "light") || f.starts_with("ship:") {
             self.hail(f, by);

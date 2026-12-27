@@ -339,6 +339,14 @@ wall `breach:<berth>` is raised: give the piece of `parapet` that stands there `
 like that, or go at one; the cue `home` stands while a fight is `whole`, that is, with its open edge closed. The `first` of a parapet says which of the things along it comes first (0 a lamp, 1 a lifebuoy, 2 a
 bollard), and `"bare":true` leaves a `lighthouse` without its door and steps.
 
+**Loads over people's heads.** `hoists` is a list:
+`{"x":2900,"z":62,"winch":[2790,7],"swing":96,"beat":250,"high":168,"r":62,"dmg":34,"slick":420,"again":780,"call":"CATCH OF THE DAY!","hint":"HIT THE WINCH!"}`.
+The `load` (an item of kind `prop`) hangs `high` over the street and swings `swing` to either side of `x`, there and back in `beat`
+ticks; its shadow shows where. The rope goes to a `winch`, which stands on the street as the prop `item`. Whoever hits that, or is
+thrown into it, lets the load go, and so does the cue `hoist` for every load on the page. It comes down on everybody within `r`, whichever side they are on (a hero
+pays 0.4 of `dmg`), and stays as the `heap`. For `slick` ticks people slip on what lies round it: the gang walking, a hero only running. `again`
+ticks later there is another one (0: never).
+
 **The sluice.** A stage with a `sluice` lies lower than the sea:
 `{"every":560,"bosses":true,"tell":84,"run":340,"pull":1.15,"deep":0.30,"kegs":5,"keg":"keg","call":"THE SLUICE! JUMP!","bowled":"SKITTLES!"}`.
 The cue `sluice` opens the gate, and so does the clock, every `every` ticks of a fight (against a boss only with `bosses`). `tell`

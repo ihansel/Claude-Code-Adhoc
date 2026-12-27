@@ -323,6 +323,8 @@ pub enum Ev {
     Beat(Beat, u32, u32),
     /// Somebody went into the press. What is left comes out on this side.
     Tinned { x: f32, z: f32, out: f32, boss: bool },
+    /// The load of a hoist is down, on so many of the gang.
+    Dropped { n: usize, x: f32, z: f32, got: usize },
     /// A ship has come through the wall, at this berth.
     Ashore { n: usize, x: f32 },
     /// Somebody has been knocked past the end of the floor.
@@ -2651,6 +2653,19 @@ impl World {
     }
     pub fn hurt_prop(&mut self, k: usize, dmg: f32, y: f32) {
         if self.data.items.get(&self.props[k].item).is_some_and(|d| d.half[0] > 0.0) {
+            return;
+        }
+        if let Some(n) = self.winch(self.props[k].id) {
+            // Whoever is in the middle of hitting somebody did not mean the winch.
+            let sure = dmg < 90.0 && !self.actors.iter().any(|a| a.team == 0 && a.st == St::Attack && a.done.iter().any(|d| self.actors.iter().any(|v| v.id != 0 && v.id == d.1)));
+            let (p, went) = (&self.props[k], self.run.rigs[n].load == crate::hoist::Load::Up);
+            let (x, z) = (p.x, p.z);
+            self.props[k].jolt = 8;
+            self.events.push(Ev::Hit { x, y, z: z + 1.0, dir: 0.0, fx: "spark".into(), power: 0.5, dmg: 0.0, team: 9 });
+            self.sfx("hit_metal", x);
+            if went {
+                self.let_go(n, sure);
+            }
             return;
         }
         let p = &mut self.props[k];

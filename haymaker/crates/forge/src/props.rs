@@ -17,6 +17,12 @@ fn rod(a: V3, b: V3, r1: f32, r2: f32) -> Prim {
     Prim::bone(a, b, r1, r2, 0.0)
 }
 
+/// How far a round thing may be from round, in metres: what is made of a hundred
+/// others doesn't have to be as fine as one that is held up to the light.
+pub fn fine(model: &str) -> f32 {
+    if matches!(model, "net" | "heap") { 0.016 } else { 0.006 }
+}
+
 /// Weapons lie along +X with the grip at the origin; everything else stands on
 /// the ground.
 pub fn parts(model: &str) -> Vec<Part> {
@@ -230,6 +236,11 @@ pub fn parts(model: &str) -> Vec<Part> {
             v.push(part(mat::ACCENT).add(at(ell(0.07, 0.055, 0.055), 0.10, 0.35, 0.05)).group(3));
             v
         }
+        "net" => crate::catch::net(),
+        "heap" => crate::catch::heap(),
+        "fish" => crate::catch::one(),
+        "winch" => crate::catch::winch(),
+        "drumwheel" => crate::catch::drum(),
         "press" => crate::press::head(),
         "press_jaw" => crate::press::jaw(),
         "tin" => crate::press::tin(),

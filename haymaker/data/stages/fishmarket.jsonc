@@ -54,6 +54,13 @@
     {"item":"barrel","x":2110,"z":14,"holds":"knife"},{"item":"drum","x":2300,"z":70},
     {"item":"crate","x":2560,"z":8,"holds":"chips"},{"item":"barrel","x":3180,"z":10,"holds":"dumplings"},{"item":"icebox","x":2600,"z":12,"holds":"star"}
   ],
+  // The catch, over the street, and the winches that hold it there.
+  "hoists": [
+    {"x":1080,"z":60,"winch":[1000,7],"r":72},
+    {"x":1735,"z":60,"winch":[1652,7],"r":76},
+    {"x":2290,"z":60,"winch":[2372,7],"beat":190,"r":72},
+    {"x":2880,"z":60,"winch":[2790,7],"swing":84,"beat":250,"r":72,"again":780}
+  ],
   // For whoever has never been here: what to press, painted on the road.
   "lessons": [
     {"deed":"hit","say":"HIT","x":330,"z":84},
@@ -64,8 +71,8 @@
     {"deed":"super","say":"SUPER","x":2240,"z":84}
   ],
   "hazards": [
-    {"kind":"steam","x":1190,"z":66,"w":46,"d":34,"every":270,"on":64,"dmg":6},
-    {"kind":"steam","x":2300,"z":52,"w":46,"d":34,"every":300,"on":64,"dmg":6}
+    {"kind":"steam","x":1330,"z":66,"w":46,"d":34,"every":270,"on":64,"dmg":6},
+    {"kind":"steam","x":2490,"z":52,"w":46,"d":34,"every":300,"on":64,"dmg":6}
   ],
   "encounters": [
     {"x":150,"waves":[[{"who":"grit","from":"right"},{"who":"grit","from":"right","delay":26}],

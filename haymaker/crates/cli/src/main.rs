@@ -301,6 +301,9 @@ fn lull(st: &str, h: &str, runs: u32, skill: f32) -> Lull {
         let mut w = World::new(g.clone(), kits.clone(), st, &[e], 77 + seed * 13);
         let mut b = Bot::new(skill);
         let mut run: Vec<[String; 3]> = vec![];
+        // Ticks since the hero was back on their feet with two or more waiting.
+        let mut risen: Option<u32> = None;
+        let mut was = St::Idle;
         while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 8 {
             let i = b.play(&w, 0);
             w.step(&[i]);
@@ -309,9 +312,24 @@ fn lull(st: &str, h: &str, runs: u32, skill: f32) -> Lull {
             let Some(p) = w.actors.iter().find(|a| a.player == Some(0)) else { break };
             if w.run.phase != Phase::Fight || w.hush > 0 {
                 run.clear();
+                risen = None;
                 continue;
             }
             *c.entry("ticks".into()).or_default() += 1;
+            // How long before somebody has a go at them again.
+            if was == St::GetUp && p.st != St::GetUp && w.foes().filter(|f| f.alive() && !f.boss && f.st != St::Enter).count() > 1 {
+                risen = Some(0);
+            }
+            was = p.st;
+            if let Some(n) = risen {
+                let swings = w.foes().any(|f| f.st == St::Attack && f.t < 3 && f.mind.act == 0);
+                if swings || n >= 120 {
+                    *c.entry("risen".into()).or_default() += 1;
+                    *c.entry("risen: ticks".into()).or_default() += n;
+                    *c.entry("risen: late".into()).or_default() += (n > 40) as u32;
+                }
+                risen = if swings || n >= 120 { None } else { Some(n + 1) };
+            }
             // Who stands over a hero on the floor, and what they think they are doing.
             if matches!(p.st, St::Down | St::GetUp) && p.t > 12 {
                 *c.entry("floored".into()).or_default() += 1;
@@ -848,6 +866,9 @@ fn main() {
                 }
             }
             let down = all.remove("floored").unwrap_or(0).max(1) as f32;
+            let mut take = |k: &str| all.remove(k).unwrap_or(0) as f32;
+            let (up, ticks, late) = (take("risen").max(1.0), take("risen: ticks"), take("risen: late"));
+            println!("back on their feet, somebody has a go at them after {:.0} ticks; {:.0}% of the time after more than 40", ticks / up, late / up * 100.0);
             println!("round a hero on the floor stand {:.2} of them at arm's length", all.remove("over").unwrap_or(0) as f32 / down);
             let mut over: Vec<_> = all.iter().filter(|e| e.0.starts_with("over: ")).map(|e| (*e.1, e.0[6..].to_string())).collect();
             over.sort();

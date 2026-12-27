@@ -509,7 +509,7 @@ than its `push` a blow sends an enemy who stays on their feet: the next link of 
 `stature` is how large people are drawn against the street, without changing a single rule: under 1 there is more room between them.
 `crowding` is how many more than an encounter's `overlap` may still be standing when its next wave comes (an `overlap` of 0 stays 0). `meet` is how far short of its place a fight begins: the first wave comes down the street to meet the heroes instead of waiting at the end of an empty walk. It never reaches further than `give`, and a boss, a fight with a scene `before` it and a `whole` one keep to their place. `jog` is how many ticks a hero walks down an empty street before breaking into a run unasked (0: never). `recoil` is how hard bystanders spring back when somebody next to them is sent flying, which opens the ring round whoever threw the blow.
 `floored` is how long a hero lies on the floor, in ticks, and `rise` how much faster than drawn they get up. `haymaker lull` prints how much
-of a fight lies in long pauses, and what everybody is doing in them. It also prints how many of them stand at arm's length of a hero on the floor. The hero's own `weight` counts for the shove, between .9 and 1.3.
+of a fight lies in long pauses, and what everybody is doing in them. It also prints how many of them stand at arm's length of a hero on the floor, and how soon after getting up somebody has a go at that hero again. The hero's own `weight` counts for the shove, between .9 and 1.3.
 
 `prowl` is how far those who wait their turn pace up and down, and `ease` from how far off they do it with
 their hands down: whoever has them up is coming. `duet` is what happens when two heroes strike the same body

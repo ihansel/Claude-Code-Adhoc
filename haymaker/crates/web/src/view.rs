@@ -337,6 +337,19 @@ impl Crew {
             out.push((o.x, o.half, o.z + need));
         }
         let mut m: HashMap<u32, (f32, bool)> = all.iter().zip(&out).map(|(o, q)| (o.id, (q.2 - o.z, o.shown))).collect();
+        // Nor is a hero ever hidden by scenery that is only hanging there. When
+        // it comes down it comes down in front of whoever is under it.
+        for h in w.run.def.hazards.iter().filter(|h| h.kind == "press") {
+            let p = w.peril(h);
+            for a in w.actors.iter().filter(|a| a.player.is_some() || a.st == St::Attack || matches!(a.st, St::Hit | St::Stun)) {
+                let (dx, front) = ((a.x - p.x).abs(), p.z + p.d + 14.0);
+                if dx < p.w + 46.0 && a.z < front && !(p.on >= 0.0 && dx < p.w + 6.0) {
+                    if let Some(f) = m.get_mut(&a.id) {
+                        f.0 = f.0.max((front - a.z) * M + if a.player.is_some() { 0.5 } else { 0.0 });
+                    }
+                }
+            }
+        }
         // Whoever is held goes where their holder goes.
         for a in w.actors.iter().filter(|a| a.st == St::Held) {
             if let Some(f) = m.get(&a.by).copied() {
@@ -380,11 +393,11 @@ impl Crew {
             // what keeps a heap of people a heap of people.
             let behind = a.team == 1 && !a.boss && a.stop == 0 && !matches!(a.st, St::Attack | St::Held | St::Thrown | St::Fly)
                 && w.actors.iter().any(|o| o.id != a.id && !o.gone && o.st != St::Down && o.z > a.z + 2.0 && (o.x - a.x).abs() < 34.0 && (o.y - a.y).abs() < 60.0);
-            let deep: f32 = if waits { if crowd > 4 { 1.45 } else { 1.0 } } else if behind { 0.75 } else { 0.0 };
+            let deep: f32 = if waits { if crowd > 4 { 1.2 } else { 1.0 } } else if behind { 0.75 } else { 0.0 };
             act.dusk = if act.dusk < deep { (act.dusk + 0.07).min(deep) } else { (act.dusk - 0.20).max(deep) };
             // Whoever matters is cut out of whoever does not.
             let near = |o: &&Actor| o.id != a.id && !o.gone && (o.x - a.x).abs() < 74.0 && (o.z - a.z).abs() < 70.0;
-            let clear = if crowd > 2 && deep == 0.0 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else { 0.35 } } else { 0.0 };
+            let clear = if crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else if deep == 0.0 { 0.45 } else { 0.25 } } else { 0.0 };
             act.halo += (clear - act.halo) * 0.18;
             act.lead += (front - act.lead) * if shown { 0.14 } else { 0.5 };
             // The blow, felt.

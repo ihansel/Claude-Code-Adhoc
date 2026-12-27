@@ -89,6 +89,8 @@ pub struct Hud {
     /// How far each count has moved over to the other side of the page, out of
     /// the way of whoever fights where it stood: 0 to 1.
     over: [f32; 2],
+    /// How far a count of hits has stepped back for whoever stands under it.
+    shy: [f32; 2],
     hp: std::collections::HashMap<u32, f32>,
     pub cards: Vec<Card>,
     pub barks: Vec<(u32, String, f32)>,
@@ -228,6 +230,9 @@ impl Hud {
             let there = self.over[p] > 0.5;
             let (here, other) = if there { (away, home) } else { (home, away) };
             let go = if !two && here > 0 && other < here { !there } else { there };
+            // Somebody at both edges: then it is the number that gives way.
+            let under = if go { other } else { here };
+            self.shy[p] += (if under > 0 { 1.0 } else { 0.0 } - self.shy[p]) * 0.14;
             self.over[p] = if self.combo[p].0 < 2 { 0.0 } else { clamp(self.over[p] + if go { 0.17 } else { -0.17 }, 0.0, 1.0) };
         }
         self.foe_t = self.foe_t.saturating_sub(1);
@@ -344,7 +349,7 @@ impl Hud {
                 1 => (Face::Big, duo([0.80, 1.0, 1.0], [0.20, 0.72, 1.0]), 0.85),
                 2 => (Face::Big, duo([1.0, 0.88, 0.7], [1.0, 0.26, 0.16]), 0.85),
                 3 => (Face::Head, duo([0.85, 1.0, 0.7], [0.3, 0.85, 0.4]), 1.0),
-                _ => (Face::Small, GOLD, 1.0),
+                _ => (Face::Head, GOLD, 0.62),
             };
             let half = ty.width(f, &p.text) * z * 0.5;
             let (x, y) = if p.kind == 1 || p.kind == 2 {
@@ -524,6 +529,7 @@ impl Hud {
             }
             // Combo.
             let (n, bump, fade) = self.combo[p];
+            let shy = self.shy[p];
             if n >= 2 && fade > 0.0 {
                 // Out at one side and in at the other.
                 let slip = 1.0 - (2.0 * self.over[p] - 1.0).abs();
@@ -541,18 +547,19 @@ impl Hud {
                 };
                 let hot = clamp(n as f32 / 40.0, 0.0, 1.0);
                 let c2 = ink(if hot < 0.35 { PAPER } else if hot < 0.8 { [1.0, 0.77, 0.19] } else { [0.95, 0.20, 0.14] });
-                let y = 128.0;
+                // Up out of the way, under the bars, and small.
+                let y = 128.0 - 34.0 * shy;
                 let num = n.to_string();
-                let z = 1.5 + bump * 0.9;
-                let nw = ty.width(Face::Big, &num) * 1.5;
+                let z = (1.5 + bump * 0.9) * (1.0 - 0.42 * shy);
+                let nw = ty.width(Face::Big, &num) * 1.5 * (1.0 - 0.42 * shy);
                 let bw = nw + 74.0;
-                u.fill(Fin::Brush, if r { x + 22.0 } else { x - 22.0 }, y - 34.0, if r { -bw } else { bw }, 40.0, al(DARK, fade), al(DARK, fade), 0.0, 0.0);
+                u.fill(Fin::Brush, if r { x + 22.0 } else { x - 22.0 }, y - 34.0 * (1.0 - 0.36 * shy), if r { -bw } else { bw }, 40.0 * (1.0 - 0.34 * shy), al(DARK, fade), al(DARK, fade), 0.0, 0.0);
                 let side2 = side;
                 u.scaled(Face::Big, x, y + bump * 6.0, &num, side2, c2.alpha(fade), z);
                 let hx = if r { x - nw - 6.0 } else { x + nw + 6.0 };
                 u.text(Face::Head, hx, y, "HITS", side2, WHITE.alpha(fade));
                 if !word.is_empty() {
-                    u.scaled(Face::Head, x, y + 18.0, word, side2, c2.alpha(fade), 1.15 + bump * 0.2);
+                    u.scaled(Face::Head, x, y + 18.0 - 3.0 * shy, word, side2, c2.alpha(fade), (1.15 + bump * 0.2) * (1.0 - 0.25 * shy));
                 }
                 // How long the chain has left.
                 let k = clamp(a.combo_t as f32 / w.data.tuning.combo_timeout.max(1) as f32, 0.0, 1.0);

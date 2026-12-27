@@ -58,7 +58,7 @@ pub struct Insets {
 }
 
 /// How long each stays, and how long before there may be another like it.
-const STAY: [(f32, f32); 6] = [(34.0, 420.0), (44.0, 300.0), (36.0, 100.0), (104.0, 0.0), (54.0, 1500.0), (62.0, 0.0)];
+const STAY: [(f32, f32); 6] = [(34.0, 420.0), (44.0, 300.0), (36.0, 100.0), (74.0, 0.0), (54.0, 1500.0), (62.0, 0.0)];
 
 impl Insets {
     pub fn new() -> Insets {
@@ -227,6 +227,19 @@ impl App {
             }
             return self.insets.clear();
         };
+        // Somebody has walked under it: it has said what it had to say.
+        if n.kind == Kind::Debut && n.t > 26.0 && n.t < n.long {
+            let me = [spot[0], spot[1], spot[0] + w, spot[1] + h + under];
+            let under = self.world.actors.iter().any(|a| {
+                let foot = v.cam.project(world(a.x, a.y, a.z));
+                let top = v.cam.project(world(a.x, a.y + self.world.kits[a.kit].tall, a.z));
+                let half = (foot[1] - top[1]) * 0.22;
+                a.id != 0 && a.hp > 0.0 && share([foot[0] - half, top[1], foot[0] + half, foot[1]], me) > 0.12
+            });
+            if under {
+                self.insets.now = Some(Inset { long: n.t, ..n });
+            }
+        }
         let side = if spot[0] + w * 0.5 > W * 0.5 { 1.0 } else { -1.0 };
         // The lens is mounted on the head: a face stays a face however the rest
         // of them is thrown about, and it is the street that turns.

@@ -22,9 +22,6 @@ const GASP: f32 = 38.0;
 const LAZY: f32 = 30.0;
 /// Less than this between the hero and the edge of the page, and nobody goes there.
 const PINCH: f32 = 80.0;
-/// Where the line stands in depth, by place: every other one a step nearer. The
-/// first is all but in the hero's own lane, where a body sent flying finds him.
-const LANES: [f32; 4] = [-15.0, 30.0, -40.0, 24.0];
 /// Ticks between two people starting a swing at the same hero.
 const BEAT: u64 = 32;
 /// Ticks before the end of `alone` at which they swallow.
@@ -253,12 +250,12 @@ impl World {
                     a.mind.side = -a.mind.side;
                 }
                 let (mut far, row) = self.place(a, &line(a.mind.side), tx, tid);
-                let mut off = LANES[row % 4];
+                let mut off = self.lane_of(row, a.mind.side, tz);
                 let room = lane(a.mind.side).max(RING);
                 if far > room {
                     // The line is full: between two of those in front, against the wall.
                     far = RING + ELBOW * 0.8 + (far - room) % (room - RING).max(1.0);
-                    off = -80.0;
+                    off = if tz > self.depth() * 0.5 { -80.0 } else { 80.0 };
                 }
                 if tz + off < 2.0 || tz + off > self.depth() - 2.0 {
                     off = if off < -60.0 { 2.0 - tz } else { -off };
@@ -411,9 +408,31 @@ impl World {
         let busy = self.actors.iter().any(|o| o.id != 0 && o.id != a.id && o.team == 1 && o.alive() && o.mind.target == tid && o.mind.side == a.mind.side && (o.mind.slot || o.st == St::Attack));
         let mut far = if busy { REAR } else { RING } + if self.tick < self.awe { GASP } else { 0.0 };
         for (i, o) in before.iter().enumerate() {
-            far += ELBOW + wide(o) + before.get(i + 1).map_or(wide(a), |n| wide(n));
+            // Two who stand on different lanes may stand closer: there is floor
+            // between them.
+            let air = ELBOW * 0.75;
+            far += air + wide(o) + before.get(i + 1).map_or(wide(a), |n| wide(n));
         }
         (far, before.len())
+    }
+
+    /// How far from the hero's own lane the one at this place in line stands.
+    /// The first all but on it; the next two as far to the front and to the back
+    /// as there is floor, the other way about on the other side, so that a crowd
+    /// is a ring and not a row.
+    fn lane_of(&self, row: usize, side: f32, tz: f32) -> f32 {
+        let far = self.depth();
+        let (near, back) = ((far - 4.0 - tz) * 0.92, (4.0 - tz) * 0.92);
+        let first = if side > 0.0 { near } else { back };
+        let other = if side > 0.0 { back } else { near };
+        // Against a wall there is no floor on one side: half of the other, then.
+        let or = |a: f32, b: f32| if a.abs() < 26.0 { b * 0.5 } else { a };
+        match row {
+            0 => -14.0 * side,
+            r if r % 3 == 1 => or(first, other),
+            r if r % 3 == 2 => or(other, first),
+            _ => first * 0.45,
+        }
     }
 
     /// Waiting is acting too. One at a time, or it is a chorus line.

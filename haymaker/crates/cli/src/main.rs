@@ -320,6 +320,9 @@ struct Brawl {
     /// Ticks of fighting, and how often 3, 4, 5 and more went flying in one go.
     fight: u32,
     swept: [u32; 3],
+    /// Everybody seen in a fight, and how many of them on the back, middle and
+    /// front third of the floor.
+    floors: [u32; 3],
     /// By how many are in it: ticks with 3, 4, 5, 6, 7 and more foes about.
     size: [u32; 5],
     /// Ticks with three, and with four or more bodies in one heap.
@@ -370,6 +373,9 @@ fn brawl(st: &str, h: &str, runs: u32, skill: f32) -> Brawl {
             }
             c.ticks += 1;
             c.size[(foes - 3).min(4)] += 1;
+            for a in &all {
+                c.floors[((a.z / w.depth() * 3.0) as usize).min(2)] += 1;
+            }
             let lines: Vec<Shape> = all.iter().map(|a| shape(&w, a)).collect();
             let low = |a: &Actor| matches!(a.st, St::Down | St::GetUp | St::Dead);
             for (k, a) in all.iter().enumerate() {
@@ -758,6 +764,7 @@ fn main() {
             let add = |a: Brawl, b: &Brawl| Brawl {
                 ticks: a.ticks + b.ticks,
                 fight: a.fight + b.fight,
+                floors: std::array::from_fn(|i| a.floors[i] + b.floors[i]),
                 swept: std::array::from_fn(|i| a.swept[i] + b.swept[i]),
                 size: std::array::from_fn(|i| a.size[i] + b.size[i]),
                 heap: std::array::from_fn(|i| a.heap[i] + b.heap[i]),
@@ -776,13 +783,13 @@ fn main() {
                     *e = add(*e, c);
                 }
             }
-            println!("{:15} five foes and more: heap of 3, of 4+   always: of 3   of 4+  for long   hidden: hero striker struck   trodden on   heaps are standing/struck/flying/floored   foes about 3 4 5 6 7+   sent flying at once, an hour: 3, 4, 5+", "");
+            println!("{:15} five foes and more: heap of 3, of 4+   always: of 3   of 4+  for long   hidden: hero striker struck   trodden on   heaps are standing/struck/flying/floored   foes about 3 4 5 6 7+   sent flying at once, an hour: 3, 4, 5+   back, middle, front of the floor", "");
             for (k, c) in &by {
                 let t = c.ticks.max(1) as f32;
                 let p = |n: u32, d: u32| n as f32 / d.max(1) as f32 * 100.0;
                 let hour = |n: u32| n as f32 * 216000.0 / c.fight.max(1) as f32;
                 let m: u32 = c.made.iter().sum();
-                println!("{:15} {:32.1}% {:6.1}% {:13.1}% {:5.1}% {:8.1}% {:13.1}% {:6.1}% {:6.1}% {:11.1}%   {:21.0} {:3.0} {:3.0} {:3.0} {:24.0} {:2.0} {:2.0} {:2.0} {:2.0} {:32.0} {:3.0} {:3.0}", k.trim_start_matches('~'), p(c.big[1], c.big[0]), p(c.big[2], c.big[0]), c.heap[0] as f32 / t * 100.0, c.heap[1] as f32 / t * 100.0, c.long as f32 / t * 100.0, c.who[0] / c.seen[0].max(1) as f32 * 100.0, c.who[1] / c.seen[1].max(1) as f32 * 100.0, c.who[2] / c.seen[2].max(1) as f32 * 100.0, p(c.under, c.floor), p(c.made[0], m), p(c.made[1], m), p(c.made[2], m), p(c.made[3], m), p(c.size[0], c.ticks), p(c.size[1], c.ticks), p(c.size[2], c.ticks), p(c.size[3], c.ticks), p(c.size[4], c.ticks), hour(c.swept[0]), hour(c.swept[1]), hour(c.swept[2]));
+                println!("{:15} {:32.1}% {:6.1}% {:13.1}% {:5.1}% {:8.1}% {:13.1}% {:6.1}% {:6.1}% {:11.1}%   {:21.0} {:3.0} {:3.0} {:3.0} {:24.0} {:2.0} {:2.0} {:2.0} {:2.0} {:32.0} {:3.0} {:3.0} {:16.0} {:3.0} {:3.0}", k.trim_start_matches('~'), p(c.big[1], c.big[0]), p(c.big[2], c.big[0]), c.heap[0] as f32 / t * 100.0, c.heap[1] as f32 / t * 100.0, c.long as f32 / t * 100.0, c.who[0] / c.seen[0].max(1) as f32 * 100.0, c.who[1] / c.seen[1].max(1) as f32 * 100.0, c.who[2] / c.seen[2].max(1) as f32 * 100.0, p(c.under, c.floor), p(c.made[0], m), p(c.made[1], m), p(c.made[2], m), p(c.made[3], m), p(c.size[0], c.ticks), p(c.size[1], c.ticks), p(c.size[2], c.ticks), p(c.size[3], c.ticks), p(c.size[4], c.ticks), hour(c.swept[0]), hour(c.swept[1]), hour(c.swept[2]), p(c.floors[0], c.floors.iter().sum()), p(c.floors[1], c.floors.iter().sum()), p(c.floors[2], c.floors.iter().sum()));
             }
         }
         "reach" => {

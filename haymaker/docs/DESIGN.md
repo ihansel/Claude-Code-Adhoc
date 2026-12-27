@@ -84,8 +84,9 @@ rules of the game rather than the picture, so that what is seen is what can be h
 Five and more are not a bigger fight but another one, and it has rules of its own.
 
 - **Everybody has a place.** Those who wait stand in line on their side of the hero, in the order they came, each as far from
-  the next as the two are wide and every other one a step nearer the eye (`World::place`, `LANES`). The first of the line is the
-  next to attack, so nobody has to push through his friends for it.
+  the next as the two are wide (`World::place`), and on the floor that is free in front of the hero and behind them in turn
+  (`World::lane_of`), so that a crowd is a ring and not a row. The first of the line is the next to attack, so nobody has to
+  push through his friends for it.
 - **They have eyes.** Whoever walks goes round people, behind them where there is room, and slows down for whoever walks
   ahead. Whoever comes in through a door does not come in on top of whoever is standing in it. When the hero walks past
   somebody, that is his side now.
@@ -97,7 +98,8 @@ Five and more are not a bigger fight but another one, and it has rules of its ow
 - **Whoever matters is cut out.** With somebody close behind them the hero gets a line of bare paper all round, whoever is
   fighting them a thinner one, and those who wait go down another value (`halo` and `dusk` in `view.rs`).
 - **Three at once is worth something**: a word, points and meter, and time to see all of them go (`Ev::Swept`).
-- A name card waits for a street with four people or fewer in it and a corner with nobody in it.
+- A name card waits for a street with four people or fewer in it and a corner with nobody in it, and goes when somebody walks
+  under it. A count of hits changes sides, or shrinks and moves up. Scenery that only hangs there never hides a hero.
 
 `haymaker brawl` measures all this from the limbs as they are drawn: how often three or more bodies are one heap, who is hidden,
 who is trodden on, and how often three went flying at once.

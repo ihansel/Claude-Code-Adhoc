@@ -117,6 +117,11 @@ pub fn holds(k: &Skel) -> [Mat; 2] {
     [hand, rigid(&k.rc, k.chest, k.s)]
 }
 
+/// A frame moved to where it is on a body drawn `k` times as large.
+fn shift(m: &Mat, k: f32) -> Mat {
+    m.map(|r| [r[0], r[1], r[2], r[3] * k])
+}
+
 /// Fire along a stretch of something carried: tongues that stand up whichever
 /// way it is held, biggest in the middle.
 fn alight(v: &mut View, g: &Mat, side: f32, at: V3, l: &[f32; 4], row: usize, t: f32) {
@@ -179,6 +184,8 @@ pub struct Act {
     /// The share of their health they have lost, as it shows: a breather does
     /// not take a plaster off, a square meal does.
     hurt: f32,
+    /// The bones as they are on the page: `stature` times as long.
+    pub sk: Skel,
     grip: [Mat; 2],
     /// What hangs on the back, a tick ago and now.
     pack: [Mat; 2],
@@ -293,7 +300,7 @@ impl Crew {
     }
     /// Where somebody's head is in the scene.
     pub fn head(&self, id: u32) -> Option<V3> {
-        self.acts.get(&id).map(|q| v3(q.p.skel.head.x * q.side, q.p.skel.head.y, q.p.skel.head.z) + q.at)
+        self.acts.get(&id).map(|q| v3(q.sk.head.x * q.side, q.sk.head.y, q.sk.head.z) + q.at)
     }
     pub fn act(&self, id: u32) -> Option<&Act> {
         self.acts.get(&id)
@@ -363,6 +370,7 @@ impl Crew {
     /// breath: bodies stay put but cloth and lungs carry on.
     pub fn step(&mut self, w: &World, art: &mut Art, fx: &mut Fx, still: bool) {
         self.n += 1;
+        let size = w.data.tuning.stature.clamp(0.6, 1.3);
         // Whoever is being carried moves first, so that hands find them.
         let carried = |a: &&Actor| matches!(a.st, St::Held | St::Thrown);
         let fronts = self.fronts(w);
@@ -377,7 +385,8 @@ impl Crew {
             let grab = self.grab(w, a, at);
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
-                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, halo: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, up: 0.0, give: [V3::ZERO; 2], bob: Bob::default() });
+                let p = Puppet::new(&who.bind);
+                self.acts.insert(a.id, Act { sk: p.skel, p, kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, halo: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, up: 0.0, give: [V3::ZERO; 2], bob: Bob::default() });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
@@ -419,7 +428,7 @@ impl Crew {
             let was = act.hurt;
             act.hurt = if a.hp > act.hp + a.max_hp * 0.10 { lost } else { act.hurt.max(lost) };
             if was < 0.5 && act.hurt >= 0.5 && !new && kit.def.beaten.as_ref().is_some_and(|b| b.hat.is_some()) {
-                let k = &act.p.skel;
+                let k = &act.sk;
                 // A skin goes over on its back, a hat comes down on its brim.
                 let fish = kit.def.look.headroom(None) > 0.1;
                 let mid = k.chest.lerp(k.head, if fish { 0.80 } else { 1.18 });
@@ -430,7 +439,7 @@ impl Crew {
             act.hp = a.hp;
             // A floor that moves does the walking for them, or undoes it.
             let under = if a.y <= 0.5 && a.stop == 0 { w.belt(a.x, a.z) * M } else { 0.0 };
-            let v = [(act.at.x - act.old.x - under) * a.face, act.at.y - act.old.y];
+            let v = [(act.at.x - act.old.x - under) * a.face / size, (act.at.y - act.old.y) / size];
             let about = act.side != a.face;
             act.side = a.face;
             let clip = a.clip.min(kit.clips.len() - 1);
@@ -455,11 +464,11 @@ impl Crew {
             let tr = &kit.tracks[clip];
             if tr.stride > 0.0 && !still {
                 let b = &who.bind.build;
-                let legs = 0.90 * b.height / 1.82 * b.leg_len * tr.stride;
-                let dz = (act.at.z - act.old.z).abs() * 1.1;
+                let legs = 0.90 * b.height / 1.82 * b.leg_len * tr.stride * size;
+                let dz = (act.at.z - act.old.z).abs() * 1.1 / size;
                 let way = if v[0] < -0.004 { -1.0 } else { 1.0 };
                 let (was, n) = (act.gait, tr.p.len() as f32);
-                act.gait += way * (v[0] * v[0] + dz * dz).sqrt() / legs * n;
+                act.gait += way * (v[0] * v[0] + dz * dz).sqrt() * size / legs * n;
                 if !kit.def.tread.is_empty() && a.kin == 0 && (was / n).floor() != (act.gait / n).floor() {
                     self.treads.push((kit.def.tread.clone(), a.x));
                 }
@@ -470,15 +479,16 @@ impl Crew {
             act.p.step(
                 &who.bind,
                 &kit.tracks,
-                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, struck: a.stop > 0 && !still && matches!(a.st, St::Hit | St::Fly | St::Stun | St::Held), brace: if a.st == St::Attack { a.brace } else { 0.0 }, limp: matches!(a.st, St::Fly | St::Thrown), slack: slack(a) * w.data.tuning.limp, high: at.y, fall: w.data.tuning.gravity * M, side: act.at.z - act.old.z, grab, loose: if matches!(a.st, St::Idle | St::Walk | St::Run | St::Air | St::Land | St::Squat | St::Stun) { 1.0 } else { 0.0 }, bearing: kit.bearing(a.kin as usize) },
+                &Cue { clip, t, join, v, face: a.face, spin: a.spin, ground: a.y <= 0.0, stop: a.stop > 0 && !still, struck: a.stop > 0 && !still && matches!(a.st, St::Hit | St::Fly | St::Stun | St::Held), brace: if a.st == St::Attack { a.brace } else { 0.0 }, limp: matches!(a.st, St::Fly | St::Thrown), slack: slack(a) * w.data.tuning.limp, high: at.y / size, fall: w.data.tuning.gravity * M / size, side: act.at.z - act.old.z, grab, loose: if matches!(a.st, St::Idle | St::Walk | St::Run | St::Air | St::Land | St::Squat | St::Stun) { 1.0 } else { 0.0 }, bearing: kit.bearing(a.kin as usize) },
             );
-            let k = &act.p.skel;
+            act.sk = act.p.skel.sized(size);
+            let [m, q] = holds(&act.p.skel);
+            let k = act.sk;
             let hand = k.arm_r.c + k.arm_r.end.y * (0.055 * k.s);
-            let [m, q] = holds(k);
             act.grip = if new || about && k.rod.is_none() { [m, m] } else { [act.grip[1], m] };
             act.pack = if new || about { [q, q] } else { [act.pack[1], q] };
             if let Some(h) = held(w, a).and_then(|i| w.data.items.get(&i)).and_then(|d| d.hangs.as_ref()) {
-                act.bob.step(h, &act.grip[1], act.at, act.side, a.stop > 0);
+                act.bob.step(h, &shift(&act.grip[1], size), act.at, act.side, a.stop > 0);
             }
 
             // Too fast to draw: the pen leaves lines instead.
@@ -502,13 +512,13 @@ impl Crew {
                     Joint::FootL => (k.leg_l.a, foot(&k.leg_l)),
                     Joint::Item => {
                         let reach = held(w, a).and_then(|i| w.data.items.get(&i)).map(|d| d.reach.max(30.0) * M * 0.95).unwrap_or(0.45);
-                        (hand, hand + v3(m_axis(&act.grip[1], 0), m_axis(&act.grip[1], 1), m_axis(&act.grip[1], 2)) * reach)
+                        (hand, hand + v3(m_axis(&act.grip[1], 0), m_axis(&act.grip[1], 1), m_axis(&act.grip[1], 2)) * reach * size)
                     }
                     Joint::Butt => {
                         let back = held(w, a).and_then(|i| w.data.items.get(&i)).map_or(0.0, |d| d.butt) * M;
                         let g = &act.grip[1];
-                        let at = v3(g[0][3], g[1][3], g[2][3]);
-                        (at, at - v3(g[0][0], g[1][0], g[2][0]) * back)
+                        let at = v3(g[0][3], g[1][3], g[2][3]) * size;
+                        (at, at - v3(g[0][0], g[1][0], g[2][0]) * back * size)
                     }
                     _ => continue,
                 };
@@ -536,6 +546,7 @@ impl Crew {
     /// arms do, and a pose is drawn for one distance only, so whoever is hit
     /// is drawn where the knuckles are on them, not in them.
     fn meet(&mut self, w: &World, art: &mut Art) {
+        let size = w.data.tuning.stature.clamp(0.6, 1.3);
         let mut moved: Vec<(u32, V3)> = vec![];
         for a in w.actors.iter().filter(|a| a.st == St::Attack && a.stop > 0 && !a.gone) {
             let (Some(act), kit) = (self.acts.get(&a.id), &w.kits[a.kit]) else { continue };
@@ -545,9 +556,9 @@ impl Crew {
                 let Some(h) = m.hits.get(*hi as usize) else { continue };
                 let Some(o) = w.find(*vid).map(|i| &w.actors[i]).filter(|o| o.stop > 0 && o.by == a.id && !o.gone) else { continue };
                 let Some(q) = self.acts.get(vid) else { continue };
-                let Some((tip, r)) = knuckles(&act.p.skel, h.joint, bind.fist) else { continue };
+                let Some((tip, r)) = knuckles(&act.sk, h.joint, [bind.fist[0] * size, bind.fist[1] * size]) else { continue };
                 let tip = v3(tip.x * act.side, tip.y, tip.z) + act.at + act.give[1];
-                let (k, b) = (&q.p.skel, &w.kits[o.kit].def.look.build);
+                let (k, b) = (&q.sk, &w.kits[o.kit].def.look.build);
                 let s = k.s;
                 let way = if (o.x - a.x) * a.face >= -4.0 { a.face } else { -a.face };
                 if h.lift >= 6.0 && o.st == St::Fly {
@@ -591,7 +602,7 @@ impl Crew {
         // Seen from this body: forward is the way it faces.
         let mine = |q: &Act, o: &Actor, p: V3| {
             let b = world(o.x, o.y, o.z) + v3(p.x * q.side, p.y + q.up, p.z);
-            v3((b.x - at.x) * a.face, b.y - at.y - self.acts.get(&a.id).map_or(0.0, |q| q.up), b.z - at.z)
+            v3((b.x - at.x) * a.face, b.y - at.y - self.acts.get(&a.id).map_or(0.0, |q| q.up), b.z - at.z) * (1.0 / w.data.tuning.stature.clamp(0.6, 1.3))
         };
         if a.st == St::Held {
             return out;
@@ -605,7 +616,7 @@ impl Crew {
             _ if matches!(a.st, St::Hold | St::Attack) => [String::new(), "collar".to_string()],
             _ => return out,
         };
-        let k = &q.p.skel;
+        let k = &q.sk;
         for (i, n) in names.iter().enumerate() {
             let side = if i == 0 { 1.0 } else { -1.0 };
             let Some(p) = part(k, n, side) else { continue };
@@ -1059,7 +1070,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 let d = d.unwrap();
                 let hand = crew.acts.get(&o.id).map(|q| {
                     let g = &q.grip[1];
-                    world(o.x, o.y, o.z) + v3(g[0][3] * o.face, g[1][3], g[2][3])
+                    world(o.x, o.y, o.z) + v3(g[0][3] * o.face, g[1][3], g[2][3]) * w.data.tuning.stature
                 }).unwrap_or(world(o.x, o.y + 70.0, o.z));
                 let tight = p.hook != 0 && p.hook != haymaker_core::sim::BACK;
                 if d.butt > 0.0 {
@@ -1072,7 +1083,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                     let held = tight || p.load != 0;
                     let fists = crew.acts.get(&o.id).map(|q| {
                         let at = world(o.x, o.y, o.z);
-                        [&q.p.skel.arm_r, &q.p.skel.arm_l].map(|a| at + v3(a.c.x * q.side, a.c.y, a.c.z) + v3(a.end.y.x * q.side, a.end.y.y, a.end.y.z) * (0.055 * q.p.skel.s))
+                        [&q.sk.arm_r, &q.sk.arm_l].map(|a| at + v3(a.c.x * q.side, a.c.y, a.c.z) + v3(a.end.y.x * q.side, a.end.y.y, a.end.y.z) * (0.055 * q.sk.s))
                     });
                     let hum = if held { (-(p.age as f32) / 6.0).exp() } else { 0.0 };
                     if held {
@@ -1261,8 +1272,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         let mut b = who.body(now.guise, pal, row, at);
         b.hurt = now.hurt;
         b.side = act.side;
+        let size = w.data.tuning.stature.clamp(0.6, 1.3);
+        b.scale = sunk.1 * size;
         if sunk.1 < 1.0 {
-            b.scale = sunk.1;
             b.shadow = false;
         }
         b.lead = act.lead;
@@ -1335,7 +1347,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         }
         if fx.dark.out() && kit.def.look.blacks == "lamplit" && a.alive() {
             // With the lights out these are all there is of them, and they burn.
-            let (k, s) = (&act.p.skel, act.p.skel.s * kit.def.look.build.head);
+            let (k, s) = (&act.sk, act.sk.s * kit.def.look.build.head);
             for z in [-1.0f32, 1.0] {
                 let way = k.rh.apply(v3(0.80, 0.0, 0.60 * z));
                 if way.z < -0.10 {
@@ -1391,7 +1403,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 }
             }
             for (i, l) in d.filter(|_| hand.is_some() && b.fade > 0.5).map_or(&[][..], |d| &d.alight).iter().enumerate() {
-                alight(&mut v, &g, b.side, at + v3(0.0, lift * b.scale, 0.0), l, i, t);
+                alight(&mut v, &shift(&g, b.scale), b.side, at + v3(0.0, lift * b.scale, 0.0), l, i, t);
             }
             if let Some((c, r)) = d.filter(|_| hand.is_some()).and_then(|d| d.light.as_ref()) {
                 let tip = at + v3((g[0][3] + g[0][0] * 0.55) * b.side, g[1][3] + g[1][0] * 0.55, g[2][3] + 0.1);
@@ -1561,7 +1573,7 @@ fn hose(v: &mut View, crew: &Crew, w: &World, t: f32) {
     let end = |id: u32| {
         let a = &w.actors[w.find(id)?];
         let q = crew.acts.get(&id)?;
-        let k = &q.p.skel;
+        let k = &q.sk;
         // The back of the hat, where the brass elbow is.
         let p = k.head + k.rh.apply(v3(-0.17, 0.10, 0.0) * k.s);
         Some((world(a.x, a.y, a.z) + v3(p.x * q.side, p.y, p.z), a.hp > 0.0))
@@ -1628,7 +1640,7 @@ fn noose(v: &mut View, crew: &Crew, w: &World, a: &Actor, t: f32) {
     let Some(q) = crew.acts.get(&a.id) else { return };
     let c = cord(w, a, &kit.def.wields);
     let here = |a: &Actor, q: &Act, p: V3| world(a.x, a.y, a.z) + v3(p.x * q.side, p.y, p.z);
-    let k = &q.p.skel;
+    let k = &q.sk;
     let [r, l] = [&k.arm_r, &k.arm_l].map(|f| here(a, q, f.c + f.end.y * (0.055 * k.s)));
     let ring = |v: &mut View, at: V3, rx: f32, ry: f32, rz: f32, tilt: f32, half: bool| {
         let n = if half { 9 } else { 26 };
@@ -1658,7 +1670,7 @@ fn noose(v: &mut View, crew: &Crew, w: &World, a: &Actor, t: f32) {
         return;
     }
     if far > 0.0 {
-        let mid = on.iter().map(|(o, q)| here(o, q, q.p.skel.chest.lerp(q.p.skel.pelvis, 0.5))).collect::<Vec<_>>();
+        let mid = on.iter().map(|(o, q)| here(o, q, q.sk.chest.lerp(q.sk.pelvis, 0.5))).collect::<Vec<_>>();
         let at = mid.iter().fold(V3::ZERO, |s, p| s + *p) * (1.0 / mid.len() as f32);
         let wide = mid.iter().map(|p| (p.x - at.x).abs()).fold(0.0, f32::max) + 0.34;
         let tall = mid.iter().map(|p| (p.y - at.y).abs()).fold(0.0, f32::max);
@@ -1675,7 +1687,7 @@ fn noose(v: &mut View, crew: &Crew, w: &World, a: &Actor, t: f32) {
         return line(v, &[r, l, near], c, 0.0, 0.02, t);
     }
     let (o, z) = on[0];
-    if let Some(p) = part(&z.p.skel, &th.grip[0], 1.0) {
+    if let Some(p) = part(&z.sk, &th.grip[0], 1.0) {
         let p = here(o, z, p);
         ring(v, p + v3(0.0, 0.0, 0.10), 0.10, 0.04, 0.02, 0.02, true);
         line(v, &[r, l, p], c, 0.0, 0.03, t);

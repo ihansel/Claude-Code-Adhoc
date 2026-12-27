@@ -30,6 +30,7 @@
   "ease": 210,           // from how far off whoever is not called yet stands easy; 0 for nobody
   "room": 80,            // how far apart fighters stand until somebody swings
   "arm": 62,             // how far off a struck body is kept
+  "stature": 0.88,       // how large people are drawn; smaller leaves more street between them
   "shove": 2.2,          // how much further a blow sends an enemy who stays on their feet
   "give": 230,           // how far a fight may spill past its place, on either side
   "slowmo_ko": 40,

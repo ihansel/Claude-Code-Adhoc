@@ -212,6 +212,30 @@ pub struct Limb {
     pub n: V3,
 }
 
+impl Limb {
+    fn sized(self, k: f32) -> Limb {
+        Limb { a: self.a * k, b: self.b * k, c: self.c * k, ..self }
+    }
+}
+impl Skel {
+    /// The same bones on a larger or a smaller page.
+    pub fn sized(self, k: f32) -> Skel {
+        Skel {
+            s: self.s * k,
+            pelvis: self.pelvis * k,
+            chest: self.chest * k,
+            neck: self.neck * k,
+            head: self.head * k,
+            arm_r: self.arm_r.sized(k),
+            arm_l: self.arm_l.sized(k),
+            leg_r: self.leg_r.sized(k),
+            leg_l: self.leg_l.sized(k),
+            rod: self.rod.map(|(p, m)| (p * k, m)),
+            ..self
+        }
+    }
+}
+
 /// Solved joints, in metres, x forward, y up from the ground, z to the viewer.
 #[derive(Clone, Copy, Debug)]
 pub struct Skel {

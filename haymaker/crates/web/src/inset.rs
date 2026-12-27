@@ -259,7 +259,7 @@ impl App {
             v3(q.x * s.side, q.y, q.z)
         };
         // From over the cheek that no hand is in front of.
-        let k = &s.p.skel;
+        let k = &s.sk;
         let fists = [&k.arm_r, &k.arm_l].map(|l| v3((l.c.x - k.head.x) * s.side, l.c.y - k.head.y, l.c.z - k.head.z) + v3(l.end.y.x * s.side, l.end.y.y, l.end.y.z) * 0.06);
         // Under a brim the eyes are only seen from below.
         let brim = h < 70.0 && matches!(kit.def.look.hat.as_str(), "souwester" | "bucket" | "bicorne" | "captain" | "drowned");

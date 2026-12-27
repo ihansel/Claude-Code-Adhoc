@@ -739,9 +739,11 @@ impl World {
                     a.z += clamp(z - a.z, -1.4, 1.4);
                     a.t = a.t.min(40);
                 } else if dead {
-                    if a.t > 46 {
-                        a.fade = (a.t - 46) as f32 / 30.0;
-                        if a.t > 76 {
+                    // The street is for whoever is still in it.
+                    let (lies, goes) = if a.team == 0 || a.boss { (46, 30) } else { (26, 18) };
+                    if a.t > lies {
+                        a.fade = (a.t - lies) as f32 / goes as f32;
+                        if a.t > lies + goes {
                             a.st = St::Dead;
                             a.t = 0;
                             a.gone = a.team == 1;
@@ -2500,16 +2502,26 @@ impl World {
                     // moves them, and every third of the way to breaking them
                     // is answered with a face. Nobody stands through a finisher.
                     let third = kit.def.stats.poise / 3.0;
-                    let shows = (v.poise / third).ceil() < ((v.poise + blow) / third).ceil() || self.finisher() && v.st != St::Hit;
-                    if matches!(v.st, St::Idle | St::Walk | St::Run) {
+                    let reels = self.hush > 0 && v.boss;
+                    let shows = reels || (v.poise / third).ceil() < ((v.poise + blow) / third).ceil() || self.finisher() && v.st != St::Hit;
+                    if matches!(v.st, St::Idle | St::Walk | St::Run) || reels && v.st == St::Hit {
                         let w = 1.0 / (0.6 + 0.4 * kit.def.stats.weight);
                         v.x += dir * (h.push.abs() * w * 2.2).clamp(2.0, 9.0);
                         if shows {
                             v.st = St::Hit;
                             v.t = 0;
                             v.ct = 0.0;
-                            v.touch = 14;
-                            v.clip = kit.clip(if h.react == React::Low { "hit_low" } else { "hit_high" });
+                            v.touch = if v.boss { 20 } else { 14 };
+                            v.reels += 1;
+                            // The larger they are, the further it has to be seen:
+                            // thrown back, folded, turned round, chin in the air.
+                            v.clip = kit.clip(match v.reels % 4 {
+                                _ if !v.boss => if h.react == React::Low { "hit_low" } else { "hit_high" },
+                                0 => "hit_turn",
+                                1 => "hit_out",
+                                2 => "hit_low",
+                                _ => "hit_up",
+                            });
                         }
                         self.keep_in(v);
                     }
@@ -3628,7 +3640,7 @@ impl World {
                 // Those taking the same beating fan out, but not out of reach
                 // of the blow that finishes it.
                 let taking = |o: &Actor| matches!(o.st, St::Hit | St::Stun);
-                let wide = if taking(a) && taking(b) { if self.hush > 0 { 8.0 } else { 44.0 } } else { WIDE } + (self.kits[a.kit].half + self.kits[b.kit].half - 32.0) * 0.8;
+                let wide = if taking(a) && taking(b) { if self.hush > 0 { 26.0 } else { 62.0 } } else { WIDE } + (self.kits[a.kit].half + self.kits[b.kit].half - 32.0) * 0.8;
                 let near = 1.0 - dz.abs() / 160.0;
                 if dx.abs() < wide && near > 0.0 {
                     // Whoever's turn it is walks on; the other makes way.

@@ -490,12 +490,14 @@ pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
         // Down. It lands flat, thinks about it, and settles.
         let age = r.t as f32 + alpha;
         let k = if age < 14.0 { 1.0 + 0.30 * (-age * 0.22).exp() * (age * 0.75).cos() } else { 1.0 };
+        // And slides apart: feet are to be seen over it.
+        let k = k * (1.0 - 0.52 * smoothstep(16.0, 70.0, age));
         let left = if h.again > 0 { 1.0 - smoothstep(h.again as f32 - 50.0, h.again as f32 - 6.0, age) } else { 1.0 };
         if left <= 0.02 {
             continue;
         }
         let foot = world(r.x, 0.0, h.z);
-        thing(v, &h.heap, foot - v3(0.0, 0.42 * (1.0 - left), 0.0), M3 { x: v3(2.0 - k, 0.0, 0.0), y: v3(0.0, k, 0.0), z: v3(0.0, 0.0, 1.0) }, 1.0);
+        thing(v, &h.heap, foot - v3(0.0, 0.42 * (1.0 - left), 0.0), M3 { x: v3(1.0 + (1.0 - k) * 0.35, 0.0, 0.0), y: v3(0.0, k, 0.0), z: v3(0.0, 0.0, 1.0) }, 1.0);
         // Some of it is not dead yet.
         for i in 0..9 {
             let a = hash2(i, n as i32, 1) * std::f32::consts::TAU;

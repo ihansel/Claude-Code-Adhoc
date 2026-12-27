@@ -63,6 +63,9 @@ pub struct Tuning {
     pub room: f32,
     /// How far off a struck body is kept.
     pub arm: f32,
+    /// How large people are drawn, 1 being as they were sculpted. Smaller, the
+    /// same distances leave more street between them.
+    pub stature: f32,
     /// How much further than its `push` a blow sends an enemy who stays on their feet.
     pub shove: f32,
     /// How far a fight may spill past its place, on either side.
@@ -162,6 +165,7 @@ impl Default for Tuning {
             ease: 128.0,
             room: 68.0,
             arm: 62.0,
+            stature: 0.9,
             shove: 2.2,
             give: 230.0,
             slowmo_ko: 40,

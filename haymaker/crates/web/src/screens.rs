@@ -717,7 +717,7 @@ impl App {
         let mut balls: Vec<(V3, f32, bool)> = vec![];
         for (who, own) in [(id, true), (other, false)] {
             let Some(s) = self.crew.act(who) else { continue };
-            let k = &s.p.skel;
+            let k = &s.sk;
             let Some((feet, turned, mid)) = drawn(who) else { continue };
             let mut put = |p: V3, r: f32| {
                 let p = turned.apply(k.rh.unapply(p - k.head)) + mid;
@@ -845,7 +845,7 @@ impl App {
         for b in v.bodies.iter().filter(|b| b.head[3] > 0.0 && b.fade > 0.4) {
             let Some(s) = self.crew.act(b.smear[1] as u32) else { continue };
             let own = ids.iter().position(|i| *i as f32 == b.smear[1]).unwrap_or(2);
-            let k = &s.p.skel;
+            let k = &s.sk;
             let put = |p: V3| b.at + v3(p.x * s.side, p.y, p.z);
             let hand = |l: &haymaker_forge::rig::Limb| l.c + l.end.y * (0.08 * k.s);
             for (p, r) in [(k.chest, 0.24), (k.pelvis, 0.20), (k.arm_r.b, 0.08), (k.arm_l.b, 0.08), (hand(&k.arm_r), 0.15), (hand(&k.arm_l), 0.15), (k.arm_r.b.lerp(k.arm_r.c, 0.5), 0.08), (k.arm_l.b.lerp(k.arm_l.c, 0.5), 0.08)] {

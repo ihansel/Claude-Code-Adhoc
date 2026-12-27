@@ -226,6 +226,8 @@ pub struct Actor {
     pub chain: usize,
     pub chain_t: u32,
     pub tap: (f32, u32),
+    /// How long they have been walking the same way down an empty street.
+    pub stroll: u32,
     pub charge: u32,
     pub pummels: u32,
     pub air_hits: u32,
@@ -488,6 +490,12 @@ impl World {
             self.actors[i] = a;
         }
         self.strikes();
+        if self.events.iter().any(|e| matches!(e, Ev::Last { .. })) {
+            // The page has just stood still for this blow. Once is enough.
+            for a in &mut self.actors {
+                a.stop = a.stop.min(1);
+            }
+        }
         self.step_things();
         self.step_fires();
         self.separate();
@@ -980,6 +988,15 @@ impl World {
             a.tap = (dx, 15);
         }
         a.tap.1 = a.tap.1.saturating_sub(1);
+        // Nobody strolls down an empty street with the next fight in sight.
+        let jog = self.data.tuning.jog;
+        a.stroll = if self.run.phase == crate::stage::Phase::Roam && a.st == St::Walk && dx == a.face && dz == 0.0 { a.stroll + 1 } else { 0 };
+        if jog > 0 && a.stroll > jog {
+            a.st = St::Run;
+            a.t = 0;
+            a.stroll = 0;
+            self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+        }
         let sp = a.mods.get("speed") * self.data.tuning.pace;
         if a.st == St::Run && dx != a.face {
             // Nobody stops dead. The heels dig in, and whatever is pressed
@@ -2474,7 +2491,8 @@ impl World {
         // The first of a pair is not the end of anything.
         if dead && first && v.boss && self.mate(v.id).is_none() {
             self.slow = t.slowmo_ko * 2;
-            self.hush = 14;
+            // No silence after it: the page has had its moment, now they fly.
+            self.hush = 0;
             self.super_by = 0;
             self.events.push(Ev::Flash(1.0));
             self.events.push(Ev::Last { by, who: v.id, x: at.0, y: at.1, z: at.2, boss: true });
@@ -3546,10 +3564,14 @@ impl World {
                         self.actors[f].x += away * (short * 0.7).min(7.0) * q;
                         continue;
                     }
-                    if dz >= 16.0 && dz < 54.0 && dx.abs() < 64.0 && e.free() && (o.free() || o.st == St::Attack) {
+                    // A broad one hides more of the street than a thin one, and
+                    // most of all from in front.
+                    // A boss goes where a boss is going.
+                    let hides = 64.0 + if e.boss { 0.0 } else { ((self.kits[e.kit].half - 15.0).max(0.0) + if e.z > o.z { 10.0 } else { 0.0 }) * 1.2 };
+                    if dz >= 16.0 && dz < if e.boss { 54.0 } else { 70.0 } && dx.abs() < hides && e.free() && (o.free() || o.st == St::Attack) {
                         // One behind the other is one picture of two people:
                         // whoever is not busy steps out of it, boss or no boss.
-                        let step = ((64.0 - dx.abs()) * 0.12).clamp(0.3, 3.6);
+                        let step = ((hides - dx.abs()) * 0.12).clamp(0.3, 3.6);
                         self.actors[f].x += away * step;
                     }
                     let (o, e) = (&self.actors[h], &self.actors[f]);

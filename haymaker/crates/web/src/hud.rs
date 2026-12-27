@@ -72,7 +72,7 @@ pub struct Last {
 }
 impl Last {
     pub fn long(&self) -> f32 {
-        if self.boss { 66.0 } else { 42.0 }
+        if self.boss { 50.0 } else { 27.0 }
     }
 }
 
@@ -565,18 +565,32 @@ impl Hud {
                     if k > 0.5 && solo {
                         // Across the page from whoever is hitting them, where
                         // the boss will be: it is theirs, not one more of ours.
-                        let (long, y, end) = if boss.is_some() { (118.0, 36.0, W - 79.0) } else { (148.0, 22.0, W - 20.0) };
+                        let (long, y, end) = if boss.is_some() { (118.0, 36.0, W - 79.0) } else { (158.0, 21.0, W - 48.0) };
+                        let y_tall = if boss.is_some() { 7.5 } else { 9.0 };
                         let x = end - long;
-                        trough(&mut u, x, y, long, 7.5);
+                        if boss.is_none() {
+                            // The same slab of ink as the hero has, with the
+                            // same kind of face on it: neon goes past behind.
+                            let c = trail_color(&w.kits[f.kit].def);
+                            u.grad(x - 7.0, 2.0, long + 16.0, 31.5, DARK, DARK, 0.96, LEAN);
+                            let (fx, fy, fw, fh) = (end + 6.0 - LEAN * 6.0, 6.0, 30.0, 27.0);
+                            u.grad(fx - 2.2, fy - 1.8, fw + 4.4, fh + 3.6, DARK, DARK, 1.0, LEAN);
+                            u.grad(fx, fy, fw, fh, lerp3(c, [0.0; 3], 0.30), lerp3(c, NIGHT, 0.85), 1.0, LEAN);
+                            let g = Framing { tall: 0.38, up: -0.012, across: 0.02, ..Framing::face(-1.0) };
+                            let mood = if matches!(f.st, St::Hit | St::Fly | St::Down | St::Thrown | St::Dead) { Mood::Hurt } else { Mood::Angry };
+                            let pic = st.star(art, &w.data, &w.kits, &w.kits[f.kit].id, &f.tint, "foe", mood, "idle", None, c, g, fw + fh * LEAN, fh);
+                            u.pic_in(&pic, fx, fy, fw, fh, LEAN, [1.0; 3], 1.0, [1.0, 0.25, 0.2, 0.0]);
+                        }
+                        trough(&mut u, x, y, long, y_tall);
                         let q = |v: f32| long * clamp(v / f.max_hp, 0.0, 1.0);
                         let (s, h) = (q(foe.shown), q(f.hp));
-                        bar(&mut u, end - s, y, s, 7.5, [1.0, 0.95, 0.85], [1.0, 0.7, 0.55], 0.0);
-                        bar(&mut u, end - h, y, h, 7.5, [1.0, 0.45, 0.35], [0.78, 0.10, 0.20], 0.5);
+                        bar(&mut u, end - s, y, s, y_tall, [1.0, 0.95, 0.85], [1.0, 0.7, 0.55], 0.0);
+                        bar(&mut u, end - h, y, h, y_tall, [1.0, 0.45, 0.35], [0.78, 0.10, 0.20], 0.5);
                         let name = &w.kits[f.kit].def.name;
                         if boss.is_some() {
                             u.scaled(Face::Head, x - 8.0, y + 8.0, name, Al::R, WHITE, 0.62);
                         } else {
-                            u.scaled(Face::Head, end, y - 4.0, name, Al::R, WHITE, 0.78);
+                            u.scaled(Face::Head, end, 15.6, name, Al::R, WHITE, 0.82);
                         }
                     } else if k > 0.5 {
                         // Whoever was hit last, under whoever hit them: each of

@@ -709,10 +709,13 @@ fn a_belt_carries_and_a_press_cans() {
     let (mut w, h) = at(0);
     let from = h.x - 160.0;
     w.actors.truncate(1);
-    (w.actors[0].x, w.actors[0].z) = (from, h.z);
+    // On their feet, whatever the fight had done to them by then.
+    let a = &mut w.actors[0];
+    (a.x, a.z, a.y, a.vx, a.vz, a.st, a.t, a.stop) = (from, h.z, 0.0, 0.0, 0.0, St::Idle, 0, 0);
     let full = w.actors[0].hp;
     for _ in 0..40 {
         w.step(&[Input::default()]);
+        w.actors.truncate(1);
     }
     assert!(w.actors[0].x > from + 25.0, "the belt went nowhere: {from} to {}", w.actors[0].x);
     // The next of the gang are not to have a hand in it.

@@ -393,7 +393,7 @@ impl World {
                 a.mind.gx = self.cam + inset;
             }
             "drop" => {
-                a.x = self.run.left + s.x;
+                a.x = clamp(self.run.left + s.x, self.cam + 60.0, self.cam + VIEW_W - 60.0);
                 a.y = 300.0;
                 a.mind.side = ENTER_DROP;
             }
@@ -509,7 +509,11 @@ impl World {
         match self.run.phase {
             Phase::Roam => {
                 if let Some(e) = self.run.def.encounters.get(self.run.enc).cloned() {
-                    if self.cam >= e.x - 1.0 && self.run.t >= e.wait {
+                    // Whoever is next does not wait at the far end of an empty
+                    // street: they come and meet them, as far as a fight may
+                    // spill anyway.
+                    let meet = if e.boss || e.whole || !e.before.is_empty() || self.run.t < 50 { 0.0 } else { self.data.tuning.meet.min(self.data.tuning.give) };
+                    if self.cam >= e.x - 1.0 - meet && self.run.t >= e.wait {
                         self.run.phase = Phase::Fight;
                         self.run.wave = 0;
                         self.run.t = 0;
@@ -557,7 +561,7 @@ impl World {
                             self.run.wave += 1;
                             self.run.waves_run += 1;
                         }
-                    } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || a.fade > 0.5 && !self.bowing(a) || a.st == St::Tinned && a.t > 190 || a.st == St::Pose && a.hp <= 0.0 && a.t > 70 || self.kits[a.kit].def.brain.flees > 0) {
+                    } else if left == 0 && self.actors.iter().all(|a| a.team == 0 || a.gone || (a.fade > 0.5 || !a.boss && a.hp <= 0.0 && a.y <= 0.0 && matches!(a.st, St::Down | St::Dead)) && !self.bowing(a) || a.st == St::Tinned && a.t > 190 || a.st == St::Pose && a.hp <= 0.0 && a.t > 70 || self.kits[a.kit].def.brain.flees > 0) {
                         self.run.enc += 1;
                         self.run.tether = None;
                         self.run.t = 0;

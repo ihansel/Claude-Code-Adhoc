@@ -58,6 +58,12 @@ pub struct Tuning {
     /// How many more than an encounter's `overlap` may still be standing when its
     /// next wave comes; not where it says 0.
     pub crowding: u32,
+    /// How far short of its place a fight begins: the first ones come and meet
+    /// whoever is on the way. No more than `give`, and never for a boss.
+    pub meet: f32,
+    /// Ticks of walking down a street with nobody in it before a hero runs by
+    /// themselves; 0 never.
+    pub jog: u32,
     /// How long a hero lies on the floor, in ticks, and how much faster than
     /// drawn they get up.
     pub floored: u32,
@@ -174,6 +180,8 @@ impl Default for Tuning {
             arm: 62.0,
             stature: 0.9,
             crowding: 1,
+            meet: 210.0,
+            jog: 16,
             floored: 10,
             rise: 1.6,
             shove: 2.2,

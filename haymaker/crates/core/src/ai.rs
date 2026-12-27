@@ -120,7 +120,8 @@ impl World {
             return;
         }
         let adx = dx.abs();
-        let on_screen = a.x > self.cam + 10.0 && a.x < self.cam + VIEW_W - 10.0;
+        // All of them, not a shoulder: a blow nobody could see coming is no fight.
+        let on_screen = a.x > self.cam + 36.0 && a.x < self.cam + VIEW_W - 36.0;
         let resting = matches!(tst, St::Down | St::GetUp | St::Dead | St::Enter | St::Pose | St::Thrown);
 
         // The belt under them is about to run out, and they know a remedy.

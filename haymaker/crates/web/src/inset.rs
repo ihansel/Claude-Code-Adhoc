@@ -182,11 +182,11 @@ impl App {
         let far = if mid < W * 0.5 { W - 30.0 - wide } else { 30.0 };
         // A name can wait for an empty corner. The turn of a fight cannot.
         let mut best = (if n.kind == Kind::Debut { 0.62 } else { 1.1 }, None);
-        // Beside the bars there is a corner that is nobody's, unless a boss or a
+        // Under the bar of whoever is being hit is a corner that is nobody's, unless a boss or a
         // second player has it. A name never goes at the foot of the page:
         // that is where people are fighting.
         let corner = !two && !self.world.actors.iter().any(|a| a.boss && a.hp > 0.0);
-        for (y, late) in [(16.0, 0.0), (34.0, 0.03), (60.0, 0.04), (76.0, 0.10), (92.0, 0.16), (H - h - 24.0, 0.45)] {
+        for (y, late) in [(46.0, 0.0), (60.0, 0.04), (76.0, 0.10), (92.0, 0.16), (H - h - 24.0, 0.45)] {
             if y < 60.0 && !corner || y > 200.0 && n.kind == Kind::Debut {
                 continue;
             }

@@ -959,6 +959,7 @@ impl App {
         let (Some(p), Some(q)) = (self.crew.act(a.id), self.crew.act(b.id)) else { return };
         let (Some(ha), Some(hb)) = (self.head(v, a.id), self.head(v, b.id)) else { return };
         let hue = view::trail_color(&self.world.kits[a.kit].def);
+        let star = (self.world.kits[a.kit].id.clone(), a.tint.clone());
         let page = self.world.run.def.mood.page.clone();
         let spot = page.get(4).map(|c| hex(c)).unwrap_or(BLOOD);
         // Where they are drawn: a blow brings them together.
@@ -1008,7 +1009,14 @@ impl App {
             }
             cam.zoom = 2.0 * 6.0 / (FOCAL * tall * creep);
             let (fw, fh) = (w + h * lean, h);
-            let pic = self.studio.close(v, pick, cam, field, dir, fw, fh);
+            let pic = if i == 0 {
+                // From the street nobody sees more of whoever threw it than a
+                // back and an elbow. The panel is theirs: they pose for it.
+                let f = crate::studio::Framing { tall: 0.80 - 0.0012 * l.t, up: -0.055, across: 0.0, yaw: 0.44 * dir, side: dir };
+                self.studio.star(&mut self.art, &self.data, &self.kits, &star.0, &star.1, "last", Mood::Angry, "idle", Some(0.75), field, f, fw, fh)
+            } else {
+                self.studio.close(v, pick, cam, field, dir, fw, fh)
+            };
             // It comes in out of the ink, not out of a white flash: the page has
             // just flashed, and three in a second is all anybody's eyes should get.
             u.pic_in(&pic, x, y, w, h, lean, [1.0; 3], 1.0, [0.02, 0.02, 0.03, (1.0 - (l.t - from) / 7.0).clamp(0.0, 1.0) * 0.8]);

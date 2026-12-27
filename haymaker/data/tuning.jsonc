@@ -27,6 +27,8 @@
   "beat": 18,            // least number of ticks between two blows from a gang
   "rush": 150,           // how far one of them may storm in under the warning of a blow; 0 has them walk
   "crowding": 1,         // the next wave comes with this many more still standing than an encounter says
+  "meet": 210,           // how far short of its place a fight begins: its first ones come to meet you (no more than "give")
+  "jog": 16,             // ticks of walking down an empty street before a hero breaks into a run (0 never)
   "floored": 10,         // ticks a hero lies on the floor
   "rise": 1.6,           // how much faster than drawn a hero gets up
   "prowl": 15,           // how far those who wait their turn pace about; 0 has them stand

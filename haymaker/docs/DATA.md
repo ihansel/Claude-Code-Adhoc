@@ -507,7 +507,7 @@ straight, so stepping aside works.
 more of them goes in, at once and at a run (`haymaker crowd` prints how much of a fight is quiet), and `shove` how much further
 than its `push` a blow sends an enemy who stays on their feet: the next link of a chain goes after them.
 `stature` is how large people are drawn against the street, without changing a single rule: under 1 there is more room between them.
-`crowding` is how many more than an encounter's `overlap` may still be standing when its next wave comes (an `overlap` of 0 stays 0).
+`crowding` is how many more than an encounter's `overlap` may still be standing when its next wave comes (an `overlap` of 0 stays 0). `meet` is how far short of its place a fight begins: the first wave comes down the street to meet the heroes instead of waiting at the end of an empty walk. It never reaches further than `give`, and a boss, a fight with a scene `before` it and a `whole` one keep to their place. `jog` is how many ticks a hero walks down an empty street before breaking into a run unasked (0: never).
 `floored` is how long a hero lies on the floor, in ticks, and `rise` how much faster than drawn they get up. `haymaker lull` prints how much
 of a fight lies in long pauses, and what everybody is doing in them.
 

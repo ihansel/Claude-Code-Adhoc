@@ -964,9 +964,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         let c = hex(&l.color);
         v.lights.push(Light { at, r, c: mul(linear(c), k * 2.4), cone: l.cone as i32 as f32 });
         if l.cone {
+            // On the wall: whoever fights close to it must not stand behind it.
             v.fx.push(glow(Sh::Halo, at, 0.42, 0.42, c, 0.34 * k));
             let h = at.y;
-            v.fx.push(Prim { p: 0.10, ..glow(Sh::Cone, v3(at.x, h * 0.5, at.z), 1.25, h * 0.52, c, 0.13 * k) });
+            v.fx.push(Prim { p: 0.10, ..glow(Sh::Cone, v3(at.x, h * 0.5, at.z.min(world(0.0, 0.0, -9.0).z)), 1.25, h * 0.52, c, 0.13 * k) });
         } else {
             v.fx.push(glow(Sh::Halo, at, 1.1, 0.8, c, 0.13 * k));
         }

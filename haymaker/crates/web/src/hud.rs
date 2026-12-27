@@ -138,7 +138,8 @@ fn settle(want: [f32; 2], half: f32, tall: f32, not: &[([f32; 4], f32)]) -> [f32
     for j in -9..=6 {
         for i in -14..=14 {
             let x = clamp(want[0] + i as f32 * 13.0, half + 6.0, (W - half - 6.0).max(half + 6.0));
-            let y = clamp(want[1] + j as f32 * 9.0, tall + 20.0, H - 16.0);
+            // Never up into the bars, which are drawn over it.
+            let y = clamp(want[1] + j as f32 * 9.0, tall.max(28.0) + 50.0, H - 16.0);
             let me = [x - half, y - tall, x + half, y + 4.0];
             let hid: f32 = not
                 .iter()

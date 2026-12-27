@@ -1257,7 +1257,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 aura(0.45 + 0.35 * (t * 0.6).sin());
             }
             if w.hush > 0 && w.super_by == a.id {
-                aura(0.95);
+                // Round them, never in them: on a page of black and white a glow
+                // in the lines makes a photographic negative of a person.
+                b.glow = [c[0] * 2.2, c[1] * 2.2, c[2] * 2.2, 0.24];
             }
             low |= a.hp > 0.0 && a.hp < a.max_hp * 0.25;
         }

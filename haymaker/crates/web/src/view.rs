@@ -9,6 +9,7 @@ use crate::gl::Geo;
 use crate::render::*;
 use crate::studio::pant;
 use haymaker_core::data::*;
+use haymaker_core::ai::WING;
 use haymaker_core::sim::*;
 use haymaker_core::stage::Phase;
 use haymaker_core::tether::Haul;
@@ -192,6 +193,7 @@ pub struct Act {
     lead: f32,
     /// How far they stand in the dark, waiting their turn.
     dusk: f32,
+    halo: f32,
     /// How far off their feet somebody's arm has them, in metres.
     up: f32,
     /// How far a blow has moved them out of the way of the fist that is on them,
@@ -362,7 +364,7 @@ impl Crew {
             let grab = self.grab(w, a, at);
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
-                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, up: 0.0, give: [V3::ZERO; 2], bob: Bob::default() });
+                self.acts.insert(a.id, Act { p: Puppet::new(&who.bind), kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, halo: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, up: 0.0, give: [V3::ZERO; 2], bob: Bob::default() });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
@@ -378,8 +380,12 @@ impl Crew {
             // what keeps a heap of people a heap of people.
             let behind = a.team == 1 && !a.boss && a.stop == 0 && !matches!(a.st, St::Attack | St::Held | St::Thrown | St::Fly)
                 && w.actors.iter().any(|o| o.id != a.id && !o.gone && o.st != St::Down && o.z > a.z + 2.0 && (o.x - a.x).abs() < 34.0 && (o.y - a.y).abs() < 60.0);
-            let deep: f32 = if waits { 1.0 } else if behind { 0.75 } else { 0.0 };
+            let deep: f32 = if waits { if crowd > 4 { 1.45 } else { 1.0 } } else if behind { 0.75 } else { 0.0 };
             act.dusk = if act.dusk < deep { (act.dusk + 0.07).min(deep) } else { (act.dusk - 0.20).max(deep) };
+            // Whoever matters is cut out of whoever does not.
+            let near = |o: &&Actor| o.id != a.id && !o.gone && (o.x - a.x).abs() < 74.0 && (o.z - a.z).abs() < 70.0;
+            let clear = if crowd > 2 && deep == 0.0 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else { 0.35 } } else { 0.0 };
+            act.halo += (clear - act.halo) * 0.18;
             act.lead += (front - act.lead) * if shown { 0.14 } else { 0.5 };
             // The blow, felt.
             if a.hp < act.hp - 0.01 {
@@ -689,6 +695,12 @@ impl Crew {
             // Two or three people do not need a whole street: the page comes in.
             let few = w.foes().filter(|a| a.alive()).count() <= 2;
             want.zoom = if few { clamp(740.0 / span, 1.10, 1.46) } else { clamp(700.0 / span, 1.04, 1.34) };
+            // A mob needs more page than there is: the eye steps back for it.
+            let mob = w.wing() / WING;
+            if mob > 0.0 {
+                want.zoom = want.zoom.min(mix(1.04, 0.88, mob));
+                want.up += 0.10 * mob;
+            }
             want.slide = ((lo + hi) * 0.5 * M - base) * clamp((want.zoom - 1.0) / 0.20, 0.0, 1.0) * 0.8;
             // The eye goes with whoever is flying, and stays for the landing.
             let far = |a: &&&Actor| (a.x - hx).abs() as i32;
@@ -710,7 +722,7 @@ impl Crew {
             want.up += l[1];
         }
         // Nobody may be cut off by a clever shot.
-        let room = 4.34 * (1.0 - 1.0 / want.zoom) + 0.05;
+        let room = (4.34 * (1.0 - 1.0 / want.zoom)).max(0.0) + 0.05;
         // Where the page is at the end of its room, the eye goes on a little.
         let past = w.run.past.map(|p| p * M);
         if speed < 0.1 {
@@ -1173,6 +1185,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         b.hurt = now.hurt;
         b.side = act.side;
         b.lead = act.lead;
+        b.halo = act.halo;
         b.dusk = act.dusk * w.data.tuning.lurk.clamp(0.0, 1.0);
         b.smear = [if matches!(a.st, St::Fly | St::Thrown | St::Down | St::Dead) { 0.30 } else { 0.85 }, a.id as f32];
         let e = act.p.pose.0;

@@ -11,6 +11,7 @@
 | Ours | Whoever is hit is drawn where the knuckles are on them, an uppercut takes the chin along, and what sent them decides how they fly: a lift, a shove, a boot in the middle, a hook round the side, or the one that finds them already up there | `Crew::meet` in `view.rs`; `tumble`, `blown`, `folded`, `wound` and `juggled` in `anims.jsonc` |
 | Final Fight | Walk into somebody to grab them: a fist in the collar at arm's length, the other one cocked, and their face where you can see it. A thrown body is a weapon | `binds.throw_*`, `bowl` |
 | Final Fight | Enemies circle and take turns, so a crowd is a puzzle | `attackers` in tuning, `brain.ring` |
+| Final Fight, and everybody who has made one since | A big brawl is a shape: a ring that waits, one from each side who comes in, room round whoever's turn it is. Send one of them flying and the ring opens; catch three at once and they go three ways | `place` in `ai.rs`, `separate` and `count_in` in `sim.rs` |
 | The Punisher | A combo that ends the way you point: launch, or knock flat | `binds.finish_lift`, `finish_push` |
 | Knights of the Round | Tap dodge just before a blow lands to deflect it. Heavy blows cannot be deflected | `parry_window`, `hits[].heavy` |
 | Cadillacs and Dinosaurs | Running attacks, and weapons that run out | `binds.dash`, `uses` in items |
@@ -77,6 +78,29 @@ rules of the game rather than the picture, so that what is seen is what can be h
 - Two who walk opposite ways pass one behind the other. They used to hold each other up like people
   in a doorway, and that alone was most of the pile-ups.
 - A blow puts its victim at arm's length (`arm`), more for broad people, and some of the way at once.
+
+### A big brawl
+
+Five and more are not a bigger fight but another one, and it has rules of its own.
+
+- **Everybody has a place.** Those who wait stand in line on their side of the hero, in the order they came, each as far from
+  the next as the two are wide and every other one a step nearer the eye (`World::place`, `LANES`). The first of the line is the
+  next to attack, so nobody has to push through his friends for it.
+- **They have eyes.** Whoever walks goes round people, behind them where there is room, and slows down for whoever walks
+  ahead. Whoever comes in through a door does not come in on top of whoever is standing in it. When the hero walks past
+  somebody, that is his side now.
+- **The ring breathes.** For a moment after somebody was sent flying everybody else stands further off (`GASP`).
+- **One blow, several people.** The next in line is hit a body further on, and thrown a little further, a little lower and into
+  another lane. In the air, and rolling to a stop, they part. But only as far as the next blow still reaches: room to be seen
+  must never be room to get away, and `three_at_once_go_three_ways` holds the game to it, supers above all.
+- **The eye steps back** for more than four, and the wings of the crowd may stand that much further out (`World::wing`).
+- **Whoever matters is cut out.** With somebody close behind them the hero gets a line of bare paper all round, whoever is
+  fighting them a thinner one, and those who wait go down another value (`halo` and `dusk` in `view.rs`).
+- **Three at once is worth something**: a word, points and meter, and time to see all of them go (`Ev::Swept`).
+- A name card waits for a street with four people or fewer in it and a corner with nobody in it.
+
+`haymaker brawl` measures all this from the limbs as they are drawn: how often three or more bodies are one heap, who is hidden,
+who is trodden on, and how often three went flying at once.
 
 A fight's place has some give (`give` in `tuning.jsonc`): the page follows its heroes that far past
 either side, and never lets one stand within a metre and a half of its edge while there is street to

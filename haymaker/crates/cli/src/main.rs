@@ -268,6 +268,157 @@ fn crowd(st: &str, h: &str, runs: u32, skill: f32, lead: f32) -> Crowd {
     c
 }
 
+/// Somebody's silhouette on the page, limbs and all, in cells five units wide:
+/// one row of bits after another, from the top.
+type Shape = [u128; 96];
+fn shape(w: &World, a: &Actor) -> Shape {
+    let k = &w.kits[a.kit];
+    let j = k.clips[a.clip].at(a.ct);
+    let floor = a.z * 0.804 + 340.0 - a.y;
+    let (sin, cos) = if matches!(a.st, St::Fly | St::Thrown) { a.spin.to_radians().sin_cos() } else { (0.0, 1.0) };
+    let mid = k.tall * 0.5;
+    let at = |q: [i16; 2]| {
+        let (x, y) = (q[0] as f32, q[1] as f32 - mid);
+        [a.x - w.cam + a.face * (x * cos - y * sin), floor - mid - (x * sin + y * cos)]
+    };
+    let b = k.half / 15.0;
+    let neck = [(j.chest[0] + j.head[0]) / 2, (j.chest[1] + j.head[1]) / 2];
+    let parts = [
+        (j.head, j.head, 11.0), (j.chest, j.hip, 15.0 * b), (neck, j.elbow_r, 8.0), (j.elbow_r, j.hand_r, 7.0), (neck, j.hand_l, 7.0),
+        (j.hip, j.knee_r, 9.0 * b), (j.knee_r, j.foot_r, 7.0), (j.hip, j.foot_l, 8.0),
+    ];
+    let mut o = [0u128; 96];
+    for (p, q, r) in parts {
+        let (p, q) = (at(p), at(q));
+        let (lo, hi) = (((p[1].min(q[1]) - r) / 5.0).max(0.0) as usize, ((p[1].max(q[1]) + r) / 5.0).clamp(0.0, 95.0) as usize);
+        for (row, bits) in o.iter_mut().enumerate().take(hi + 1).skip(lo) {
+            let y = row as f32 * 5.0 + 2.5;
+            for col in (((p[0].min(q[0]) - r) / 5.0).max(0.0) as usize)..=(((p[0].max(q[0]) + r) / 5.0).clamp(0.0, 127.0) as usize) {
+                let x = col as f32 * 5.0 + 2.5;
+                let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+                let t = (((x - p[0]) * dx + (y - p[1]) * dy) / (dx * dx + dy * dy).max(0.01)).clamp(0.0, 1.0);
+                if (x - p[0] - dx * t).hypot(y - p[1] - dy * t) < r {
+                    *bits |= 1 << col;
+                }
+            }
+        }
+    }
+    o
+}
+fn area(a: &Shape) -> f32 {
+    a.iter().map(|r| r.count_ones()).sum::<u32>() as f32
+}
+fn both(a: &Shape, b: &Shape) -> Shape {
+    std::array::from_fn(|i| a[i] & b[i])
+}
+
+/// How a big fight reads, everybody counted: on their feet, reeling, in the
+/// air, on the floor.
+#[derive(Default, Clone, Copy)]
+struct Brawl {
+    ticks: u32,
+    /// Ticks of fighting, and how often 3, 4, 5 and more went flying in one go.
+    fight: u32,
+    swept: [u32; 3],
+    /// By how many are in it: ticks with 3, 4, 5, 6, 7 and more foes about.
+    size: [u32; 5],
+    /// Ticks with three, and with four or more bodies in one heap.
+    heap: [u32; 2],
+    /// Ticks when a heap has been one for more than half a second.
+    long: u32,
+    /// How much of whoever matters is behind somebody: hero, striker, struck.
+    who: [f32; 3],
+    seen: [u32; 3],
+    /// Bodies on the floor under somebody's feet, and bodies on the floor.
+    under: u32,
+    floor: u32,
+    /// What made the heaps: bodies in them standing, struck, flying, floored.
+    made: [u32; 4],
+    /// Ticks with five foes and more, and heaps of three, of four, in those.
+    big: [u32; 3],
+}
+
+fn brawl(st: &str, h: &str, runs: u32, skill: f32) -> Brawl {
+    let g = Rc::new(load());
+    let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+    let mut c = Brawl::default();
+    for seed in 0..runs {
+        let e = Entry { fighter: h.into(), lives: 9, ..Entry::default() };
+        let mut w = World::new(g.clone(), kits.clone(), st, &[e], 77 + seed * 13);
+        let mut b = Bot::new(skill);
+        let mut held = 0;
+        while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 8 {
+            let i = b.play(&w, 0);
+            w.step(&[i]);
+            w.paused = false;
+            for e in w.events.drain(..) {
+                if let sim::Ev::Swept { n, .. } = e {
+                    c.swept[(n as usize - 3).min(2)] += 1;
+                }
+            }
+            c.fight += (w.run.phase == Phase::Fight) as u32;
+            // Every third tick is plenty.
+            if w.run.phase != Phase::Fight || w.hush > 0 || w.tick % 3 > 0 {
+                continue;
+            }
+            let on = |a: &&Actor| a.id != 0 && !a.gone && a.x > w.cam - 10.0 && a.x < w.cam + VIEW_W + 10.0 && a.st != St::Tinned;
+            let all: Vec<&Actor> = w.actors.iter().filter(on).collect();
+            let foes = all.iter().filter(|a| a.team == 1).count();
+            if foes < 3 {
+                held = 0;
+                continue;
+            }
+            c.ticks += 1;
+            c.size[(foes - 3).min(4)] += 1;
+            let lines: Vec<Shape> = all.iter().map(|a| shape(&w, a)).collect();
+            let low = |a: &Actor| matches!(a.st, St::Down | St::GetUp | St::Dead);
+            for (k, a) in all.iter().enumerate() {
+                let mut over = [0u128; 96];
+                for (_, l) in all.iter().zip(&lines).filter(|(o, _)| (o.z, o.id) > (a.z, a.id)) {
+                    over = std::array::from_fn(|i| over[i] | l[i]);
+                }
+                let hid = area(&both(&lines[k], &over)) / area(&lines[k]).max(1.0);
+                let part = if a.player.is_some() { 0 } else if a.st == St::Attack { 1 } else if matches!(a.st, St::Hit | St::Stun | St::Reel) { 2 } else { 3 };
+                if part < 3 {
+                    c.who[part] += hid;
+                    c.seen[part] += 1;
+                }
+                if low(a) {
+                    c.floor += 1;
+                    c.under += all.iter().any(|o| !low(o) && o.y < 4.0 && (o.x - a.x).abs() < 34.0 && (o.z - a.z).abs() < 16.0) as u32;
+                }
+            }
+            // Heaps: whoever shares a quarter of the smaller shape is in one.
+            let mut root: Vec<usize> = (0..all.len()).collect();
+            for i in 0..all.len() {
+                for k in 0..i {
+                    if area(&both(&lines[i], &lines[k])) > 0.25 * area(&lines[i]).min(area(&lines[k])).max(1.0) {
+                        let (p, q) = (root[i], root[k]);
+                        root.iter_mut().filter(|r| **r == p).for_each(|r| *r = q);
+                    }
+                }
+            }
+            let most = (0..all.len()).max_by_key(|r| root.iter().filter(|q| *q == r).count()).unwrap_or(0);
+            let n = root.iter().filter(|q| **q == most).count();
+            c.heap[0] += (n >= 3) as u32;
+            c.heap[1] += (n >= 4) as u32;
+            held = if n >= 3 { held + 1 } else { 0 };
+            c.long += (held > 10) as u32;
+            if foes > 4 {
+                c.big[0] += 1;
+                c.big[1] += (n >= 3) as u32;
+                c.big[2] += (n >= 4) as u32;
+            }
+            if n >= 3 {
+                for (a, _) in all.iter().zip(&root).filter(|(_, r)| **r == most) {
+                    c.made[if low(a) { 3 } else if matches!(a.st, St::Fly | St::Thrown | St::Held) { 2 } else if matches!(a.st, St::Hit | St::Stun | St::Reel) { 1 } else { 0 }] += 1;
+                }
+            }
+        }
+    }
+    c
+}
+
 /// Which presses land on somebody who stands still, from how far away: one
 /// letter for each press, a dot where it found nothing but air.
 fn reach(h: &str, foe: &str) -> Vec<String> {
@@ -596,6 +747,44 @@ fn main() {
                 println!("{st:11} {h:6} {:15.1}% {:17.1}% {:20.1}% {:9.1}% {:7.1}% {:8.2} {:14.1}: {:9.1} {:9.1} {:9.1}", c.lost as f32 / t * 100.0, c.hidden / t * 100.0, c.merged / k * 100.0, c.pairs as f32 / k * 100.0, c.stuck as f32 / k * 100.0, c.swings as f32 / t, c.hits as f32 / m, c.blind as f32 / m, c.double as f32 / m, c.away as f32 / m);
             }
         }
+        "brawl" => {
+            // Can a big fight be read? brawl [runs] [skill] [stage]
+            let runs: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(4);
+            let skill: f32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.6);
+            let only = a.get(4).cloned().unwrap_or_default();
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            let jobs: Vec<(String, String)> = g.stages.iter().filter(|(s, d)| s.contains(&only) && !d.encounters.is_empty()).flat_map(|(s, _)| heroes.iter().map(move |h| (s.clone(), h.clone()))).collect();
+            let all = parallel(&jobs, |(st, h)| brawl(st, h, runs, skill));
+            let add = |a: Brawl, b: &Brawl| Brawl {
+                ticks: a.ticks + b.ticks,
+                fight: a.fight + b.fight,
+                swept: std::array::from_fn(|i| a.swept[i] + b.swept[i]),
+                size: std::array::from_fn(|i| a.size[i] + b.size[i]),
+                heap: std::array::from_fn(|i| a.heap[i] + b.heap[i]),
+                long: a.long + b.long,
+                who: std::array::from_fn(|i| a.who[i] + b.who[i]),
+                seen: std::array::from_fn(|i| a.seen[i] + b.seen[i]),
+                under: a.under + b.under,
+                floor: a.floor + b.floor,
+                made: std::array::from_fn(|i| a.made[i] + b.made[i]),
+                big: std::array::from_fn(|i| a.big[i] + b.big[i]),
+            };
+            let mut by: std::collections::BTreeMap<String, Brawl> = Default::default();
+            for ((st, h), c) in jobs.iter().zip(&all) {
+                for k in [st.clone(), format!("~{h}"), "~~ everything".into()] {
+                    let e = by.entry(k).or_default();
+                    *e = add(*e, c);
+                }
+            }
+            println!("{:15} five foes and more: heap of 3, of 4+   always: of 3   of 4+  for long   hidden: hero striker struck   trodden on   heaps are standing/struck/flying/floored   foes about 3 4 5 6 7+   sent flying at once, an hour: 3, 4, 5+", "");
+            for (k, c) in &by {
+                let t = c.ticks.max(1) as f32;
+                let p = |n: u32, d: u32| n as f32 / d.max(1) as f32 * 100.0;
+                let hour = |n: u32| n as f32 * 216000.0 / c.fight.max(1) as f32;
+                let m: u32 = c.made.iter().sum();
+                println!("{:15} {:32.1}% {:6.1}% {:13.1}% {:5.1}% {:8.1}% {:13.1}% {:6.1}% {:6.1}% {:11.1}%   {:21.0} {:3.0} {:3.0} {:3.0} {:24.0} {:2.0} {:2.0} {:2.0} {:2.0} {:32.0} {:3.0} {:3.0}", k.trim_start_matches('~'), p(c.big[1], c.big[0]), p(c.big[2], c.big[0]), c.heap[0] as f32 / t * 100.0, c.heap[1] as f32 / t * 100.0, c.long as f32 / t * 100.0, c.who[0] / c.seen[0].max(1) as f32 * 100.0, c.who[1] / c.seen[1].max(1) as f32 * 100.0, c.who[2] / c.seen[2].max(1) as f32 * 100.0, p(c.under, c.floor), p(c.made[0], m), p(c.made[1], m), p(c.made[2], m), p(c.made[3], m), p(c.size[0], c.ticks), p(c.size[1], c.ticks), p(c.size[2], c.ticks), p(c.size[3], c.ticks), p(c.size[4], c.ticks), hour(c.swept[0]), hour(c.swept[1]), hour(c.swept[2]));
+            }
+        }
         "reach" => {
             // What lands on whom from how far: reach [foe]
             let foe = a.get(2).cloned().unwrap_or("grit".into());
@@ -617,6 +806,6 @@ fn main() {
                 println!("{name:26} {sum:6.1} cm in all   worst tick {worst:5.1} cm at {when}");
             }
         }
-        x => eprintln!("unknown command {x}. Try: check, play, night, crowd, feet, reach, apply, dist, songs, sounds"),
+        x => eprintln!("unknown command {x}. Try: check, play, night, crowd, brawl, feet, reach, apply, dist, songs, sounds"),
     }
 }

@@ -91,6 +91,7 @@ in the Files tab, save the text, and run:
     $H play 12 0.7 light         # only stages whose name contains "light"
     $H night 12 0.85             # how late does each hero last in the long night?
     $H crowd 40 0.6              # how readable is a fight with five in it? and how fair?
+    $H brawl 10 0.6              # can a big fight be read? how often are three bodies one heap?
     $H reach                     # which presses land, from how far away?
     $H songs read                # look for notes that clash with their chord
     $H songs folder              # render the music to WAV

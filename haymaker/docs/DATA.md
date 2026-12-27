@@ -267,6 +267,8 @@ than that many units to go to a press; `loose` keeps it for when a weapon lies a
 
 `cargo run --release --bin haymaker -- crowd 40 0.6` has the bots play every stage and says how
 often the hero was hidden, how often enemies stood in one another, and how fair the blows were.
+`brawl 10 0.6` looks at the big fights only, and measures heaps from the limbs as they are drawn. Try it after
+changing a wave: more than about one tick in six with three bodies in one heap is too many people for the floor there is.
 
 ## `stages/<id>.jsonc`
 

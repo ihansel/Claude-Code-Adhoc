@@ -1234,6 +1234,19 @@ impl App {
                         self.snd.play("tell", 0.8, pan(a.x));
                     }
                 }
+                Ev::Swept { by, n } => {
+                    // A super has its own word for it.
+                    if let Some(i) = self.world.find(by).filter(|_| self.world.hush == 0) {
+                        let a = &self.world.actors[i];
+                        let (say, size) = match n {
+                            3 => ("SWEPT!", 0.62),
+                            4 => ("BROADSIDE!", 0.62),
+                            _ => ("ALL HANDS!", 0.74),
+                        };
+                        let at = crate::render::world(a.x, a.y + 176.0, a.z);
+                        self.fx.word(at, say.into(), haymaker_forge::color::hex("#ffd23a"), size, 40.0);
+                    }
+                }
                 Ev::Overboard(_) => self.fx.shake = self.fx.shake.max(2.0),
                 Ev::Splat(x) => {
                     self.fx.shouts.clear();

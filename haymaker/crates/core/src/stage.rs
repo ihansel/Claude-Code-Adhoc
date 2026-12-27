@@ -146,6 +146,8 @@ impl World {
             hush: 0,
             super_by: 0,
             swung: 0,
+            awe: 0,
+            haul: (0, 0, 0),
             last_end: 0,
             since: 3,
             slow: 0,
@@ -300,7 +302,15 @@ impl World {
         a.face = if d >= 0.0 { 1.0 } else { -1.0 };
         let run = a.team == 1 && kit.def.brain.runs;
         self.set_clip(a, if run { "run" } else { "walk" });
-        a.x += a.face * if run { kit.def.stats.run * 0.85 } else { kit.def.stats.walk * 1.1 } * self.data.tuning.pace;
+        // Somebody in the doorway: round him, not through him.
+        let block = self.actors.iter().find(|o| a.team == 1 && o.id != 0 && o.id != a.id && o.team == 1 && !o.gone && o.st != St::Fly && (o.x - a.x) * a.face > -10.0 && (o.x - a.x) * a.face < 74.0 && (o.z - a.z).abs() < 30.0).map(|o| (o.z, o.st == St::Enter));
+        let mut haste = 1.0;
+        if let Some((z, enters)) = block {
+            haste = if enters { 0.35 } else { 0.7 };
+            let out = if z > self.depth() - 32.0 || a.z < z && z > 32.0 { -1.0 } else { 1.0 };
+            a.z = clamp(a.z + out * 1.5, 2.0, self.depth() - 2.0);
+        }
+        a.x += a.face * haste * if run { kit.def.stats.run * 0.85 } else { kit.def.stats.walk * 1.1 } * self.data.tuning.pace;
         a.vx = 0.0;
         if d.abs() < 6.0 {
             a.st = St::Idle;

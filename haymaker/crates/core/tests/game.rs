@@ -1242,3 +1242,95 @@ fn nothing_drops_where_nobody_can_stand() {
     assert_eq!(left.len(), 2, "one of them was lost");
     assert!(left.iter().all(|x| (lo..=hi).contains(x)), "out of reach: {left:?} of {lo}..{hi}");
 }
+
+/// Puts so many of a gang in the street, all of them at the same distance.
+fn mob(w: &mut World, n: usize, from: f32) -> Vec<u32> {
+    let (x, z) = w.heroes().next().map(|h| (h.x, h.z)).unwrap();
+    (0..n)
+        .map(|k| {
+            let id = w.spawn(&Spawn { who: "grit".into(), ..Default::default() });
+            let i = w.find(id).unwrap();
+            let f = &mut w.actors[i];
+            (f.x, f.z, f.y, f.face, f.st) = (x + from, z + k as f32, 0.0, -1.0, St::Idle);
+            id
+        })
+        .collect()
+}
+
+/// Seven people round one hero are seven people, not a heap: after a few
+/// seconds hardly any two of those who wait share a place.
+#[test]
+fn a_mob_stands_apart() {
+    let c = game();
+    let (mut close, mut seen) = (0, 0);
+    for seed in 0..4 {
+        let mut w = world(&c, "fishmarket", &["rook"], seed);
+        w.still = true;
+        for _ in 0..180 {
+            w.step(&[Input::default()]);
+        }
+        w.actors[0].x = w.cam + 320.0;
+        mob(&mut w, 7, 150.0);
+        for t in 0..600 {
+            w.step(&[Input::default()]);
+            w.actors[0].hp = w.actors[0].max_hp;
+            if t < 240 {
+                continue;
+            }
+            let wait: Vec<(f32, f32)> = w.actors.iter().filter(|a| a.team == 1 && !a.mind.slot && a.grounded() && a.free()).map(|a| (a.x, a.z)).collect();
+            for i in 0..wait.len() {
+                for k in 0..i {
+                    seen += 1;
+                    close += ((wait[i].0 - wait[k].0).abs() < 26.0 && (wait[i].1 - wait[k].1).abs() < 26.0) as u32;
+                }
+            }
+        }
+    }
+    assert!(seen > 10000, "nobody waited: {seen}");
+    assert!((close as f32) < seen as f32 * 0.02, "{close} of {seen} pairs stand in one place");
+}
+
+/// Room to be seen is not room to get away: a super still takes all three of
+/// those who stand together, and so does a plain string of blows sooner or
+/// later. Three at once go three ways, and it is noticed.
+#[test]
+fn three_at_once_go_three_ways() {
+    let c = game();
+    let play = |hero: &str, keys: &[u16]| {
+        let mut w = world(&c, "fishmarket", &[hero], 1);
+        (w.calm, w.still) = (true, true);
+        for _ in 0..180 {
+            w.step(&[Input::default()]);
+        }
+        w.actors[0].x = w.cam + 200.0;
+        w.actors[0].meter = 100.0;
+        let ids = mob(&mut w, 3, 46.0);
+        w.actors.iter_mut().filter(|a| a.team == 1).for_each(|a| (a.hp, a.max_hp) = (900.0, 900.0));
+        let (mut flew, mut said, mut apart) = ([false; 3], 0, 0.0f32);
+        for t in 0..420 {
+            let key = if t % 15 == 0 { keys.get(t / 15).copied().unwrap_or(0) } else { 0 };
+            w.step(&[Input { held: key, pressed: key }]);
+            w.paused = false;
+            said += std::mem::take(&mut w.events).iter().filter(|e| matches!(e, sim::Ev::Swept { .. })).count();
+            let them: Vec<(St, u32, f32)> = ids.iter().map(|id| &w.actors[w.find(*id).unwrap()]).map(|a| (a.st, a.t, a.x)).collect();
+            for (f, a) in flew.iter_mut().zip(&them) {
+                *f |= a.0 == St::Fly;
+            }
+            if them.iter().all(|a| a.0 == St::Fly && a.1 > 14) {
+                let gap = |i: usize, k: usize| (them[i].2 - them[k].2).abs();
+                apart = apart.max(gap(0, 1).min(gap(1, 2)).min(gap(0, 2)));
+            }
+        }
+        (flew.iter().filter(|f| **f).count(), said, apart)
+    };
+    for hero in heroes(&c.0) {
+        let (flew, said, _) = play(&hero, &[btn::SUPER]);
+        assert_eq!(flew, 3, "{hero}'s super let somebody go");
+        // Marlowe picks them off one after another.
+        assert!(said > 0 || hero == "marlowe", "{hero} sent three flying and nobody said so");
+    }
+    let (flew, _, apart) = play("bosun", &[btn::HIT; 5]);
+    assert!(flew == 3, "a string of blows found {flew} of three");
+    let (_, _, wide) = play("rook", &[btn::HIT; 5]);
+    assert!(apart.max(wide) > 14.0, "they flew as one: {apart} and {wide}");
+}

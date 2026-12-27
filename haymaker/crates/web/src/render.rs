@@ -157,6 +157,9 @@ pub struct Body {
     pub glow: [f32; 4],
     pub fade: f32,
     pub smear: [f32; 2],
+    /// How much bare paper is left around them, 0 to 1: what an inker does for
+    /// whoever stands in front of a crowd.
+    pub halo: f32,
     /// Outline weight; 0 for none.
     pub ink: f32,
     pub shadow: bool,
@@ -170,7 +173,7 @@ impl Body {
         self.wear.level(k);
     }
     pub fn new(geo: Geo, pal: f32, row: usize, at: V3) -> Body {
-        Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], dusk: 0.0, cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0 }
+        Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], dusk: 0.0, halo: 0.0, cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0 }
     }
 }
 /// Bone rows for one frame.
@@ -1130,11 +1133,12 @@ impl Gfx {
             p.f("uLine", 0.0);
             b.level(l.level(b));
             // Then the light behind them, a line between two lines.
-            p.f("uInk", w * 1.15);
+            p.f("uHalo", b.halo);
+            p.f("uInk", w * (1.15 + 1.15 * b.halo));
             p.f("uBehind", 0.40);
             p.f("uLine", 1.0);
             b.level(l.level(b) + 1);
-            p.f("uInk", w * 1.75);
+            p.f("uInk", w * (1.75 + 1.45 * b.halo));
             p.f("uBehind", 0.46);
             p.f("uLine", 2.0);
             b.level(l.level(b) + 1);

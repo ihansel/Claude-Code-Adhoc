@@ -16,6 +16,7 @@ uniform vec4 uGaze;     // as the face reads it: only the first bit matters here
 uniform vec4 uMood;     // eyes shut, mouth open, anger, mirth
 uniform float uBulk;    // metres of flesh more than was sculpted, below the chin
 uniform float uInk;     // outline width in metres; zero for the body itself
+uniform float uHalo;    // how much paper is left around them
 uniform float uLine;    // 1: the light behind them, 2: the ink outside that
 uniform float uBehind;  // pushes the outline back, so that only the silhouette keeps it
 uniform vec3 uKeyDir, uEye;
@@ -92,6 +93,8 @@ void main() {
     // The backlight is a brush stroke too: it swells and dies along the edge.
     float a = smoothstep(.15, .85, dot(vec3(n.x * uSide, n.yz), normalize(vec3(-uSide * .90, .36, -.22))));
     press = uLine < 1.5 ? .30 + 1.30 * a : press * mix(1., .55, a) + (.30 + 1.30 * a) * .62;
+    // But the paper round whoever matters is cut with a knife.
+    press = mix(press, uLine < 1.5 ? 1.25 : 1.45, uHalo);
   }
   q += n * uInk * line * press;
   vec3 w = vec3(q.x * uSide, q.y, q.z) * uAt.w + uAt.xyz;

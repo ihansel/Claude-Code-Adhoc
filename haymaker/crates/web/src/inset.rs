@@ -107,6 +107,10 @@ impl Insets {
         if self.now.is_some() || self.rest < 24.0 || w.hush > 0 {
             return None;
         }
+        // Nor in the middle of a brawl: there is no corner of it that is empty.
+        if w.foes().filter(|f| f.alive()).count() > 4 {
+            return None;
+        }
         let a = w.actors.iter().find(|a| {
             let kit = &w.kits[a.kit];
             a.id != 0 && a.team == 1 && !a.boss && a.hp > 0.0 && !kit.def.tag.is_empty() && !met.contains(&kit.id) && matches!(a.st, St::Idle | St::Walk | St::Run) && (w.cam + 70.0..w.cam + 570.0).contains(&a.x)
@@ -155,7 +159,7 @@ impl App {
             }
             // The head and the hands matter, the boots less.
             let ahead = a.face * half * 0.8;
-            taken.push(([foot[0] - half + ahead.min(0.0), top[1] - 6.0, foot[0] + half + ahead.max(0.0), top[1] + (foot[1] - top[1]) * 0.62], if hero { 5.0 } else if a.id == n.who || a.boss || self.world.heroes().any(|h| (h.x - a.x).abs() < 80.0) { 3.5 } else { 1.0 }));
+            taken.push(([foot[0] - half + ahead.min(0.0), top[1] - 6.0, foot[0] + half + ahead.max(0.0), top[1] + (foot[1] - top[1]) * if n.kind == Kind::Debut { 1.0 } else { 0.62 }], if hero { 5.0 } else if a.id == n.who || a.boss || self.world.heroes().any(|h| (h.x - a.x).abs() < 80.0) { 3.5 } else { 1.0 }));
             // What they are saying, or what is said about them, goes over them.
             let says = self.hud.barks.iter().any(|b| b.0 == a.id);
             if says || a.id == n.who && n.kind == Kind::Eyes {
@@ -176,7 +180,8 @@ impl App {
         }
         let wide = w + h * 0.20;
         let far = if mid < W * 0.5 { W - 30.0 - wide } else { 30.0 };
-        let mut best = (1.1, None);
+        // A name can wait for an empty corner. The turn of a fight cannot.
+        let mut best = (if n.kind == Kind::Debut { 0.62 } else { 1.1 }, None);
         for (y, late) in [(60.0, 0.0), (76.0, 0.06), (92.0, 0.12), (H - h - 24.0, 0.25)] {
             for i in 0..=20 {
                 let x = 18.0 + (W - 36.0 - wide) * i as f32 / 20.0;
@@ -214,6 +219,12 @@ impl App {
         let under = if n.kind == Kind::Debut { 26.0 } else { 0.0 };
         let Some(spot) = n.spot.or_else(|| self.nook(v, &n, f32::max(w, under * 6.4), h + under)) else {
             self.insets.since[n.kind as usize] = 1e6;
+            if n.kind == Kind::Debut {
+                // Another time, then, when there is an empty corner.
+                let id = &self.world.kits[self.world.actors[i].kit].id;
+                self.camp.met.retain(|m| m != id);
+                self.insets.rest = 0.0;
+            }
             return self.insets.clear();
         };
         let side = if spot[0] + w * 0.5 > W * 0.5 { 1.0 } else { -1.0 };

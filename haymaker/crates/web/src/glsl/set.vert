@@ -7,6 +7,7 @@ layout(location=5) in vec4 aQ;
 uniform mat4 uVP;
 uniform vec4 uAt;
 uniform vec2 uSpin;
+uniform vec4 uHang;      // stays upright while the deck leans: cosine, sine, about x, y
 uniform float uFlip, uT, uWind, uInk;
 out vec3 vW, vN, vQ;
 out vec3 vM;
@@ -23,6 +24,8 @@ void main() {
     p.x += (sin(a) + .5 * sin(a * 2.3 + 1.)) * s * .055 * (.5 + uWind);
     p.z += sin(a * .8 + 2.) * s * .035;
   }
+  p.xy = mat2(uHang.x, uHang.y, -uHang.y, uHang.x) * (p.xy - uHang.zw) + uHang.zw;
+  n.xy = mat2(uHang.x, uHang.y, -uHang.y, uHang.x) * n.xy;
   p += n * uInk * aQ.w * 4.;
   vW = p; vN = n; vQ = aQ.xyz * 2.;
   vM = vec3(aN.w, aM.y / 255., 0.);

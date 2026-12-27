@@ -99,7 +99,7 @@ impl Lift {
     }
 
     /// Puts every piece where it is just now.
-    pub fn place(&self, sets: &[Placed], tricks: &[Trick], w: &World, y: f32, turn: Option<f32>, out: &mut Vec<Placed>, mut lamp: impl FnMut(V3, &str)) {
+    pub fn place(&self, sets: &[Placed], tricks: &[Trick], w: &World, y: f32, turn: Option<f32>, hang: [f32; 4], out: &mut Vec<Placed>, mut lamp: impl FnMut(V3, &str)) {
         // `home`: the deck stands level with a floor, and has no edges.
         let raised = |f: &str| if f == "home" { w.run.brink != w.run.def.brink } else { w.run.raised.iter().any(|r| r == f) };
         let tall = w.run.def.lift[1].max(1.0);
@@ -113,6 +113,9 @@ impl Lift {
                 let mut s = *s;
                 s.at.y += up;
                 s.at.x += t.go * w.tick as f32 / 60.0;
+                if !t.ride.is_empty() {
+                    s.hang = hang;
+                }
                 if let (true, Some(a)) = (t.spin, turn) {
                     s.spin = [a.cos(), a.sin()];
                 }

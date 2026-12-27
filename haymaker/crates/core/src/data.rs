@@ -995,6 +995,34 @@ impl Sluice {
     }
 }
 
+/// A deck on ropes. It leans to the side with more weight on it, and whatever
+/// lies there slides. The cue `snap` has a rope part; `tell` ticks later it is
+/// gone, and that side stays down.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sling {
+    /// How far over it goes at the most, in degrees.
+    pub most: f32,
+    /// How much one person of ordinary weight at the very edge is worth, of 1.
+    pub weigh: f32,
+    /// How fast somebody lying down slides when it is all the way over, in
+    /// units a tick.
+    pub slide: f32,
+    /// Which fight the rope goes in, counted from 0, and after which wave.
+    pub snap: Option<[usize; 2]>,
+    pub tell: u32,
+    /// What it does to whoever is standing.
+    pub dmg: f32,
+    /// What is shouted when it begins to go, and what it sounds like.
+    pub call: String,
+    pub gone: String,
+}
+impl Default for Sling {
+    fn default() -> Self {
+        Sling { most: 7.0, weigh: 0.36, slide: 2.6, snap: None, tell: 90, dmg: 6.0, call: "THE ROPE!".into(), gone: "TWANNNG!".into() }
+    }
+}
+
 /// A load that swings over the street from a crane, and the winch at the wall
 /// that has the other end of the rope.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -1031,7 +1059,7 @@ pub struct Hoist {
 }
 impl Default for Hoist {
     fn default() -> Self {
-        Hoist { x: 0.0, z: 60.0, swing: 70.0, beat: 220, high: 168.0, r: 62.0, dmg: 34.0, winch: [0.0, 6.0], item: "winch".into(), load: "net".into(), heap: "heap".into(), bits: "fish".into(), slick: 420, again: 0, call: "CATCH OF THE DAY!".into(), hint: "HIT THE WINCH!".into() }
+        Hoist { x: 0.0, z: 60.0, swing: 70.0, beat: 220, high: 160.0, r: 62.0, dmg: 34.0, winch: [0.0, 6.0], item: "winch".into(), load: "net".into(), heap: "heap".into(), bits: "fish".into(), slick: 420, again: 0, call: "CATCH OF THE DAY!".into(), hint: "HIT THE WINCH!".into() }
     }
 }
 
@@ -1130,6 +1158,8 @@ pub struct Stage {
     pub brake: Option<Brake>,
     /// It lies lower than the sea, behind a gate.
     pub sluice: Option<Sluice>,
+    /// It is a deck that hangs on ropes, and goes down where people stand.
+    pub sling: Option<Sling>,
     /// Loads over people's heads.
     pub hoists: Vec<Hoist>,
     /// Somebody is watching, and not for free.

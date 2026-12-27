@@ -858,8 +858,15 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     // Whatever goes by, comes and goes, or turns.
     let lens = def.hazards.iter().find(|h| h.kind == "glare" && (h.when.is_empty() || w.run.raised.contains(&h.when)));
     let now = w.tick as f32 + alpha - 1.0;
+    // The deck leans and takes the eye with it. The tower does not.
+    let lean = w.lean(alpha).to_radians();
+    v.cam.roll += lean;
+    v.cam.at.y -= lean.abs() * 2.3;
+    v.cam.at.x += lean * 1.6;
+    let mid = (def.brink[0] + def.brink[1]) * 0.5 * M;
+    let hang = [lean.cos(), lean.sin(), mid, 0.0];
     let mut riding: Vec<(V3, [f32; 3])> = vec![];
-    fx.lift.place(&st.walls, &st.tricks, w, fx.lift.at(alpha), lens.map(|h| h.turn(now)), &mut v.sets, |at, c| riding.push((at, hex(c))));
+    fx.lift.place(&st.walls, &st.tricks, w, fx.lift.at(alpha), lens.map(|h| h.turn(now)), hang, &mut v.sets, |at, c| riding.push((at, hex(c))));
     v.cam.at.y += fx.lift.sway(t);
     for (at, c) in riding {
         v.lights.push(Light { at, r: 4.6, c: mul(linear(c), 3.0), cone: 0.0 });
@@ -1108,9 +1115,11 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         // Paper faces, and sides in the one colour the stage has to spare.
         let side = m.page.get(4).cloned().unwrap_or_else(|| "#d3151c".into());
         // What is painted on the road has been driven over: chalk, and less of it.
+        // Under a crowd it is only the road.
+        let busy = w.run.phase == haymaker_core::stage::Phase::Fight && w.foes().filter(|f| f.alive()).count() > 2;
         let chalk = [false, true].map(|hot| {
-            art.pal(&format!("road/{hot}"), || {
-                let face = if hot { "#d9cfb8" } else { "#a9a498" };
+            art.pal(&format!("road/{hot}/{busy}"), || {
+                let face = if hot { "#d9cfb8" } else if busy { "#6c6f78" } else { "#a9a498" };
                 haymaker_forge::color::Palette::build(|n| match n {
                     "top" | "accent" => Some(format!("{face} .0 .10")),
                     "ink" => Some("#0c0a12 .0".into()),
@@ -1367,6 +1376,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
     if !w.run.rigs.is_empty() {
         crate::peril::hoists(&mut v, w, art, alpha, t);
+    }
+    if def.sling.is_some() {
+        crate::peril::sling(&mut v, w, alpha, t);
     }
     if def.house.is_some() {
         crate::peril::bottles(&mut v, w, art, alpha, t);

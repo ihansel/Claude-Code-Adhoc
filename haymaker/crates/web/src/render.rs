@@ -424,7 +424,11 @@ pub struct Placed {
     pub sinks: f32,
     /// Turned about its own upright: cosine and sine.
     pub spin: [f32; 2],
+    /// Turned in the picture, so that it stands still while the deck leans:
+    /// cosine and sine, and the place it turns about.
+    pub hang: [f32; 4],
 }
+pub const UPRIGHT: [f32; 4] = [1.0, 0.0, 0.0, 0.0];
 /// A distant layer: slides by `par` of the camera's travel, its foot on
 /// `foot` (page pixels).
 #[derive(Clone, Copy, Debug)]
@@ -893,6 +897,7 @@ impl Gfx {
         for s in sets.iter().filter(|s| !s.front) {
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
             p.f2("uSpin", s.spin);
+            p.f4("uHang", s.hang);
             s.geo.level(1);
         }
 
@@ -992,6 +997,7 @@ impl Gfx {
                 let m = [k / l.aspect, 0.0, 0.0, 0.0, 0.0, k, 0.0, 0.0, 0.0, 0.0, -0.004, 0.0, 0.0, foot, 0.98, 1.0];
                 p.m("uVP", &m);
                 p.f2("uSpin", [1.0, 0.0]);
+                p.f4("uHang", UPRIGHT);
                 p.f4("uAt", [x + f.span * i as f32 - 7.0 * l.aspect + 7.0, 0.0, 0.0, 1.0]);
                 f.geo.draw();
             }
@@ -1040,6 +1046,7 @@ impl Gfx {
             }
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
             p.f2("uSpin", s.spin);
+            p.f4("uHang", s.hang);
             Gfx::lamps(p, &v.lights, v3((s.x[0] + s.x[1]) * 0.5, 1.5, s.at.z), (s.x[1] - s.x[0]) * 0.5, if mirror { 6 } else { 12 });
             s.geo.level(mirror as u32);
         }
@@ -1054,6 +1061,7 @@ impl Gfx {
             p.f("uInk", 0.0105 * (l.eye.z - s.at.z) / 16.0);
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
             p.f2("uSpin", s.spin);
+            p.f4("uHang", s.hang);
             s.geo.level(1);
         }
     }

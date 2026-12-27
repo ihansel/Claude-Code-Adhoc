@@ -10,6 +10,7 @@ pub mod house;
 pub mod kit;
 pub mod night;
 pub mod sim;
+pub mod sling;
 pub mod sluice;
 pub mod pace;
 pub mod practice;

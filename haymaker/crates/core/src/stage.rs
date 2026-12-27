@@ -51,6 +51,8 @@ pub struct Run {
     pub train: crate::house::Train,
     pub crowd: crate::house::Crowd,
     pub gate: crate::sluice::Gate,
+    /// How a deck on ropes hangs just now.
+    pub hung: crate::sling::Hung,
     /// What the loads over the street are doing, and the winch of each.
     pub rigs: Vec<crate::hoist::Rig>,
     pub winches: Vec<u32>,
@@ -604,6 +606,7 @@ impl World {
         self.rooms();
         self.sluice();
         self.hoists();
+        self.sling();
         self.shine();
         self.hazards();
         self.bulk();
@@ -732,6 +735,9 @@ impl World {
         }
         if f == "sluice" {
             self.turn_wheel();
+        }
+        if f == "snap" {
+            self.part();
         }
         if f == "hoist" {
             for n in 0..self.run.rigs.len() {

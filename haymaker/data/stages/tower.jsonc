@@ -5,6 +5,9 @@
   "length": 640, "depth": 112, "music": "climb", "boss_music": "vane",
   // The platform ends 86 units in from each side. Knock them off it.
   "brink": [86, 554], "lift": [2.1, 5.4],
+  // It hangs on ropes: down it goes where the weight is, and one of them will
+  // not last the night.
+  "sling": {"most":6.5,"weigh":0.36,"slide":2.6,"snap":[1,2]},
   "mood": {
     "key":"#ffd9a0","ambient":"#4a4668","rim":"#ffc46a","key_dir":[-0.35,0.74,0.58],"rim_dir":[0.80,0.44,-0.40],
     "haze":"#3a3350","haze_amount":0.0,"sky":["#070b18","#121c38","#26406a","#4a6a8c"],

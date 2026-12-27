@@ -824,7 +824,7 @@ impl World {
     }
 
     /// Nothing under them. It counts as beaten, and it counts for more.
-    fn over_the_edge(&mut self, a: &mut Actor) {
+    pub(crate) fn over_the_edge(&mut self, a: &mut Actor) {
         a.lost = true;
         a.inv = 9999;
         a.item = None;
@@ -858,6 +858,15 @@ impl World {
         if a.team == 0 || a.boss || a.st != St::Fly {
             let (lo, hi) = self.run.rim();
             a.x = clamp(a.x, lo, hi);
+            if matches!(a.st, St::Down | St::Dead) || a.st == St::Reel && a.t > 10 {
+                // Nobody lies on nothing: they pull their head in, unless it is
+                // downhill that way.
+                let head = a.x - a.face * if a.st == St::Reel && a.end == 0 { -46.0 } else { 46.0 };
+                let over = if head < lo { lo - head } else { hi.min(head) - head };
+                if over * self.run.hung.lean[1] > -0.12 * over.abs() {
+                    a.x += clamp(over, -2.2, 2.2);
+                }
+            }
         }
         a.z = clamp(a.z, 0.0, self.depth());
         let (lo, hi) = (self.cam + 14.0, self.cam + VIEW_W - 14.0);
@@ -1680,6 +1689,7 @@ impl World {
 
     fn crash(&mut self, a: &mut Actor, inp: Input) {
         let speed = -a.vy;
+        let kit_weight = self.kits[a.kit].def.stats.weight;
         a.y = 0.0;
         if a.land_dmg > 0.0 {
             let d = a.land_dmg;
@@ -1714,6 +1724,9 @@ impl World {
             return;
         }
         self.events.push(Ev::Dust { x: a.x, z: a.z, big: speed > 4.0 });
+        if speed > 2.6 {
+            self.rock(a.x, speed * kit_weight);
+        }
         if !a.bounced && speed > 2.6 {
             a.bounced = true;
             a.vy = (speed * 0.40).min(3.6);
@@ -3371,6 +3384,13 @@ impl World {
                         self.actors[f].x += away * (short * 0.5).min(4.0) * q;
                         continue;
                     }
+                    if dz >= 16.0 && dz < 50.0 && dx.abs() < 44.0 && e.free() && (o.free() || o.st == St::Attack) {
+                        // One behind the other is one picture of two people:
+                        // whoever is not busy steps out of it, boss or no boss.
+                        let step = ((44.0 - dx.abs()) * 0.07).clamp(0.3, 1.7);
+                        self.actors[f].x += away * step;
+                    }
+                    let (o, e) = (&self.actors[h], &self.actors[f]);
                     if o.free() && e.free() {
                         // Fighters size each other up at arm's length. Only the
                         // hero may close that gap, by walking into a hold.

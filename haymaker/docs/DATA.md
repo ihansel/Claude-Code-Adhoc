@@ -340,12 +340,20 @@ like that, or go at one; the cue `home` stands while a fight is `whole`, that is
 bollard), and `"bare":true` leaves a `lighthouse` without its door and steps.
 
 **Loads over people's heads.** `hoists` is a list:
-`{"x":2900,"z":62,"winch":[2790,7],"swing":96,"beat":250,"high":168,"r":62,"dmg":34,"slick":420,"again":780,"call":"CATCH OF THE DAY!","hint":"HIT THE WINCH!"}`.
+`{"x":2900,"z":62,"winch":[2790,7],"swing":96,"beat":250,"high":160,"r":62,"dmg":34,"slick":420,"again":780,"call":"CATCH OF THE DAY!","hint":"HIT THE WINCH!"}`.
 The `load` (an item of kind `prop`) hangs `high` over the street and swings `swing` to either side of `x`, there and back in `beat`
 ticks; its shadow shows where. The rope goes to a `winch`, which stands on the street as the prop `item`. Whoever hits that, or is
 thrown into it, lets the load go, and so does the cue `hoist` for every load on the page. It comes down on everybody within `r`, whichever side they are on (a hero
 pays 0.4 of `dmg`), and stays as the `heap`. For `slick` ticks people slip on what lies round it: the gang walking, a hero only running. `again`
 ticks later there is another one (0: never).
+
+**A deck that hangs.** `"sling": {"most":6.5,"weigh":0.36,"slide":2.6,"snap":[1,2]}` hangs the floor on ropes. It leans, `most` degrees at the most,
+to the side with more weight on it: everybody counts for their `weight` and for how far out they stand, `weigh` for one ordinary
+person at the very edge. Whoever lies there slides, `slide` units a tick when it is all the way over, and past a `brink` they are
+gone, without being touched. A body coming down rocks it. The cue `snap` has a rope go, on the side the heroes are not: `tell`
+ticks of warning with `call`, then `gone` in big letters, `dmg` for whoever stood on it, and that side stays down for the rest of the
+fight. `snap` as a pair does it by itself, in that fight (from 0) after that many waves. In the shaft (`"ride":"shaft"`) the walls
+stay upright while the deck and everybody on it lean.
 
 **The sluice.** A stage with a `sluice` lies lower than the sea:
 `{"every":560,"bosses":true,"tell":84,"run":340,"pull":1.15,"deep":0.30,"kegs":5,"keg":"keg","call":"THE SLUICE! JUMP!","bowled":"SKITTLES!"}`.

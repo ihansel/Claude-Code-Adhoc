@@ -464,6 +464,14 @@ pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
             for j in 0..2 {
                 v.fx.push(Prim { flat: true, life: 0.06, seed: 0.21 + 0.4 * j as f32, ..Prim::on(Sh::Puff, foot + v3(0.0, 0.004 + 0.002 * j as f32, 0.0), rx * 1.22, rz * 1.22, [INK[0], INK[1], INK[2], k]) });
             }
+            // Worth it just now: the winch says so, and the street underneath.
+            let ripe = r.load == Load::Up && w.run.phase == haymaker_core::stage::Phase::Fight && w.actors.iter().any(|a| a.id != 0 && a.team == 0 && w.ripe(a.x, 2).is_some_and(|p| (p.0 - wx).abs() < 1.0));
+            if ripe {
+                let q = (t * 0.028).fract();
+                let c = [0.98, 0.80, 0.30, 0.95 * (1.0 - q)];
+                v.fx.push(Prim { flat: true, p: 0.12, ..Prim::on(Sh::Ring, foot + v3(0.0, 0.013, 0.0), rx * (0.8 + 0.6 * q), rz * (0.8 + 0.6 * q), c) });
+                v.fx.push(Prim { p: 0.14, glow: 0.8, ..Prim::on(Sh::Ring, hub + v3(0.0, 0.0, 0.16), 0.34 + 0.34 * q, 0.34 + 0.34 * q, c) });
+            }
             if falls {
                 v.fx.push(Prim { flat: true, p: 0.10, ..Prim::on(Sh::Ring, foot + v3(0.0, 0.013, 0.0), rx * (2.0 - gap), rz * (2.0 - gap), [0.95, 0.88, 0.66, 0.9]) });
             }
@@ -497,12 +505,67 @@ pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
         }
     }
 }
+/// The ropes a deck hangs on. One of them comes apart strand by strand, and
+/// when it goes, what is left of it comes down across the deck like a whip.
+pub fn sling(v: &mut View, w: &World, alpha: f32, t: f32) {
+    let (Some((side, k)), Some(b)) = (w.frayed(), Some(w.run.def.brink)) else { return };
+    // The wheel at the head of the post, as `sets/tower.rs` has it.
+    let x = if side > 0.0 { b[1] * M } else { b[0] * M };
+    let hub = v3(x - side * 0.28, 3.62, 0.02);
+    if k < 1.0 {
+        let left = 5 - (k * 5.0) as i32;
+        let shiver = 0.012 + 0.05 * k * k;
+        for i in 0..5 {
+            let off = (i as f32 - 2.0) * 0.05;
+            let top = hub + v3(-side * 0.36 + off, 1.6, 0.05);
+            let foot = hub + v3(-side * 0.36 + off * 0.4, 0.0, 0.05);
+            if i < left {
+                let d = (t * 1.9 + i as f32).sin() * shiver;
+                taut(v, foot, top + v3(d, 0.0, 0.0), 0.0, t);
+            } else {
+                // Sprung loose, and curling.
+                for (from, down) in [(foot, 1.0), (top, -1.0)] {
+                    let tip = from + v3((i as f32 - 2.0) * 0.22 + 0.10 * (t * 0.3 + i as f32).sin(), 0.42 * down, 0.10);
+                    taut(v, from, tip, 0.10, t);
+                }
+            }
+        }
+        // And it is hot.
+        for i in 0..(3 + (10.0 * k) as i32) {
+            let s = t as i32 / 2;
+            if hash2(s, i, 4) < 0.4 + 0.5 * k {
+                let a = std::f32::consts::TAU * hash2(s, i, 5);
+                let r = 0.12 + 0.5 * hash2(s, i, 6);
+                v.fx.push(Prim { rot: a, glow: 1.0, ..Prim::on(Sh::Streak, hub + v3(a.cos() * r - side * 0.36, 0.3 + a.sin() * r, 0.12), 0.16, 0.02, [1.0, 0.84, 0.36, 1.0]) });
+            }
+        }
+        return;
+    }
+    let since = w.run.hung.t as f32 - 1.0 + alpha - w.run.def.sling.as_ref().map_or(0.0, |s| s.tell as f32);
+    // From the wheel down over the edge, and still swinging.
+    let calm = 1.0 / (1.0 + since * 0.03);
+    let drop = smoothstep(0.0, 16.0, since);
+    let swing = (since * 0.13).sin() * 1.1 * calm;
+    let end = hub + v3(side * 0.30 + swing, 1.8 - 4.6 * drop, 0.16);
+    taut(v, hub + v3(side * 0.34, 0.05, 0.06), end, 0.21 + 0.16 * calm, since * 0.10);
+    if since < 14.0 {
+        // The whip of it: one stroke across the page.
+        let a = 1.0 - since / 14.0;
+        for i in 0..7 {
+            let r = 0.5 + 0.34 * i as f32;
+            let g = 1.9 - since * 0.16 + i as f32 * 0.10;
+            let at = hub + v3(-side * g.cos().abs() * r, g.sin() * r, 0.3);
+            v.fx.push(Prim { rot: g * -side + 1.2, glow: 0.6, ..Prim::on(Sh::Streak, at, 0.55, 0.05 * a, [1.0, 0.96, 0.84, a]) });
+        }
+    }
+}
+
 /// A rope under load, or one that has just lost it.
 fn taut(v: &mut View, a: V3, b: V3, slack: f32, t: f32) {
     let n = if slack > 0.0 { 18 } else { 1 };
     let at = |i: i32| {
         let k = i as f32 / n as f32;
-        a.lerp(b, k) + v3((k * 21.0 - t * 1.9).sin() * slack * (0.3 + k), 0.0, 0.0)
+        a.lerp(b, k) + v3((k * if slack > 0.2 { 8.0 } else { 21.0 } - t * 1.9).sin() * slack * (0.3 + k), 0.0, 0.0)
     };
     for (w, c) in [(0.036, INK), (0.017, [0.80, 0.70, 0.46, 1.0])] {
         for i in 0..n {

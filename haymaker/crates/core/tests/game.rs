@@ -1601,3 +1601,28 @@ fn a_blow_is_taken_where_it_lands() {
     take(0.9, Joint::HandR, false);
     assert_eq!(take(0.9, Joint::HandR, false), "hit_out");
 }
+
+/// A deck on ropes: it goes down where people stand, and once one of them has
+/// gone, whoever is on their back goes over the edge without being touched.
+#[test]
+fn a_rope_goes() {
+    let c = game();
+    let mut w = world(&c, "tower", &["rook"], 5);
+    w.skip(1);
+    for _ in 0..240 {
+        tick(&mut w);
+    }
+    assert!(w.lean(1.0).abs() < 7.0 * 0.7, "too far over: {}", w.lean(1.0));
+    w.tough = true;
+    w.raise("snap");
+    let mut over = 0;
+    let mut most = 0.0f32;
+    for _ in 0..420 {
+        over += tick(&mut w).iter().filter(|e| matches!(e, Ev::Overboard(_))).count();
+        most = most.max(w.lean(1.0).abs());
+    }
+    assert!(most > 4.5, "one rope less and it hangs straight: {most}");
+    assert!(over > 0, "nobody went");
+    let (lo, hi) = w.run.rim();
+    assert!(w.heroes().all(|h| h.x >= lo - 0.1 && h.x <= hi + 0.1), "a hero went with them");
+}

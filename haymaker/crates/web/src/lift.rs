@@ -115,6 +115,7 @@ impl Lift {
                 s.at.x += t.go * w.tick as f32 / 60.0;
                 if !t.ride.is_empty() {
                     s.hang = hang;
+                    s.passes = true;
                 }
                 if let (true, Some(a)) = (t.spin, turn) {
                     s.spin = [a.cos(), a.sin()];

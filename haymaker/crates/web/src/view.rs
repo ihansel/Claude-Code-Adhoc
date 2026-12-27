@@ -404,7 +404,7 @@ impl Crew {
                 && w.actors.iter().any(|o| o.id != a.id && !o.gone && o.st != St::Down && o.z > a.z + 2.0 && (o.x - a.x).abs() < 34.0 && (o.y - a.y).abs() < 60.0);
             let beaten = a.team == 1 && !a.boss && a.hp <= 0.0 && matches!(a.st, St::Down | St::Dead | St::Reel) && a.y <= 1.0;
             // The beaten are part of the floor.
-            let deep: f32 = if beaten { 1.2 } else if waits { if crowd > 4 { 1.2 } else { 1.0 } } else if behind { 0.75 } else { 0.0 };
+            let deep: f32 = if beaten { 1.2 } else if waits { if crowd > 4 { 0.62 } else { 0.5 } } else if behind { 0.42 } else { 0.0 };
             act.dusk = if act.dusk < deep { (act.dusk + 0.07).min(deep) } else { (act.dusk - 0.20).max(deep) };
             // Whoever matters is cut out of whoever does not.
             let near = |o: &&Actor| o.id != a.id && !o.gone && (o.x - a.x).abs() < 74.0 && (o.z - a.z).abs() < 70.0;
@@ -1300,9 +1300,11 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             // Whoever threw it keeps their own colours, and with a crowd about
             // whoever has nothing to do with it goes darker still.
             let many = w.foes().filter(|f| f.alive()).count() > 3;
-            b.tint = if a.stop > 0 && a.st != St::Attack {
+            b.tint = if a.player.is_some() {
+                [0.0; 4]
+            } else if a.stop > 0 && a.st != St::Attack {
                 [0.92, 0.85, 0.68, 1.0]
-            } else if a.player.is_some() || a.st == St::Attack && (a.stop > 0 || many) {
+            } else if a.st == St::Attack && (a.stop > 0 || many) {
                 [0.0; 4]
             } else {
                 let k = if many { 0.55 } else { 1.0 };

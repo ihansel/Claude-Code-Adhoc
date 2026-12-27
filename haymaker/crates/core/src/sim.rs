@@ -749,9 +749,9 @@ impl World {
                             a.gone = a.team == 1;
                         }
                     }
-                } else if a.t > if a.team == 0 { 26 } else if self.actors.iter().any(|o| o.id != 0 && o.id != a.id && o.team == 1 && o.alive() && !matches!(o.st, St::Down | St::Fly | St::Thrown)) { 40 } else {
+                } else if a.t > if a.team == 0 { 26 } else if self.actors.iter().any(|o| o.id != 0 && o.id != a.id && o.team == 1 && o.alive() && !matches!(o.st, St::Down | St::Fly | St::Thrown)) { 30 } else {
                     // Nobody else is on their feet: no time to lie about.
-                    18 + a.id % 3 * 9
+                    12 + a.id % 3 * 8
                 } {
                     self.go(a, St::GetUp, "getup");
                 }
@@ -3471,10 +3471,10 @@ impl World {
                 }
                 return;
             }
-            if dx.abs() < 64.0 && dz.abs() < 62.0 && a.grounded() && b.grounded() && (la || lb) {
+            if dx.abs() < 84.0 && dz.abs() < 62.0 && a.grounded() && b.grounded() && (la || lb) {
                 // A shoulder, not a wall: walking on wins. Whoever is held in a
                 // blow stays put, and the other makes all of the room.
-                let (p, far) = ((1.0 - dx.abs() / 64.0) * 2.8, self.run.def.depth);
+                let (p, far) = ((1.0 - dx.abs() / 84.0) * 3.4, self.run.def.depth);
                 // One in front and one behind can both be seen; two in one place
                 // are nobody. At the kerb it is the other who gives.
                 let z = if dz >= 0.0 { 1.5 } else { -1.5 } * (1.0 - dz.abs() / 34.0).max(0.0);
@@ -3640,7 +3640,7 @@ impl World {
                 // Those taking the same beating fan out, but not out of reach
                 // of the blow that finishes it.
                 let taking = |o: &Actor| matches!(o.st, St::Hit | St::Stun);
-                let wide = if taking(a) && taking(b) { if self.hush > 0 { 26.0 } else { 62.0 } } else { WIDE } + (self.kits[a.kit].half + self.kits[b.kit].half - 32.0) * 0.8;
+                let wide = if taking(a) && taking(b) { if self.hush > 0 { 26.0 } else { 62.0 } } else { WIDE } + (self.kits[a.kit].half + self.kits[b.kit].half - 32.0) * 0.8 + if a.boss != b.boss { 26.0 } else { 0.0 };
                 let near = 1.0 - dz.abs() / 160.0;
                 if dx.abs() < wide && near > 0.0 {
                     // Whoever's turn it is walks on; the other makes way.

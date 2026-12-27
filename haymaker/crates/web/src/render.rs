@@ -430,6 +430,8 @@ pub struct Placed {
     /// Turned in the picture, so that it stands still while the deck leans:
     /// cosine and sine, and the place it turns about.
     pub hang: [f32; 4],
+    /// Goes by behind the deck, and lays no shadow on it.
+    pub passes: bool,
 }
 pub const UPRIGHT: [f32; 4] = [1.0, 0.0, 0.0, 0.0];
 /// A distant layer: slides by `par` of the camera's travel, its foot on
@@ -901,7 +903,7 @@ impl Gfx {
         p.f("uT", v.t);
         p.f("uWind", t.wind);
         p.f("uInk", 0.0);
-        for s in sets.iter().filter(|s| !s.front) {
+        for s in sets.iter().filter(|s| !s.front && !s.passes) {
             p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
             p.f2("uSpin", s.spin);
             p.f4("uHang", s.hang);

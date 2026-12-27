@@ -232,7 +232,9 @@ impl Bill {
     pub fn step(&mut self, w: &World, fx: &mut Fx) -> Vec<(&'static str, f32, f32)> {
         self.t += 1.0;
         let brawl = w.foes().filter(|f| f.alive() && matches!(f.st, St::Attack | St::Hit | St::Fly | St::Down)).count() > 0;
-        self.dim = (self.dim + if brawl { 0.06 } else { -0.008 }).clamp(0.0, 1.0);
+        // Once there is a fight it stays under until the fight is over.
+        let quiet = w.foes().all(|f| !f.alive());
+        self.dim = (self.dim + if brawl { 0.06 } else if quiet { -0.008 } else { 0.0 }).clamp(0.0, 1.0);
         let t = self.t;
         let mut say = vec![];
         if !self.deed.is_empty() && !self.done && t > 30.0 && self.learnt(w) {

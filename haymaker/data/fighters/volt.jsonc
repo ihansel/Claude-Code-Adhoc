@@ -16,7 +16,7 @@
     "spark": {"clip":"point","windup":16,"tell":true,"shot":{"at":9,"item":"bolt","vx":5.4,"vy":0,"y":52,"count":3}},
     "storm": {"clip":"conduct","windup":10,"tell":true,"armor":[0,40],"cues":[{"at":10,"sfx":"zap","fx":"burst"}],"hits":[{"at":10,"to":28,"joint":"around","r":104,"z":50,"dmg":13,"push":5,"lift":6,"stop":10,"react":"launch","fx":"zap","sfx":"zap","heavy":true,"shake":7}]},
     // The communication cord. What happens next happens to everybody but him.
-    "cord":  {"clip":"cord","windup":12,"tell":true,"cues":[{"at":6,"sfx":"bell"},{"at":7,"raise":"brake"}]},
+    "cord":  {"clip":"cord","windup":12,"tell":true,"cues":[{"at":6,"sfx":"cordbell"},{"at":7,"raise":"brake"}]},
     "kick":  {"clip":"roundhouse","windup":10,"trail":"foot_r","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":13,"joint":"foot_r","r":18,"dmg":10,"push":5,"lift":4,"stop":9,"react":"launch","sfx":"hit_mid"}]}
   },
   "anims": {"takes":"staff","poses":{

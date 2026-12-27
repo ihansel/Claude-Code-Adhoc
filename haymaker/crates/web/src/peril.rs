@@ -4,7 +4,7 @@ use crate::art::Art;
 use crate::render::{linear, mul, world, Body, Light, Prim, Sh, View, DEPTH, M, WALL_Z};
 use haymaker_core::data::Hazard;
 use haymaker_forge::color::{hex, Palette};
-use haymaker_core::sim::World;
+use haymaker_core::sim::{St, World};
 use haymaker_forge::math::*;
 
 const PAPER: [f32; 4] = [0.94, 0.90, 0.80, 1.0];
@@ -414,5 +414,86 @@ pub fn bottles(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
         let r = mix(0.10, 0.42, u);
         v.fx.push(Prim { flat: true, ..Prim::on(Sh::Disc, g + v3(0.0, 0.012, 0.0), r, r * 0.55, [0.01, 0.01, 0.02, 0.35 + 0.5 * u]) });
         v.fx.push(Prim { flat: true, p: 0.16, ..Prim::on(Sh::Ring, g + v3(0.0, 0.014, 0.0), mix(0.95, 0.44, u), mix(0.95, 0.44, u) * 0.55, [0.92, 0.10, 0.10, 0.25 + 0.7 * u]) });
+    }
+}
+
+/// The sea, come in by the back door: a skin of water at first, then a front
+/// with teeth, then a street that is a river with people standing in it.
+pub fn flood(v: &mut View, w: &World, alpha: f32, t: f32) {
+    let Some(s) = &w.run.def.sluice else { return };
+    let way = s.way();
+    let front = w.front(alpha);
+    let (lo, hi) = (v.cam.at.x - 9.0, v.cam.at.x + 9.0);
+    let deep = DEPTH * w.depth();
+    let white = [0.88, 0.93, 0.90, 1.0];
+    let near = w.coming(alpha);
+    if near > 0.0 {
+        // First only what it pushes in front of it: runs of water over the
+        // stones, faster and closer together, and spray at the edge of the page.
+        let n = (6.0 + 26.0 * near) as i32;
+        for i in 0..n {
+            let q = t * (0.012 + 0.012 * hash2(i, 1, 1)) + hash2(i, 2, 1);
+            let k = q.fract();
+            let turn = q.floor() as i32;
+            let reach = (hi - lo) * (0.25 + 0.75 * near);
+            let from = if way > 0.0 { lo + 2.0 } else { hi - 2.0 };
+            let z = 0.1 + (deep - 0.1) * hash2(i, turn, 3);
+            let long = (0.30 + 0.75 * hash2(i, turn, 4)) * (0.5 + near);
+            let c = if i % 3 == 0 { INK } else { white };
+            v.fx.push(Prim { flat: true, life: 0.10 + 0.70 * k * k, seed: hash2(i, turn, 5), ..Prim::on(Sh::Puff, v3(from + way * reach * k, 0.008 + 0.0004 * i as f32, z), long, 0.045 + 0.05 * near, c) });
+        }
+        for i in 0..(14.0 * near) as i32 {
+            let q = t as i32 / 3;
+            let edge = v.cam.at.x - way * (5.35 - 1.6 * near * hash2(q, i, 1));
+            v.fx.push(Prim { rot: way * (0.35 + 0.5 * hash2(q, i, 2)), ..Prim::on(Sh::Streak, v3(edge, 0.15 + 1.9 * near * hash2(q, i, 3), deep * hash2(q, i, 4)), 0.06 + 0.13 * hash2(q, i, 5), 0.016, white) });
+        }
+    }
+    // Far enough upstream it is as high as it is going to be.
+    let up = w.water(if way > 0.0 { lo } else { hi } / M, alpha) * s.deep;
+    if up < 0.004 {
+        return;
+    }
+    let mut g = v.floor.clone();
+    (g.kind, g.cast, g.kerb) = (3, 0, 0.0);
+    g.belts = [[0.0; 4]; 4];
+    g.drift = -t * s.pull * M * 2.6;
+    let edge = front.map_or(if way > 0.0 { 1e6 } else { -1e6 }, |f| f * M - way * 0.25);
+    g.brink = if way > 0.0 { [-1e6, edge] } else { [edge, 1e6] };
+    v.flood = Some((g, up));
+    if let Some(f) = front.map(|f| f * M).filter(|f| (lo - 2.0..hi + 2.0).contains(f)) {
+        // The front of it: a wall of claws from the bricks to our noses, the
+        // nearest the biggest, each a moment behind the last.
+        for i in 0..9 {
+            let k = i as f32 / 8.0;
+            let beat = (t * 0.31 + i as f32 * 2.1).sin();
+            let big = 0.46 + 0.20 * k + 0.07 * beat;
+            let z = WALL_Z + 0.25 + (deep + 0.55 - WALL_Z) * k;
+            let at = v3(f - way * (0.30 * hash2(i, 3, 5) + 0.06 * beat), big * 0.86, z);
+            v.fx.push(Prim { life: 0.20 + 0.10 * hash2(t as i32 / 5, i, 2), seed: (i as f32 * 0.19 + 0.07).fract(), ..Prim::on(Sh::Crest, at, big * 1.35, big, [1.0; 4]) });
+            // And what it throws ahead of itself.
+            let q = t as i32 / 3;
+            let spit = v3(f + way * (0.3 + 0.7 * hash2(q, i, 7)), 0.25 + 0.95 * hash2(q, i, 8), z + 0.05);
+            v.fx.push(Prim { rot: 0.5 * way * hash2(q, i, 9), ..Prim::on(Sh::Streak, spit, 0.05 + 0.10 * hash2(q, i, 4), 0.018, white) });
+        }
+    }
+    // White round every leg, and a tail of it downstream.
+    let rush = (up / s.deep).clamp(0.0, 1.0);
+    let foam = |x: f32, z: f32, r: f32, n: i32, v: &mut View| {
+        let h = w.water(x, alpha);
+        if h < 0.35 {
+            return;
+        }
+        let at = world(x, 0.0, z) + v3(0.0, up + 0.006, 0.02);
+        for j in 0..3 {
+            let k = ((t * 0.045 + hash2(n, j, 3) + j as f32 / 3.0).fract()) * rush;
+            let c = [white[0], white[1], white[2], 0.95 * (1.0 - k)];
+            v.fx.push(Prim { flat: true, life: 0.16 + 0.62 * k, seed: hash2(n, j, 1), ..Prim::on(Sh::Puff, at + v3(way * (0.02 + 0.62 * k), 0.001 * j as f32, 0.05 * (hash2(n, j, 2) - 0.5)), r * (0.80 + 0.95 * k), r * 0.42 * (1.0 - 0.4 * k), c) });
+        }
+    };
+    for a in w.actors.iter().filter(|a| a.id != 0 && !a.gone && a.y <= 8.0 && a.st != St::Enter) {
+        foam(a.x, a.z, if matches!(a.st, St::Down | St::Dead) { 0.62 } else { 0.36 }, a.id as i32, v);
+    }
+    for p in w.props.iter().chain(&w.things).filter(|p| !p.gone && p.y <= 4.0) {
+        foam(p.x, p.z, 0.36, p.id as i32 + 90, v);
     }
 }

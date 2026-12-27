@@ -1313,6 +1313,10 @@ impl App {
                     } else if f == "brake" && self.world.run.def.brake.is_some() {
                         let (x, z) = (self.world.cam + 320.0, self.world.depth());
                         self.fx.word(crate::render::world(x - 40.0, -14.0, z), "SKREEEEEE!".into(), [1.0, 0.80, 0.24], 1.0, 46.0);
+                    } else if f == "bore" {
+                        let way = self.world.run.def.sluice.as_ref().map_or(1.0, |s| s.way());
+                        let x = self.world.cam + 320.0 - way * 190.0;
+                        self.fx.word(crate::render::world(x, 150.0, 40.0), "FWOOOSH!".into(), [0.86, 0.96, 0.94], 1.0, 40.0);
                     } else if f == "jolt" {
                         // Everything on the page goes on without it.
                         let way = self.world.run.def.brake.as_ref().map_or(1.0, |b| b.push.signum());

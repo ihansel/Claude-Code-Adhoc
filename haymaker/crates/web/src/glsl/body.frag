@@ -6,6 +6,7 @@ uniform vec4 uAt;
 uniform float uUnit;    // metres to a unit of the page, a metre away; 0 in a portrait
 uniform float uPalRow, uFade, uWet, uFront, uPx, uDusk;   // uFront: which way the body looks
 uniform vec4 uTint;     // hit flash or status: colour, amount
+uniform float uPool;    // under this height they are under water
 uniform vec4 uGlow;     // aura: colour, amount
 uniform vec4 uMood;     // eyes shut, mouth open, anger, and mirth (below zero: pain)
 uniform vec4 uHead;     // w: size of the head, 0 for a thing, below it for a thing that is a warning and stays lit
@@ -25,6 +26,7 @@ float seg(vec2 p, vec2 a, vec2 b, float r0, float r1) {
 #define STRIP(p, w, h) (length(max(abs(p) - vec2(w, h) + .0022, 0.)) - .0022)
 #define PUT(c, k) { float kk = clamp(k, 0., 1.); over = mix(over * (1. - kk), c, kk); ink = max(ink, kk); }
 void main() {
+  if (vW.y < uPool) discard;
   if (uFade < 1.) {
     float d = noise3(vW * 26.) * .8 + .2 * hash(gl_FragCoord.xy);
     if (d > uFade) discard;

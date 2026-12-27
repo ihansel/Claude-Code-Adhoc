@@ -961,6 +961,40 @@ impl Default for Brake {
     }
 }
 
+/// A gate with the sea behind it. The cue `sluice` opens it; `tell` ticks later
+/// the front comes down the street, and for `run` ticks everything that lies on
+/// the ground goes along with it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Sluice {
+    /// Ticks of fighting from one time to the next; 0, only on the cue.
+    pub every: u32,
+    /// By the clock against a boss too.
+    pub bosses: bool,
+    pub tell: u32,
+    pub run: u32,
+    /// How hard it pulls, in units a tick; below 0, to the left.
+    pub pull: f32,
+    /// How deep it is, in metres.
+    pub deep: f32,
+    /// How many of them it brings, and what they are.
+    pub kegs: u32,
+    pub keg: String,
+    /// What is shouted the first times, and at two or more bowled over by one.
+    pub call: String,
+    pub bowled: String,
+}
+impl Default for Sluice {
+    fn default() -> Self {
+        Sluice { every: 0, bosses: false, tell: 80, run: 330, pull: 1.15, deep: 0.30, kegs: 5, keg: "keg".into(), call: "THE SLUICE! JUMP!".into(), bowled: "SKITTLES!".into() }
+    }
+}
+impl Sluice {
+    pub fn way(&self) -> f32 {
+        if self.pull < 0.0 { -1.0 } else { 1.0 }
+    }
+}
+
 /// An audience. While the lights are out its follow-spot goes after the heroes,
 /// and whoever stands in it for long enough has bottles thrown at them,
 /// whichever side they are on.
@@ -1054,6 +1088,8 @@ pub struct Stage {
     pub reef: Option<Reef>,
     /// It is a train, and has brakes.
     pub brake: Option<Brake>,
+    /// It lies lower than the sea, behind a gate.
+    pub sluice: Option<Sluice>,
     /// Somebody is watching, and not for free.
     pub house: Option<House>,
     /// No fight, only something to break and a clock.

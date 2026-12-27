@@ -6,7 +6,9 @@ uniform vec4 uTint;     // colour, amount
 uniform vec4 uGlow;     // coloured edge, amount
 uniform float uFade, uLine, uHalo;
 layout(location=0) out vec4 oC;
+uniform float uPool;
 void main() {
+  if (vW.y < uPool) discard;
   if (uFade < 1. && noise3(vW * 26.) * .8 + .2 * hash(gl_FragCoord.xy) > uFade) discard;
   // One ink for everyone. Only a warning is allowed to colour it, and only
   // round the outside: with their inner lines red a person is a red blot.

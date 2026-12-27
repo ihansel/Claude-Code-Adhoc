@@ -7,6 +7,7 @@ uniform vec3 uTone[6];
 uniform int uKind;        // 0 asphalt, 1 flags, 2 deck, 3 water, 4 tiles
 uniform float uSeed, uWet, uRain, uKerb, uDepthZ, uDrift;
 uniform vec2 uBrink;      // where it ends
+uniform float uLevel;     // more than 0: it has come in over a floor
 uniform int uCast;        // what stands between the great lamp and this floor: 1 window, 2 crane, 3 rigging, 4 pillars
 uniform vec4 uMark;       // paint colour, amount
 uniform vec4 uBelt[4];    // moving floors: from and to, along and across
@@ -177,7 +178,14 @@ void main() {
   float sh = smoothstep(.38, .62, shadowFlat(vW + vec3(dry * .16, 0., dry * .03), vec3(0., 1., 0.)));
   if (uCast > 0 && bl.y < .5) sh *= 1. - thrown(p + vec2(dry * .10, 0.));
   float t = .74, warm = 0.;                                  // the lightest big shape on the page
-  if (uKind == 3) t = s < .75 ? 0. : s < 1.9 ? T[1] : T[2];
+  // In a street it is shallow enough for the light to lie on: long flat strokes
+  // the way it runs, black between them.
+  if (uLevel > 0.) {
+    vec2 q = vec2(p.x + uDrift, p.y);
+    float a = noise(q * vec2(.42, 5.2)) + .55 * noise(q * vec2(1.3, 13.)) + .10 * sin(q.x * 1.7 + p.y * 3. + uT * .05);
+    t = a < .56 ? 0. : a < 1.04 ? .46 : .74;
+    t = mix(t, .97, smoothstep(1.27, 1.29, a + .10 * dry));
+  } else if (uKind == 3) t = s < .75 ? 0. : s < 1.9 ? T[1] : T[2];
   else {
     t = mix(t, .64, smoothstep(.0, .02, big - .52 + dry * .12));      // a second pass of the same wash
     float as = clamp(fwidth(s), .02, .5);
@@ -207,6 +215,7 @@ void main() {
     float dash = smoothstep(.30, .36, noise(vec2(p.x * 1.6 + rw * 9., rw)) + .10);
     float r = mt < .36 ? .0 : mt > .70 ? .90 : T[1];
     r = mix(r, 0., m.a);                                     // people are always ink down there
+    if (uLevel > 0.) dash *= step(.52, noise(vec2(rw * 1.3, p.x * .8 + 40.)));
     t = mix(t, r, wetm * dash);
     warm = mix(warm, step(.12, (m.r - m.b) / max(m.r, .01)), wetm * dash);
   }

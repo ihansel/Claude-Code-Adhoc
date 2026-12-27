@@ -50,6 +50,7 @@ pub struct Run {
     /// Whether the train is on time, and what the house thinks of this.
     pub train: crate::house::Train,
     pub crowd: crate::house::Crowd,
+    pub gate: crate::sluice::Gate,
     /// What is said before this fight, until whoever says it is there.
     pub speak: String,
     /// How far to the left and right of the page there is still something to see:
@@ -594,6 +595,7 @@ impl World {
         self.tethers();
         self.tide();
         self.rooms();
+        self.sluice();
         self.shine();
         self.hazards();
         self.bulk();
@@ -719,6 +721,9 @@ impl World {
         }
         if f == "brake" {
             self.cord(by);
+        }
+        if f == "sluice" {
+            self.turn_wheel();
         }
         if matches!(f, "dark" | "light") || f.starts_with("ship:") {
             self.hail(f, by);
@@ -879,6 +884,8 @@ impl World {
         let warn = h.warning() as u64;
         // Nothing upstages somebody making an entrance.
         let grand = h.kind == "shock" && self.actors.iter().any(|a| a.boss && a.st == St::Enter);
+        // Nor does a wire spit that is under water: it has blown its fuse.
+        let grand = grand || h.kind == "shock" && self.run.gate.t > 0;
         let calm = grand || matches!(self.run.phase, Phase::Clear | Phase::Done);
         let mut p = Peril { x: h.x, z: h.z, w: h.w * 0.5, d: h.d * 0.5, top: 12.0, warn: 0.0, on: -1.0, first: false };
         if press {

@@ -79,7 +79,7 @@ impl Bot {
             held |= if (if room(s) { s } else { -s }) > 0.0 { btn::RIGHT } else { btn::LEFT };
         } else if let Some(x) = lamp.filter(|_| a.free()) {
             held |= if a.x >= x { btn::RIGHT } else { btn::LEFT };
-        } else if w.jolt_in().is_some_and(|n| (6..12).contains(&n)) && a.free() && a.y <= 0.0 && (roll(100) as f32) < 20.0 + 50.0 * self.skill {
+        } else if (w.jolt_in().is_some_and(|n| (6..12).contains(&n)) || w.front_in(a.x).is_some_and(|n| (4..10).contains(&n)) || w.keg_in(a.x, a.z).is_some_and(|n| (5..12).contains(&n))) && a.free() && a.y <= 0.0 && (roll(100) as f32) < 20.0 + 50.0 * self.skill {
             held |= btn::JUMP;
         } else if let Some(x) = w.follow_spot(0.0).filter(|s| s.2 > 1.15 - self.skill * 0.6 && (a.x - s.0[0]).abs() < s.1 + 20.0 && a.free()).map(|s| s.0[0]) {
             // Out of the light, and preferably not the only one in it.

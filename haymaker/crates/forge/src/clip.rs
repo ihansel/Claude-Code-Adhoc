@@ -7,6 +7,46 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use std::collections::BTreeMap;
 
+/// Any JSON in which nothing is said twice: of two entries by one name the
+/// first would be lost, and nobody would hear of it.
+struct Once(Value);
+impl<'de> Deserialize<'de> for Once {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Once, D::Error> {
+        use serde::de::{Error, MapAccess, SeqAccess, Visitor};
+        struct V;
+        impl<'de> Visitor<'de> for V {
+            type Value = Once;
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("JSON")
+            }
+            fn visit_bool<E>(self, v: bool) -> Result<Once, E> { Ok(Once(v.into())) }
+            fn visit_i64<E>(self, v: i64) -> Result<Once, E> { Ok(Once(v.into())) }
+            fn visit_u64<E>(self, v: u64) -> Result<Once, E> { Ok(Once(v.into())) }
+            fn visit_f64<E>(self, v: f64) -> Result<Once, E> { Ok(Once(v.into())) }
+            fn visit_str<E>(self, v: &str) -> Result<Once, E> { Ok(Once(v.into())) }
+            fn visit_unit<E>(self) -> Result<Once, E> { Ok(Once(Value::Null)) }
+            fn visit_seq<A: SeqAccess<'de>>(self, mut a: A) -> Result<Once, A::Error> {
+                let mut v = vec![];
+                while let Some(Once(x)) = a.next_element()? {
+                    v.push(x);
+                }
+                Ok(Once(Value::Array(v)))
+            }
+            fn visit_map<A: MapAccess<'de>>(self, mut a: A) -> Result<Once, A::Error> {
+                let mut m = Map::new();
+                while let Some((k, Once(x))) = a.next_entry::<String, Once>()? {
+                    if m.contains_key(&k) {
+                        return Err(A::Error::custom(format!("there are two called \"{k}\"")));
+                    }
+                    m.insert(k, x);
+                }
+                Ok(Once(Value::Object(m)))
+            }
+        }
+        d.deserialize_any(V)
+    }
+}
+
 /// JSON with `//` comments, because animation data deserves notes.
 pub fn parse_jsonc(s: &str) -> Result<Value, String> {
     let mut out = String::with_capacity(s.len());
@@ -39,7 +79,7 @@ pub fn parse_jsonc(s: &str) -> Result<Value, String> {
             out.push(c);
         }
     }
-    serde_json::from_str(&out).map_err(|e| format!("line {}, column {}: {}", e.line(), e.column(), e))
+    serde_json::from_str::<Once>(&out).map(|v| v.0).map_err(|e| format!("line {}, column {}: {}", e.line(), e.column(), e))
 }
 
 /// Blows taken on the feet, and the one that takes them off. Everybody has a way of taking them.

@@ -467,6 +467,8 @@ pub struct View {
     pub sets: Vec<Placed>,
     pub far: Vec<Far>,
     pub floor: Floor,
+    /// Water that has come in over the floor, and how high it stands, metres.
+    pub flood: Option<(Floor, f32)>,
     pub fx: Vec<Prim>,
     /// Ribbon triangles: place, colour (premultiplied), across/along.
     pub ribbons: Vec<f32>,
@@ -516,6 +518,17 @@ pub struct View {
     pub cut: [f32; 3],
 }
 impl View {
+    /// How high the water stands on a body, where it is drawn: whoever is drawn
+    /// in front of the others is in front of the water as well, and has to be
+    /// told where it is.
+    fn pool(&self, b: &Body, eye: V3) -> f32 {
+        let Some((g, h)) = &self.flood else { return -1e3 };
+        if b.at.x < g.brink[0] || b.at.x > g.brink[1] {
+            return -1e3;
+        }
+        let k = 1.0 - b.lead / (eye - b.at).len().max(1.0);
+        eye.y + (h - eye.y) * k
+    }
     /// How far forward the bodies about here are drawn that this belongs in front
     /// of, in metres: a spark has to come as far.
     fn ahead(&self, at: V3) -> f32 {
@@ -535,6 +548,7 @@ impl Default for View {
             sets: vec![],
             far: vec![],
             floor: Floor::default(),
+            flood: None,
             fx: vec![],
             ribbons: vec![],
             plate: None,
@@ -898,7 +912,11 @@ impl Gfx {
         self.bodies(v, &l, false);
         if v.plate.is_none() {
             mark(Part::Ground);
-            self.ground(v, &l);
+            if let Some((g, level)) = &v.flood {
+                // Over their feet, and over the floor.
+                self.ground(v, &l, g, *level);
+            }
+            self.ground(v, &l, &v.floor, 0.0);
             mark(Part::Street);
             self.sets(v, &l, &sets, false);
             self.sky(v, &l);
@@ -1038,8 +1056,7 @@ impl Gfx {
         }
     }
 
-    fn ground(&mut self, v: &View, l: &Lit) {
-        let g = &v.floor;
+    fn ground(&mut self, v: &View, l: &Lit, g: &Floor, level: f32) {
         if !g.on {
             return;
         }
@@ -1053,6 +1070,7 @@ impl Gfx {
             p.f3(n, t[i]);
         }
         p.i("uKind", g.kind);
+        p.f("uLevel", level);
         p.i("uCast", g.cast);
         p.f2("uBrink", g.brink);
         for (i, n) in ["uBelt[0]", "uBelt[1]", "uBelt[2]", "uBelt[3]"].into_iter().enumerate() {
@@ -1068,9 +1086,10 @@ impl Gfx {
         p.f("uDrift", g.drift);
         p.f4("uMark", g.mark);
         Gfx::lamps(p, &v.lights, v3(v.cam.at.x, 1.0, 1.0), 5.0, 16);
-        let r = 8.0 * v.cam.dist / 16.0 + if g.kind == 3 { 9.0 } else { 3.0 };
+        let sea = g.kind == 3 && level == 0.0;
+        let r = 8.0 * v.cam.dist / 16.0 + if sea { 9.0 } else { 3.0 };
         // Over a sea wall there is sea, not more street.
-        let back = if g.kind == 3 { -30.0 } else if v.sea.is_some() { WALL_Z - 0.46 } else { WALL_Z - 1.2 };
+        let back = if sea { -30.0 } else if v.sea.is_some() { WALL_Z - 0.46 } else { WALL_Z - 1.2 };
         self.floor.data.extend([v.cam.at.x - r, back, v.cam.at.x + r, 9.0]);
         self.floor.draw();
     }
@@ -1094,6 +1113,7 @@ impl Gfx {
             if ahead {
                 self.lead(p, b, l);
             }
+            p.f("uPool", if mirror { -1e3 } else { v.pool(b, l.eye) });
             p.f("uPalRow", b.pal);
             p.f("uFront", b.side);
             p.f("uFade", b.fade);
@@ -1123,6 +1143,7 @@ impl Gfx {
                 self.lead(p, b, l);
             }
             let w = 0.0105 * b.ink * (l.eye - b.at).len().max(1.0) * 0.945 / 16.0 / b.scale / v.cam.zoom;
+            p.f("uPool", v.pool(b, l.eye));
             p.f("uPalRow", b.pal);
             p.f("uFront", b.side);
             p.f("uFade", b.fade);

@@ -997,6 +997,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         if p.spin != 0.0 {
             rot = M3::rot_z(p.spin.to_radians());
         }
+        at.y += float(w, p.x, alpha, if p.team == 9 { 0.8 } else { 0.35 }, p.id, t) * (1.0 - (p.y / 20.0).clamp(0.0, 1.0)) * if solid { 0.0 } else { 1.0 };
         let fuse = d.map_or(0, |d| d.fuse);
         if fuse > 0 && p.team != 9 {
             at.y += 0.255;
@@ -1172,6 +1173,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         let Some(act) = crew.act(a.id) else { continue };
         let kit = &w.kits[a.kit];
         let mut at = act.old.lerp(act.at, alpha) + act.give[0].lerp(act.give[1], alpha);
+        if matches!(a.st, St::Down | St::Dead) && a.y <= 0.5 {
+            at.y += float(w, a.x, alpha, 0.75, a.id, t);
+        }
         if a.gone || !seen(at.x, 1.2) {
             continue;
         }
@@ -1351,6 +1355,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     if m.drift > 0.0 && fx.plate.is_none() {
         rush(&mut v, rode, m.drift, w.run.phase == Phase::Fight, w.pace_of_train());
         crate::peril::brakes(&mut v, w, t);
+    }
+    if def.sluice.is_some() {
+        crate::peril::flood(&mut v, w, alpha, t);
     }
     if def.house.is_some() {
         crate::peril::bottles(&mut v, w, art, alpha, t);
@@ -1629,4 +1636,12 @@ fn rush(v: &mut View, t: f32, drift: f32, busy: bool, pace: f32) {
     for (dx, wd, a) in [(0.0, 0.13, 1.0), (0.26, 0.10, 0.45), (0.50, 0.07, 0.22), (0.95, 0.04, 0.9)] {
         v.fx.push(Prim::on(Sh::Box, v3(mid + x + dx, 2.0, 5.2), wd, 3.0, [0.02, 0.015, 0.03, a]));
     }
+}
+
+/// How far whatever lies on the ground is lifted by the water over it, `k` of
+/// its depth, metres: it bobs.
+fn float(w: &World, x: f32, alpha: f32, k: f32, id: u32, t: f32) -> f32 {
+    let Some(s) = &w.run.def.sluice else { return 0.0 };
+    let deep = w.water(x, alpha) * s.deep;
+    if deep < 0.06 { 0.0 } else { deep * k + 0.022 * (t * 0.09 + id as f32 * 1.7).sin() }
 }

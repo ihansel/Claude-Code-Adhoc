@@ -339,6 +339,15 @@ wall `breach:<berth>` is raised: give the piece of `parapet` that stands there `
 like that, or go at one; the cue `home` stands while a fight is `whole`, that is, with its open edge closed. The `first` of a parapet says which of the things along it comes first (0 a lamp, 1 a lifebuoy, 2 a
 bollard), and `"bare":true` leaves a `lighthouse` without its door and steps.
 
+**The sluice.** A stage with a `sluice` lies lower than the sea:
+`{"every":560,"bosses":true,"tell":84,"run":340,"pull":1.15,"deep":0.30,"kegs":5,"keg":"keg","call":"THE SLUICE! JUMP!","bowled":"SKITTLES!"}`.
+The cue `sluice` opens the gate, and so does the clock, every `every` ticks of a fight (against a boss only with `bosses`). `tell`
+ticks later a front of water comes down the street and takes the feet from under whoever is standing; whoever is in the air when it
+passes is not touched. For `run` ticks it stands `deep` metres high. It pulls `pull` units a tick (below 0: to the left), gently at
+whoever stands, hard at whoever is down or dizzy, and at food. It brings `kegs` things called `keg` (`items.jsonc`; `uses` is how many
+people one goes through). They belong to nobody: they bowl over heroes and gang alike, and whoever hits one sends it the other way, on
+their own side. Wires (`shock`) are dead for as long as there is water.
+
 **Brakes.** A stage with a `brake` is a train:
 `{"every":640,"tell":66,"halt":54,"dmg":6,"push":5.2,"call":"BRAKES! JUMP!","thrown":"ALL CHANGE!"}`. The cue `brake` pulls the cord,
 and so does the timetable, `every` so many ticks of a fight with two or more of the gang in it (0: never; and never in a boss's

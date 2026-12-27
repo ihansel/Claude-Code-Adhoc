@@ -145,7 +145,7 @@ impl World {
     }
 
     /// Over the heads of the heroes.
-    fn heads(&self) -> Option<(f32, f32, f32)> {
+    pub(crate) fn heads(&self) -> Option<(f32, f32, f32)> {
         let all: Vec<_> = self.actors.iter().filter(|a| a.id != 0 && a.team == 0 && a.alive()).collect();
         let a = all.first()?;
         Some((all.iter().map(|a| a.x).sum::<f32>() / all.len() as f32, self.kits[a.kit].tall + 14.0, a.z))

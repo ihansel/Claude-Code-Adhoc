@@ -33,6 +33,8 @@
 
   // Breakables
   "crate":  {"name":"CRATE","kind":"prop","model":"crate","hp":2,"solid":true,"palette":{"wood":"#a8763f","leather":"#7c5229 .2"}},
+  // What the sea brings down a tunnel. Bounces off nobody: goes through them.
+  "keg":    {"name":"A KEG OF SOMETHING","kind":"shot","model":"barrel","dmg":9,"fuse":420,"uses":3,"react":"launch","sfx":"hit_heavy","fx":"wood","palette":{"wood":"#8d5c34 .2","metal":"#6e7684 .8"}},
   "barrel": {"name":"BARREL","kind":"prop","model":"barrel","hp":2,"solid":true,"palette":{"wood":"#8d5c34 .2","metal":"#6e7684 .8"}},
   "drum":   {"name":"FUEL DRUM","kind":"prop","model":"drum","hp":3,"solid":true,"blast":118,"dmg":34,"palette":{"accent":"#c8372d .5","top":"#efe4c8","ink":"#2b2530"}},
   "pot":    {"name":"LOBSTER POT","kind":"prop","model":"pot","hp":1,"palette":{"ink":"#33413c","wood":"#a0784a","accent":"#e2643a .6"}},

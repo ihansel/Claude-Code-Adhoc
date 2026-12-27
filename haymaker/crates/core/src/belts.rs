@@ -228,19 +228,27 @@ impl World {
                 continue;
             }
             let mut a = std::mem::take(&mut self.actors[i]);
-            a.st = St::Hit;
-            a.t = 0;
-            a.touch = if a.team == 0 { 24 } else { 46 };
-            a.clip = self.kits[a.kit].clip("lurch");
-            a.ct = 0.0;
-            a.face = v.signum();
-            a.vx = v.signum() * (3.0 + v.abs());
-            a.vz = 0.0;
-            a.mind.act = 0;
-            self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+            self.sway(&mut a, v);
             self.actors[i] = a;
         }
         self.events.push(Ev::Shake(6.0));
+    }
+    /// Has the feet taken from under somebody who was not ready for it, `v` the
+    /// way they are going. Nobody in the air notices.
+    pub(crate) fn sway(&mut self, a: &mut Actor, v: f32) {
+        if a.y > 0.5 || a.untouchable() || !matches!(a.st, St::Idle | St::Walk | St::Run | St::Land | St::Squat | St::Attack) || self.hush > 0 && self.super_by == a.id {
+            return;
+        }
+        a.st = St::Hit;
+        a.t = 0;
+        a.touch = if a.team == 0 { 24 } else { 46 };
+        a.clip = self.kits[a.kit].clip("lurch");
+        a.ct = 0.0;
+        a.face = v.signum();
+        a.vx = v.signum() * (3.0 + v.abs());
+        a.vz = 0.0;
+        a.mind.act = 0;
+        self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
     }
     /// Lays somebody out under the nearest press, the boss if there is one: to
     /// see what comes of it.
@@ -593,7 +601,7 @@ impl World {
         if t.y <= 0.5 {
             t.vx *= 0.996;
         }
-        if t.x <= lo && t.vx < 0.0 || t.x >= hi && t.vx > 0.0 {
+        if t.team != crate::sluice::ADRIFT && (t.x <= lo && t.vx < 0.0 || t.x >= hi && t.vx > 0.0) {
             // Back off the wall, and by now it does not mind whose it is.
             t.vx *= -0.7;
             t.jolt = 8;
@@ -658,7 +666,7 @@ impl World {
         for k in 0..self.things.len() {
             let t = &self.things[k];
             let d = (t.x - ax) * face;
-            if t.team != 1 || t.gone || self.data.items.get(&t.item).is_none_or(|d| d.fuse == 0) || (t.z - az).abs() > zr + 6.0 || d + 22.0 < rx[0] || d - 26.0 > rx[1] || ry[0] > 74.0 {
+            if !matches!(t.team, 1 | crate::sluice::ADRIFT) || t.gone || self.data.items.get(&t.item).is_none_or(|d| d.fuse == 0) || (t.z - az).abs() > zr + 6.0 || d + 22.0 < rx[0] || d - 26.0 > rx[1] || ry[0] > 74.0 {
                 continue;
             }
             let t = &mut self.things[k];

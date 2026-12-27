@@ -1434,3 +1434,84 @@ fn three_at_once_go_three_ways() {
     let (_, _, wide) = play("rook", &[btn::HIT; 5]);
     assert!(apart.max(wide) > 14.0, "they flew as one: {apart} and {wide}");
 }
+
+/// The front of the water takes the feet from under whoever stands in its way,
+/// not whoever is in the air; then what lies down is carried off, and it runs
+/// dry again.
+#[test]
+fn the_sea_comes_in_and_goes_out() {
+    let c = game();
+    let run = |jumps: bool| {
+        let mut w = world(&c, "undercroft", &["rook"], 5);
+        for _ in 0..60 {
+            tick(&mut w);
+        }
+        w.skip(0);
+        w.calm = true;
+        for _ in 0..400 {
+            tick(&mut w);
+            w.actors[0].hp = w.actors[0].max_hp;
+        }
+        w.run.def.sluice.as_mut().unwrap().kegs = 0;
+        w.raise("sluice");
+        let (mut warned, mut tripped, mut deep, mut wet) = (0, false, 0.0f32, 0);
+        for _ in 0..700 {
+            warned += (w.coming(1.0) > 0.0) as u32;
+            let near = w.front_in(w.actors[0].x).is_some_and(|n| n < 6);
+            let a = &mut w.actors[0];
+            if a.st != St::Hit {
+                (a.st, a.inv, a.stop) = (if jumps && near { St::Air } else { St::Idle }, 0, 0);
+                (a.y, a.vy) = (if jumps && near { 40.0 } else { 0.0 }, 0.0);
+            }
+            tick(&mut w);
+            let x = w.actors[0].x;
+            tripped |= w.actors[0].st == St::Hit;
+            deep = deep.max(w.water(x, 1.0));
+            wet += (w.water(x, 1.0) > 0.1) as u32;
+        }
+        assert!(warned >= 60, "{warned} ticks are not a warning");
+        assert!(deep > 0.95 && (200..600).contains(&wet), "{deep} deep for {wet} ticks");
+        assert_eq!(w.water(w.actors[0].x, 1.0), 0.0, "it never ran off");
+        tripped
+    };
+    assert!(run(false), "it went by and nobody noticed");
+    assert!(!run(true), "in the air, and tripped all the same");
+}
+
+/// A keg on the water is nobody's friend, until somebody hits it.
+#[test]
+fn a_keg_goes_through_both_sides() {
+    let c = game();
+    for hero in [true, false] {
+        let mut w = world(&c, "undercroft", &["rook"], 5);
+        for _ in 0..60 {
+            tick(&mut w);
+        }
+        w.skip(0);
+        w.calm = true;
+        for _ in 0..500 {
+            tick(&mut w);
+            w.actors[0].hp = w.actors[0].max_hp;
+        }
+        let i = if hero { 0 } else { w.actors.iter().position(|a| a.team == 1 && a.alive() && a.free()).expect("nobody came") };
+        for (k, a) in w.actors.iter_mut().enumerate().filter(|(_, a)| a.id != 0) {
+            (a.x, a.z, a.inv) = if k == i { (w.cam + 320.0, 60.0, 0) } else { (w.cam + 80.0, 8.0, 0) };
+        }
+        let (x, z, hp) = (w.actors[i].x, w.actors[i].z, w.actors[i].hp);
+        w.things.push(Thing { id: 9001, item: "keg".into(), x: x - 60.0, z, vx: 3.4, uses: 3, team: haymaker_core::sluice::ADRIFT, ..Thing::default() });
+        let mut flew = false;
+        for _ in 0..30 {
+            tick(&mut w);
+            flew |= w.actors[i].st == St::Fly;
+        }
+        assert!(flew && w.actors[i].hp < hp, "hero: {hero}");
+        assert!(w.things.iter().any(|t| t.id == 9001 && !t.gone && t.uses == 2), "it stopped at the first");
+    }
+}
+
+/// Of two entries by one name one would be lost, and nobody would hear of it.
+#[test]
+fn nothing_is_called_the_same_twice() {
+    let e = haymaker_forge::clip::parse_jsonc("{\"a\":1, // one\n\"b\":{\"c\":1,\"c\":2}}").unwrap_err();
+    assert!(e.contains("two called \"c\"") && e.contains("line 2"), "{e}");
+}

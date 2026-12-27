@@ -283,6 +283,8 @@ pub struct Thing {
     pub over: f32,
     pub jolt: u32,
     pub age: u32,
+    /// How many it has gone through.
+    pub hits: u32,
     pub gone: bool,
 }
 
@@ -2885,7 +2887,7 @@ impl World {
             if live {
                 for k in 0..self.actors.len() {
                     let v = &self.actors[k];
-                    if v.team == t.team || !v.alive() || matches!(v.st, St::Down | St::GetUp | St::Thrown | St::Pose | St::Enter) {
+                    if v.team == t.team || !v.alive() || matches!(v.st, St::Down | St::GetUp | St::Thrown | St::Pose | St::Enter) || v.st == St::Fly && d.uses > 1 && rolls {
                         continue;
                     }
                     let kk = &self.kits[v.kit];
@@ -2973,6 +2975,17 @@ impl World {
                         t.y = 0.0;
                         t.vy = -1.0;
                         spent = true;
+                    } else if rolls && t.uses > 1 {
+                        // Heavier than they are: on to the next.
+                        t.uses -= 1;
+                        t.vx *= 0.94;
+                        t.vy = 2.4;
+                        t.jolt = 8;
+                        t.hits += 1;
+                        let word = self.run.def.sluice.as_ref().map(|s| s.bowled.clone());
+                        if let Some(text) = word.filter(|_| t.hits == 2 && t.team != 1) {
+                            self.events.push(Ev::Text { x: t.x, y: 150.0, z: t.z, text, kind: 2 });
+                        }
                     } else {
                         t.vx *= -0.25;
                         t.vy = 3.0;

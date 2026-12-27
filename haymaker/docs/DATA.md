@@ -174,6 +174,7 @@ outer corners lift (below zero they droop), `brows` the weight of the brows and
 |---|---|
 | `clip` `speed` | The animation, and how fast it plays |
 | `windup` | Ticks spent on the first pose before it starts. The warning an enemy gives: with the first hit's `at` it must come to 15 or more, and a test says so |
+| `spent` | Ticks they stand there open and out of breath if it hits nobody at all. What a big swing costs |
 | `hits` | Each has a window (`at` to `to`), a `joint` it follows, a radius `r`, and what it does |
 | `react` | `high` snaps back, `low` folds over, `launch` flies, `slam` spikes down, `stun` dizzies |
 | `stop` | Ticks both people freeze on contact. Most of the weight of a blow is in here |

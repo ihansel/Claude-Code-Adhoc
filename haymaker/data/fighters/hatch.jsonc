@@ -15,7 +15,7 @@
   "stats": {"hp":74,"walk":1.15,"run":2.8,"depth":0.72,"weight":1.6,"poise":0,"guard":36,"power":1.05,"score":600},
   "moves": {
     "bash":  {"clip":"shield_bash","windup":12,"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":3,"to":12,"vx":4.2}],"hits":[{"at":5,"to":14,"joint":"hand_r","r":20,"dmg":9,"push":5.4,"lift":3.6,"stop":9,"react":"launch","sfx":"block","fx":"block"}]},
-    "slam":  {"clip":"overhead","windup":24,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"}],"hits":[{"at":9,"to":15,"joint":"item","r":20,"dmg":6,"push":2,"lift":3.6,"stop":11,"react":"slam","sfx":"hit_heavy","fx":"bang","shake":5,"heavy":true}]},
+    "slam":  {"clip":"overhead","windup":24,"spent":26,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"}],"hits":[{"at":9,"to":15,"joint":"item","r":20,"dmg":6,"push":2,"lift":3.6,"stop":11,"react":"slam","sfx":"hit_heavy","fx":"bang","shake":5,"heavy":true}]},
     "hook":  {"clip":"hook","windup":13,"trail":"hand_l","cues":[{"at":3,"sfx":"whoosh_s"}],"hits":[{"at":4,"to":10,"joint":"hand_l","dmg":7,"stun":22,"push":2.4,"stop":6,"sfx":"hit_mid"}]}
   },
   "anims": {"poses":{
@@ -75,5 +75,5 @@
       {"p":"stance","+hip":[0.0,-0.06,0.05],"ch":[60,40,16],"hd":[36,-6,14],"hr":[0.64,-0.04,0.10],"hl":[0.60,-0.28,-0.14],"d":20},
       {"p":"stance","+hip":[0.02,-0.02,0],"d":14}]}}},
   "brain": {"last":["WHO AM I GUARDING?","ABANDON... OH. THEY HAVE."],"nerve":0.55,"ring":84,"tactics":[{"move":"bash","min":20,"max":92,"weight":3,"cool":90},{"move":"slam","max":64,"weight":1.6,"cool":140},{"move":"hook","max":46,"weight":1.6,"cool":80}],
-    "barks":[[0.45,"THAT'S SHIP'S PROPERTY!"]]}
+    "barks":[[0.45,"THAT'S SHIP'S PROPERTY!|MIND THE PAINT!|I SIGNED FOR THIS!|KNOCK FIRST!|MY GOOD DOOR!|WE'RE CLOSED!"]]}
 }

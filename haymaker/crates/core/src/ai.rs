@@ -723,7 +723,10 @@ impl World {
         if let Some((at, line)) = br.barks.get(a.mind.barked) {
             if hp <= *at {
                 a.mind.barked += 1;
-                self.events.push(Ev::Bark(a.id, line.clone()));
+                // Several ways to put it, and never two of them in chorus.
+                let ways: Vec<&str> = line.split('|').collect();
+                let say = ways[self.rng.int(ways.len() as u32) as usize];
+                self.events.push(Ev::Bark(a.id, say.into()));
             }
         }
         if let Some((at, cue)) = br.cues.get(a.mind.cued) {

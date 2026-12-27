@@ -12,9 +12,9 @@
   "wields": "swordfish",
   "moves": {
     "fish":   {"clip":"swing","windup":20,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":14,"joint":"item","r":14,"z":20,"dmg":2,"push":5.4,"lift":4,"stop":11,"react":"launch","shake":5,"fx":"ice","sfx":"hit_fish"}]},
-    "skewer": {"clip":"stab","windup":26,"tell":true,"cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":5,"to":15,"vx":6.6}],"hits":[{"at":6,"to":16,"joint":"item","r":14,"dmg":5,"push":6.4,"lift":4,"stop":11,"react":"launch","fx":"ice","sfx":"hit_fish","shake":5}]},
-    "chop":   {"clip":"overhead","windup":22,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"},{"at":12,"sfx":"quake","fx":"quake"}],"hits":[{"at":9,"to":16,"joint":"item","r":20,"z":24,"dmg":7,"push":3,"lift":6,"stop":13,"react":"launch","fx":"ice","sfx":"hit_fish","heavy":true,"shake":8}]},
-    "belly":  {"clip":"belly_bump","windup":26,"tell":true,"armor":[0,30],"glide":[{"at":1,"to":24,"vx":6.6}],"cues":[{"at":4,"sfx":"whoosh"}],"hits":[{"at":4,"to":24,"joint":"chest","r":42,"z":20,"dmg":15,"push":7,"lift":4.6,"stop":11,"react":"launch","sfx":"hit_heavy","fx":"bang","heavy":true,"shake":6}]},
+    "skewer": {"clip":"stab","windup":26,"spent":26,"tell":true,"cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":5,"to":15,"vx":6.6}],"hits":[{"at":6,"to":16,"joint":"item","r":14,"dmg":5,"push":6.4,"lift":4,"stop":11,"react":"launch","fx":"ice","sfx":"hit_fish","shake":5}]},
+    "chop":   {"clip":"overhead","windup":22,"spent":44,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"},{"at":12,"sfx":"quake","fx":"quake"}],"hits":[{"at":9,"to":16,"joint":"item","r":20,"z":24,"dmg":7,"push":3,"lift":6,"stop":13,"react":"launch","fx":"ice","sfx":"hit_fish","heavy":true,"shake":8}]},
+    "belly":  {"clip":"belly_bump","windup":26,"spent":60,"tell":true,"armor":[0,30],"glide":[{"at":1,"to":24,"vx":6.6}],"cues":[{"at":4,"sfx":"whoosh"}],"hits":[{"at":4,"to":24,"joint":"chest","r":42,"z":20,"dmg":15,"push":7,"lift":4.6,"stop":11,"react":"launch","sfx":"hit_heavy","fx":"bang","heavy":true,"shake":6}]},
     "roar":   {"clip":"bellow","windup":8,"glide":[{"at":0,"to":7,"vx":-4.2}],"armor":[0,40],"cues":[{"at":11,"sfx":"roar","fx":"burst"}],"hits":[{"at":11,"to":16,"joint":"around","r":92,"z":44,"dmg":5,"push":6,"lift":3.4,"stop":6,"react":"launch","heavy":true}]}
   },
   "anims": {"takes":"ox","poses":{
@@ -50,7 +50,7 @@
       {"p":"stance","+hip":[0,0.0,0],"ch":[66,-10,6],"hd":[94,-2,16],"face":[0.2,0.5,0.4],"d":12},
       {"p":"stance","+hip":[0,-0.01,0],"ch":[66,-4,0],"hd":[34,4,0],"face":[0,0,0.9],"d":16}]}}},
   "brain": {"nerve":0.8,"ring":120,"boss":true,
-    "tactics":[{"move":"fish","min":10,"max":128,"weight":3,"cool":70},{"move":"skewer","min":110,"max":260,"weight":2.4,"cool":100},{"move":"chop","min":20,"max":120,"weight":1.6,"cool":110,"below":0.7},{"move":"belly","min":80,"max":240,"weight":2.4,"cool":110,"below":0.5},{"move":"roar","max":70,"weight":1.4,"cool":160,"below":0.6}],
+    "tactics":[{"move":"fish","min":10,"max":128,"weight":3,"cool":70},{"move":"skewer","min":110,"max":260,"weight":2.4,"cool":100},{"move":"chop","min":20,"max":120,"weight":1.6,"cool":110,"below":0.7},{"move":"belly","min":80,"max":300,"weight":2.8,"cool":110,"below":0.72},{"move":"roar","max":70,"weight":1.4,"cool":160,"below":0.6}],
     "barks":[[0.66,"FRESH! TODAY!"],[0.33,"NOBODY HAGGLES WITH MOE!"]],
     "calls":[[0.6,"grit",2],[0.3,"grit",2]]}
 }

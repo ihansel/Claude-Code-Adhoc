@@ -129,7 +129,7 @@
                       {"at":73,"sfx":"whoosh"}, {"at":84,"sfx":"whoosh_s"}, {"at":88,"hold":10,"shot":[1.42,6,0.50]}, {"at":92,"sfx":"whoosh","shot":[1.20,-6,0.10]}, {"at":103,"say":"DELIVERY!","loud":1.7,"fx":"quake"}],
               "hits":[{"at":37,"to":46,"joint":"foot_r","r":44,"z":44,"dmg":13,"stun":48,"push":0.3,"stop":4,"sfx":"hit_mid","fx":"bang"}, {"at":56,"to":65,"joint":"foot_r","r":44,"z":44,"dmg":13,"stun":52,"push":0.3,"stop":4,"react":"low","sfx":"hit_mid","fx":"bang"},
                       {"at":73,"to":77,"joint":"foot_r","r":50,"z":44,"dmg":9,"stun":56,"push":0.3,"stop":3,"sfx":"hit_mid","fx":"spark"},
-                      {"at":103,"to":110,"joint":"around","r":104,"z":58,"dmg":32,"push":6,"lift":8.4,"stop":18,"react":"launch","sfx":"hit_super","fx":"super","shake":14,"otg":true,"bowl":true}]},
+                      {"at":103,"to":110,"joint":"around","r":190,"z":90,"dmg":32,"push":6,"lift":8.4,"stop":18,"react":"launch","sfx":"hit_super","fx":"super","shake":14,"otg":true,"bowl":true}]},
     "knee":  {"clip":"clinch_knee","speed":1.2,"hits":[{"at":5,"to":11,"joint":"knee_r","r":24,"dmg":5,"stun":20,"push":0,"stop":7,"react":"low","sfx":"hit_mid"}]},
     "spin":  {"name":"CURBSIDE","clip":"spinthrow","invuln":[0,26],"cues":[{"at":5,"sfx":"whoosh"},{"at":14,"sfx":"whoosh"}],"throw":{"grip":["ankle_r","ankle_l"],"track":[[0,26,0,0],[5,30,12,-40],[9,4,20,-80],[13,-32,24,-90],[17,-4,26,-90],[19,40,30,-90]],"release":19,"dmg":12,"vx":7.8,"vy":3}},
     "spin_back": {"name":"BACK ALLEY","clip":"spinthrow","invuln":[0,26],"cues":[{"at":5,"sfx":"whoosh"}],"throw":{"grip":["ankle_r","ankle_l"],"track":[[0,26,0,0],[5,30,12,-40],[9,4,20,-80],[13,-36,28,-90]],"release":13,"dmg":12,"vx":-7.8,"vy":3}},

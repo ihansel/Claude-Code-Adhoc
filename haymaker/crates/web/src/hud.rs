@@ -14,7 +14,7 @@ use haymaker_forge::math::*;
 pub const NIGHT: Rgb = [0.045, 0.038, 0.060];
 pub const RED: Rgb = [0.92, 0.22, 0.20];
 
-#[derive(Default, Clone)]
+#[derive(Default, Clone, Copy)]
 struct Lag {
     id: u32,
     shown: f32,
@@ -84,6 +84,8 @@ pub struct Hud {
     lag: [Lag; 2],
     foe: Lag,
     foe_t: u32,
+    /// With two of them at it, what the second one is hitting.
+    foe2: (Lag, u32),
     boss: Lag,
     combo: [(u32, f32, f32); 2],
     /// How far each count has moved over to the other side of the page, out of
@@ -196,6 +198,14 @@ impl Hud {
         for a in &w.actors {
             let old = self.hp.insert(a.id, a.hp).unwrap_or(a.hp);
             if a.team == 1 && a.hp < old && !a.boss {
+                let second = w.actors.iter().any(|h| h.id == a.by && h.player == Some(1));
+                if second {
+                    if self.foe2.0.id != a.id {
+                        self.foe2.0 = Lag { id: a.id, shown: old, hold: 0, t: 0 };
+                    }
+                    self.foe2.1 = 170;
+                    continue;
+                }
                 if self.foe.id != a.id {
                     self.foe = Lag { id: a.id, shown: old, hold: 0, t: 0 };
                 }
@@ -243,6 +253,10 @@ impl Hud {
             self.over[p] = go as i32 as f32;
         }
         self.foe_t = self.foe_t.saturating_sub(1);
+        self.foe2.1 = self.foe2.1.saturating_sub(1);
+        if let Some(a) = w.find(self.foe2.0.id).map(|i| &w.actors[i]) {
+            self.foe2.0.step(a.id, a.hp.max(0.0));
+        }
         if let Some(a) = w.find(self.foe.id).map(|i| &w.actors[i]) {
             self.foe.step(a.id, a.hp.max(0.0));
         }
@@ -251,7 +265,8 @@ impl Hud {
         }
         self.barks.retain_mut(|b| {
             b.2 += 1.0;
-            b.2 < 130.0
+            // As long as it takes to read, and not a moment longer.
+            b.2 < 46.0 + b.1.len() as f32 * 1.7
         });
         self.cutin = (self.cutin - 1.0).max(0.0);
     }
@@ -450,7 +465,7 @@ impl Hud {
                 let v = i as f32 * 0.5;
                 u.rect(tx - 4.0 + v * 0.75, cy - 0.2 + v, 8.0 - v * 1.5, 0.6, [0.86, 0.85, 0.82], 1.0);
             }
-            if k > 0.7 {
+            {
                 for (i, l) in lines.iter().enumerate() {
                     u.text(Face::Small, x + 8.0, y + 12.6 + i as f32 * 11.0, l, Al::L, ink([0.12, 0.10, 0.18]).bare());
                 }
@@ -525,9 +540,10 @@ impl Hud {
                     u.grad(mx(62.0 + nw + 7.0 + i as f32 * 5.0, 3.4), ny - 6.6, 3.4, 6.6, [0.85, 0.93, 1.0], [0.45, 0.60, 0.95], 1.0, 0.3);
                 }
             }
-            if self.foe_t > 0 && p == 0 && (solo || a.item.is_none()) && boss.is_none_or(|b| b.id != self.foe.id) {
-                if let Some(f) = w.actors.iter().find(|f| f.id == self.foe.id) {
-                    let k = clamp(self.foe_t as f32 / 12.0, 0.0, 1.0);
+            let (foe, foe_t) = if p == 1 { self.foe2 } else { (self.foe, self.foe_t) };
+            if foe_t > 0 && (solo || a.item.is_none()) && boss.is_none_or(|b| b.id != foe.id) {
+                if let Some(f) = w.actors.iter().find(|f| f.id == foe.id) {
+                    let k = clamp(foe_t as f32 / 12.0, 0.0, 1.0);
                     let y = 47.0;
                     if k > 0.5 && solo {
                         // Across the page from whoever is hitting them, where
@@ -536,7 +552,7 @@ impl Hud {
                         let x = end - long;
                         trough(&mut u, x, y, long, 7.5);
                         let q = |v: f32| long * clamp(v / f.max_hp, 0.0, 1.0);
-                        let (s, h) = (q(self.foe.shown), q(f.hp));
+                        let (s, h) = (q(foe.shown), q(f.hp));
                         bar(&mut u, end - s, y, s, 7.5, [1.0, 0.95, 0.85], [1.0, 0.7, 0.55], 0.0);
                         bar(&mut u, end - h, y, h, 7.5, [1.0, 0.45, 0.35], [0.78, 0.10, 0.20], 0.5);
                         let name = &w.kits[f.kit].def.name;
@@ -546,13 +562,14 @@ impl Hud {
                             u.scaled(Face::Head, end, y - 4.0, name, Al::R, WHITE, 0.78);
                         }
                     } else if k > 0.5 {
-                        // Whoever was hit last: read out of the corner of an eye.
-                        let long = 148.0;
-                        trough(&mut u, 56.0, y, long, 7.5);
+                        // Whoever was hit last, under whoever hit them: each of
+                        // the two has a fight of their own.
+                        let (long, y) = (128.0, y + 1.0);
+                        trough(&mut u, mx(58.0, long), y, long, 7.0);
                         let q = |v: f32| long * clamp(v / f.max_hp, 0.0, 1.0);
-                        bar(&mut u, 56.0, y, q(self.foe.shown), 7.5, [1.0, 0.95, 0.85], [1.0, 0.7, 0.55], 0.0);
-                        bar(&mut u, 56.0, y, q(f.hp), 7.5, [1.0, 0.45, 0.35], [0.78, 0.10, 0.20], 0.5);
-                        u.scaled(Face::Head, 212.0, y + 8.4, &w.kits[f.kit].def.name, Al::L, WHITE, 0.74);
+                        bar(&mut u, mx(58.0, q(foe.shown)), y, q(foe.shown), 7.0, [1.0, 0.95, 0.85], [1.0, 0.7, 0.55], 0.0);
+                        bar(&mut u, mx(58.0, q(f.hp)), y, q(f.hp), 7.0, [1.0, 0.45, 0.35], [0.78, 0.10, 0.20], 0.5);
+                        u.scaled(Face::Head, mx(193.0, 0.0), y + 8.2, &w.kits[f.kit].def.name, side, WHITE, 0.66);
                     }
                 }
             }

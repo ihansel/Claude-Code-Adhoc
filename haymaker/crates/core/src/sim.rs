@@ -800,8 +800,15 @@ impl World {
                 if a.t == 18 {
                     self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
                 }
-                if a.t > 15 && a.buf[B_HIT] > 0 && !kit.def.binds.dash.is_empty() {
+                if a.t > if a.perfect { 8 } else { 15 } && a.buf[B_HIT] > 0 && !kit.def.binds.dash.is_empty() {
                     a.buf[B_HIT] = 0;
+                    if a.perfect {
+                        // Behind whoever missed, and they do not know it yet.
+                        if let Some(f) = self.actors.iter().filter(|f| f.id != 0 && f.team != a.team && f.alive() && (f.x - a.x).abs() < 170.0 && (f.z - a.z).abs() < 60.0).min_by_key(|f| (f.st != St::Attack, (f.x - a.x).abs() as i32)) {
+                            a.face = if f.x >= a.x { 1.0 } else { -1.0 };
+                            a.z += clamp(f.z - a.z, -14.0, 14.0);
+                        }
+                    }
                     self.start(a, &kit.def.binds.dash);
                 } else if a.ct as u32 >= clip.total {
                     self.idle(a);
@@ -1217,7 +1224,8 @@ impl World {
                 let mut b = a.clone();
                 b.ct = cocked;
                 let [x, y] = mv.hits.first().and_then(|h| self.knuckle(&b, h)).unwrap_or([a.x, a.y + kit.tall * 0.8]);
-                self.events.push(Ev::Warn { x, y, z: a.z });
+                // Above the head: the fist is behind somebody as often as not.
+                self.events.push(Ev::Warn { x: x * 0.4 + a.x * 0.6, y: y.max(a.y + kit.tall + 6.0), z: a.z });
             }
             return;
         }
@@ -1445,6 +1453,12 @@ impl World {
                 self.go(a, St::Air, "jump_down");
             } else if self.find(a.victim).is_some_and(|i| self.actors[i].st == St::Held && self.actors[i].by == a.id && self.actors[i].alive()) {
                 self.go(a, St::Hold, "clinch");
+            } else if mv.spent > 0 && !a.linked {
+                // All of that for nothing: now it is somebody else's turn.
+                self.go(a, St::Stun, "stun");
+                a.touch = mv.spent;
+                a.vx = 0.0;
+                self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
             } else {
                 self.idle(a);
             }
@@ -1966,7 +1980,7 @@ impl World {
                     if v.untouchable() {
                         // Dodged through it with nothing to spare?
                         if v.st == St::Dodge && v.t < 10 && !v.perfect {
-                            self.perfect_dodge(k);
+                            self.perfect_dodge(k, ax);
                         }
                         continue;
                     }
@@ -2135,12 +2149,19 @@ impl World {
         self.events.push(Ev::Swept { by, n });
     }
 
-    fn perfect_dodge(&mut self, k: usize) {
-        self.actors[k].perfect = true;
+    fn perfect_dodge(&mut self, k: usize, from: f32) {
+        let v = &mut self.actors[k];
+        v.perfect = true;
+        // All the way past them, not half: whoever slips a blow comes out at
+        // their back with room to swing.
+        let (dir, n) = (v.vx.signum(), 20.0 - v.t as f32);
+        if v.vx.abs() > 1.0 && (from - v.x) * dir > -20.0 {
+            v.vx = dir * clamp((from + dir * 72.0 - v.x) * dir / n, 4.3, 9.0);
+        }
         let (x, y, z) = (self.actors[k].x, self.actors[k].y, self.actors[k].z);
         if self.actors[k].team == 0 {
             self.actors[k].meter = (self.actors[k].meter + 8.0).min(100.0);
-            self.slow = self.slow.max(if self.actors[k].mods.has("slow_dodge") { 90 } else { 26 });
+            self.slow = self.slow.max(if self.actors[k].mods.has("slow_dodge") { 90 } else { 14 });
             self.events.push(Ev::Text { x, y: y + 130.0, z, text: "SLIP!".into(), kind: 1 });
             self.sfx("perfect", x);
         }
@@ -2996,7 +3017,7 @@ impl World {
                     }
                     if v.untouchable() {
                         if v.st == St::Dodge && v.t < 10 && !v.perfect {
-                            self.perfect_dodge(k);
+                            self.perfect_dodge(k, f32::NAN);
                         }
                         continue;
                     }
@@ -3432,19 +3453,24 @@ impl World {
                     let away = if dx >= 0.0 { 1.0 } else { -1.0 };
                     // Nobody is worn by anybody. Whoever can be caught hold of may
                     // come close enough for it, and a boss may not even do that.
-                    let loose = |o: &Actor| o.stop == 0 && matches!(o.st, St::Idle | St::Walk | St::Run | St::Land | St::Hit | St::Stun | St::Attack);
+                    let loose = |o: &Actor| matches!(o.st, St::Idle | St::Walk | St::Run | St::Land | St::Hit | St::Stun | St::Attack | St::Parry) || o.st == St::Dodge && o.t > 14;
                     let open = e.guard <= 0.0 || e.face * -away < 0.0 || e.st == St::Stun;
-                    let body = if self.kits[e.kit].def.stats.grab && !e.boss && open { 28.0 } else { (self.kits[o.kit].half + self.kits[e.kit].half + 14.0).max(46.0) + if open { 0.0 } else { e.bulwark(away) * 0.8 } };
-                    if dx.abs() < body && dz < 16.0 && loose(o) && loose(e) {
+                    // Only by walking into them: everybody else gets a body's width.
+                    let holds = matches!(o.st, St::Walk | St::Run) && o.vx * away > 0.2;
+                    let body = if self.kits[e.kit].def.stats.grab && !e.boss && open && holds { 28.0 } else { (self.kits[o.kit].half + self.kits[e.kit].half + 14.0).max(46.0) + if open { 0.0 } else { e.bulwark(away) * 0.8 } };
+                    if dx.abs() < body && dz < 16.0 && loose(o) && loose(e) && (o.stop == 0 || e.stop == 0) {
                         let short = body - dx.abs();
                         // The one who is swinging keeps their feet.
-                        let (p, q) = match (o.st == St::Attack, e.st == St::Attack) {
+                        let (p, q) = match (matches!(o.st, St::Attack | St::Parry), e.st == St::Attack) {
+                            // Whoever is held in a blow is not moved at all.
+                            _ if o.stop > 0 => (0.0, 1.0),
+                            _ if e.stop > 0 => (1.0, 0.0),
                             (true, false) => (0.0, 1.0),
                             (false, true) => (1.0, 0.0),
                             _ => (0.5, 0.5),
                         };
-                        self.actors[h].x -= away * (short * 0.5).min(4.0) * p;
-                        self.actors[f].x += away * (short * 0.5).min(4.0) * q;
+                        self.actors[h].x -= away * (short * 0.7).min(7.0) * p;
+                        self.actors[f].x += away * (short * 0.7).min(7.0) * q;
                         continue;
                     }
                     if dz >= 16.0 && dz < 54.0 && dx.abs() < 56.0 && e.free() && (o.free() || o.st == St::Attack) {

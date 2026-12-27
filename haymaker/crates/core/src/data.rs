@@ -422,6 +422,8 @@ pub struct Move {
     pub land: u32,
     /// Light, thrown in people's faces.
     pub beam: Option<Beam>,
+    /// Ticks they stand there open and out of breath if it hits nobody at all.
+    pub spent: u32,
 }
 
 /// Which move answers which input.

@@ -1,6 +1,7 @@
 //! A player made of rules: runs the attract mode and playtests stages headless.
 
 use crate::sim::*;
+use crate::stage::Phase;
 
 #[derive(Clone, Debug, Default)]
 pub struct Bot {
@@ -106,6 +107,11 @@ impl Bot {
             held |= if (a.x >= x) == room { btn::RIGHT } else { btn::LEFT };
         } else if (wire || trawl) && a.free() && a.y <= 0.0 && (roll(100) as f32) < 30.0 + 60.0 * self.skill {
             held |= btn::JUMP;
+        } else if a.st == St::Dodge && a.perfect && (roll(100) as f32) < 40.0 + 60.0 * self.skill {
+            // Slipped it: that is what the counter is for.
+            if self.t % 3 == 0 {
+                held |= btn::HIT;
+            }
         } else if danger && a.free() && (roll(100) as f32) < 55.0 * self.skill {
             if roll(2) == 0 {
                 held |= btn::DODGE;
@@ -124,7 +130,8 @@ impl Bot {
                 }
             }
         } else if let Some(f) = foe {
-            let reach = arm(w, a);
+            // A raised door keeps people further off, and is hit from there.
+            let reach = arm(w, a) + f.bulwark(if f.x >= a.x { 1.0 } else { -1.0 });
             // The one he is busy with is taken from the other side, and not by
             // walking through the two of them.
             let far = boss.filter(|h| a.free() && (h.x - f.x).abs() < 80.0 && (h.z - f.z).abs() < 20.0 && (h.x - f.x) * (a.x - f.x) > 0.0).map(|h| if h.x > f.x { -1.0 } else { 1.0 });
@@ -199,7 +206,14 @@ impl Bot {
             // A step behind, on the other side of the street, and no further on
             // than the one who decides where this goes.
             let z = if h.z > w.depth() * 0.5 { h.z - 26.0 } else { h.z + 26.0 };
-            toward(h.x - 44.0 * if h.face >= 0.0 { 1.0 } else { -0.6 }, z, 16.0, &mut held);
+            let mut x = h.x - 92.0 * if h.face >= 0.0 { 1.0 } else { -1.0 };
+            if !(w.cam + 50.0..w.cam + VIEW_W - 50.0).contains(&x) {
+                x = 2.0 * h.x - x;
+            }
+            toward(x, z, 16.0, &mut held);
+        } else if w.run.phase == Phase::Fight {
+            // More of them are coming: they are met in the middle of the floor.
+            toward(w.cam + VIEW_W * 0.42, w.depth() * 0.55, 30.0, &mut held);
         } else {
             held |= btn::RIGHT;
             let mid = w.depth() * 0.55;

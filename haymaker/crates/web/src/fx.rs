@@ -623,7 +623,7 @@ impl Fx {
         for p in &mut self.pops {
             p.t += 1.0;
         }
-        self.pops.retain(|p| p.t < if p.kind >= 2 { 76.0 } else { 44.0 });
+        self.pops.retain(|p| p.t < if p.text == "OVERBOARD!" { 40.0 } else if p.kind >= 2 { 76.0 } else { 30.0 });
         for p in &mut self.shouts {
             p.t += 1.0;
         }

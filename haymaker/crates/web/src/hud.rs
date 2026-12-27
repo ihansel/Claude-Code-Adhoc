@@ -254,6 +254,14 @@ impl Hud {
         }
         self.foe_t = self.foe_t.saturating_sub(1);
         self.foe2.1 = self.foe2.1.saturating_sub(1);
+        // The bar of somebody who is done with has nothing more to tell.
+        let done = |id: u32| w.find(id).is_none_or(|i| w.actors[i].hp <= 0.0);
+        if done(self.foe.id) {
+            self.foe_t = self.foe_t.min(30);
+        }
+        if done(self.foe2.0.id) {
+            self.foe2.1 = self.foe2.1.min(30);
+        }
         if let Some(a) = w.find(self.foe2.0.id).map(|i| &w.actors[i]) {
             self.foe2.0.step(a.id, a.hp.max(0.0));
         }
@@ -366,7 +374,7 @@ impl Hud {
             let k = (p.t / 6.0).min(1.0);
             let pop = 1.0 + (1.0 - k) * 1.1 - (k * std::f32::consts::PI).sin() * 0.12;
             let rise = 20.0 * (1.0 - (1.0 - (p.t / 30.0).min(1.0)).powi(3));
-            let a = clamp((if p.kind >= 1 { 60.0 } else { 40.0 } - p.t) / 10.0, 0.0, 1.0);
+            let a = clamp((p.life() - p.t) / 10.0, 0.0, 1.0);
             let (f, c, z) = match p.kind {
                 1 => (Face::Big, duo([0.80, 1.0, 1.0], [0.20, 0.72, 1.0]), 0.85),
                 2 => (Face::Big, duo([1.0, 0.88, 0.7], [1.0, 0.26, 0.16]), 0.85),

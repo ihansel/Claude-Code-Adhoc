@@ -54,6 +54,17 @@ pub struct Pop {
     pub t: f32,
     pub id: u32,
 }
+impl Pop {
+    /// Ticks until it is gone; the last ten of them it fades.
+    pub fn life(&self) -> f32 {
+        match self.kind {
+            0 => 40.0,
+            1 => 30.0,
+            _ if self.text == "OVERBOARD!" => 40.0,
+            _ => 60.0,
+        }
+    }
+}
 
 /// A word drawn on the picture itself.
 pub struct Shout {
@@ -103,6 +114,8 @@ pub struct Fx {
     /// An impact panel: ticks left, colour, the blow.
     pub plate: Option<(f32, Rgb, V3)>,
     plate_wait: f32,
+    /// From when the page may turn gold again.
+    gilt: f32,
     /// Until when a flurry has to do without another star.
     flurry: Option<f32>,
     /// Who went white, and when: see [`Fx::pale`].
@@ -149,6 +162,7 @@ impl Fx {
             white: 0.0,
             plate: None,
             plate_wait: 0.0,
+            gilt: 0.0,
             pales: vec![],
             flurry: None,
             shouts: vec![],
@@ -233,6 +247,14 @@ impl Fx {
         b.grow = r * 0.03;
         true
     }
+    /// One that lands on whoever is playing: red, in front, and in their teeth.
+    pub fn ouch(&mut self, x: f32, y: f32, z: f32, dir: f32, power: f32) {
+        let red = hex("#ff3b2e");
+        self.burst(x, y, z + 3.0, 20.0 + 22.0 * power, red, 6.0);
+        self.streaks(7, x, y, z, dir, red, 7.0);
+        self.kick = self.kick.max(0.35);
+        self.shove[0].v += dir * 0.05;
+    }
     /// A blow on a body: a big star behind it and a small one on the knuckles.
     fn crack(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {
         if !self.burst(x, y, z, r * 1.7, c, t) {
@@ -241,7 +263,7 @@ impl Fx {
         self.bits.last_mut().unwrap().back = true;
         self.flurry = self.flurry.map(|_| 0.0);
         // Small, and gone while the fist is still there: it marks the place.
-        self.burst(x, y, z, r * 0.30, c, (t * 0.4).max(3.0));
+        self.burst(x, y, z, r * 0.46, c, (t * 0.4).max(4.0));
     }
     /// Lines rushing in on a blow.
     fn rays(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {
@@ -353,7 +375,12 @@ impl Fx {
                 self.rays(x, y, z, 150.0, INK, 5.0);
                 self.streaks(9, x, y, z, dir, gold, 8.0);
                 if power > 0.62 {
-                    self.panel(x, y, z, hex("#e2a024"), 3.0);
+                    // Seldom, or it says nothing: an ordinary heavy blow has a
+                    // star and a word, and only now and then the whole page.
+                    if self.t > self.gilt {
+                        self.panel(x, y, z, hex("#e2a024"), 3.0);
+                        self.gilt = self.t + 330.0;
+                    }
                     let s = ["KRAK!", "WHAM!", "THOK!", "KRUNCH!", "BOK!"][self.rng.range(0.0, 4.99) as usize];
                     self.shout(x + dir * 34.0, y.max(70.0) + 78.0, z, s, hex("#ffd23e"), 0.72);
                 }
@@ -623,7 +650,7 @@ impl Fx {
         for p in &mut self.pops {
             p.t += 1.0;
         }
-        self.pops.retain(|p| p.t < if p.text == "OVERBOARD!" { 40.0 } else if p.kind >= 2 { 76.0 } else { 30.0 });
+        self.pops.retain(|p| p.t < p.life());
         for p in &mut self.shouts {
             p.t += 1.0;
         }

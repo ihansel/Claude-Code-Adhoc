@@ -20,8 +20,6 @@ const REAR: f32 = 156.0;
 const GASP: f32 = 38.0;
 /// Less than this between the hero and the edge of the page, and nobody goes there.
 const PINCH: f32 = 104.0;
-/// Ticks between two people starting a swing at the same hero.
-const BEAT: u64 = 26;
 /// Ticks before the end of `alone` at which they swallow.
 const GULP: u32 = 24;
 /// Ticks of quiet before the last of a gang notices that they are.
@@ -280,7 +278,7 @@ impl World {
 
         // Attack if a tactic fits right now.
         // One blow at a time, and none for somebody already on the way down.
-        let beat = br.boss && !(br.fair && (tst == St::Fly || tst == St::Stun && tby != a.id)) || !br.boss && self.tick >= self.swung + BEAT && !matches!(tst, St::Fly | St::Stun | St::Hit);
+        let beat = br.boss && !(br.fair && (tst == St::Fly || tst == St::Stun && tby != a.id)) || !br.boss && self.tick >= self.swung + t.beat as u64 && !matches!(tst, St::Fly | St::Stun | St::Hit);
         if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && dz.abs() < 12.5 {
             if let Some((n, cool)) = self.pick(a, br, adx) {
                 self.swung = self.tick;
@@ -294,6 +292,21 @@ impl World {
                     a.mind.trick = n.clone();
                 }
                 self.start(a, &n);
+                return;
+            }
+        }
+
+        // Too far for that, but not too far for a run at it.
+        let near = self.sweet(br);
+        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && !br.boss && br.far <= 0.0 && t.rush > 0.0 && a.st != St::Land && dz.abs() < 44.0 && (24.0..t.rush).contains(&(adx - near)) {
+            if let Some((n, cool)) = self.pick(a, br, near).filter(|p| self.kits[a.kit].move_ix.get(&p.0).is_some_and(|m| self.kits[a.kit].moves[*m].shot.is_none())) {
+                self.swung = self.tick;
+                a.mind.slot = false;
+                a.mind.slot_t = 0;
+                a.mind.cool = (cool as f32 * (1.35 - t.aggression * 0.7) * self.rng.range(0.75, 1.25)) as u32;
+                (a.vx, a.vz) = (0.0, 0.0);
+                self.start(a, &n);
+                a.mind.rush = adx - near;
                 return;
             }
         }

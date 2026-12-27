@@ -1196,7 +1196,9 @@ impl App {
                     self.fx.flashy = self.opts.flash;
                     self.fx.hit(&self.world, x, y, z, dir, &fx, power);
                     self.fx.white *= k;
-                    let _ = (dmg, team);
+                    if team == 1 && dmg >= 2.0 && matches!(fx.as_str(), "spark" | "bang" | "slash" | "ice" | "") {
+                        self.fx.ouch(x, y, z, dir, power);
+                    }
                 }
                 Ev::Sfx(n, x) => self.snd.play(&n, 1.0, pan(x)),
                 Ev::Cry(id, what) => {

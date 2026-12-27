@@ -399,7 +399,9 @@ impl Crew {
             act.dusk = if act.dusk < deep { (act.dusk + 0.07).min(deep) } else { (act.dusk - 0.20).max(deep) };
             // Whoever matters is cut out of whoever does not.
             let near = |o: &&Actor| o.id != a.id && !o.gone && (o.x - a.x).abs() < 74.0 && (o.z - a.z).abs() < 70.0;
-            let clear = if !beaten && crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else if deep == 0.0 { 0.45 } else { 0.25 } } else { 0.0 };
+            let clear: f32 = if !beaten && crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else if deep == 0.0 { 0.45 } else { 0.25 } } else { 0.0 };
+            // With the lights out, whoever is outside the lamp has an edge at least.
+            let clear = if fx.dark.out() && a.team == 1 && !beaten { clear.max(0.55) } else { clear };
             act.halo += (clear - act.halo) * 0.18;
             act.lead += (front - act.lead) * if shown { 0.14 } else { 0.5 };
             // The blow, felt.
@@ -1287,7 +1289,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             let many = w.foes().filter(|f| f.alive()).count() > 3;
             b.tint = if a.stop > 0 && a.st != St::Attack {
                 [0.92, 0.85, 0.68, 1.0]
-            } else if a.st == St::Attack && (a.stop > 0 || many) {
+            } else if a.player.is_some() || a.st == St::Attack && (a.stop > 0 || many) {
                 [0.0; 4]
             } else {
                 let k = if many { 0.55 } else { 1.0 };

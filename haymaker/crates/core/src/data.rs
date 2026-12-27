@@ -53,6 +53,10 @@ pub struct Tuning {
     pub prowl: f32,
     /// Ticks without a blow from any of them after which one more may go, and goes. 0: no hurry.
     pub press: u32,
+    /// Least number of ticks between two blows from a gang.
+    pub beat: u32,
+    /// How far somebody whose turn it is may storm in under the warning of a blow. 0: they walk.
+    pub rush: f32,
     /// From how far off whoever is not called yet stands easy, hands down. 0: nobody does.
     pub ease: f32,
     /// The room two fighters leave between them until somebody swings.
@@ -153,6 +157,8 @@ impl Default for Tuning {
             depth_range: 15.0,
             prowl: 15.0,
             press: 45,
+            beat: 26,
+            rush: 0.0,
             ease: 128.0,
             room: 68.0,
             arm: 62.0,

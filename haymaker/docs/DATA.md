@@ -499,6 +499,9 @@ it hangs and how big it is, and `moon_rise` how far it still has to come up whil
 
 How the whole game feels. Every value has a slider in the Workshop.
 
+`beat` is the least number of ticks between two blows from a gang.
+`rush` is how far one of them may storm in while the warning of a blow still shows; the last steps go
+straight, so stepping aside works.
 `press` is how many ticks a crowd may go without a blow before one
 more of them goes in, at once and at a run (`haymaker crowd` prints how much of a fight is quiet), and `shove` how much further
 than its `push` a blow sends an enemy who stays on their feet: the next link of a chain goes after them.

@@ -100,6 +100,8 @@ pub struct Mind {
     pub cool: u32,
     pub slot: bool,
     pub slot_t: u32,
+    /// Ground still to be covered before the blow falls.
+    pub rush: f32,
     pub side: f32,
     pub gx: f32,
     pub gz: f32,
@@ -208,6 +210,8 @@ pub struct Actor {
     pub cruise: f32,
     /// How many blows they have taken without once getting their hands back up.
     pub reels: u32,
+    /// Tick of the last time fire made them jump.
+    pub burnt: u64,
     pub bounced: bool,
     pub bowl: bool,
     pub by: u32,
@@ -517,6 +521,7 @@ impl World {
     }
 
     pub fn start(&mut self, a: &mut Actor, name: &str) -> bool {
+        a.mind.rush = 0.0;
         let Some(&m) = self.kits[a.kit].move_ix.get(name) else { return false };
         let mv = self.kits[a.kit].moves[m].clone();
         if mv.cost_meter > 0.0 && a.meter < mv.cost_meter {
@@ -771,7 +776,7 @@ impl World {
                     }
                     self.fell(a);
                 }
-                let left = flat + if glass { 40 } else { 34 };
+                let left = flat + if glass { 20 } else { 34 };
                 if a.t > left {
                     a.fade = if glass { 0.0 } else { (a.t - left) as f32 / 26.0 };
                     if a.t > left + 26 || glass {
@@ -1219,6 +1224,17 @@ impl World {
             a.vx *= 0.7;
             a.vz *= 0.7;
             a.brace = a.t as f32 / windup as f32;
+            if a.mind.rush > 0.0 {
+                // At a run under the warning, but not after anybody: the last
+                // of it is in a straight line, and whoever steps aside is safe.
+                let left = (windup + 1 - a.t).max(1) as f32;
+                let v = (a.mind.rush / left).min(9.5);
+                a.mind.rush -= v;
+                a.vx = a.face * v;
+                if let Some(o) = self.find(a.mind.target).map(|i| &self.actors[i]).filter(|_| left > 6.0) {
+                    a.vz = clamp((o.z - a.z) / (left - 5.0), -3.6, 3.6);
+                }
+            }
             if a.t == 4 && a.team == 1 && !mv.tell {
                 // A spark on the fist that is coming.
                 let mut b = a.clone();
@@ -2399,6 +2415,9 @@ impl World {
         v.taken += dmg;
         v.jolt = 5.0 + dmg * 0.2;
         let stop = (((h.stop as f32 + dmg * 0.12) * t.hitstop) as u32).min(18);
+        // Whoever is playing has to feel it, whatever it was.
+        let felt = v.team == 0 && h.stop >= 4;
+        let stop = if felt { stop.max(8) } else { stop };
         v.stop = stop;
         // A jab blinks white, a haymaker burns: one picture, two, or three.
         v.flash = 3 + (stop >= 7) as u32 + (stop >= 11) as u32;
@@ -2474,8 +2493,8 @@ impl World {
                     let shows = (v.poise / third).ceil() < ((v.poise + blow) / third).ceil() || self.finisher() && v.st != St::Hit;
                     if matches!(v.st, St::Idle | St::Walk | St::Run) {
                         let w = 1.0 / (0.6 + 0.4 * kit.def.stats.weight);
-                        v.x += dir * (h.push.abs() * w * 1.5).min(5.0);
-                        if v.boss && shows {
+                        v.x += dir * (h.push.abs() * w * 2.2).clamp(2.0, 9.0);
+                        if shows {
                             v.st = St::Hit;
                             v.t = 0;
                             v.ct = 0.0;
@@ -2635,7 +2654,7 @@ impl World {
             }
             v.ct = 0.0;
             // Being hit sends people somewhere, on their feet as well.
-            v.vx = dir * push * if v.team == 1 { t.shove } else { 1.0 };
+            v.vx = dir * push * if v.team == 1 { t.shove } else { 1.7 };
             // Blows land at the end of an arm, not chest to chest.
             // Two broad people need more of it.
             if let Some(i) = self.find(by) {
@@ -3314,6 +3333,23 @@ impl World {
                 }
                 if (v.x - f.x).abs() < f.r && (v.z - f.z).abs() < f.r * 0.45 {
                     let mut v = std::mem::take(&mut self.actors[i]);
+                    // Once it makes a hero jump, and clear of it. After that it
+                    // only hurts: nobody is held in a fire by the fire.
+                    if v.team == 0 {
+                        let out = if v.x >= f.x { 1.0 } else { -1.0 };
+                        if v.burnt > 0 && self.tick < v.burnt + 90 {
+                            v.hp = (v.hp - 2.0).max(1.0);
+                            v.flash = 3;
+                            self.events.push(Ev::Hit { x: v.x, y: 30.0, z: v.z + 1.0, dir: out, fx: "fire".into(), power: 0.1, dmg: 2.0, team: f.team });
+                        } else {
+                            v.burnt = self.tick.max(1);
+                            let h = Hit { react: React::Low, stun: 10, push: 5.0, stop: 3, fx: "fire".into(), sfx: "burn".into(), ..Hit::default() };
+                            let at = (v.x, 30.0, v.z + 1.0);
+                            self.wound(&mut v, &h, 5.0, out, 0, f.team, at);
+                        }
+                        self.actors[i] = v;
+                        continue;
+                    }
                     let h = Hit { react: React::Low, stun: 14, push: 0.6, stop: 2, fx: "fire".into(), sfx: "burn".into(), ..Hit::default() };
                     let at = (v.x, 30.0, v.z + 1.0);
                     let who = self.actors.iter().find(|a| a.id != 0 && a.team == f.team).map(|a| a.id).unwrap_or(0);

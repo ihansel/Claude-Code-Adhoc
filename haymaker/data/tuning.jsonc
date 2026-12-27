@@ -10,7 +10,7 @@
   "shake": 1.0,
   "knockback": 1.0,
   "hero_damage": 1.15,
-  "enemy_damage": 0.62,
+  "enemy_damage": 0.68,
   "enemy_hp": 0.92,
   "buffer": 12,          // ticks an early press is remembered
   "chain_window": 26,    // ticks to continue a combo after a hit
@@ -19,11 +19,13 @@
   "wall_bounce": 0.62,
   "parry_window": 11,
   "dodge_invuln": 18,
-  "attackers": 2,        // enemies allowed to attack one hero at once
+  "attackers": 3,        // enemies allowed to attack one hero at once
   "aggression": 0.5,
   "regain": 0.45,        // green health won back per point of damage dealt
   "depth_range": 15,
-  "press": 30,           // ticks without a blow after which one more of them goes in; 0 for no hurry
+  "press": 18,           // ticks without a blow after which one more of them goes in; 0 for no hurry
+  "beat": 18,            // least number of ticks between two blows from a gang
+  "rush": 150,           // how far one of them may storm in under the warning of a blow; 0 has them walk
   "prowl": 15,           // how far those who wait their turn pace about; 0 has them stand
   "ease": 128,           // from how far off whoever is not called yet stands easy; 0 for nobody
   "room": 80,            // how far apart fighters stand until somebody swings

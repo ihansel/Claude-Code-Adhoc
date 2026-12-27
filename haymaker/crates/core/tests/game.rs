@@ -1608,7 +1608,7 @@ fn a_blow_is_taken_where_it_lands() {
 #[test]
 fn a_rope_goes() {
     let c = game();
-    // Who is on their back when it goes is a matter of luck: a few nights.
+    // A few nights, and in each of them somebody is on their back when it goes.
     let mut over = 0;
     for seed in 5..11 {
     let mut w = world(&c, "tower", &["rook"], seed);
@@ -1620,7 +1620,17 @@ fn a_rope_goes() {
     w.tough = true;
     w.raise("snap");
     let mut most = 0.0f32;
+    let mut laid = false;
     for _ in 0..420 {
+        let l = w.lean(1.0);
+        if !laid && l.abs() > 5.0 {
+            let (lo, hi) = w.run.rim();
+            if let Some(f) = w.actors.iter_mut().find(|f| f.id != 0 && f.team == 1 && f.alive() && f.y <= 0.0 && !f.lost) {
+                (f.st, f.t, f.stop, f.vx) = (St::Down, 0, 0, 0.0);
+                f.x = if l > 0.0 { hi - 30.0 } else { lo + 30.0 };
+                laid = true;
+            }
+        }
         over += tick(&mut w).iter().filter(|e| matches!(e, Ev::Overboard(_))).count();
         most = most.max(w.lean(1.0).abs());
     }
@@ -1628,7 +1638,7 @@ fn a_rope_goes() {
     let (lo, hi) = w.run.rim();
     assert!(w.heroes().all(|h| h.x >= lo - 0.1 && h.x <= hi + 0.1), "a hero went with them");
     }
-    assert!(over > 0, "nobody went");
+    assert!(over > 2, "hardly anybody went: {over}");
 }
 
 /// Two heroes on one jaw are worth more than two heroes.

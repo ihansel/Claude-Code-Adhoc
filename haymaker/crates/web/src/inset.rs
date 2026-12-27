@@ -60,6 +60,10 @@ pub struct Insets {
 /// How long each stays, and how long before there may be another like it.
 const STAY: [(f32, f32); 6] = [(34.0, 420.0), (44.0, 300.0), (36.0, 100.0), (40.0, 0.0), (54.0, 1500.0), (62.0, 0.0)];
 
+/// Whoever has been about for longer than this has missed their entrance: the
+/// next of their kind may have it.
+const LATE: u32 = 200;
+
 impl Insets {
     pub fn new() -> Insets {
         Insets { since: [1e6; 6], rest: 1e6, ..Insets::default() }
@@ -114,7 +118,7 @@ impl Insets {
         let a = w.actors.iter().find(|a| {
             let kit = &w.kits[a.kit];
             // Nobody is introduced after the first punch.
-            a.id != 0 && a.team == 1 && !a.boss && a.hp >= a.max_hp && !kit.def.tag.is_empty() && !met.contains(&kit.id) && matches!(a.st, St::Idle | St::Walk | St::Run) && (w.cam + 70.0..w.cam + 570.0).contains(&a.x)
+            a.id != 0 && a.team == 1 && !a.boss && a.hp >= a.max_hp && a.mind.age < LATE && !kit.def.tag.is_empty() && !met.contains(&kit.id) && matches!(a.st, St::Idle | St::Walk | St::Run) && (w.cam + 70.0..w.cam + 570.0).contains(&a.x)
         })?;
         self.see(Kind::Debut, a.id, 0, k).then(|| w.kits[a.kit].id.clone())
     }

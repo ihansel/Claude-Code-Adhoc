@@ -57,6 +57,8 @@ pub struct Last {
     pub who: u32,
     pub at: V3,
     pub boss: bool,
+    /// How many there have been: no two in a row are drawn the same.
+    pub n: usize,
     pub t: f32,
 }
 impl Last {
@@ -67,6 +69,10 @@ impl Last {
 
 #[derive(Default)]
 pub struct Hud {
+    /// Drawings to choose from: whose, and which.
+    pub proofs: Option<(String, Vec<haymaker_core::data::Strike>)>,
+    /// How many fights have had a last page.
+    pub lasts: usize,
     pub last: Option<Last>,
     lag: [Lag; 2],
     foe: Lag,
@@ -150,9 +156,10 @@ impl Hud {
     /// Everything on the page that a word should not be written over.
     fn busy(&self, w: &World, cam: &Cam, boss: bool) -> Vec<([f32; 4], f32)> {
         let two = w.actors.iter().any(|a| a.player == Some(1));
-        let mut not = vec![([0.0, 0.0, 266.0, 62.0], 30.0)];
+        // Under each of two players hangs the bar of whoever they are hitting.
+        let mut not = vec![([0.0, 0.0, 266.0, if two { 80.0 } else { 62.0 }], 30.0)];
         if boss || two || self.foe_t > 0 {
-            not.push(([W - 254.0, 0.0, W, if two { 60.0 } else { 44.0 }], 30.0));
+            not.push(([W - 254.0, 0.0, W, if two { 80.0 } else { 44.0 }], 30.0));
         }
         if boss && two {
             not.push(([160.0, 322.0, 480.0, H], 30.0));

@@ -101,6 +101,9 @@ impl Kit {
             }
             bearings.push(p);
         }
+        if let Some(d) = def.last.iter().find(|d| !clip_ix.contains_key(&d.clip)) {
+            return Err(format!("fighters/{id}: is drawn in \"{}\" on the last page, which is no clip of theirs", d.clip));
+        }
         let b = &def.look.build;
         Ok(Kit {
             id: id.into(),

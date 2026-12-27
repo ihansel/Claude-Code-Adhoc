@@ -1311,7 +1311,8 @@ impl App {
                     // Only a person's own blow gets the page; fire and falls do not.
                     let near = |id| self.world.find(id).map(|i| (self.world.actors[i].x - x).abs() < 130.0).unwrap_or(false);
                     if self.opts.flash && near(by) && near(who) {
-                        let l = crate::hud::Last { by, who, at: crate::render::world(x, y, z), boss, t: 0.0 };
+                        self.hud.lasts += 1;
+                        let l = crate::hud::Last { by, who, at: crate::render::world(x, y, z), boss, n: self.hud.lasts, t: 0.0 };
                         self.hold = self.hold.max(l.long());
                         self.hud.last = Some(l);
                     }

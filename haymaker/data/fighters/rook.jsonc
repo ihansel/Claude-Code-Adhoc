@@ -1,6 +1,12 @@
 // All-rounder. Boxing combos, a launcher worth learning, honest reach.
 {
   "name": "ROOK", "title": "THE FALLEN CHAMP", "tag": "HE LOST THE TITLE. NOT THE TEMPER.", "cover": "idle", "order": 1, "color": "#ff8a4a", "hero": true,
+  // How they are drawn on the last page of a fight, in turn.
+  "last": [
+    {"clip": "hook", "t": 6, "pitch": 0.45, "yaw": 0.9, "dist": 1.5},
+    {"clip": "haymaker", "t": 4, "pitch": 0.2, "yaw": 0.7, "dist": 1.5, "at": [0.02, -0.15]},
+    {"clip": "dash_punch", "t": 8, "pitch": 0.3, "yaw": 0.9}
+  ],
   "bio": "Dock-league champion until the night the lamp went dark. He was on the boat that hit the reef.",
   "power": 3, "speed": 3, "reach": 3,
   "look": {

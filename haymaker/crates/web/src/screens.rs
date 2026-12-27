@@ -612,6 +612,16 @@ impl App {
                     self.d_inset(&v, &mut pages);
                 }
                 self.d_last(&v, &mut pages);
+                if let Some((who, all)) = self.hud.proofs.clone() {
+                    // Drawings for the last page, side by side, to choose from.
+                    let mut u = Ui::new(&self.ty);
+                    u.rect(0.0, 0.0, W, H, [0.9, 0.5, 0.25], 1.0);
+                    for (i, d) in all.iter().enumerate() {
+                        let pic = self.studio.blow(&mut self.art, &self.data, &self.kits, &who, "", d, 1.0, 1.0, [1.0, 0.8, 0.6], 158.0, 220.0);
+                        u.pic(&pic, (i % 4) as f32 * 160.0, (i / 4) as f32 * 180.0 - 20.0, 158.0, 220.0, [1.0; 3], 1.0, [0.0; 4]);
+                    }
+                    pages.push(Page::Flat(u.q));
+                }
                 self.d_dialog(&mut pages);
                 let mut u = Ui::new(&self.ty);
                 if self.boxes {
@@ -899,7 +909,12 @@ impl App {
             u.fill(Fin::Dots, x, y, w, h, c4(lerp3(field, INK, 0.45), 0.9), c4(field, 0.0), lean, 9.0);
             u.fill(Fin::Speed, x, y, w, h, c4(INK, 1.0), [if dir > 0.0 { 0.0 } else { 1.0 }, 0.0, 0.0, 0.85], lean, 34.0);
             let (fw, fh) = (w + h * lean, h);
-            let pic = if i == 0 {
+            let drawn = &self.data.fighters[&star.0].last;
+            let pic = if i == 0 && !drawn.is_empty() {
+                // The blow itself, and whoever is behind it.
+                let d = drawn[l.n % drawn.len()].clone();
+                self.studio.blow(&mut self.art, &self.data, &self.kits, &star.0, &star.1, &d, dir, 1.0 - 0.002 * l.t, field, fw, fh)
+            } else if i == 0 {
                 // From the street nobody sees more of whoever threw it than a
                 // back and an elbow. The panel is theirs: they pose for it.
                 let f = crate::studio::Framing { tall: 0.80 - 0.0012 * l.t, up: -0.055, across: 0.0, yaw: 0.44 * dir, side: dir };

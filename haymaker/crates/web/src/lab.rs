@@ -456,6 +456,12 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             a.insets = crate::inset::Insets::new();
             json!({"ok":a.insets.see(kind, who, by, 1.0)})
         }
+        // {"who":"rook","all":[{"clip":"hook","t":6}]}: drawings for the last page of
+        // a fight, side by side. No `all`, and they are gone.
+        "proofs" => {
+            a.hud.proofs = serde_json::from_value(v["all"].clone()).ok().map(|l| (text(v, "who").to_string(), l));
+            json!({"ok": a.hud.proofs.is_some()})
+        }
         "calm" => {
             a.world.calm = v.get("on").and_then(|x| x.as_bool()).unwrap_or(!a.world.calm);
             done

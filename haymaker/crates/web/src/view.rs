@@ -357,6 +357,16 @@ impl Crew {
                 }
             }
         }
+        // A barrel may stand in front of a fight, but not in front of a blow.
+        for p in w.props.iter().filter(|p| !p.gone && p.hp > 0.0 && w.data.items.get(&p.item).is_some_and(|d| d.half[0] <= 0.0)) {
+            for a in w.actors.iter().filter(|a| a.stop > 0 || matches!(a.st, St::Hit | St::Stun | St::Attack | St::Reel)) {
+                if (a.x - p.x).abs() < 44.0 && a.z <= p.z && p.z - a.z < 60.0 {
+                    if let Some(f) = m.get_mut(&a.id) {
+                        f.0 = f.0.max((p.z - a.z) * M + 0.34);
+                    }
+                }
+            }
+        }
         // Whoever is held goes where their holder goes.
         for a in w.actors.iter().filter(|a| a.st == St::Held) {
             if let Some(f) = m.get(&a.by).copied() {
@@ -646,7 +656,9 @@ impl Crew {
         if big {
             at.extend(w.props.iter().filter(|p| p.hp > 0.0 && w.data.items.get(&p.item).is_some_and(|d| d.half[0] > 0.0)).map(|p| p.x));
         }
-        let on = !heroes.is_empty() && !self.calm && (big || w.run.phase == Phase::Fight && (star || w.foes().any(|a| a.alive() && a.st != St::Enter)));
+        let on = !heroes.is_empty() && !self.calm && (big || w.run.phase == Phase::Fight && (star || self.slab[0][2] > 0.0 || w.foes().any(|a| a.alive() && a.st != St::Enter))
+            // It does not go out on somebody who is still in the air.
+            || self.slab[0][2] > 0.0 && w.actors.iter().any(|a| a.team == 1 && !a.gone && matches!(a.st, St::Fly | St::Thrown | St::Reel | St::Hit)));
         let s = &mut self.slab[0];
         if on {
             let (lo, hi) = at.iter().fold((f32::MAX, f32::MIN), |(l, h), x| (l.min(x * M), h.max(x * M)));

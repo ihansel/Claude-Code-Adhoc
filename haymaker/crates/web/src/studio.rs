@@ -4,7 +4,7 @@
 use crate::art::*;
 use crate::render::*;
 use crate::view::holds;
-use haymaker_core::data::GameData;
+use haymaker_core::data::{GameData, Strike};
 use haymaker_core::kit::Kit;
 use haymaker_forge::anim::*;
 use haymaker_forge::color::{lerp3, Rgb};
@@ -362,6 +362,58 @@ impl Studio {
         bodies.push(b);
         let (win, pic) = self.window(w, h);
         self.takes.push(Take { win, v: View { cam, tone: tone(light, 1.0), t: self.clock / 60.0, bodies, ..View::default() } });
+        pic
+    }
+
+    /// Somebody in the middle of a blow, from right in front of it: whatever they
+    /// strike with comes out of the page, and behind it there is a face.
+    #[allow(clippy::too_many_arguments)]
+    pub fn blow(&mut self, art: &mut Art, g: &GameData, kits: &[Kit], who: &str, tint: &str, d: &Strike, side: f32, creep: f32, light: Rgb, w: f32, h: f32) -> Pic {
+        let Some(kit) = kits.iter().find(|k| k.id == who) else { return Pic::default() };
+        let body = art.who(g, who);
+        let now = art.shown.get(&format!("{who}:{tint}")).or(art.shown.get(who)).copied().unwrap_or_else(|| art.shape(&g.fighters[who], who, 0, 1.0));
+        let pal = art.fighter_pal(g, who, tint, now.guise);
+        let (act, t) = (kit.clip(&d.clip), d.t);
+        let key = format!("{who}/blow{}", d.clip);
+        if self.stars.get(&key).is_none_or(|s| s.key != body.key ^ act as u32 ^ t.to_bits() || t < s.at) {
+            // Whoever draws it turns the face to the reader, whatever it was
+            // looking at.
+            let mut tracks = kit.tracks.to_vec();
+            for p in &mut tracks[act].p {
+                p.0[15] = d.turn;
+                p.0[16] = p.0[16] * 0.4 - 4.0;
+                p.0[17] *= 0.4;
+            }
+            self.stars.insert(key.clone(), Star { p: Puppet::new(&body.bind), tracks, at: (t.floor() - 40.0).max(-1.0), key: body.key ^ act as u32 ^ t.to_bits(), talk: 0.0, mirth: 0.0 });
+        }
+        let s = self.stars.get_mut(&key).unwrap();
+        while s.at < t {
+            s.at += 1.0;
+            s.p.step(&body.bind, &s.tracks, &Cue { clip: act, t: s.at, join: 5.0, face: 1.0, ground: true, bearing: kit.bearing(now.guise), ..Cue::default() });
+        }
+        let row = self.bones.push(&s.p.now, &s.p.was);
+        let k = &s.p.skel;
+        let [hand, back] = holds(k);
+        let mut b = body.body(now.guise, pal, row, V3::ZERO);
+        b.hurt = now.hurt;
+        // Teeth, a brow, and the eyes on whoever is getting it.
+        b.mood = [0.0, 0.9, 1.0, 0.0];
+        (b.side, b.ink) = (side, 1.35);
+        let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, 1.0, V3::ZERO);
+        bodies.iter_mut().for_each(|q| q.side = side);
+        bodies.push(b);
+        // At arm's length nobody's fist is smaller than their head.
+        let mut cam = Cam::new(v3((k.head.x + d.at[0]) * side, k.head.y + d.at[1], k.head.z), d.dist);
+        (cam.yaw, cam.pitch, cam.slope, cam.near) = (d.yaw * side, d.pitch, 0.0, 0.25);
+        cam.roll = -0.08 * side;
+        cam.zoom = 2.0 * d.dist / (crate::render::FOCAL * d.tall * creep);
+        let mut tn = tone(light, 1.0);
+        if side < 0.0 {
+            tn.rim_dir[0] = -tn.rim_dir[0];
+            tn.key_dir[0] = -tn.key_dir[0];
+        }
+        let (win, pic) = self.window(w, h);
+        self.takes.push(Take { win, v: View { cam, tone: tn, t: self.clock / 60.0, bodies, ..View::default() } });
         pic
     }
 

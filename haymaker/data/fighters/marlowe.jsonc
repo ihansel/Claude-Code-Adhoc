@@ -2,6 +2,12 @@
 // happiest with nobody inside the length of her arm.
 {
   "name": "MARLOWE", "title": "THE TURNCOAT", "tag": "SHE KNOWS WHERE THEY SLEEP.", "cover": "taunt", "order": 4, "color": "#2f7bff", "voice": 1.12, "hero": true, "wields": "iron",
+  // How they are drawn on the last page of a fight, in turn.
+  "last": [
+    {"clip": "thrust", "t": 8, "yaw": 1.15, "dist": 1.7},
+    {"clip": "cut", "t": 6},
+    {"clip": "thrust", "t": 4}
+  ],
   "bio": "The Undertow's best harpoon, until they pointed at a lifeboat. She wears the coat inside out now.",
   "power": 3, "speed": 2, "reach": 5,
   "look": {

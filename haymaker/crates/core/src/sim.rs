@@ -2524,7 +2524,7 @@ impl World {
                     let shows = reels || (v.poise / third).ceil() < ((v.poise + blow) / third).ceil() || self.finisher() && v.st != St::Hit;
                     if matches!(v.st, St::Idle | St::Walk | St::Run) || reels && v.st == St::Hit {
                         let w = 1.0 / (0.6 + 0.4 * kit.def.stats.weight);
-                        v.x += dir * (h.push.abs() * w * 2.2).clamp(2.0, 9.0);
+                        v.x += dir * (h.push.abs() * w * 4.0).clamp(5.0, 17.0);
                         if shows {
                             v.st = St::Hit;
                             v.t = 0;

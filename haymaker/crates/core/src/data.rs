@@ -620,6 +620,31 @@ impl Default for Brain {
     }
 }
 
+/// A drawing of somebody in the middle of a blow, and where the lens stands.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Strike {
+    pub clip: String,
+    /// Which tick of it.
+    pub t: f32,
+    /// How far the lens stands round to the front of them, and above, radians.
+    pub yaw: f32,
+    pub pitch: f32,
+    /// How far off, in metres: the nearer, the larger what comes at the reader.
+    pub dist: f32,
+    /// How much of them is on the strip, in metres from top to bottom.
+    pub tall: f32,
+    /// How far the face is turned to the reader, degrees.
+    pub turn: f32,
+    /// What is in the middle: metres ahead of the head, and above it.
+    pub at: [f32; 2],
+}
+impl Default for Strike {
+    fn default() -> Strike {
+        Strike { clip: String::new(), t: 0.0, yaw: 0.8, pitch: -0.1, dist: 2.0, tall: 1.2, turn: 38.0, at: [0.0, -0.15] }
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Fighter {
@@ -629,6 +654,9 @@ pub struct Fighter {
     pub tag: String,
     /// The clip a hero strikes on the cover; left out, how they stand.
     pub cover: String,
+    /// How they are drawn on the last page of a fight, one after the other.
+    /// Left out: a portrait.
+    pub last: Vec<Strike>,
     pub bio: String,
     /// Copies another fighter first, then lays this one over it.
     pub base: Option<String>,

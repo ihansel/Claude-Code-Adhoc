@@ -168,6 +168,9 @@ void main() {
     float mx = max(own.r, max(own.g, own.b)), sat = (mx - min(own.r, min(own.g, own.b))) / max(mx, .01);
     float keep = s.a * smoothstep(.74, .82, sat) * step(own.b, own.r) * smoothstep(.16, .24, mx) * uStark.z;
     keep = max(keep, s.a * step(.01, dot(uHot, uHot)) * smoothstep(.955, .975, dot(normalize(own + .0001), normalize(uHot + .0001))) * smoothstep(.70, .80, sat) * smoothstep(.10, .20, mx) * uStark.z);
+    // In the light of the one lamp there is, people have their colours: that is
+    // how a fight is told from its shadows.
+    if (uGloom.y > .5) keep = max(keep, s.a * inside);
     vec3 two = mix(P[0], P[3], q);
     // Black cloth on a black page is nobody. One flat tone holds a body
     // together, with a hint of what colour it was; only folds are ink.
@@ -176,6 +179,9 @@ void main() {
     if (uGloom.y > .5) body = max(body * inside, step(.6, s.a) * (1. - inside) * (1. - q) * .30);
     two = mix(two, mix(P[0], P[3], .30) * mix(vec3(1.), hue * 1.25, .55), body);
     two = mix(two, P[4], far * step(.5, warm) * step(.30, t));
+    // With the lamp gone they are not drawn by their edges alone, or four of them
+    // are one tangle: a dim flat each, in what they wear.
+    if (uGloom.y > .5) two = mix(two, mix(vec3(lum(own)), own, 1.2) * .62, smoothstep(.6, .9, s.a) * (1. - inside) * (1. - q));
     c = mix(two, own, keep);
   }
 #endif

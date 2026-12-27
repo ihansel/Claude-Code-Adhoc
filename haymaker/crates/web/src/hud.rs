@@ -105,6 +105,8 @@ pub struct Hud {
     pub inset: Option<[f32; 4]>,
     /// Whose head is where in the scene, metres, as they are drawn.
     pub heads: Vec<(u32, V3)>,
+    /// How far across the page each head was in the last picture.
+    seen: Vec<f32>,
     /// How many heads the lettering lies over, and how many boxes of it there are.
     pub hid: [u32; 2],
 }
@@ -218,7 +220,7 @@ impl Hud {
             }
         }
         // A number is not to be written over a fight.
-        let crowd = |lo: f32, hi: f32| w.actors.iter().filter(|a| a.id != 0 && !a.gone && a.st != St::Down && (lo..hi).contains(&(a.x - w.cam))).count();
+        let crowd = |lo: f32, hi: f32| self.seen.iter().filter(|x| (lo..hi).contains(*x)).count();
         let (l, r) = (crowd(-10.0, 136.0), crowd(W - 136.0, W + 10.0));
         let two = w.actors.iter().any(|a| a.player == Some(1));
         for p in 0..2 {
@@ -439,6 +441,7 @@ impl Hud {
         }
 
         let heads: Vec<_> = self.heads.iter().map(|h| cam.project(h.1)).collect();
+        self.seen = heads.iter().filter(|c| (40.0..230.0).contains(&c[1])).map(|c| c[0]).collect();
         self.hid = [self.words.iter().filter(|b| heads.iter().any(|c| c[0] > b.1[0] && c[0] < b.1[2] && c[1] > b.1[1] && c[1] < b.1[3])).count() as u32, self.words.len() as u32];
 
         let first = u.q.len();
@@ -507,7 +510,7 @@ impl Hud {
             } else if self.foe_t > 0 && p == 0 && boss.is_none_or(|b| b.id != self.foe.id) {
                 if let Some(f) = w.actors.iter().find(|f| f.id == self.foe.id) {
                     let k = clamp(self.foe_t as f32 / 12.0, 0.0, 1.0);
-                    let y = 45.0;
+                    let y = 48.5;
                     if k > 0.5 {
                         trough(&mut u, 58.0, y, 112.0, 5.0);
                         let q = |v: f32| 112.0 * clamp(v / f.max_hp, 0.0, 1.0);

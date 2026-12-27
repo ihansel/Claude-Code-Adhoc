@@ -6,7 +6,7 @@
     "key":"#d8dcf4","ambient":"#565a80","rim":"#ffd9a0","key_dir":[-0.45,0.72,0.6],"rim_dir":[0.84,0.36,-0.40],
     "haze":"#3a4058","haze_amount":0.5,"sky":["#0a0b12","#1a1d2c","#343a52","#6a6a7c"],
     "page":["#0b0a10","#5a6276","#8f8a86","#f0e9d8","#ffc42e"],
-    "rain":0.8,"wind":0.6,"wet":1.0,"light":"headlamps","saturation":1.08,"contrast":1.1
+    "rain":0.8,"wind":0.6,"wet":1.0,"slab":0,"saturation":1.08,"contrast":1.1
   },
   "sky": {"kit":"night","stars":0.1,"moon":600},
   "far": [{"kit":"sea","seed":8,"color":"#262c40","height":60}],

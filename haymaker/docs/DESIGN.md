@@ -102,3 +102,10 @@ it was once held back while the page moved, and that read as a lamp with a loose
 stage has its own shape (`mood.light`, drawn by `slab` in `grade.frag`): blinds, an open door, the mouth of a vault,
 headlamps, a slanting beam, a follow spot. On the ground it is always a pool. It is also why the lit half of a body is lighter than it was and the other
 half blacker: they are now seen against paper.
+
+**One black for a whole figure.** A body in the street is not shaded muscle by muscle. `body.frag` asks how far each point
+lies ahead of or behind the middle of the body (`ahead`): what reaches for somebody is one flat of colour, what is behind
+is one black, and folds, seams and thrown shadows are nearly dropped (`few`). White things and signature colours keep
+their light. A portrait is still drawn with all its lines. When the lamps go out (`dark`), whoever stands in the one light
+left has all their colours, and everybody else a dim flat of theirs.
+

@@ -637,7 +637,7 @@ void main() {
     float hw = mix(mix(.0240, .0340, grr), .0400, joy), hh = max(.0300 * smoothstep(.06, .9, o_) + .0040 * joy, (has(1 << 22) ? .0210 : .0150) * grr), z = vH.z, y = vH.y + (has(1 << 22) ? .0900 + .0480 * grr : .0790) - joy * 2.2 * z * z + (woe + 1.1 * grr) * 5. * z * z;
     float e = max(length(vec2(z / hw, (y + hh * .5 * joy) / max(hh, .0010))) - 1., joy > .5 ? (y - (has(1 << 22) ? .0060 : .0240)) / .0200 : -1.) * min(hw, hh);
     // Under a moustache of its own the hole goes right up to it.
-    if (!has(1 << 22)) e = min(e, max(max(abs(z) - hw * .80, y - .0240), -.0030 - y) + .05 * step(o_, .10));
+    if (!has(1 << 22)) e = min(e, max((length(vec2(z / (hw * .84), (y + .0030) / .0250)) - 1.) * .0200, -.0030 - y) + .05 * step(o_, .10));
     float on = step(.06, o_ + joy + grr) * (has(1 << 22) ? 1. - woe : 1.), bite_ = grr, up_ = hh * mix(.42, has(1 << 22) ? .10 : .54, joy) - y;
     LAY(vec3(.010, .008, .013), smoothstep(aa, -aa, e - .0022) * on);
     LAY(vec3(.93, .90, .80), smoothstep(aa, -aa, max(e + .0016, mix(up_, min(up_, y + hh * .30), grr))) * on * max(joy, grr));
@@ -778,6 +778,8 @@ void main() {
   if (abs(gz) < .09) gz += (noise3(vQ * 46.) - .5) * .06;   // further off, it is decided already
   float ga_ = clamp(fwidth(gz), .001, .05);
   sh *= smoothstep(-ga_, ga_, gz);
+  // What an arm throws on a chest is small change at that size.
+  sh = mix(sh, 1., .75 * few);
   float bib_ = 0.;
   if (!mane && m != FACE && has(1 << 23)) {
     // A beard to the belt and a brim over it would leave a hole where the
@@ -791,7 +793,7 @@ void main() {
   if (lay == 6 || lay == 11) { kd = normalize(lay == 6 ? vec3(uFront * .62, -.70, .34) : vec3(uFront * .34, -.92, .20)); sh = 1.; open = mix(open, 1., .8); }
   float base = dot(f, kd);
   bool girl = m == FACE && has(1);
-  float L = mix(base, dot(n, kd), (girl ? .14 : m == FACE ? .75 : flesh ? .26 : hard ? .8 : .18) * (m == FACE ? 1. : 1. - .6 * few));
+  float L = mix(base, dot(n, kd), (girl ? .14 : m == FACE ? .75 : flesh ? .26 : hard ? .8 : .18) * (m == FACE ? 1. : 1. - .9 * few));
   if (girl) sh = max(sh, calm * smoothstep(.0, .2, base));  // the nose throws no smudge under the eye
   // By night only what looks up is seen, whichever way he turns.
   if (lay == 8) L = dot(n, normalize(vec3(uFront * .22, .90, .30))) - .66;
@@ -832,6 +834,13 @@ void main() {
   // White boots, a white coat: what somebody is known by stays paper.
   if (!mane && !hard && m != EYE) L += few * (m == FACE ? 0. : flesh ? .03 : .04 + .13 * pale);
 
+  // One black for a whole figure, not one for every muscle: whatever is behind
+  // the middle of a body is lost, and whatever reaches for somebody is lit.
+  if (m != FACE && m != EYE && !mane) {
+    float ahead = clamp((vW.x - uAt.x) * uFront / .26, -1., 1.);
+    L += few * (ahead < 0. ? .62 : .16) * ahead * (1. - .75 * pale) * (1. - .8 * skirt) * (1. - .8 * bib_) * (hard ? .4 : 1.);
+  }
+
   // The brush. Strokes follow the hair, or run round the limb; they keep their
   // width on the page at any distance, and end like needles.
   float ang = atan(vQ.z, vQ.x) * .10;
@@ -842,7 +851,7 @@ void main() {
   st = pow(st, 5.);
   float env = smoothstep(.45, .62, noise(vec2(y / (w0 * 5.), 2.7))) * (.35 + .65 * noise(vec2(y / w0 * 1.1, 9.)));
   float gr = max(length(vec2(dFdx(base), dFdy(base))), 1e-4);
-  float len = hard ? 0. : min(.80, (m == FACE ? 10. : mane ? 34. : 60.) * gr) * env * (1. - .7 * skirt) * (vT.y < 21 ? 1. : flesh ? .7 : .4) * (1. - .5 * few);
+  float len = hard ? 0. : min(.80, (m == FACE ? 10. : mane ? 34. : 60.) * gr) * env * (1. - .7 * skirt) * (vT.y < 21 ? 1. : flesh ? .7 : .4) * (1. - .7 * few);
   float aa = clamp(fwidth(L) * .75, .0015, .10), Lk = L - len * st, ab_ = clamp(fwidth(Lk) * .75, .006, .30);
   float black = 1. - smoothstep(-ab_, ab_, Lk);
   // Seams, straps and hems get a line of their own, thinner in the light.
@@ -926,8 +935,9 @@ void main() {
   // Black, then the light behind them cut out of it: a sliver of even width,
   // on the outside of the big form only.
   // Ink is black or it is not there: a grey crease looks like dirt.
+  seam *= 1. - .65 * few;
   float fk = fold * (m == FACE ? .72 : mane ? 0. : vT.y > 27 ? .7 : 1.), af = clamp(fwidth(fk) * .7, .01, .25);
-  float line = smoothstep(.47 - af, .47 + af, fk - (m == FACE ? 0. : .15 * few));
+  float line = smoothstep(.47 - af, .47 + af, fk - (m == FACE ? 0. : .34 * few));
   black = max(max(black * (1. - bite), line), seam * (m == EYE ? 0. : 1.));
   if (m == FACE) black *= (1. - ink) * (1. - calm);
   if (vT.y == 38) black = 0.;

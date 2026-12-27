@@ -588,18 +588,20 @@ impl Crew {
     /// stand would be, and gives nobody away before the fight begins.
     fn shine(&mut self, w: &World) {
         self.slab[1] = self.slab[0];
-        let here = |a: &&Actor| !a.gone && a.st != St::Enter && (a.x - w.cam - 320.0).abs() < 400.0;
+        // Whoever makes an entrance worth a page makes it in the light.
+        let star = w.foes().any(|a| a.alive() && a.boss && (a.x - w.cam - 320.0).abs() < 330.0);
+        let here = |a: &&Actor| !a.gone && (a.st != St::Enter || a.boss) && (a.x - w.cam - 320.0).abs() < 400.0;
         // The heroes, whoever is at their elbow, and whoever has just been hit,
         // alive or not: nobody is struck in the dark.
         let heroes: Vec<f32> = w.actors.iter().filter(here).filter(|a| a.team == 0 && a.alive()).map(|a| a.x).collect();
         let by = |x: f32, d: f32| heroes.iter().any(|h| (h - x).abs() < d);
-        let foe = |a: &&Actor| a.team == 1 && if matches!(a.st, St::Hit | St::Fly | St::Stun | St::Held | St::Thrown) { by(a.x, 330.0) } else { a.alive() && by(a.x, 200.0) };
+        let foe = |a: &&Actor| a.team == 1 && if matches!(a.st, St::Hit | St::Fly | St::Stun | St::Held | St::Thrown) { by(a.x, 330.0) } else { a.alive() && (a.boss || by(a.x, 200.0)) };
         let mut at: Vec<f32> = w.actors.iter().filter(here).filter(foe).map(|a| a.x).chain(heroes.iter().copied()).collect();
         let big = w.run.def.bonus.is_some();
         if big {
             at.extend(w.props.iter().filter(|p| p.hp > 0.0 && w.data.items.get(&p.item).is_some_and(|d| d.half[0] > 0.0)).map(|p| p.x));
         }
-        let on = !heroes.is_empty() && !self.calm && (big || w.run.phase == Phase::Fight && w.foes().any(|a| a.alive() && a.st != St::Enter));
+        let on = !heroes.is_empty() && !self.calm && (big || w.run.phase == Phase::Fight && (star || w.foes().any(|a| a.alive() && a.st != St::Enter)));
         let s = &mut self.slab[0];
         if on {
             let (lo, hi) = at.iter().fold((f32::MAX, f32::MIN), |(l, h), x| (l.min(x * M), h.max(x * M)));
@@ -1326,7 +1328,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         let q = v.cam.project(v3(mix(o[0], s[0], alpha), 0.0, w.depth() * 0.45 * DEPTH));
         // It opens like a shutter.
         let half = mix(o[1], s[1], alpha) * q[2] * (1.0 - (1.0 - k) * (1.0 - k));
-        v.slab = [q[0] / W, 1.0 - q[1] / H, half / W, w.run.def.mood.slab.min(1.0) * if fx.flashy { 1.0 } else { 0.55 }];
+        v.slab = [q[0] / W, 1.0 - q[1] / H, half / W, w.run.def.mood.slab.min(1.0) * if fx.flashy { 1.0 } else { 0.2 }];
         v.shape = haymaker_core::data::LIGHTS.iter().position(|l| *l == w.run.def.mood.light).unwrap_or(0) as f32;
     }
     fx.dark.light(m, &mut v, fx.flashy);

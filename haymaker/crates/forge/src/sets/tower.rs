@@ -134,14 +134,15 @@ pub(super) fn shaft(b: &mut B, p: &Piece) {
 }
 
 /// The platform: a steel frame, posts and wheels, and nothing at the sides.
-pub(super) fn hoist(b: &mut B, _p: &Piece) {
+pub(super) fn hoist(b: &mut B, p: &Piece) {
     let w = b.w;
     let (z0, z1) = (-0.10, 4.6);
     // The frame it sits in, painted for people who look where they are going.
     for x in [0.0, w] {
         let s = if x > 0.0 { 1.0 } else { -1.0 };
-        b.bx(IRON, [x - 0.10, -0.42, z0], [x + 0.10, 0.035, z1]);
-        for i in 0..12 {
+        b.bx(IRON, [x - 0.10, -0.42, z0], [x + 0.10, if p.flag("home") { -0.02 } else { 0.035 }, z1]);
+        // Home, and flush with the floor: nothing to warn anybody of.
+        for i in 0..if p.flag("home") { 0 } else { 12 } {
             let z = z0 + 0.10 + i as f32 * 0.40;
             b.bx(if i % 2 == 0 { RED } else { PAPER }, [x - 0.115, -0.13, z], [x + 0.115, 0.045, z + 0.38]);
         }

@@ -7,6 +7,8 @@ pub struct Bot {
     t: u32,
     last: u16,
     plan: u32,
+    /// Where they were, and for how long they have been walking on the spot.
+    spot: (f32, f32, u32),
     /// 0 clumsy .. 1 sharp.
     pub skill: f32,
 }
@@ -90,6 +92,16 @@ impl Bot {
         } else if let Some(f) = foe {
             let reach = arm(w, a);
             let there = toward(f.x, f.z, reach, &mut held);
+            // Somebody is still reeling from the last one: finish what was begun.
+            let reels = w.foes().filter(|q| matches!(q.st, St::Hit | St::Stun) && (q.x - a.x) * a.face > 0.0 && (q.x - a.x).abs() < reach + 52.0 && (q.z - a.z).abs() < 16.0);
+            let string = reels.min_by_key(|q| (q.x - a.x).abs() as i32).filter(|_| (a.st == St::Attack && a.linked || a.free() && a.chain_t > 0) && a.y <= 0.0 && a.meter < 100.0).map(|q| q.x);
+            let floored = matches!(f.st, St::Down | St::GetUp);
+            if a.free() && floored && (f.x - a.x).abs() < 74.0 && (f.z - a.z).abs() < 24.0 {
+                // Room for them to get up in: the next one starts at arm's length.
+                let out = if a.x >= f.x { btn::RIGHT } else { btn::LEFT };
+                let room = if out == btn::RIGHT { a.x < w.cam + VIEW_W - 40.0 } else { a.x > w.cam + 40.0 };
+                held = if room { out } else { (btn::LEFT | btn::RIGHT) ^ out };
+            }
             if self.plan == 0 {
                 self.plan = 40 + roll(60) as u32;
             }
@@ -99,10 +111,14 @@ impl Bot {
                 if self.t % 16 == 0 {
                     held |= btn::HIT | if roll(2) == 0 { btn::LEFT } else { btn::RIGHT };
                 }
+            } else if let Some(x) = string {
+                held = if x > a.x { btn::RIGHT } else { btn::LEFT } | if self.t % 5 == 0 { btn::HIT } else { 0 };
             } else if a.y > 6.0 {
                 if self.t % 6 == 0 {
                     held |= btn::HIT;
                 }
+            } else if floored && !w.foes().any(|q| q.alive() && !matches!(q.st, St::Down | St::GetUp) && (q.x - a.x).abs() < 70.0 && (q.z - a.z).abs() < 24.0) {
+                // Nobody punches the floor.
             } else if there || (f.x - a.x).abs() < reach && (f.z - a.z).abs() < 12.0 {
                 held |= if f.x > a.x { btn::RIGHT } else { btn::LEFT };
                 let crowd = w.foes().filter(|q| q.alive() && (q.x - a.x).abs() < 70.0 && (q.z - a.z).abs() < 24.0).count();
@@ -136,6 +152,12 @@ impl Bot {
             if (a.z - mid).abs() > 12.0 {
                 held |= if a.z < mid { btn::DOWN } else { btn::UP };
             }
+        }
+        // Something is in the way: over it, or through it.
+        let moves = (a.x - self.spot.0).abs() + (a.z - self.spot.1).abs() > 12.0 || !matches!(a.st, St::Walk | St::Attack | St::Air);
+        self.spot = if moves { (a.x, a.z, 0) } else { (self.spot.0, self.spot.1, self.spot.2 + 1) };
+        if self.spot.2 > 40 && self.t % 7 == 0 {
+            held |= if self.spot.2 > 100 { btn::JUMP } else { btn::HIT };
         }
         let pressed = held & !self.last;
         self.last = held;

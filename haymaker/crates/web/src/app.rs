@@ -1323,7 +1323,7 @@ impl App {
                     let first = !self.hud.cards.iter().any(|c| matches!(c.kind, CardKind::Boss(_)));
                     if first && self.world.actors.iter().any(|a| a.id == id) {
                         self.hud.card(CardKind::Boss(id));
-                        self.hold = 84.0;
+                        self.hold = 68.0;
                         self.sfx("boss");
                     }
                 }

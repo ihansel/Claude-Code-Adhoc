@@ -27,7 +27,9 @@
     {"kit":"lamproom","ride":"top","x":0,"w":640,"color":"#8c3a34","from":86,"to":554},
     {"kit":"lens","ride":"top","x":320,"y":66,"z":-1.75,"w":80,"spin":true,"until":"lens"},
     {"kit":"lens","ride":"top","x":320,"y":66,"z":-1.75,"w":80,"spin":true,"lit":true,"when":"lens","glow":[320,180,-50],"glow_color":"#fff0c0"},
-    {"kit":"hoist","x":86,"w":468}
+    // Its edges are painted, until it stands level with the floor up there.
+    {"kit":"hoist","x":86,"w":468,"until":"home"},
+    {"kit":"hoist","x":86,"w":468,"when":"home","home":true}
   ],
   "front": [],
   "lamps": [{"x":142,"y":170,"z":-4,"color":"#ffc46a","r":230,"power":1.1,"mode":"ember"}],

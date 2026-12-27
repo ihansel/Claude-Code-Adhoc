@@ -879,6 +879,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     v.stars = def.sky.num("stars", 0.3);
     v.drift = m.drift * t * M;
     v.floor.drift = v.drift;
+    if w.run.brink != def.brink {
+        // A deck level with a floor is all one floor.
+        v.floor.brink = [-1e6, 1e6];
+    }
     v.sky_kind = match def.sky.kit.as_str() {
         "stormsky" => 1,
         "void" => 2,

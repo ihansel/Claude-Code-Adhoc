@@ -130,8 +130,8 @@ fn playtest(st: &str, h: &str, runs: u32, skill: f32) -> String {
         best = best.max(a.best);
         dealt += a.taken;
         if w.run.phase != Phase::Done && !w.run.over {
-            let foes: Vec<_> = w.foes().map(|f| (w.kits[f.kit].id.clone(), f.st, f.hp as i32, f.x as i32, f.z as i32)).collect();
-            let _ = writeln!(out, "  STUCK {st} {h} seed {seed}: phase {:?} enc {} wave {} hero {:?} {} foes {foes:?}", w.run.phase, w.run.enc, w.run.wave, a.st, a.x);
+            let foes: Vec<_> = w.foes().map(|f| (w.kits[f.kit].id.clone(), f.st, f.hp as i32, f.x as i32, f.z as i32, (f.vx, f.vz, f.mind.gx, f.mind.gz, f.mind.slot))).collect();
+            let _ = writeln!(out, "  STUCK {st} {h} seed {seed}: phase {:?} enc {} wave {} hero {:?} {:.1} {:.1} v {:.2} {:.2} hp {:.0}  held {:b} foes {foes:?} props {:?}", w.run.phase, w.run.enc, w.run.wave, a.st, a.x, a.z, a.vx, a.vz, a.hp, b.play(&w, 0).held, w.props.iter().filter(|p| p.hp > 0.0 && (p.x - a.x).abs() < 90.0).map(|p| (p.item.clone(), p.x as i32, p.z as i32)).collect::<Vec<_>>());
             for n in 0..240 {
                 let i = b.play(&w, 0);
                 if n % 24 == 0 {

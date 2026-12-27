@@ -194,7 +194,7 @@ impl World {
             let mob = self.actors.iter().filter(peers).count();
             let slots = self.actors.iter().filter(peers).filter(|o| o.mind.slot).count();
             if !a.mind.slot && a.mind.cool == 0 && !resting && (br.boss || slots < t.attackers as usize + (br.far > 0.0 && mob > 5) as usize) {
-                let eager = 0.30 + br.nerve * 0.45 * (0.5 + t.aggression);
+                let eager = 0.36 + br.nerve * 0.45 * (0.5 + t.aggression);
                 // Whoever stands nearest on his side goes: nobody has to push
                 // through his own friends to get there.
                 let line: Vec<&Actor> = self.actors.iter().filter(peers).filter(|o| o.id != a.id && o.mind.side == a.mind.side && waits(o)).collect();
@@ -470,20 +470,30 @@ impl World {
     /// better of it: a ring that only stands there threatens nobody.
     fn fidget(&mut self, a: &mut Actor, floored: bool) {
         let mob = self.actors.iter().filter(|o| o.id != 0 && o.team == 1 && o.alive()).count();
-        if mob > 3 && !floored && !a.boss && self.tick >= self.awe && self.rng.chance(0.16) {
+        if mob > 3 && !floored && !a.boss && self.tick >= self.awe && self.rng.chance(0.20) {
             a.mind.gx -= a.mind.side * self.rng.range(26.0, 40.0);
             a.mind.think = 16;
             a.mind.drift = 1.9;
             return;
         }
-        if self.actors.iter().any(|o| o.team == 1 && o.id != 0 && o.mind.act > 0) && !floored {
+        // One turn at a time, and two in a crowd: a chorus line is not a threat.
+        let turns = self.actors.iter().filter(|o| o.team == 1 && o.id != 0 && o.mind.act > 0).count();
+        if turns > (mob > 4) as usize && !floored {
             return;
         }
-        if self.rng.chance(if floored { 0.45 } else { 0.10 }) {
-            let n = if floored || self.rng.chance(0.4) { "jeer" } else { "dare" };
+        if self.rng.chance(if floored { 0.45 } else if mob > 4 { 0.30 } else { 0.12 }) {
+            let n = if floored { "jeer" } else { ["jeer", "dare", "limber", "spar", "goad"][self.rng.int(5) as usize] };
+            // Nobody does what the one beside them is doing.
+            if self.actors.iter().any(|o| o.mind.act > 0 && Some(&o.mind.play) == self.kits[o.kit].clip_ix.get(n)) {
+                return;
+            }
             self.act(a, n);
             if a.mind.act > 0 {
-                self.events.push(Ev::Cry(a.id, if n == "jeer" { "cry_laugh" } else { "cry_hey" }));
+                self.events.push(Ev::Cry(a.id, match n {
+                    "jeer" => "cry_laugh",
+                    "spar" => "cry_hup",
+                    _ => "cry_hey",
+                }));
             }
         }
     }

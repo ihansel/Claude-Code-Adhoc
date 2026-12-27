@@ -336,7 +336,7 @@ A stage's `reef` is where ships come in:
 grows on the horizon, the lane is drawn on the street, and it goes solid just before she is in it. When she comes through the
 wall `breach:<berth>` is raised: give the piece of `parapet` that stands there `"until":"breach:0"` and put a piece of
 `breach`, which is what is left of a wall, in the same place with `"when":"breach:0"`. Any piece of scenery can wait for a cue
-like that, or go at one. The `first` of a parapet says which of the things along it comes first (0 a lamp, 1 a lifebuoy, 2 a
+like that, or go at one; the cue `home` stands while a fight is `whole`, that is, with its open edge closed. The `first` of a parapet says which of the things along it comes first (0 a lamp, 1 a lifebuoy, 2 a
 bollard), and `"bare":true` leaves a `lighthouse` without its door and steps.
 
 **Belts take orders.** `belts:turn` runs them all the other way, `belts:x1.8` faster by so much, `belts:0.5` at half
@@ -567,5 +567,5 @@ else is named by your stages.
 ## `anims.jsonc`
 
 See [ANIMATION.md](ANIMATION.md). Enemies use these if they are there, and a fighter's own `clips`
-can replace any of them: `flinch jeer dare` while they wait for a turn, `swipe` when a
+can replace any of them: `flinch jeer dare limber spar goad` while they wait for a turn, `swipe` when a
 runaway takes what lies about, and `crumple timber twirl sitdown splat` to go down for good.

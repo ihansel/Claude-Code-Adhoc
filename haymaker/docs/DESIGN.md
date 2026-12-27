@@ -38,7 +38,7 @@
   in under a quarter of a second. If a hit feels unfair, lengthen `windup` before you lower `dmg`.
 - **One from each side.** Enemies who are not attacking keep to posts around you, a body apart,
   and pass behind your back, not through you. Two of them never start within half a second
-  of each other, and none starts on a hero who is in the air or dizzy. Bosses do as they like, unless they are `fair`. Those who wait jeer, and flinch when a friend is hit.
+  of each other, and none starts on a hero who is in the air or dizzy. Bosses do as they like, unless they are `fair`. Those who wait jeer, dare, loosen their shoulders, shadow-box or wave you on (never the same as a neighbour), and flinch when a friend is hit.
 - **You are in front.** The hero is inked last, over anybody who has got between them and the
   viewer, and those who only wait step out of the front of the picture.
 - **Faces are seen.** Nobody's own guard hides their eyes: a hand held up between a face and the
@@ -103,6 +103,11 @@ Five and more are not a bigger fight but another one, and it has rules of its ow
 - **Whoever matters is cut out.** With somebody close behind them the hero gets a line of bare paper all round, whoever is
   fighting them a thinner one, and those who wait go down another value (`halo` and `dusk` in `view.rs`).
 - **Three at once is worth something**: a word, points and meter, and time to see all of them go (`Ev::Swept`).
+- Nobody is worn by anybody: a hero and a foe keep `28` units between them if the foe can be caught hold of, and more than their two
+  half widths if not. Whoever swings keeps their feet and the other gives way. The fallen slide clear of whoever felled them, and a
+  hero with the edge of the page behind them steps over the body. Bosses walk through barrels.
+- A boss's card slams in as they come through the edge of the page, before a blow is struck: the eyes, then all of them, then a laugh.
+  68 ticks, and no shock hazard goes off while somebody is making an entrance.
 - A name card waits for a street with four people or fewer in it and a corner with nobody in it, and goes when somebody walks
   under it. A count of hits changes sides, or shrinks and moves up. Scenery that only hangs there never hides a hero.
 

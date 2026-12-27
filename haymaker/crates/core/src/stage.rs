@@ -312,13 +312,17 @@ impl World {
         }
         a.x += a.face * haste * if run { kit.def.stats.run * 0.85 } else { kit.def.stats.walk * 1.1 } * self.data.tuning.pace;
         a.vx = 0.0;
+        // The card slams in as they come through the edge of the page, before
+        // anybody has laid a hand on them.
+        let on = (self.cam + 64.0..self.cam + VIEW_W - 64.0).contains(&a.x);
+        if a.boss && !a.mind.named && (on || d.abs() < 6.0) && self.run.tether.as_ref().is_none_or(|t| t.ends[0] != a.id) {
+            // One card for a pair of them, once they are both here.
+            a.mind.named = true;
+            self.events.push(Ev::BossIntro(a.id));
+        }
         if d.abs() < 6.0 {
             a.st = St::Idle;
             a.t = 0;
-            // One card for a pair of them, once they are both here.
-            if a.boss && self.run.tether.as_ref().is_none_or(|t| t.ends[0] != a.id) {
-                self.events.push(Ev::BossIntro(a.id));
-            }
         }
     }
 
@@ -866,7 +870,9 @@ impl World {
         let round = press.then(|| self.run.works.round.get(self.nth(h))).flatten();
         let at = round.map_or((self.tick + h.x as u64 * 7) % every, |r| *r as u64);
         let warn = h.warning() as u64;
-        let calm = matches!(self.run.phase, Phase::Clear | Phase::Done);
+        // Nothing upstages somebody making an entrance.
+        let grand = h.kind == "shock" && self.actors.iter().any(|a| a.boss && a.st == St::Enter);
+        let calm = grand || matches!(self.run.phase, Phase::Clear | Phase::Done);
         let mut p = Peril { x: h.x, z: h.z, w: h.w * 0.5, d: h.d * 0.5, top: 12.0, warn: 0.0, on: -1.0, first: false };
         if press {
             p.x = self.hang(h, 1.0).0;

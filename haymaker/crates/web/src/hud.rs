@@ -268,7 +268,7 @@ impl Hud {
         self.cards.retain(|c| {
             c.t < match c.kind {
                 CardKind::Stage(..) => 170.0,
-                CardKind::Boss(_) => 96.0,
+                CardKind::Boss(_) => 80.0,
                 CardKind::Clear => 190.0,
                 CardKind::Go => 200.0,
             }
@@ -606,7 +606,7 @@ impl Hud {
         // The gauges leave the page to a card.
         let away = self.cards.iter().fold(0.0f32, |m, c| match c.kind {
             CardKind::Stage(..) => m.max(ease((c.t / 10.0).min(1.0)) * ease(((170.0 - c.t) / 14.0).clamp(0.0, 1.0))),
-            CardKind::Boss(_) => m.max(ease((c.t / 8.0).min(1.0)) * ease(((96.0 - c.t) / 10.0).clamp(0.0, 1.0))),
+            CardKind::Boss(_) => m.max(ease((c.t / 8.0).min(1.0)) * ease(((80.0 - c.t) / 10.0).clamp(0.0, 1.0))),
             _ => m,
         });
         for q in &mut u.q[first..] {
@@ -718,7 +718,7 @@ impl Hud {
                 CardKind::Boss(id) => {
                     let Some(a) = w.actors.iter().find(|a| a.id == *id) else { continue };
                     let kit = &w.kits[a.kit];
-                    let k = ease((t0 / 11.0).min(1.0)) * ease(((120.0 - t0) / 10.0).clamp(0.0, 1.0));
+                    let k = ease((t0 / 11.0).min(1.0)) * ease(((80.0 - t0) / 9.0).clamp(0.0, 1.0));
                     let red = [1.0, 0.18, 0.18];
                     crate::screens::gutter(&mut u, 30.0 * k, 30.0 * k);
                     let y = 204.0;
@@ -726,9 +726,12 @@ impl Hud {
                     u.fill(Fin::Brush, x0 + 760.0, y - 6.0, -760.0, 104.0, al(DARK, 1.0), al(DARK, 1.0), 0.0, 0.0);
                     let slide = (1.0 - ease((t0 / 16.0).min(1.0))) * 320.0;
                     let (pw, ph) = (250.0, 236.0);
-                    let push = t0 * 0.0006;
-                    let f = Framing { tall: 0.92 - push, up: -0.24, across: 0.0, yaw: -0.42 + push, side: -1.0 };
-                    let pic = st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "boss", Mood::Angry, "idle", None, red, f, pw, ph);
+                    // The eyes first, then all of them, then slowly nearer again.
+                    let near = 1.0 - ease(((t0 - 9.0) / 8.0).clamp(0.0, 1.0));
+                    let push = t0 * 0.0016 + 0.46 * near;
+                    let mood = if t0 > 36.0 { Mood::Laugh } else { Mood::Angry };
+                    let f = Framing { tall: 0.92 - push, up: -0.24 + 0.10 * near, across: 0.0, yaw: -0.42 + t0 * 0.0012, side: -1.0 };
+                    let pic = st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "boss", mood, "idle", None, red, f, pw, ph);
                     // A panel of its own, laid across the page.
                     let (fw, fh, sl) = (pw - ph * 0.12, ph, 0.12);
                     let (fx, fy) = (W - pw - 14.0 + slide + (1.0 - k) * 60.0, H - 46.0 - ph);
@@ -740,12 +743,12 @@ impl Hud {
                     let mate = w.mate(a.id).map(|i| &w.actors[i]);
                     if let Some(m) = mate {
                         // The other one, over the shoulder of the first.
-                        let f = Framing { tall: 0.92 - push, up: -0.33, across: 0.41, yaw: -0.10 + push, side: -1.0 };
-                        let back = st.star(art, &w.data, &w.kits, &w.kits[m.kit].id, &m.tint, "bossb", Mood::Angry, "idle", None, red, f, pw, ph);
+                        let f = Framing { tall: 0.92 - push, up: -0.33, across: 0.41, yaw: -0.10 + t0 * 0.0012, side: -1.0 };
+                        let back = st.star(art, &w.data, &w.kits, &w.kits[m.kit].id, &m.tint, "bossb", mood, "idle", None, red, f, pw, ph);
                         u.pic_in(&back, fx, fy, fw, fh, sl, [1.0; 3], k, [0.0; 4]);
                     }
                     let f = if mate.is_some() { Framing { across: -0.22, ..f } } else { f };
-                    let pic = if mate.is_some() { st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "bossa", Mood::Angry, "idle", None, red, f, pw, ph) } else { pic };
+                    let pic = if mate.is_some() { st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "bossa", mood, "idle", None, red, f, pw, ph) } else { pic };
                     u.pic_in(&pic, fx, fy, fw, fh, sl, [1.0; 3], k, [0.0; 4]);
                     let nx = 46.0 - (1.0 - k) * 300.0;
                     let tie = pair(w, a.id);

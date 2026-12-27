@@ -94,6 +94,8 @@ pub struct Held {
 #[derive(Clone, Debug, Default)]
 pub struct Mind {
     pub target: u32,
+    /// Has had their name on the page already.
+    pub named: bool,
     pub think: u32,
     pub cool: u32,
     pub slot: bool,
@@ -3212,6 +3214,12 @@ impl World {
                 if d >= 1.0 {
                     continue;
                 }
+                if a.boss && a.st != St::Land && a.vx.abs() + a.vz.abs() > 0.3 {
+                    // They did not get where they are by walking round things.
+                    self.props[k].hp = 1.0;
+                    self.hurt_prop(k, 99.0, 30.0);
+                    break;
+                }
                 let side = if pz < rz + 2.0 { 1.0 } else if pz > far - rz - 2.0 { -1.0 } else if dz.abs() > 0.05 { dz.signum() } else if pz > far * 0.5 { -1.0 } else { 1.0 };
                 let z = pz + side * rz * (1.0 - dx * dx).max(0.0).sqrt();
                 let (step, into) = (clamp(z - a.z, -1.7, 1.7), a.vx * (px - a.x) > 0.0);
@@ -3310,7 +3318,8 @@ impl World {
                     // Nobody is worn by anybody. Whoever can be caught hold of may
                     // come close enough for it, and a boss may not even do that.
                     let loose = |o: &Actor| o.stop == 0 && matches!(o.st, St::Idle | St::Walk | St::Run | St::Land | St::Hit | St::Stun | St::Attack);
-                    let body = if self.kits[e.kit].def.stats.grab && !e.boss { 20.0 } else { (self.kits[o.kit].half + self.kits[e.kit].half).max(34.0) };
+                    let open = e.guard <= 0.0 || e.face * -away < 0.0 || e.st == St::Stun;
+                    let body = if self.kits[e.kit].def.stats.grab && !e.boss && open { 28.0 } else { (self.kits[o.kit].half + self.kits[e.kit].half + 14.0).max(46.0) };
                     if dx.abs() < body && dz < 16.0 && loose(o) && loose(e) {
                         let short = body - dx.abs();
                         // The one who is swinging keeps their feet.
@@ -3333,6 +3342,25 @@ impl World {
                     } else if e.free() && matches!(o.st, St::Down | St::GetUp | St::Hit | St::Fly | St::Stun) && dx.abs() < 72.0 && dz < 34.0 {
                         // Nobody stands on, or in front of, somebody who is down.
                         self.actors[f].x += away * ((72.0 - dx.abs()) * 0.14).min(2.4);
+                    } else if matches!(e.st, St::Down) && matches!(o.st, St::Idle | St::Walk | St::Land | St::Attack) && dx.abs() < 62.0 && dz < 26.0 && e.stop == 0 {
+                        // Nor does a hero stand in whoever they have just put
+                        // there: the fallen slide on a little, and a hero with
+                        // nothing else to do takes half a step back.
+                        let short = 62.0 - dx.abs();
+                        let edge = |x: f32| (x - self.cam).min(self.cam + VIEW_W - x);
+                        let slides = e.t < 30 && edge(e.x) > 60.0;
+                        let back = matches!(o.st, St::Idle | St::Attack) && !slides;
+                        // With the edge of the page behind them: over the body.
+                        let away = if edge(o.x) < 70.0 { (o.x - self.cam - VIEW_W * 0.5).signum() } else { away };
+                        if slides {
+                            self.actors[f].x += away * (short * 0.10).min(2.2);
+                        }
+                        if back {
+                            self.actors[h].x -= away * (short * 0.10).clamp(0.6, 1.9);
+                        }
+                    } else if e.boss && !e.free() && matches!(o.st, St::Down | St::GetUp) && dx.abs() < 60.0 && dz < 30.0 {
+                        // A boss with something to say is not moved. The hero is.
+                        self.actors[h].x -= away * ((60.0 - dx.abs()) * 0.12).min(3.0);
                     }
                     continue;
                 }

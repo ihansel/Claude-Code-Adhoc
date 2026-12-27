@@ -83,10 +83,12 @@ rules of the game rather than the picture, so that what is seen is what can be h
 
 Five and more are not a bigger fight but another one, and it has rules of its own.
 
-- **Everybody has a place.** Those who wait stand in line on their side of the hero, in the order they came, each as far from
-  the next as the two are wide (`World::place`), and on the floor that is free in front of the hero and behind them in turn
-  (`World::lane_of`), so that a crowd is a ring and not a row. The first of the line is the next to attack, so nobody has to
-  push through his friends for it.
+- **Whoever has a good place keeps it.** Heaps are made by people who walk, not by people who wait: when everybody has a place
+  by formula, every step of the hero sends the whole crowd through itself. So each of them looks for the cheapest place there
+  is (`World::spot`): near where they are, clear of everybody else, on both sides and over the whole depth of the floor, no
+  further off than a crowd of that size needs. Mostly that is where they are standing.
+- **Nobody goes in through a friend** who is being beaten: from the other side, or not yet. With six and more, somebody with a
+  long reach may join the two whose turn it is.
 - **They have eyes.** Whoever walks goes round people, behind them where there is room, and slows down for whoever walks
   ahead. Whoever comes in through a door does not come in on top of whoever is standing in it. When the hero walks past
   somebody, that is his side now.

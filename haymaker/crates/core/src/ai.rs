@@ -18,12 +18,10 @@ const REAR: f32 = 156.0;
 /// How much further off everybody stands for a moment after somebody was sent
 /// flying. A crowd that opens and closes is alive.
 const GASP: f32 = 38.0;
-/// How far a place may move before whoever has it bothers to follow.
-const LAZY: f32 = 30.0;
 /// Less than this between the hero and the edge of the page, and nobody goes there.
-const PINCH: f32 = 80.0;
+const PINCH: f32 = 104.0;
 /// Ticks between two people starting a swing at the same hero.
-const BEAT: u64 = 32;
+const BEAT: u64 = 26;
 /// Ticks before the end of `alone` at which they swallow.
 const GULP: u32 = 24;
 /// Ticks of quiet before the last of a gang notices that they are.
@@ -193,9 +191,10 @@ impl World {
                 a.mind.side = if dx > 0.0 { -1.0 } else { 1.0 };
             }
             let peers = |o: &&Actor| o.team == 1 && o.id != 0 && o.alive() && o.mind.target == tid;
+            let mob = self.actors.iter().filter(peers).count();
             let slots = self.actors.iter().filter(peers).filter(|o| o.mind.slot).count();
-            if !a.mind.slot && a.mind.cool == 0 && !resting && (br.boss || slots < t.attackers as usize) {
-                let eager = 0.10 + br.nerve * 0.45 * (0.5 + t.aggression);
+            if !a.mind.slot && a.mind.cool == 0 && !resting && (br.boss || slots < t.attackers as usize + (br.far > 0.0 && mob > 5) as usize) {
+                let eager = 0.30 + br.nerve * 0.45 * (0.5 + t.aggression);
                 // Whoever stands nearest on his side goes: nobody has to push
                 // through his own friends to get there.
                 let line: Vec<&Actor> = self.actors.iter().filter(peers).filter(|o| o.id != a.id && o.mind.side == a.mind.side && waits(o)).collect();
@@ -205,6 +204,8 @@ impl World {
                     a.mind.slot_t = 0;
                 }
             }
+            // A friend is being beaten on this side: not through him.
+            let shut = |s: f32| self.actors.iter().filter(peers).any(|o| o.id != a.id && matches!(o.st, St::Hit | St::Stun | St::Reel) && (o.x - tx) * s > 0.0 && (o.x - tx).abs() < 100.0);
             let wing = self.wing();
             let lane = |s: f32| wing + if s > 0.0 { self.cam + VIEW_W - 26.0 - tx } else { tx - self.cam - 26.0 };
             // Between the hero and the edge of the page there is no room for
@@ -230,7 +231,7 @@ impl World {
                         return;
                     }
                 }
-                a.mind.gx = tx + a.mind.side * near;
+                a.mind.gx = tx + a.mind.side * if mob > 3 && shut(a.mind.side) && br.far <= 0.0 && !br.boss { near.max(REAR) } else { near };
                 a.mind.gz = clamp(tz + self.rng.range(-5.0, 0.5), 1.0, self.depth() - 1.0);
             } else {
                 // The hero has walked past: then this is the side, unless there are
@@ -239,30 +240,10 @@ impl World {
                 if (a.x - tx) * a.mind.side < 0.0 && count(-a.mind.side) <= count(a.mind.side) && !pinned(-a.mind.side) {
                     a.mind.side = -a.mind.side;
                 }
-                // Even out the two sides, a man at a time: the innermost of the
-                // longer line goes round.
-                let line = |s: f32| -> Vec<&Actor> { self.actors.iter().filter(peers).filter(|o| o.id != a.id && o.mind.side == s && waits(o)).collect() };
-                let (mine, other) = (line(a.mind.side), line(-a.mind.side));
-                let inner = mine.iter().all(|o| (o.x - tx).abs() > adx);
-                let calm = !resting && !self.actors.iter().filter(peers).any(|o| o.id != a.id && (o.x - tx) * o.mind.side < 0.0);
-                let long = mine.len() > other.len() + 1 || self.place(a, &mine, tx, tid).0 > lane(a.mind.side);
-                if calm && inner && long && self.place(a, &other, tx, tid).0 < lane(-a.mind.side) && self.rng.chance(0.5) || pinned(a.mind.side) {
-                    a.mind.side = -a.mind.side;
-                }
-                let (mut far, row) = self.place(a, &line(a.mind.side), tx, tid);
-                let mut off = self.lane_of(row, a.mind.side, tz);
-                let room = lane(a.mind.side).max(RING);
-                if far > room {
-                    // The line is full: between two of those in front, against the wall.
-                    far = RING + ELBOW * 0.8 + (far - room) % (room - RING).max(1.0);
-                    off = if tz > self.depth() * 0.5 { -80.0 } else { 80.0 };
-                }
-                if tz + off < 2.0 || tz + off > self.depth() - 2.0 {
-                    off = if off < -60.0 { 2.0 - tz } else { -off };
-                }
-                let (gx, gz) = (tx + a.mind.side * far, clamp(tz + off, 2.0, self.depth() - 2.0));
+                let (gx, gz) = self.spot(a, (tx, tz), tid, lane(-1.0), lane(1.0));
+                a.mind.side = if gx >= tx { 1.0 } else { -1.0 };
                 // Once there, stay there. Milling about is what makes a crowd a blur.
-                if (gx - a.mind.gx).abs() > LAZY || (gz - a.mind.gz).abs() > 14.0 || (a.mind.gx - tx) * a.mind.side < RING - 12.0 {
+                if gx != a.mind.gx || gz != a.mind.gz {
                     a.mind.gx = gx;
                     a.mind.gz = gz;
                 } else if a.st == St::Idle && on_screen {
@@ -416,23 +397,70 @@ impl World {
         (far, before.len())
     }
 
-    /// How far from the hero's own lane the one at this place in line stands.
-    /// The first all but on it; the next two as far to the front and to the back
-    /// as there is floor, the other way about on the other side, so that a crowd
-    /// is a ring and not a row.
-    fn lane_of(&self, row: usize, side: f32, tz: f32) -> f32 {
+    /// Where to wait. Whoever has a good place keeps it, and whoever has not
+    /// takes the nearest one that is free: a crowd that shuffles every time the
+    /// hero takes a step walks through itself all day. `left` and `right` are how
+    /// much floor there is either side of the hero.
+    fn spot(&self, a: &Actor, (tx, tz): (f32, f32), tid: u32, left: f32, right: f32) -> (f32, f32) {
+        let wide = |o: &Actor| self.kits[o.kit].half;
+        let others: Vec<&Actor> = self.actors.iter().filter(|o| o.id != 0 && o.id != a.id && o.team == 1 && !o.gone && o.mind.target == tid).collect();
+        let near = RING + if self.tick < self.awe { GASP } else { 0.0 };
         let far = self.depth();
-        let (near, back) = ((far - 4.0 - tz) * 0.92, (4.0 - tz) * 0.92);
-        let first = if side > 0.0 { near } else { back };
-        let other = if side > 0.0 { back } else { near };
-        // Against a wall there is no floor on one side: half of the other, then.
-        let or = |a: f32, b: f32| if a.abs() < 26.0 { b * 0.5 } else { a };
-        match row {
-            0 => -14.0 * side,
-            r if r % 3 == 1 => or(first, other),
-            r if r % 3 == 2 => or(other, first),
-            _ => first * 0.45,
+        // Two or three of them stay close; only a crowd needs the whole street.
+        let n = others.iter().filter(|o| waits(o)).count() as f32;
+        let reach = near + n * if n > 2.0 { 44.0 } else { 26.0 };
+        let cost = |x: f32, z: f32| -> f32 {
+            let (side, d) = (if x >= tx { 1.0 } else { -1.0 }, (x - tx).abs());
+            let mut c = (x - a.x).abs() + (z - a.z).abs() * 0.8 + (d - near).max(0.0) * 0.35 + (d - reach).max(0.0) * 1.3 + (near - d).max(0.0) * 4.0;
+            // To the other side is a walk round the hero.
+            if (a.x - tx) * side < 0.0 {
+                c += 90.0;
+            }
+            // The hero's own lane is for whoever's turn it is.
+            c += (1.0 - (z - tz).abs() / 22.0).max(0.0) * 40.0;
+            for o in &others {
+                if matches!(o.st, St::Down | St::GetUp | St::Reel | St::Dead) {
+                    if (o.x - x).abs() < 56.0 && (o.z - z).abs() < 28.0 {
+                        c += 60.0;
+                    }
+                    continue;
+                }
+                // Where they are going, if they are going anywhere.
+                let (ox, oz) = if waits(o) { (o.mind.gx, o.mind.gz) } else { (o.x, o.z) };
+                let sep = wide(a) + wide(o) + ELBOW;
+                let twin = if o.kit == a.kit { 1.25 } else { 1.0 };
+                let k = 1.0 - (ox - x).abs() / sep;
+                if k > 0.0 {
+                    c += k * twin * if (oz - z).abs() < 30.0 { 260.0 } else { 150.0 };
+                }
+                if (ox - tx) * side > 0.0 {
+                    c += 16.0;
+                }
+            }
+            c
+        };
+        let mut best = (f32::MAX, (a.mind.gx, a.mind.gz));
+        let mut look = |x: f32, z: f32, keep: f32| {
+            let d = if x >= tx { right } else { left };
+            if (x - tx).abs() > d.max(PINCH) && d >= PINCH || d < PINCH {
+                return;
+            }
+            let c = cost(x, z) - keep;
+            if c < best.0 {
+                best = (c, (x, z));
+            }
+        };
+        // What they have, or are on the way to, is worth a good deal.
+        look(a.mind.gx, a.mind.gz, 70.0);
+        look(a.x, clamp(a.z, 2.0, far - 2.0), 30.0);
+        for side in [-1.0, 1.0] {
+            for i in 0..9 {
+                for lane in [0.05, 0.35, 0.65, 0.95] {
+                    look(tx + side * (near + i as f32 * 26.0), far * lane, 0.0);
+                }
+            }
         }
+        best.1
     }
 
     /// Waiting is acting too. One at a time, or it is a chorus line.

@@ -433,7 +433,7 @@ impl World {
     }
 
     /// Runaways do not hold up a fight.
-    fn live_foes(&self) -> usize {
+    pub(crate) fn live_foes(&self) -> usize {
         self.actors.iter().filter(|a| a.team == 1 && !a.gone && a.hp > 0.0 && self.kits[a.kit].def.brain.flees == 0).count()
     }
 

@@ -756,6 +756,7 @@ fn the_cannery_cans() {
             w.paused = false;
             n += std::mem::take(&mut w.events).iter().filter(|e| matches!(e, sim::Ev::Tinned { .. })).count();
             assert!(w.actors.iter().filter(|a| a.team == 0 && a.id != 0).all(|a| !a.gone), "a hero went into a tin");
+            assert!(w.tick < 60 * 60 * 10, "seed {seed}: nobody can get at anybody");
         }
     }
     println!("{n} canned");

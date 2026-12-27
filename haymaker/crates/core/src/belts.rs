@@ -627,12 +627,20 @@ impl World {
             let (up, down) = (dz - d, dz + d);
             let out = if a.z + up < 2.0 || down.abs() < up.abs() && a.z + down < self.depth() - 2.0 { down } else { up };
             if in_x && in_z {
+                let over = gz * out < 0.0 && gz.abs() > d;
                 gz = out + out.signum() * 6.0;
-                if w - dx.abs() < out.abs() {
+                if over || w - dx.abs() < out.abs() {
                     gx = -dx.signum() * 60.0;
                 }
             } else if in_x && dz * gz > 0.0 && gz.abs() > dz.abs() - d {
+                // Straight across it is where they want to go: round the end of it,
+                // then, the one on this side if the page has room there.
                 gz = 0.0;
+                let mut s = if dx > 0.0 { -1.0 } else { 1.0 };
+                if !(self.cam + 26.0..self.cam + VIEW_W - 26.0).contains(&(p.x + s * (w + 8.0))) {
+                    s = -s;
+                }
+                gx = p.x + s * (w + 8.0) - a.x;
             } else if in_z && dx * gx > 0.0 && gx.abs() > dx.abs() - w {
                 if gx.abs() > dx.abs() {
                     gz = out + out.signum() * 6.0;

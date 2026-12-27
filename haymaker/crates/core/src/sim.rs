@@ -1633,7 +1633,7 @@ impl World {
                 continue;
             }
             if (v.x - x).abs() < 26.0 && (v.z - z).abs() < 20.0 && (v.y - y).abs() < 70.0 {
-                let h = Hit { dmg: 9.0, react: React::Launch, lift: 4.4, push: 3.0, stop: 5, fx: "spark".into(), sfx: "hit_heavy".into(), ..Hit::default() };
+                let h = Hit { dmg: 18.0, react: React::Launch, lift: 4.4, push: 3.0, stop: 5, fx: "spark".into(), sfx: "hit_heavy".into(), ..Hit::default() };
                 let mut v = std::mem::take(&mut self.actors[k]);
                 let at = ((v.x + x) * 0.5, y + 40.0, v.z);
                 self.wound(&mut v, &h, 9.0, dir, by, team, at);
@@ -1966,11 +1966,11 @@ impl World {
                 if k == i || v.team != team || !v.hittable() || v.st == St::Down || v.st == St::Fly || v.st == St::Held {
                     continue;
                 }
-                if (v.x - fx).abs() < 28.0 && (v.z - fz).abs() < 24.0 && (v.y - fy).abs() < 70.0 {
-                    let h = Hit { dmg: 9.0, react: React::Launch, lift: 4.4, push: 3.0, stop: 5, fx: "spark".into(), sfx: "hit_heavy".into(), ..Hit::default() };
+                if (v.x - fx).abs() < 40.0 && (v.z - fz).abs() < 34.0 && (v.y - fy).abs() < 70.0 {
+                    let h = Hit { dmg: 18.0, react: React::Launch, lift: 4.4, push: 3.0, stop: 5, fx: "spark".into(), sfx: "hit_heavy".into(), ..Hit::default() };
                     let mut v = std::mem::take(&mut self.actors[k]);
                     let at = ((v.x + fx) * 0.5, fy + 40.0, v.z);
-                    self.wound(&mut v, &h, 9.0, vx.signum(), by, team ^ 1, at);
+                    self.wound(&mut v, &h, 18.0, vx.signum(), by, team ^ 1, at);
                     self.actors[k] = v;
                     self.actors[i].vx *= 0.75;
                     self.actors[i].stop = 4;
@@ -2401,7 +2401,7 @@ impl World {
             if n > 0.0 && !was {
                 // A super may not have finished with them yet.
                 if self.hush == 0 {
-                    v.vx *= 1.0 + 0.34 * n;
+                    v.vx *= 1.0 + 0.44 * n;
                     v.vy *= 1.0 - (0.09 * n).min(0.3);
                 }
                 let to = if n as u32 % 2 == 1 { -1.0 } else { 1.0 } * if v.z < 30.0 { -1.0 } else { 1.0 };
@@ -2461,7 +2461,7 @@ impl World {
         let hero = self.find(by).filter(|i| self.actors[*i].team == 0).map(|i| self.actors[i].x);
         let pick = if hard {
             // Now and then one of them leaves the street altogether.
-            let page = hero.is_some() && self.since > 7 && dmg > 9.0 && h.react == React::Launch && self.hush == 0 && self.rng.chance(0.4);
+            let page = hero.is_some() && self.live_foes() < 4 && self.since > 7 && dmg > 9.0 && h.react == React::Launch && self.hush == 0 && self.rng.chance(0.4);
             if !page { return false } else { GLASS }
         } else {
             let n = self.rng.int(4) as u8;
@@ -3263,6 +3263,20 @@ impl World {
                             o.x += s * x * slides;
                             o.z = clamp(o.z + s * z * slides, 0.0, far);
                         }
+                    }
+                    continue;
+                }
+                // Whoever comes down does not come down on somebody lying there.
+                let lands = |o: &Actor| o.team == 1 && o.id != 0 && o.stop == 0 && o.st == St::Fly && !o.lost && !o.boss && o.vy < 0.0 && o.y < 60.0;
+                if self.hush == 0 && (lands(a) && limp(b) || lands(b) && limp(a)) {
+                    let (f, l) = if lands(a) { (i, k) } else { (k, i) };
+                    let dx = self.actors[f].x - self.actors[l].x;
+                    if dx.abs() < 70.0 && (self.actors[f].z - self.actors[l].z).abs() < 24.0 {
+                        let far = self.run.def.depth;
+                        let to = if self.actors[l].z > far * 0.5 { -1.3 } else { 1.3 };
+                        let o = &mut self.actors[f];
+                        o.x += if dx >= 0.0 { 2.2 } else { -2.2 };
+                        o.z = clamp(o.z + to, 0.0, far);
                     }
                     continue;
                 }

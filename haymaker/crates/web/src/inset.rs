@@ -198,7 +198,7 @@ impl App {
     /// Draws the panel that is open, if there is one.
     pub fn d_inset(&mut self, v: &View, pages: &mut Vec<Page>) {
         self.hud.inset = None;
-        let Some(n) = self.insets.now else { return };
+        let Some(mut n) = self.insets.now else { return };
         let (Some(i), Some(at)) = (self.world.find(n.who), self.head(v, n.who)) else {
             return self.insets.clear();
         };
@@ -237,7 +237,7 @@ impl App {
                 a.id != 0 && a.hp > 0.0 && share([foot[0] - half, top[1], foot[0] + half, foot[1]], me) > 0.12
             });
             if under {
-                self.insets.now = Some(Inset { long: n.t, ..n });
+                n.long = n.t;
             }
         }
         let side = if spot[0] + w * 0.5 > W * 0.5 { 1.0 } else { -1.0 };

@@ -1216,7 +1216,17 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         if let Some((_, c, _)) = &fx.plate {
             // Whoever is being hit is paper; everybody else is shadow.
             let c = linear(*c);
-            b.tint = if a.stop > 0 && a.st != St::Attack { [0.92, 0.85, 0.68, 1.0] } else { [c[0] * 0.55, c[1] * 0.45, c[2] * 0.45, 1.0] };
+            // With a crowd about, whoever threw it keeps their own colours, and
+            // whoever has nothing to do with it goes darker still.
+            let many = w.foes().filter(|f| f.alive()).count() > 3;
+            b.tint = if a.stop > 0 && a.st != St::Attack {
+                [0.92, 0.85, 0.68, 1.0]
+            } else if many && a.st == St::Attack {
+                [0.0; 4]
+            } else {
+                let k = if many { 0.55 } else { 1.0 };
+                [c[0] * 0.55 * k, c[1] * 0.45 * k, c[2] * 0.45 * k, 1.0]
+            };
         } else if a.flash > 2 && fx.flashy && fx.pale(a.id) {
             b.tint = [0.92, 0.85, 0.70, 0.9];
         }

@@ -465,6 +465,10 @@ impl World {
             }
             // The hero's own lane is for whoever's turn it is.
             c += (1.0 - (z - tz).abs() / 22.0).max(0.0) * 40.0;
+            // And nobody waits between the hero and whoever is watching.
+            if z > tz + 6.0 && d < 150.0 {
+                c += 70.0;
+            }
             for o in &others {
                 if matches!(o.st, St::Down | St::GetUp | St::Reel | St::Dead) {
                     if (o.x - x).abs() < 56.0 && (o.z - z).abs() < 28.0 {
@@ -526,7 +530,7 @@ impl World {
         if turns > (mob > 4) as usize && !floored {
             return;
         }
-        if self.rng.chance(if floored { 0.45 } else if mob > 4 { 0.30 } else { 0.12 }) {
+        if self.rng.chance(if floored { 0.45 } else if mob > 4 { 0.42 } else { 0.26 }) {
             let n = if floored { "jeer" } else { ["jeer", "dare", "limber", "spar", "goad"][self.rng.int(5) as usize] };
             // Nobody does what the one beside them is doing.
             if self.actors.iter().any(|o| o.mind.act > 0 && Some(&o.mind.play) == self.kits[o.kit].clip_ix.get(n)) {

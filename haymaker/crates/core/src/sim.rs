@@ -742,7 +742,10 @@ impl World {
                             a.gone = a.team == 1;
                         }
                     }
-                } else if a.t > if a.team == 0 { 26 } else { 40 } {
+                } else if a.t > if a.team == 0 { 26 } else if self.actors.iter().any(|o| o.id != 0 && o.id != a.id && o.team == 1 && o.alive() && !matches!(o.st, St::Down | St::Fly | St::Thrown)) { 40 } else {
+                    // Nobody else is on their feet: no time to lie about.
+                    18 + a.id % 3 * 9
+                } {
                     self.go(a, St::GetUp, "getup");
                 }
             }

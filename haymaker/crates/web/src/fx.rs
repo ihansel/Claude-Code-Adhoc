@@ -476,7 +476,7 @@ impl Fx {
                 self.scrap("plank", "crate", x, y, z, 3);
             }
             _ => {
-                self.crack(x, y, z, r * 1.1, gold, 6.0);
+                self.crack(x, y, z, r * 1.45, gold, 7.0);
                 self.streaks(4, x, y, z, dir, gold, 5.0);
                 self.light(x, y, z, 95.0, gold, 1.0, 7.0);
             }

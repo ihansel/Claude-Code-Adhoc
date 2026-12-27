@@ -473,7 +473,8 @@ fn a_night_is_always_fair() {
                     met.insert(w.kits[f.kit].id.clone());
                     let t = dead.entry(f.id).or_insert(0);
                     *t = if f.hp <= 0.0 { *t + 1 } else { 0 };
-                    assert!(*t < 420, "{} is dead on their feet at {last}: {:?}", w.kits[f.kit].id, f.st);
+                    // The longest farewell there is takes 316, and people kick those who are down.
+                    assert!(*t < 520, "{} is dead on their feet at {last}: {:?}", w.kits[f.kit].id, f.st);
                 }
             }
         }

@@ -441,7 +441,7 @@ pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
             b.shadow = id != h.load;
             // Part of the night until somebody has a hand on the winch.
             if id == h.load && r.load == Load::Up {
-                b.dusk = 0.7;
+                b.dusk = 1.15;
             }
             v.bodies.push(b);
         };

@@ -393,11 +393,13 @@ impl Crew {
             // what keeps a heap of people a heap of people.
             let behind = a.team == 1 && !a.boss && a.stop == 0 && !matches!(a.st, St::Attack | St::Held | St::Thrown | St::Fly)
                 && w.actors.iter().any(|o| o.id != a.id && !o.gone && o.st != St::Down && o.z > a.z + 2.0 && (o.x - a.x).abs() < 34.0 && (o.y - a.y).abs() < 60.0);
-            let deep: f32 = if waits { if crowd > 4 { 1.2 } else { 1.0 } } else if behind { 0.75 } else { 0.0 };
+            let beaten = a.team == 1 && !a.boss && a.hp <= 0.0 && matches!(a.st, St::Down | St::Dead | St::Reel) && a.y <= 1.0;
+            // The beaten are part of the floor.
+            let deep: f32 = if beaten { 1.2 } else if waits { if crowd > 4 { 1.2 } else { 1.0 } } else if behind { 0.75 } else { 0.0 };
             act.dusk = if act.dusk < deep { (act.dusk + 0.07).min(deep) } else { (act.dusk - 0.20).max(deep) };
             // Whoever matters is cut out of whoever does not.
             let near = |o: &&Actor| o.id != a.id && !o.gone && (o.x - a.x).abs() < 74.0 && (o.z - a.z).abs() < 70.0;
-            let clear = if crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else if deep == 0.0 { 0.45 } else { 0.25 } } else { 0.0 };
+            let clear = if !beaten && crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else if deep == 0.0 { 0.45 } else { 0.25 } } else { 0.0 };
             act.halo += (clear - act.halo) * 0.18;
             act.lead += (front - act.lead) * if shown { 0.14 } else { 0.5 };
             // The blow, felt.
@@ -743,6 +745,16 @@ impl Crew {
         if let Some(l) = w.run.def.encounters.get(w.run.enc).and_then(|e| e.lens).filter(|_| speed < 0.1 && matches!(w.run.phase, Phase::Fight | Phase::Clear)) {
             want.zoom = want.zoom.min(l[0]);
             want.up += l[1];
+        }
+        // Two heroes are both the hero: whatever the shot is, they are both on
+        // the page, with room to swing at either side of it.
+        if heroes.len() > 1 {
+            let (lo, hi) = heroes.iter().fold((f32::MAX, f32::MIN), |(l, h), a| (l.min(a.x * M), h.max(a.x * M)));
+            let most = (8.0 / (hi - lo + 2.0 * EDGE)).max(0.84);
+            if want.zoom > most {
+                want.zoom = most;
+                speed = speed.max(0.10);
+            }
         }
         // Nobody may be cut off by a clever shot.
         let room = (4.34 * (1.0 - 1.0 / want.zoom)).max(0.0) + 0.05;

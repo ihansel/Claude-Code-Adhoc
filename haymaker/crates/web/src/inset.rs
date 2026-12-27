@@ -108,7 +108,7 @@ impl Insets {
     /// face, their name and what is said about them. Says whose.
     pub fn newcomer(&mut self, w: &World, met: &[String], k: f32) -> Option<String> {
         // Not while somebody has the whole page to themselves.
-        if self.now.is_some() || self.rest < 24.0 || w.hush > 0 {
+        if self.now.is_some() || self.rest < 24.0 || w.finisher() {
             return None;
         }
         // Nor in the middle of a brawl: there is no corner of it that is empty.

@@ -431,6 +431,8 @@ pub struct Move {
     pub cancel: u32,
     pub cost_hp: f32,
     pub cost_meter: f32,
+    /// For supers: what becomes of everybody who stands near while it runs.
+    pub ring: Option<Ring>,
     pub throw: Option<Throw>,
     pub shot: Option<Shot>,
     /// Shows a warning glint: this one hurts.
@@ -617,6 +619,31 @@ pub struct Exit {
 impl Default for Brain {
     fn default() -> Self {
         Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], last: vec![], calls: vec![], send: String::new(), release: String::new(), cues: vec![], once: vec![], rides: false, fair: false, exit: None, flees: 0, sack: vec![] }
+    }
+}
+
+/// Places for everybody round a super.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Ring {
+    /// From how far off they are in it.
+    pub reach: f32,
+    /// How far from the striker the first of them stands, and each next one
+    /// from the one before.
+    pub first: f32,
+    pub step: f32,
+    /// How far behind and in front of the striker's own line they take turns.
+    pub lane: f32,
+    /// Until which tick of the clip.
+    pub to: f32,
+    /// How much of a blow goes round to those it did not land on, and for how
+    /// long they reel.
+    pub share: f32,
+    pub stun: u32,
+}
+impl Default for Ring {
+    fn default() -> Ring {
+        Ring { reach: 210.0, first: 56.0, step: 34.0, lane: 26.0, to: 90.0, share: 0.5, stun: 34 }
     }
 }
 

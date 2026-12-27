@@ -386,6 +386,10 @@ pub struct World {
     /// World ticks to hold everyone but `super_by` still.
     pub hush: u32,
     pub super_by: u32,
+    /// Who has a place in the super that is running: see [`crate::ring`].
+    pub ringed: Vec<u32>,
+    /// How many blows of it have been thrown.
+    pub rung: usize,
     /// The tick somebody last began a swing at a hero.
     pub swung: u64,
     /// The tick two heroes last struck as one.
@@ -498,6 +502,7 @@ impl World {
         }
         self.step_things();
         self.step_fires();
+        self.muster();
         self.separate();
         self.strew();
         self.tally();
@@ -595,6 +600,10 @@ impl World {
         a.inv = a.inv.saturating_sub(1);
         a.chain_t = a.chain_t.saturating_sub(1);
         if a.combo_t > 0 {
+            // With nobody left to hit, the count has been read soon enough.
+            if self.run.phase != crate::stage::Phase::Fight && !self.run.def.encounters.is_empty() && !self.calm {
+                a.combo_t = a.combo_t.min(45);
+            }
             a.combo_t -= 1;
             if a.combo_t == 0 {
                 self.bank_combo(a);
@@ -2436,6 +2445,8 @@ impl World {
         let kits = self.kits.clone();
         let kit = &kits[v.kit];
         let first = v.hp > 0.0;
+        // Nobody goes down before the count is over.
+        let dmg = if self.spared(v) { dmg.min((v.hp - 1.0).max(0.0)) } else { dmg };
         v.hp -= dmg;
         if self.tough && v.team == 0 {
             v.hp = v.hp.max(1.0);
@@ -2728,7 +2739,8 @@ impl World {
         let hero = self.find(by).filter(|i| self.actors[*i].team == 0).map(|i| self.actors[i].x);
         let pick = if hard {
             // Now and then one of them leaves the street altogether.
-            let page = hero.is_some() && self.live_foes() < 4 && self.since > 7 && dmg > 9.0 && h.react == React::Launch && self.hush == 0 && self.rng.chance(0.4);
+            // Not while anybody is about to do something the player must see.
+            let page = hero.is_some() && self.live_foes() < 3 && !self.foes().any(|f| f.st == St::Attack) && self.since > 11 && dmg > 9.0 && h.react == React::Launch && self.hush == 0 && self.rng.chance(0.4);
             if !page { return false } else { GLASS }
         } else {
             let n = self.rng.int(4) as u8;
@@ -3548,6 +3560,8 @@ impl World {
 
     fn separate(&mut self) {
         const WIDE: f32 = 100.0;
+        // Whoever is doubled over a fist takes up more room in front.
+        const DOUBLED: f32 = 10.0;
         self.clear();
         for i in 0..self.actors.len() {
             for k in i + 1..self.actors.len() {
@@ -3564,7 +3578,7 @@ impl World {
                     let open = e.guard <= 0.0 || e.face * -away < 0.0 || e.st == St::Stun;
                     // Only by walking into them: everybody else gets a body's width.
                     let holds = matches!(o.st, St::Walk | St::Run) && o.vx * away > 0.2;
-                    let body = if self.kits[e.kit].def.stats.grab && !e.boss && open && holds { 28.0 } else { (self.kits[o.kit].half + self.kits[e.kit].half + 14.0).max(46.0) + if open { 0.0 } else { e.bulwark(away) * 0.8 } };
+                    let body = if self.kits[e.kit].def.stats.grab && !e.boss && open && holds { 28.0 } else { (self.kits[o.kit].half + self.kits[e.kit].half + 14.0).max(46.0) + if matches!(e.st, St::Hit | St::Stun) && !e.boss { DOUBLED } else { 0.0 } + if open { 0.0 } else { e.bulwark(away) * 0.8 } };
                     if dx.abs() < body && dz < 16.0 && loose(o) && loose(e) && (o.stop == 0 || e.stop == 0) {
                         let short = body - dx.abs();
                         // The one who is swinging keeps their feet.
@@ -3677,14 +3691,14 @@ impl World {
                 // moved, but is made room for.
                 let swings = |o: &Actor| matches!(o.st, St::Attack | St::Reel) && o.grounded();
                 let up = |o: &Actor| o.team == 1 && o.id != 0 && (gives(o) || swings(o));
-                if !up(a) || !up(b) {
+                if !up(a) || !up(b) || self.ringed.contains(&a.id) && self.ringed.contains(&b.id) {
                     continue;
                 }
                 let (dx, dz) = (b.x - a.x, b.z - a.z);
                 // Those taking the same beating fan out, but not out of reach
                 // of the blow that finishes it.
                 let taking = |o: &Actor| matches!(o.st, St::Hit | St::Stun);
-                let wide = if taking(a) && taking(b) { if self.hush > 0 { 26.0 } else { 62.0 } } else { WIDE } + (self.kits[a.kit].half + self.kits[b.kit].half - 32.0) * 0.8 + if a.boss != b.boss { 26.0 } else { 0.0 };
+                let wide = if taking(a) && taking(b) { if self.hush > 0 { 26.0 } else { 78.0 } } else { WIDE } + (self.kits[a.kit].half + self.kits[b.kit].half - 32.0) * 0.8 + if a.boss != b.boss { 26.0 } else { 0.0 };
                 let near = 1.0 - dz.abs() / 160.0;
                 if dx.abs() < wide && near > 0.0 {
                     // Whoever's turn it is walks on; the other makes way.

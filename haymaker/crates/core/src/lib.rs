@@ -16,6 +16,7 @@ pub mod sluice;
 pub mod spite;
 pub mod pace;
 pub mod practice;
+pub mod ring;
 pub mod stage;
 pub mod tether;
 pub mod wreck;

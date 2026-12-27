@@ -200,6 +200,8 @@ pub struct Act {
     lead: f32,
     /// How far they stand in the dark, waiting their turn.
     dusk: f32,
+    /// How far they have gone into the crowd.
+    frieze: f32,
     halo: f32,
     /// How far off their feet somebody's arm has them, in metres.
     up: f32,
@@ -396,7 +398,7 @@ impl Crew {
             let new = self.acts.get(&a.id).is_none_or(|x| x.kit != a.kit || (x.at - at).len() > 1.6);
             if new {
                 let p = Puppet::new(&who.bind);
-                self.acts.insert(a.id, Act { sk: p.skel, p, kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, halo: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, up: 0.0, give: [V3::ZERO; 2], bob: Bob::default() });
+                self.acts.insert(a.id, Act { sk: p.skel, p, kit: a.kit, at, old: at, side: a.face, hp: a.hp, hurt: 0.0, halo: 0.0, grip: [[[0.0; 4]; 3]; 2], pack: [[[0.0; 4]; 3]; 2], seen: 0, idle: 0.0, clip: 0, gait: 0.0, lead: 0.0, dusk: 0.0, frieze: 0.0, up: 0.0, give: [V3::ZERO; 2], bob: Bob::default() });
             }
             let act = self.acts.get_mut(&a.id).unwrap();
             act.seen = self.n;
@@ -416,8 +418,10 @@ impl Crew {
             // The beaten are part of the floor.
             // And whoever is down for now is not who to look at either.
             let floored = a.team == 1 && !a.boss && a.st == St::Down && a.stop == 0 && a.y <= 1.0;
-            let deep: f32 = if beaten { 1.7 } else if floored { 0.75 } else if waits { if crowd > 4 { 0.62 } else { 0.5 } } else if behind { 0.42 } else { 0.0 };
+            let deep: f32 = if beaten { 1.7 } else if floored { 0.75 } else if waits { 0.5 } else if behind { 0.42 } else { 0.0 };
             act.dusk = if act.dusk < deep { (act.dusk + 0.07).min(deep) } else { (act.dusk - 0.20).max(deep) };
+            // In at a stroll, out in two ticks: somebody whose turn it is lights up.
+            act.frieze = if waits && a.stop == 0 { (act.frieze + 0.08).min(1.0) } else { (act.frieze - 0.45).max(0.0) };
             // Whoever matters is cut out of whoever does not.
             let near = |o: &&Actor| o.id != a.id && !o.gone && (o.x - a.x).abs() < 74.0 && (o.z - a.z).abs() < 70.0;
             let clear: f32 = if !beaten && crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.5 } else if a.stop > 0 || a.st == St::Attack { 0.55 } else if deep == 0.0 { 0.30 } else { 0.0 } } else { 0.0 };
@@ -1308,6 +1312,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         b.halo = act.halo;
         b.ours = a.player.is_some();
         b.dusk = act.dusk * w.data.tuning.lurk.clamp(0.0, 1.0);
+        b.frieze = act.frieze * w.data.tuning.lurk.clamp(0.0, 1.0);
         b.smear = [if matches!(a.st, St::Fly | St::Thrown | St::Down | St::Dead) { 0.30 } else { 0.85 }, a.id as f32];
         let e = act.p.pose.0;
         // Eyes shut now and then, at nobody's convenience.
@@ -1409,6 +1414,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 q.smear = [if d.is_some_and(|d| d.butt > 0.0) { 0.22 } else { 0.9 }, 3.0];
                 q.lead = b.lead;
                 q.dusk = b.dusk;
+                q.frieze = b.frieze;
                 v.bodies.push(q);
             }
             if let Some(h) = d.filter(|_| hand.is_some()).and_then(|d| d.hangs.as_ref()) {

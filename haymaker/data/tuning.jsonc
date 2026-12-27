@@ -42,7 +42,7 @@
   "slowmo_ko": 40,
   "skid": 0.84,          // speed a runner keeps with every tick of braking
   "limp": 1.0,           // how loose the limbs of a flying body are, 0 to 1
-  "lurk": 1.0,           // how far those who wait their turn stand in the dark, 0 to 1
+  "lurk": 1.0,           // how far those who wait their turn are drawn in ink and the shadow colour of the page, 0 to 1
   "voices": 1.0,         // how loud grunts, shouts and yells are; 0 for a silent film
   "insets": 1.0,         // how long the small panels with a close-up stay; 0 for none
   // Two heroes on one jaw: within `window` ticks the second blow is worth `dmg` times itself

@@ -1801,3 +1801,48 @@ fn a_hook_is_not_held_up() {
     // With nobody in the way it is 74.
     assert!(came < 85.0, "still {came} off after {hooked} ticks on the line");
 }
+
+/// Whoever stands near a super is in it: nobody goes down before the last blow,
+/// and the last blow finds everybody.
+#[test]
+fn a_super_has_everybody_in_it() {
+    let c = game();
+    let mut w = world(&c, "fishmarket", &["rook"], 5);
+    (w.calm, w.still) = (true, true);
+    for _ in 0..180 {
+        w.step(&[Input::default()]);
+    }
+    let (x, z) = w.heroes().next().map(|a| (a.x, a.z)).unwrap();
+    let mut gang = vec![];
+    for (off, hp) in [(50.0, 9.0), (90.0, 30.0), (130.0, 9.0), (-80.0, 9.0)] {
+        let id = w.spawn(&Spawn { who: "grit".into(), ..Default::default() });
+        let i = w.find(id).unwrap();
+        let f = &mut w.actors[i];
+        (f.x, f.z, f.y, f.st, f.hp) = (x + off, z, 0.0, St::Idle, hp);
+        gang.push(id);
+    }
+    let i = w.actors.iter().position(|a| a.team == 0).unwrap();
+    let mut a = std::mem::take(&mut w.actors[i]);
+    (a.face, a.meter) = (1.0, 100.0);
+    assert!(w.start(&mut a, "lastround"));
+    w.actors[i] = a;
+    let mut reeled = [0; 4];
+    for _ in 0..400 {
+        w.step(&[Input::default()]);
+        let h = w.heroes().next().unwrap();
+        if h.st != St::Attack {
+            break;
+        }
+        for (n, id) in gang.iter().enumerate() {
+            let f = w.find(*id).map(|i| &w.actors[i]);
+            if h.ct < 90.0 {
+                let f = f.expect("gone before the count was over");
+                assert!(f.hp > 0.0 && f.y <= 0.0, "number {n} went down at {}", h.ct);
+                reeled[n] += (f.st == St::Hit) as u32;
+            } else if h.ct > 100.0 {
+                assert!(f.is_none_or(|f| f.hp <= 0.0 || f.st == St::Fly), "number {n} was left out of it");
+            }
+        }
+    }
+    assert!(reeled.iter().all(|n| *n > 30), "somebody only looked on: {reeled:?}");
+}

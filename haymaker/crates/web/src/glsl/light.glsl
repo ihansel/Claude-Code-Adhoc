@@ -2,7 +2,7 @@
 uniform sampler2D uPal;
 uniform sampler2DShadow uShadow;
 uniform mat4 uShadowM;
-uniform vec3 uEye, uKey, uKeyDir, uSky, uGround, uRim, uRimDir, uHaze;
+uniform vec3 uEye, uKey, uKeyDir, uSky, uGround, uRim, uRimDir, uHaze, uWash;   // uWash: what the shadows of this page are printed in
 uniform vec4 uFog;      // start, reach, most, floor mist
 uniform float uT, uFlash;
 uniform int uN;

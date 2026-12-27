@@ -242,6 +242,12 @@ A move that costs 100 `cost_meter` is a super. It opens with 27 ticks in which n
 its name goes across the top of the page, so give its clip a wind-up of about 34 ticks. Rook's
 `lastround`, Juno's `express` and Bosun's `landfall` use everything above.
 
+With a `ring`, everybody near is in it: `{"reach":210, "first":56, "step":48, "lane":26, "to":90,
+"share":0.5, "stun":34}`. Until tick `to` whoever stands within `reach` is moved to a place of their
+own, the first `first` from the striker and each next one `step` further, `lane` behind and in front
+by turns. Every blow shakes all of them and costs those it did not land on `share` of it. Nobody
+goes down before `to`, so put the blow that ends it after that, `around` and wide enough.
+
 ### Brains
 
 `nerve` is how readily they step in. `ring` is how far off they wait for a turn. `far` makes

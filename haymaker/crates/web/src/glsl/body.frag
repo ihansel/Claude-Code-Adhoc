@@ -4,7 +4,7 @@ in float vJ;            // how far the jaw has carried this point, on the face m
 flat in ivec3 vT;
 uniform vec4 uAt;
 uniform float uUnit;    // metres to a unit of the page, a metre away; 0 in a portrait
-uniform float uPalRow, uFade, uWet, uFront, uPx, uDusk;   // uFront: which way the body looks
+uniform float uPalRow, uFade, uWet, uFront, uPx, uDusk, uFrieze;   // uFrieze: how far they are part of the crowd rather than of the fight; uFront: which way the body looks
 uniform vec4 uTint;     // hit flash or status: colour, amount
 uniform float uPool;    // under this height they are under water
 uniform vec4 uGlow;     // aura: colour, amount
@@ -976,6 +976,18 @@ void main() {
     float lost = smoothstep(.36, .46, noise(vec2(vW.y * 5.5 + uAt.x * 3., 4.))), w_ = wide * .62;
     float cut_ = smoothstep(w_ + .7, w_ - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.10, .30, dot(f, vec3(sign(uKeyDir.x + .001) * .90, .36, -.12))) * smoothstep(.10, .25, open);
     c = mix(c, uRim / max(max(uRim.r, max(uRim.g, uRim.b)), .02) * .62, cut_ * lost * uDusk);
+  }
+  if (uFrieze > 0.) {
+    // A crowd is a frieze: ink, and the one colour the shadows of this page are
+    // printed in, whatever they wear. Each keeps the loudest thing on them, and
+    // steps into colour with their turn.
+    float mx_ = max(local.r, max(local.g, local.b)), loud = smoothstep(.62, .80, (mx_ - min(local.r, min(local.g, local.b))) / max(mx_, .01)) * smoothstep(.22, .40, mx_) * (flesh ? 0. : 1.);
+    float v_ = lum(alb), up_ = smoothstep(.10, .55, v_);
+    vec3 flat_ = uWash * mix(.42, 1.35, up_) + vec3(.09) * smoothstep(.45, .8, v_);
+    vec3 crowd_ = mix(uWash * .07, flat_, smoothstep(.35, .65, lit) * smoothstep(.02, .06, v_));
+    float w_ = wide * .75, edge_ = smoothstep(w_ + .7, w_ - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.10, .30, dot(f, vec3(sign(uKeyDir.x + .001) * .90, .36, -.12))) * smoothstep(.10, .25, open);
+    crowd_ = mix(crowd_, uRim / max(max(uRim.r, max(uRim.g, uRim.b)), .02) * .80, edge_);
+    c = mix(c, crowd_, uFrieze * (1. - .80 * loud) * (1. - rim) * (m == GLOWM ? 0. : 1.));
   }
   c = mix(c, uGlow.rgb, rim);
   if (m == GLOWM) {

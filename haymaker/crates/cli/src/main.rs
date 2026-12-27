@@ -254,7 +254,7 @@ fn crowd(st: &str, h: &str, runs: u32, skill: f32, lead: f32) -> Crowd {
             let hid = covered(outline(&w, p), &front);
             c.hidden += hid;
             c.lost += (hid > 0.5) as u32;
-            let up: Vec<&&Actor> = foes.iter().filter(|f| !matches!(f.st, St::Down | St::GetUp | St::Fly | St::Thrown | St::Held)).collect();
+            let up: Vec<&&Actor> = foes.iter().filter(|f| !matches!(f.st, St::Down | St::GetUp | St::Fly | St::Thrown | St::Held | St::Tinned)).collect();
             quiet = if up.len() >= 3 && !foes.iter().any(|f| f.st == St::Attack) { quiet + 1 } else { 0 };
             c.calm += (quiet > 0) as u32;
             c.dull += (quiet > 60) as u32;
@@ -304,6 +304,8 @@ fn lull(st: &str, h: &str, runs: u32, skill: f32) -> Lull {
         // Ticks since the hero was back on their feet with two or more waiting.
         let mut risen: Option<u32> = None;
         let mut was = St::Idle;
+        // Where everybody was when they last did anything, and how long ago.
+        let mut posts: std::collections::HashMap<u32, (f32, u32)> = Default::default();
         while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 8 {
             let i = b.play(&w, 0);
             w.step(&[i]);
@@ -316,6 +318,13 @@ fn lull(st: &str, h: &str, runs: u32, skill: f32) -> Lull {
                 continue;
             }
             *c.entry("ticks".into()).or_default() += 1;
+            for f in w.foes().filter(|f| f.alive() && !f.boss && f.x > w.cam && f.x < w.cam + VIEW_W) {
+                let e = posts.entry(f.id).or_insert((f.x, 0));
+                let idle = matches!(f.st, St::Idle | St::Walk) && f.mind.act == 0 && (f.x - e.0).abs() < 8.0;
+                *e = if idle { (e.0, e.1 + 1) } else { (f.x, 0) };
+                *c.entry("about".into()).or_default() += 1;
+                *c.entry("post".into()).or_default() += (e.1 > 45) as u32;
+            }
             // How long before somebody has a go at them again.
             if was == St::GetUp && p.st != St::GetUp && w.foes().filter(|f| f.alive() && !f.boss && f.st != St::Enter).count() > 1 {
                 risen = Some(0);
@@ -867,6 +876,8 @@ fn main() {
             }
             let down = all.remove("floored").unwrap_or(0).max(1) as f32;
             let mut take = |k: &str| all.remove(k).unwrap_or(0) as f32;
+            let (about, post) = (take("about").max(1.0), take("post"));
+            println!("{:.1}% of the time a foe has stood on one spot, doing nothing, for more than 45 ticks", post / about * 100.0);
             let (up, ticks, late) = (take("risen").max(1.0), take("risen: ticks"), take("risen: late"));
             println!("back on their feet, somebody has a go at them after {:.0} ticks; {:.0}% of the time after more than 40", ticks / up, late / up * 100.0);
             println!("round a hero on the floor stand {:.2} of them at arm's length", all.remove("over").unwrap_or(0) as f32 / down);

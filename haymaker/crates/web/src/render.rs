@@ -148,6 +148,8 @@ pub struct Body {
     pub gaze: [f32; 4],
     /// How far they stand in the dark, 0 to 1.
     pub dusk: f32,
+    /// How far they belong to the crowd: ink and one colour, 0 to 1.
+    pub frieze: f32,
     pub cast: [f32; 4],
     /// What a beating has left on them, one bit for each of `look::MARKS`.
     pub hurt: u32,
@@ -176,7 +178,7 @@ impl Body {
         self.wear.level(k);
     }
     pub fn new(geo: Geo, pal: f32, row: usize, at: V3) -> Body {
-        Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], dusk: 0.0, halo: 0.0, cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0, ours: false }
+        Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], dusk: 0.0, frieze: 0.0, halo: 0.0, cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0, ours: false }
     }
 }
 /// Bone rows for one frame.
@@ -788,6 +790,7 @@ impl Gfx {
         p.f3("uSky", t.sky_light);
         p.f3("uGround", t.ground_light);
         p.f3("uRim", mul(linear(t.page[3]), 0.85));
+        p.f3("uWash", linear(t.page[1]));
         p.f3("uRimDir", t.rim_dir);
         p.f3("uHaze", t.haze);
         p.f4("uFog", [0.6, 9.0, 0.62 * t.haze_amt, 0.16 * t.haze_amt]);
@@ -1137,6 +1140,7 @@ impl Gfx {
             p.f("uFront", b.side);
             p.f("uFade", b.fade);
             p.f("uDusk", b.dusk);
+            p.f("uFrieze", b.frieze);
             p.f("uOurs", b.ours as u32 as f32);
             p.f4("uGaze", b.gaze);
             p.f4("uCast", b.cast);

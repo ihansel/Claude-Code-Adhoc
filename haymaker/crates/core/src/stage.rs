@@ -156,6 +156,8 @@ impl World {
             next_id: 0,
             cam: 0.0,
             hush: 0,
+            ringed: vec![],
+            rung: 0,
             super_by: 0,
             swung: 0,
             duets: 0,

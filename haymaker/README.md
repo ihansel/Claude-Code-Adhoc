@@ -38,6 +38,10 @@ them. Tap dodge just before a blow lands to deflect it. A special costs health
 that you win back by hitting people straight after. The move list is in the pause
 menu.
 
+Alone? Pick **With a partner** and somebody goes along who fights for themselves. Strike the same
+man at the same moment, the two of you, and see what happens. A second player can take over from
+them at any time with their own start button.
+
 Every run becomes a comic. A cover with your hero and the number of the issue, the story
 pages, the bosses at the door, every last blow and the best moments of each fight are kept
 as they go by. **Read your comic** on the title page (or **Read issue**, top right) opens it;

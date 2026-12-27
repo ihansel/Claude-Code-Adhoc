@@ -69,10 +69,36 @@ pub struct Tuning {
     pub insets: f32,
     /// How loud people grunt and shout, against the usual. 0: not at all.
     pub voices: f32,
+    pub duet: Duet,
+}
+
+/// Two heroes striking the same body at almost the same time.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Duet {
+    /// How many ticks may lie between the two blows. 0: there is no such thing.
+    pub window: u32,
+    /// The least time from one of these to the next, in ticks.
+    pub every: u32,
+    /// What it does, against what the second blow would have done.
+    pub dmg: f32,
+    pub push: f32,
+    pub lift: f32,
+    /// Super meter it is worth to each of them.
+    pub meter: f32,
+    pub call: String,
+    /// The same, when they stood on either side of him.
+    pub vice: String,
+}
+impl Default for Duet {
+    fn default() -> Self {
+        Duet { window: 14, every: 150, dmg: 1.7, push: 6.4, lift: 4.6, meter: 8.0, call: "TOGETHER!".into(), vice: "SANDWICH!".into() }
+    }
 }
 impl Default for Tuning {
     fn default() -> Self {
         Tuning {
+            duet: Duet::default(),
             pace: 1.0,
             tempo: 1.0,
             enemy_tempo: 1.0,

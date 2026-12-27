@@ -11,21 +11,40 @@ pub struct Bot {
     spot: (f32, f32, u32),
     /// 0 clumsy .. 1 sharp.
     pub skill: f32,
+    /// Plays along with somebody rather than for themselves.
+    pub pal: bool,
+    /// Ticks into the two taps that begin a run.
+    dash: u32,
 }
 
 impl Bot {
     pub fn new(skill: f32) -> Bot {
         Bot { skill, ..Bot::default() }
     }
+    /// Somebody to go along with a player.
+    pub fn pal(skill: f32) -> Bot {
+        Bot { skill, pal: true, ..Bot::default() }
+    }
     pub fn play(&mut self, w: &World, player: usize) -> Input {
         self.t += 1;
         let Some(a) = w.actors.iter().find(|a| a.player == Some(player)) else { return Input::default() };
         let mut held = 0u16;
+        // Whoever they came with, if they came with anybody.
+        let boss = w.actors.iter().find(|h| self.pal && h.team == 0 && h.id != a.id && h.alive() && h.st != St::Enter);
+        // Two on one is for when it counts: he has them by the collar, there is
+        // only one left, or it is a boss. Else everybody has their own.
+        let stuck = boss.is_some_and(|h| matches!(h.st, St::Held | St::Stun));
+        let left = w.foes().filter(|f| f.alive()).count();
+        let mine = |f: &Actor| -> f32 {
+            let Some(h) = boss else { return 0.0 };
+            let d = (f.x - h.x).abs() + (f.z - h.z).abs() * 2.0;
+            if stuck { d * 3.0 } else if f.boss || left < 2 { 0.0 } else if d < 74.0 { 110.0 } else { d * 0.25 }
+        };
         let foe = w
             .actors
             .iter()
             .filter(|f| f.team == 1 && f.alive() && !matches!(f.st, St::Enter))
-            .min_by_key(|f| ((f.x - a.x).abs() + (f.z - a.z).abs() * 2.0 + if matches!(f.st, St::Down | St::GetUp) { 120.0 } else { 0.0 }) as i32);
+            .min_by_key(|f| ((f.x - a.x).abs() + (f.z - a.z).abs() * 2.0 + if matches!(f.st, St::Down | St::GetUp) { 120.0 } else { 0.0 } + mine(f)) as i32);
         let h = w.tick.wrapping_mul(2654435761) >> 7;
         let roll = |n: u64| h % n;
         let toward = |x: f32, z: f32, near: f32, held: &mut u16| {
@@ -93,7 +112,7 @@ impl Bot {
             } else {
                 held |= btn::DODGE | if a.z > w.depth() * 0.5 { btn::UP } else { btn::DOWN };
             }
-        } else if let Some(food) = w.things.iter().find(|t| t.team == 9 && (t.x - w.cam - VIEW_W * 0.5).abs() < VIEW_W * 0.5 - 20.0 && w.data.items.get(&t.item).is_some_and(|d| d.kind == "food") && a.hp < a.max_hp * 0.7 && self.t % 600 < 420) {
+        } else if let Some(food) = w.things.iter().find(|t| t.team == 9 && (t.x - w.cam - VIEW_W * 0.5).abs() < VIEW_W * 0.5 - 20.0 && w.data.items.get(&t.item).is_some_and(|d| d.kind == "food") && a.hp < a.max_hp * 0.7 && self.t % 600 < 420 && boss.is_none_or(|h| h.hp / h.max_hp > a.hp / a.max_hp + 0.25)) {
             toward(food.x, food.z, 6.0, &mut held);
         } else if let Some((x, z)) = w.ripe(a.x, 2).filter(|_| a.free() && self.skill > 0.5 && !w.calm) {
             // Three birds, one stone.
@@ -127,7 +146,7 @@ impl Bot {
                     held |= btn::HIT | if roll(2) == 0 { btn::LEFT } else { btn::RIGHT };
                 }
             } else if let Some(x) = string {
-                held = if x > a.x { btn::RIGHT } else { btn::LEFT } | if self.t % 5 == 0 { btn::HIT } else { 0 };
+                held = if x > a.x { btn::RIGHT } else { btn::LEFT } | if self.t % if self.pal { 9 } else { 5 } == 0 { btn::HIT } else { 0 };
             } else if a.y > 6.0 {
                 if self.t % 6 == 0 {
                     held |= btn::HIT;
@@ -141,7 +160,7 @@ impl Bot {
                     held |= btn::SUPER;
                 } else if crowd >= 3 && a.hp > a.max_hp * 0.4 && roll(3) == 0 {
                     held = btn::SPECIAL;
-                } else if self.t % 7 == 0 {
+                } else if self.t % if self.pal { 12 } else { 7 } == 0 {
                     held |= btn::HIT;
                 } else if roll(300) == 0 {
                     held |= btn::JUMP;
@@ -161,6 +180,11 @@ impl Bot {
                     held |= btn::HIT;
                 }
             }
+        } else if let Some(h) = boss {
+            // A step behind, on the other side of the street, and no further on
+            // than the one who decides where this goes.
+            let z = if h.z > w.depth() * 0.5 { h.z - 26.0 } else { h.z + 26.0 };
+            toward(h.x - 44.0 * if h.face >= 0.0 { 1.0 } else { -0.6 }, z, 16.0, &mut held);
         } else {
             held |= btn::RIGHT;
             let mid = w.depth() * 0.55;
@@ -173,6 +197,13 @@ impl Bot {
         self.spot = if moves { (a.x, a.z, 0) } else { (self.spot.0, self.spot.1, self.spot.2 + 1) };
         if self.spot.2 > 40 && self.t % 7 == 0 {
             held |= if self.spot.2 > 100 { btn::JUMP } else { btn::HIT };
+        }
+        // Nobody who is late walks.
+        let way = held & (btn::LEFT | btn::RIGHT);
+        let late = boss.is_some_and(|h| (h.x - a.x).abs() > 150.0) && a.free() && way != 0 && held & (btn::HIT | btn::JUMP | btn::SPECIAL | btn::DODGE) == 0;
+        self.dash = if late { self.dash + 1 } else { 0 };
+        if (4..7).contains(&self.dash) && a.st != St::Run {
+            held &= !way;
         }
         let pressed = held & !self.last;
         self.last = held;

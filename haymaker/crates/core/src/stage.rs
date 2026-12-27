@@ -158,6 +158,7 @@ impl World {
             hush: 0,
             super_by: 0,
             swung: 0,
+            duets: 0,
             awe: 0,
             haul: (0, 0, 0),
             last_end: 0,

@@ -32,5 +32,8 @@
   "limp": 1.0,           // how loose the limbs of a flying body are, 0 to 1
   "lurk": 1.0,           // how far those who wait their turn stand in the dark, 0 to 1
   "voices": 1.0,         // how loud grunts, shouts and yells are; 0 for a silent film
-  "insets": 1.0          // how long the small panels with a close-up stay; 0 for none
+  "insets": 1.0,         // how long the small panels with a close-up stay; 0 for none
+  // Two heroes on one jaw: within `window` ticks the second blow is worth `dmg` times itself
+  // and takes the body off its feet. `vice` is what it is called from both sides at once.
+  "duet": {"window":14,"every":150,"dmg":1.7,"push":6.4,"lift":4.6,"meter":8,"call":"TOGETHER!","vice":"SANDWICH!"}
 }

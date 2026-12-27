@@ -234,6 +234,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             a.world.calm = on("calm", a.world.calm);
             a.world.still = on("still", a.world.still);
             a.world.tough = on("tough", a.world.tough);
+            a.camp.pal = on("pal", a.camp.pal) && a.camp.heroes.len() > 1;
             done
         }
         "heat" => {
@@ -251,7 +252,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "menu": a.menu != Menu::None, "dialog": a.dlg.is_some(), "lean": a.world.lean(1.0), "rope": a.world.run.hung.t, "loads": a.world.run.rigs.iter().map(|r| (r.load as u8, r.t)).collect::<Vec<_>>(), "wipe": a.wipe.is_some(),
                 "stage": a.stage_id, "tick": w.tick, "cam": w.cam, "foes": w.foes().count(), "haul": w.haul.1, "song": a.song, "phase": format!("{:?}", w.run.phase),
                 "hero": p.map(|p| json!({"x":p.x,"z":p.z,"y":p.y,"hp":p.hp,"green":p.green,"meter":p.meter,"combo":p.combo,"clip":a.kits[p.kit].clips[p.clip].name,"ct":p.ct,"frames":a.kits[p.kit].clips[p.clip].total,"lives":p.lives,"score":p.score})),
-                "calm": w.calm, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
+                "calm": w.calm, "duets": w.duets, "pal": a.camp.pal, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
                 "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
                 "cast": w.actors.iter().filter(|x| x.id != 0).map(|x| json!([a.kits[x.kit].id, x.x.round(), x.z.round(), format!("{:?}", x.st), x.hp.round(), a.kits[x.kit].clips.get(x.clip).map(|c| c.name.clone()), x.stop, cam.project(crate::render::world(x.x, x.y + a.kits[x.kit].tall * 0.75, x.z)).map(|v| v.round())])).collect::<Vec<_>>(),
                 "last": a.hud.last.map(|l| l.t), "card": a.hud.cards.last().map(|c| c.t), "inset": a.insets.open(), "hid": a.hud.hid, "words": a.fx.shouts.iter().map(|s| json!([s.text, s.t])).chain(a.fx.pops.iter().filter(|p| p.kind == 1 || p.kind == 2).map(|p| json!([p.text, p.t]))).collect::<Vec<_>>(), "lost": w.actors.iter().filter(|x| x.lost && !x.gone).count(), "fight": w.run.enc,
@@ -262,7 +263,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         "stage" => {
             let hs: Vec<String> = v.get("heroes").and_then(|h| h.as_array()).into_iter().flatten().filter_map(|h| h.as_str().map(|s| s.to_string())).collect();
             let hs = if hs.is_empty() { vec![a.lead()] } else { hs };
-            a.camp = Camp { heroes: hs.iter().map(|h| Hero { e: haymaker_core::stage::Entry { fighter: h.clone(), lives: 9, meter: 100.0, ..Default::default() }, ..Hero::default() }).collect(), stages: 1, ..Camp::default() };
+            a.camp = Camp { heroes: hs.iter().map(|h| Hero { e: haymaker_core::stage::Entry { fighter: h.clone(), lives: 9, meter: 100.0, ..Default::default() }, ..Hero::default() }).collect(), stages: 1, pal: hs.len() > 1 && v.get("pal").is_some(), ..Camp::default() };
             let id = text(v, "stage").to_string();
             if !a.data.stages.contains_key(&id) {
                 return json!({"err":format!("no stage called \"{id}\"")});
@@ -552,7 +553,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             done
         }
         "bot" => {
-            a.bots = v.get("skill").and_then(|s| s.as_f64()).map(|s| vec![haymaker_core::bot::Bot::new(s as f32), haymaker_core::bot::Bot::new(s as f32)]).unwrap_or_default();
+            a.bots = v.get("skill").and_then(|s| s.as_f64()).map(|s| vec![haymaker_core::bot::Bot::new(s as f32), if a.camp.pal { haymaker_core::bot::Bot::pal(s as f32) } else { haymaker_core::bot::Bot::new(s as f32) }]).unwrap_or_default();
             done
         }
         x => json!({"err":format!("no command called \"{x}\"")}),

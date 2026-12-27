@@ -498,6 +498,10 @@ it hangs and how big it is, and `moon_rise` how far it still has to come up whil
 
 How the whole game feels. Every value has a slider in the Workshop.
 
+`prowl` is how far those who wait their turn pace up and down. `duet` is what happens when two heroes strike the same body
+within `window` ticks of each other: the second blow counts `dmg` times, the body flies (`push`, `lift`), both get `meter`, and
+`call` is written over it, or `vice` if they stood on either side. A super does not count, and `window` 0 turns it off.
+
 `insets` is how long the small close-up panels stay on the page in a fight, against the usual;
 at 0 there are none. `lurk` is how far those who wait their turn stand in the dark, 0 to 1. `limp` is how loose a flying body is.
 `give` is how far a fight may spill over the edge of its own room, in units, before the page stops following it: it never

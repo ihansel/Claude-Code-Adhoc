@@ -21,10 +21,12 @@ const OK: u16 = btn::HIT | btn::JUMP | btn::START;
 const MX: f32 = 510.0;
 /// Ticks between one picture landing on the page and the next.
 pub const PASTE: f32 = 13.0;
-const TITLE: [&str; 8] = [CONTINUE, READ, "1 PLAYER", "2 PLAYERS", LONG, "TRAINING", "OPTIONS", "CREDITS"];
+const TITLE: [&str; 9] = [CONTINUE, READ, "1 PLAYER", PAL, "2 PLAYERS", LONG, "TRAINING", "OPTIONS", "CREDITS"];
 /// The run just played, as the comic it was.
 const READ: &str = "READ YOUR COMIC";
 const CONTINUE: &str = "CONTINUE";
+/// Two of them, and one of you.
+const PAL: &str = "WITH A PARTNER";
 /// The one that is played until morning.
 const LONG: &str = "THE LONG NIGHT";
 const PAUSE: [&str; 5] = ["RESUME", "MOVE LIST", "OPTIONS", "RESTART STAGE", "QUIT TO TITLE"];
@@ -104,6 +106,7 @@ impl App {
                 if any & OK != 0 && any & btn::ESC == 0 {
                     self.sfx("start");
                     self.long = s == LONG;
+                    self.pal = s == PAL;
                     match s {
                         CONTINUE => {
                             // Somebody who left the shop is handed the cover again.
@@ -113,7 +116,7 @@ impl App {
                             self.go(if same { to } else { Go::Cover(Box::new(to)) });
                         }
                         "1 PLAYER" | LONG => self.go(Go::Select { two: false, train: false }),
-                        "2 PLAYERS" => self.go(Go::Select { two: true, train: false }),
+                        PAL | "2 PLAYERS" => self.go(Go::Select { two: true, train: false }),
                         "TRAINING" => self.go(Go::Select { two: false, train: true }),
                         "OPTIONS" => self.menu = Menu::Options(0, false),
                         READ => env::page("open", ""),
@@ -164,7 +167,7 @@ impl App {
                 if ready && self.t > lock[0].max(lock[1]) as f32 + 58.0 && self.wipe.is_none() {
                     let ids = self.hero_ids();
                     let h = |i: usize, tint: &str| Hero { e: haymaker_core::stage::Entry { fighter: ids[i].clone(), tint: tint.into(), lives: 3, meter: 30.0, ..Default::default() }, ..Hero::default() };
-                    self.camp = Camp { heroes: vec![h(cur[0], "")], credits: 0, kept: !train && !self.long, ..Camp::default() };
+                    self.camp = Camp { heroes: vec![h(cur[0], "")], credits: 0, kept: !train && !self.long, pal: self.pal, ..Camp::default() };
                     if two {
                         self.camp.heroes.push(h(cur[1], if cur[1] == cur[0] { "p2" } else { "" }));
                     }
@@ -469,7 +472,7 @@ impl App {
                     }
                 }
                 if ok && s == CONTROLS {
-                    self.menu = Menu::Keys(4, if self.camp.heroes.len() > 1 && from { 1 } else { 0 }, from, false);
+                    self.menu = Menu::Keys(4, if self.people() > 1 && from { 1 } else { 0 }, from, false);
                     self.sfx("page");
                 } else if back || start || ok && s + 1 == OPTIONS.len() {
                     self.menu = if from { Menu::Pause(2) } else { Menu::None };
@@ -1062,7 +1065,7 @@ impl App {
                 u.fill(Fin::Brush, MX - 150.0 + x, y, 300.0 * w, h, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
             }
             let rows = self.title_rows();
-            let (top, step) = match rows.len() { 0..=6 => (198.0, 24.0), 7 => (186.0, 24.0), _ => (184.0, 21.0) };
+            let (top, step) = match rows.len() { 0..=6 => (198.0, 24.0), 7 => (186.0, 24.0), 8 => (184.0, 21.0), _ => (177.0, 19.5) };
             for (i, t) in rows.iter().enumerate() {
                 let y = top + i as f32 * step;
                 let q = ease(((self.t - 60.0 - i as f32 * 2.0) / 9.0).clamp(0.0, 1.0)).max((self.t > 90.0) as i32 as f32);
@@ -1135,7 +1138,7 @@ impl App {
         let ids = self.hero_ids();
         let mut u = Ui::new(&self.ty);
         u.rect(0.0, 0.0, W, H, PAPER, 1.0);
-        let ask = if train { "WHO IS TRAINING?" } else if self.long { "WHO STAYS UP?" } else { "WHO GOES TO THE POINT?" };
+        let ask = if train { "WHO IS TRAINING?" } else if self.long { "WHO STAYS UP?" } else if self.pal && lock[0] > 0 { "AND WHO GOES ALONG?" } else { "WHO GOES TO THE POINT?" };
         let aw = self.ty.width(Face::Head, ask) * 1.15 + 64.0;
         u.fill(Fin::Brush, -14.0, 7.0, aw * ease((self.t / 12.0).min(1.0)), 31.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
         u.scaled(Face::Head, 16.0, 28.6, ask, Al::L, WHITE.alpha((self.t / 12.0).min(1.0)), 1.15);
@@ -1211,7 +1214,7 @@ impl App {
                 if two {
                     let tx = x + h * LEAN + 6.0 + if cur[0] == cur[1] { 30.0 * p as f32 } else { 0.0 };
                     u.rect(tx, y + 6.0, 26.0, 14.0, INK, 1.0);
-                    u.text(Face::Small, tx + 13.0, y + 16.4, ["1P", "2P"][p], Al::C, WHITE);
+                    u.text(Face::Small, tx + 13.0, y + 16.4, ["1P", if self.pal { "+1" } else { "2P" }][p], Al::C, WHITE);
                 }
                 if lock[p] > 0 {
                     ready.push((x + w * 0.5 + 6.0, y + h - 12.0, ((self.t - lock[p] as f32 - 9.0) / 7.0).clamp(0.0, 1.0)));
@@ -2080,7 +2083,7 @@ impl App {
                 let nw = self.ty.width(Face::Big, &name) + 52.0;
                 u.fill(Fin::Brush, 84.0, 34.0, nw, 42.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
                 u.text(Face::Big, 112.0, 66.0, &name, Al::L, WHITE);
-                let seat = if self.camp.heroes.len() < 2 { 0 } else { 1 + p.min(1) };
+                let seat = if self.people() < 2 { 0 } else { 1 + p.min(1) };
                 let key = |i: usize| self.keys.get(seat).and_then(|k| k.get(i)).and_then(|k| k.split(" / ").next()).unwrap_or("").to_string();
                 u.text(Face::Small, 526.0, 62.0, &format!("{} hit   {} jump   {} special   {} dodge   {} super", key(4), key(5), key(6), key(7), key(8)), Al::R, dark);
                 for (i, (k, n)) in self.move_rows(p).iter().enumerate() {

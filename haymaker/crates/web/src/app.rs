@@ -73,6 +73,8 @@ pub struct Camp {
     pub met: Vec<String>,
     /// Which number of the comic this is.
     pub issue: u32,
+    /// The second of them looks after themselves.
+    pub pal: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -201,6 +203,9 @@ pub struct App {
     pub dlg: Option<Dialog>,
     pub menu: Menu,
     pub bots: Vec<Bot>,
+    /// Whoever goes along with a player who came alone, and whether that was asked for.
+    pub mate: Bot,
+    pub pal: bool,
     /// What is written on the keys for each action: four pages of ten.
     pub keys: Vec<Vec<String>>,
     /// What they are playing on: 0 the keyboard, 1 a pad, 2 a touch screen,
@@ -308,6 +313,8 @@ impl App {
             dlg: None,
             menu: Menu::None,
             bots: vec![],
+            mate: Bot::pal(0.72),
+            pal: false,
             keys: vec![],
             hands: 0,
             felt: [0; 2],
@@ -708,7 +715,7 @@ impl App {
         if self.hud.cards.iter().any(|c| matches!(c.kind, CardKind::Stage(..)) && c.t < 150.0) {
             return;
         }
-        let pages: Vec<usize> = if self.camp.heroes.len() > 1 { vec![1, 2] } else if self.hands == 1 { vec![3] } else if self.hands == 2 { vec![] } else { vec![0] };
+        let pages: Vec<usize> = if self.people() > 1 { vec![1, 2] } else if self.hands == 1 { vec![3] } else if self.hands == 2 { vec![] } else { vec![0] };
         let keys: Vec<Vec<String>> = pages.iter().filter_map(|p| self.keys.get(*p).cloned()).collect();
         if self.fx.road.is_empty() && self.fx.road_keys.is_empty() || self.fx.road_keys != keys && self.world.tick < 400 {
             const ACTS: [&str; 5] = ["hit", "jump", "special", "dodge", "super"];
@@ -873,10 +880,14 @@ impl App {
     /// Two keyboards' worth of players on this machine?
     pub fn players(&self) -> u32 {
         match &self.scr {
-            Scr::Select { two, .. } => 1 + *two as u32,
+            Scr::Select { two, .. } => 1 + (*two && !self.pal) as u32,
             Scr::Title { .. } => 1,
-            _ => self.camp.heroes.len().max(1) as u32,
+            _ => self.people() as u32,
         }
+    }
+    /// How many of the heroes have somebody behind them.
+    pub fn people(&self) -> usize {
+        if self.camp.pal { 1 } else { self.camp.heroes.len().max(1) }
     }
 
     pub fn frame(&mut self, dt: f64, w: f32, h: f32) {
@@ -991,7 +1002,12 @@ impl App {
             env::music_level(0.0, 1.0);
             return;
         }
-        // A second player can walk in at any time.
+        // A second player can walk in at any time, or take over from nobody.
+        if self.camp.pal && press[1] & btn::START != 0 {
+            self.camp.pal = false;
+            self.sfx("start");
+            return;
+        }
         if press[1] & btn::START != 0 && self.camp.heroes.len() == 1 && self.world.run.phase != Phase::Done {
             let ids = self.hero_ids();
             let taken = self.camp.heroes[0].e.fighter.clone();
@@ -1015,6 +1031,9 @@ impl App {
         let mut i = [Input { held: self.held[0], pressed: press[0] }, Input { held: self.held[1], pressed: press[1] }];
         if i.iter().any(|b| b.held != 0) {
             self.pacing = None;
+        }
+        if self.camp.pal {
+            i[1] = self.mate.play(&self.world, 1);
         }
         if let Some((run, t)) = &mut self.pacing {
             // Two taps and hold is a run.
@@ -1233,7 +1252,7 @@ impl App {
                 Ev::Shake(k) => {
                     self.fx.shake = self.fx.shake.max(k * self.opts.shake as f32 / 10.0);
                     if k >= 8.0 && self.opts.rumble > 0 {
-                        for p in 0..self.camp.heroes.len().min(2) {
+                        for p in 0..self.people().min(2) {
                             env::rumble(p, (k / 14.0).min(1.0) * self.opts.rumble as f32 / 10.0, 0.4, 60.0 + 16.0 * k);
                         }
                     }

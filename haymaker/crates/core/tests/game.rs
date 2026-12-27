@@ -1626,3 +1626,54 @@ fn a_rope_goes() {
     let (lo, hi) = w.run.rim();
     assert!(w.heroes().all(|h| h.x >= lo - 0.1 && h.x <= hi + 0.1), "a hero went with them");
 }
+
+/// Two heroes on one jaw are worth more than two heroes.
+#[test]
+fn two_blows_at_once_are_one_big_one() {
+    use haymaker_core::data::Hit;
+    let c = game();
+    let mut w = world(&c, "fishmarket", &["rook", "juno"], 5);
+    w.skip(0);
+    for _ in 0..260 {
+        tick(&mut w);
+    }
+    let i = w.actors.iter().position(|a| a.id != 0 && a.team == 1 && a.alive() && w.kits[a.kit].id == "grit").expect("no grit");
+    let ids: Vec<u32> = w.actors.iter().filter(|a| a.team == 0).map(|a| a.id).collect();
+    let mut both = |gap: u64, second: usize, dir: f32| {
+        let mut v = std::mem::take(&mut w.actors[i]);
+        w.tick += 1000;
+        for (n, d) in [(0, 1.0), (second, dir)] {
+            (v.hp, v.y, v.stop, v.st) = (v.max_hp, 0.0, 0, St::Idle);
+            let at = (v.x, 100.0, v.z);
+            w.wound(&mut v, &Hit::default(), 6.0, d, ids[n], 0, at);
+            w.tick += gap;
+        }
+        let r = (v.max_hp - v.hp, v.st);
+        w.actors[i] = v;
+        r
+    };
+    assert_eq!(both(5, 1, 1.0), (6.0 * c.0.tuning.duet.dmg, St::Fly));
+    assert_eq!(both(5, 1, -1.0).1, St::Fly);
+    assert_eq!(both(60, 1, 1.0), (6.0, St::Hit), "too late");
+    assert_eq!(both(5, 0, 1.0), (6.0, St::Hit), "one hero alone");
+}
+
+/// Whoever goes along gets there, keeps near, and holds nobody up.
+#[test]
+fn a_partner_goes_all_the_way() {
+    use haymaker_core::{bot::Bot, stage::Phase};
+    let c = game();
+    for (a, b) in [("rook", "juno"), ("bosun", "marlowe")] {
+        let mut w = world(&c, "tram", &[a, b], 3);
+        let (mut p, mut q) = (Bot::new(0.6), Bot::pal(0.72));
+        let mut t = 0;
+        while w.run.phase != Phase::Done && !w.run.over {
+            let i = [p.play(&w, 0), q.play(&w, 1)];
+            w.step(&i);
+            (w.paused, t) = (false, t + 1);
+            assert!(t < 60 * 60 * 5, "{a} and {b} are stuck at {:?} {}", w.run.phase, w.cam);
+        }
+        assert!(!w.run.over);
+        assert!(w.actors.iter().any(|h| h.player == Some(1) && h.kos > 2), "{b} only watched");
+    }
+}

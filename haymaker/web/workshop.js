@@ -244,7 +244,7 @@
     if (!n.songs.some((x) => x.id === S.song)) S.song = (n.songs.find((x) => x.id === get('stage', S.stage).music) || n.songs[0]).id;
     if (!n.items.some((x) => x.id === S.item)) S.item = n.items[0].id;
   };
-  const start = (o = {}) => { tidy(); const r = cmd({ do: 'stage', stage: S.stage, heroes: S.ring.filter(Boolean), ...(S.from ? { at: S.from } : {}), ...o }); if (r.err) say(r.err, true); st = cmd({ do: 'state' }); };
+  const start = (o = {}) => { tidy(); const r = cmd({ do: 'stage', stage: S.stage, heroes: S.ring.filter(Boolean), ...(S.pal && S.ring[1] ? { pal: 1 } : {}), ...(S.from ? { at: S.from } : {}), ...o }); if (r.err) say(r.err, true); st = cmd({ do: 'state' }); };
   const inRoom = () => { st = cmd({ do: 'state' }); if (st.screen !== 'lab') start(); };
   const rehearse = () => { inRoom(); if (S.ring[0] !== S.who) { S.ring = [S.who]; start(); } const r = cmd({ do: 'rehearse', name: S.move, who: S.dummy }); rested = performance.now(); return r.ok; };
   let rested = 0, again = 0;
@@ -281,6 +281,7 @@
         pick('Stage', S.stage, n.stages, (v) => { S.stage = v; S.from = 0; start(); show(); }),
         people(S.ring[0], (id) => { S.ring[0] = id; if (F(id)) S.who = id; start(); show(); }),
         pick('Partner', S.ring[1] || '', [{ id: '', name: 'nobody' }, ...n.fighters], (v) => { S.ring[1] = v; start(); }),
+        flip('The partner plays along', !!S.pal, (on) => { S.pal = on; cmd({ do: 'room', pal: on }); }),
         slider('Start at', S.from, [0, Math.max(0, L - 640), 10], (v) => { S.from = v; }),
         h('div', { className: 'w-bar' }, tap('Start here', () => start(), 'go'), tap('Heal and fill super', () => cmd({ do: 'heal' })), tap('Half their health', () => cmd({ do: 'wound', share: 0.49 })), tap('Clear the room', () => cmd({ do: 'clear' })))),
       box('Time', rate, h('div', { className: 'w-bar' }, tap('One frame', () => { cmd({ do: 'step' }); for (const b of rate.children) b.classList.toggle('on', b === rate.firstChild); }), h('output', { id: 'w-tick' }))),
@@ -789,6 +790,9 @@
     return [
       box('Whole other games', h('div', { className: 'w-bar wrap' }, Object.entries(PRESETS).map(([k, v]) => tap(k, () => { let s = shipped[f]; for (const q in v || {}) s = Doc.set(s, [q], v[q]); commit({ [f]: s }); show(); say(`${k}. Go and hit somebody.`); })))),
       Object.entries(FEEL).map(([title, rows]) => box(title, Object.entries(rows).map(([k, [l, ...r]]) => slider(l, t[k], r, (v) => ed([f, k], v))))),
+      box('Two at once', h('p', { className: 'w-note' }, 'Both heroes strike the same body at nearly the same time, and it goes flying.'),
+        Object.entries({ window: ['Time between the two blows', 0, 40, 1], every: ['Least time to the next one', 0, 600, 10], dmg: ['Hits for', 1, 4, 0.05], push: ['Away', 0, 14, 0.2], lift: ['Up', 0, 14, 0.2], meter: ['Super for both', 0, 50, 1] }).map(([k, [l, ...r]]) => slider(l, t.duet[k], r, (v) => ed([f, 'duet', k], v))),
+        word('What it is called', t.duet.call, (v) => ed([f, 'duet', 'call'], v)), word('From both sides', t.duet.vice, (v) => ed([f, 'duet', 'vice'], v))),
       box('Weapons and things', pick('Thing', S.item, N().items, (v) => { S.item = v; show(); }), it && [word('Name', it.name, (v) => put('name', v.toUpperCase())),
         ['weapon', 'shot'].includes(it.kind) && [slider('Damage', it.dmg, [0, 60, 1], (v) => put('dmg', v)), pick('They', it.react, REACT, (v) => put('react', v)), pick('Sound', it.sfx, N().sounds, (v) => { put('sfx', v); cmd({ do: 'sound', name: v }); })], ['weapon', 'shot'].includes(it.kind) && flip('On a line', it.reels, (v) => put('reels', v), 'Pulls whoever it catches back to the thrower'), it.kind === 'shot' && slider('Rolls for', it.fuse, [0, 600, 5], (v) => put('fuse', v), 'Runs along the floor for so long, then goes off. 0 breaks at once'), it.reels && [slider('Length of line', it.line, [60, 500, 10], (v) => put('line', v)), slider('Drags at', it.haul, [2, 20, 0.2], (v) => put('haul', v)), slider('Comes home at', it.home, [4, 40, 1], (v) => put('home', v)), slider('Sets them down at', it.near, [24, 100, 2], (v) => put('near', v)), slider('Heaviest it will drag', it.pulls, [0.4, 9, 0.1], (v) => put('pulls', v), 'By weight. A hero is pulled to whoever is heavier')], it.kind === 'weapon' && [slider('Reach', it.reach, [8, 160, 2], (v) => put('reach', v)), slider('Behind the hand', it.butt, [0, 120, 2], (v) => put('butt', v), 'How far the other end sticks out. Blows can land with that too'), it.hangs && [slider('Length of chain', it.hangs.chain, [0.1, 1.2, 0.02], (v) => ed(['items.jsonc', S.item, 'hangs', 'chain'], v), 'Metres. What swings from it'), slider('Hangs from, along', it.hangs.at[0], [-1, 2.5, 0.01], (v) => ed(['items.jsonc', S.item, 'hangs', 'at', 0], v)), slider('Hangs from, across', it.hangs.at[1], [-2, 2, 0.01], (v) => ed(['items.jsonc', S.item, 'hangs', 'at', 1], v))], slider('Lasts for', it.uses, [1, 99, 1], (v) => put('uses', v))],
         it.kind === 'food' && slider('Heals', it.heal, [0, 200, 1], (v) => put('heal', v)), it.kind === 'cash' && slider('Worth', it.score, [0, 5000, 50], (v) => put('score', v)), it.kind === 'prop' && [slider('Hits to break', it.hp, [1, 20, 1], (v) => put('hp', v)), slider('Blast', it.blast, [0, 300, 5], (v) => put('blast', v)), slider('Damage', it.dmg, [0, 100, 1], (v) => put('dmg', v))],

@@ -209,6 +209,8 @@ pub struct Actor {
     pub bounced: bool,
     pub bowl: bool,
     pub by: u32,
+    /// Which hero struck them last, when, and which way.
+    pub duo: (u32, u64, f32),
     pub land_dmg: f32,
     pub quake: f32,
     pub buf: [u32; 5],
@@ -373,6 +375,8 @@ pub struct World {
     pub super_by: u32,
     /// The tick somebody last began a swing at a hero.
     pub swung: u64,
+    /// The tick two heroes last struck as one.
+    pub duets: u64,
     /// Until this tick the ring stands further off: they have just seen what
     /// happens to people who stand near.
     pub awe: u64,
@@ -2326,6 +2330,8 @@ impl World {
         if v.st == St::Tinned {
             return self.clang(v, h, dmg, dir, by, team, at);
         }
+        let both = self.duet(v, h, dmg, dir, by, team, at);
+        let (h, dmg) = both.as_ref().map_or((h, dmg), |b| (&b.0, b.1));
         let t = self.data.tuning.clone();
         let kits = self.kits.clone();
         let kit = &kits[v.kit];
@@ -3335,8 +3341,11 @@ impl World {
                     (true, false) => (1.6, 0.0),
                     _ => (0.0, 1.6),
                 };
-                self.actors[i].x -= side * p * wa;
-                self.actors[k].x += side * p * wb;
+                // Nobody is held up by a friend: who walks into one goes round.
+                let give = |o: &Actor, d: f32| if o.vx * d < -0.2 { 0.0 } else { d };
+                let (da, db) = (give(a, -side * p * wa), give(b, side * p * wb));
+                self.actors[i].x += da;
+                self.actors[k].x += db;
                 self.actors[i].z = clamp(self.actors[i].z - z * wa, 0.0, far);
                 self.actors[k].z = clamp(self.actors[k].z + z * wb, 0.0, far);
             }

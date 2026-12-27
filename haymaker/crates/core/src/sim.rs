@@ -149,6 +149,8 @@ impl Mods {
 pub const BACK: u32 = u32::MAX;
 /// How long somebody past the edge takes to notice.
 pub const NOTICE: u32 = 24;
+/// How far down the water is, for whoever goes over a brink.
+pub const SEA: f32 = 1000.0;
 /// The age of somebody who has run off the page.
 pub const GONE: u32 = u32::MAX;
 
@@ -211,6 +213,9 @@ pub struct Actor {
     pub by: u32,
     /// Which hero struck them last, when, and which way.
     pub duo: (u32, u64, f32),
+    /// How many blows they have had in the air since they were beaten, and when
+    /// the last of them was.
+    pub spite: (u32, u64),
     pub land_dmg: f32,
     pub quake: f32,
     pub buf: [u32; 5],
@@ -333,6 +338,8 @@ pub enum Ev {
     Ashore { n: usize, x: f32 },
     /// Somebody has been knocked past the end of the floor.
     Overboard(u32),
+    /// And a long time afterwards, a long way down.
+    Sunk { x: f32, z: f32 },
     /// Three or more sent flying in one go, by whom, and how many.
     Swept { by: u32, n: u32 },
     /// Somebody has hit the page itself, at this x.
@@ -672,7 +679,7 @@ impl World {
                     self.go(a, St::Fly, "fly");
                     a.t = NOTICE + 1;
                     a.vy = 0.0;
-                    a.spin_v = -0.05 * a.face;
+                    a.spin_v = -0.13 * a.face;
                     self.sfx("fall", a.x);
                 }
                 a.spin += a.spin_v;
@@ -685,7 +692,9 @@ impl World {
                 }
                 if a.lost {
                     a.vx *= 0.97;
-                    if a.y < -520.0 {
+                    if a.y < -SEA {
+                        self.sfx("plip", a.x);
+                        self.events.push(Ev::Sunk { x: a.x, z: a.z });
                         a.st = St::Dead;
                         a.gone = true;
                     }
@@ -1266,7 +1275,9 @@ impl World {
         }
         let airborne = a.y > 0.0;
         if !airborne && mv.throw.is_none() && mv.cost_meter == 0.0 {
-            let (far, fast) = if a.team == 0 { (60.0, 9.0) } else { (34.0, 6.0) };
+            // Whoever has been sent back by the last blow is followed by the next:
+            // a chain that has begun does not fall short of them.
+            let (far, fast) = if a.team == 0 && a.chain > 0 { (92.0, 17.0) } else if a.team == 0 { (60.0, 9.0) } else { (34.0, 6.0) };
             if a.linked && mv.hits.len() == 1 && matches!(mv.hits[0].joint, Joint::Item | Joint::Butt) {
                 a.vx *= 0.35;
             } else if let Some(h) = mv.hits.first().filter(|h| !matches!(h.joint, Joint::Around | Joint::Item | Joint::Butt)) {
@@ -2332,6 +2343,8 @@ impl World {
         }
         let both = self.duet(v, h, dmg, dir, by, team, at);
         let (h, dmg) = both.as_ref().map_or((h, dmg), |b| (&b.0, b.1));
+        let more = self.spite(v, h, dmg, by, team, at);
+        let h = more.as_ref().unwrap_or(h);
         let t = self.data.tuning.clone();
         let kits = self.kits.clone();
         let kit = &kits[v.kit];
@@ -3331,11 +3344,13 @@ impl World {
         if a.team == 0 && b.team == 0 {
             let loose = |o: &Actor| o.grounded() && o.stop == 0 && matches!(o.st, St::Idle | St::Walk | St::Run | St::Attack | St::Land);
             let (la, lb) = (loose(a), loose(b));
-            if dx.abs() < 40.0 && dz.abs() < 30.0 && a.grounded() && b.grounded() && (la || lb) {
+            if dx.abs() < 46.0 && dz.abs() < 34.0 && a.grounded() && b.grounded() && (la || lb) {
                 // A shoulder, not a wall: walking on wins. Whoever is held in a
                 // blow stays put, and the other makes all of the room.
-                let (p, far) = ((1.0 - dx.abs() / 40.0) * 2.6, self.run.def.depth);
-                let z = if dz >= 0.0 { 0.7 } else { -0.7 } * (1.0 - dz.abs() / 30.0);
+                let (p, far) = ((1.0 - dx.abs() / 46.0) * 2.6, self.run.def.depth);
+                // One in front and one behind can both be seen; two in one place
+                // are nobody. At the kerb it is the other who gives.
+                let z = if dz >= 0.0 { 1.5 } else { -1.5 } * (1.0 - dz.abs() / 34.0);
                 let (wa, wb) = match (la, lb) {
                     (true, true) => (1.0, 1.0),
                     (true, false) => (1.6, 0.0),

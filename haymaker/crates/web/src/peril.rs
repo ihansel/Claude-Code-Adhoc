@@ -299,6 +299,12 @@ fn wave(v: &mut View, at: V3, hw: f32, warn: f32, on: f32, seed: f32) {
     }
 }
 
+/// Where somebody `y` metres below the edge is drawn, and how big: straight
+/// down is also away.
+pub fn sinking(y: f32) -> (f32, f32) {
+    (1.45 * (1.0 - (-y / 2.6).exp()), (-y / 3.4).exp().max(0.02))
+}
+
 /// A power line, down and dragging: over the roofs, on to the deck, spitting.
 fn wire(v: &mut View, at: V3, deep: f32, on: f32, t: f32) {
     if on < 0.0 {

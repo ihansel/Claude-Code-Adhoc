@@ -179,6 +179,9 @@ void main() {
     // In the light of the one lamp there is, people have their colours: that is
     // how a fight is told from its shadows.
     if (uGloom.y > .5) keep = max(keep, s.a * inside);
+    // The page gives up its colours; people do not. Drained as well, three of them
+    // over one another are scraps of cloth on paper.
+    else keep = max(keep, s.a * uStark.z * .88 * smoothstep(.6, .9, s.a));
     vec3 two = mix(P[0], P[3], q);
     // White cloth on a white page is nobody either: people are lit in the
     // colour the page is washed with.

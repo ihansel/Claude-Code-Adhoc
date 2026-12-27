@@ -231,7 +231,7 @@ impl World {
                         return;
                     }
                 }
-                a.mind.gx = tx + a.mind.side * if mob > 3 && shut(a.mind.side) && br.far <= 0.0 && !br.boss { near.max(REAR) } else { near };
+                a.mind.gx = tx + a.mind.side * if mob > 2 && shut(a.mind.side) && !br.boss { near.max(REAR) } else { near };
                 a.mind.gz = clamp(tz + self.rng.range(-5.0, 0.5), 1.0, self.depth() - 1.0);
             } else {
                 // The hero has walked past: then this is the side, unless there are
@@ -364,7 +364,11 @@ impl World {
             a.vx = 0.0;
             a.vz = 0.0;
             a.st = St::Idle;
-            self.set_clip(a, if borne && kit.clip_ix.contains_key("ride") { "ride" } else { "idle" });
+            // Whoever has not been called stands easy, each in their own way, and
+            // only picks it up again when it is their turn or the fight comes
+            // to them: hands that are up are hands to watch.
+            let easy = t.ease > 0.0 && !a.mind.slot && !a.boss && !resting && adx > if a.clip == kit.clip("relax") { t.ease - 26.0 } else { t.ease };
+            self.set_clip(a, if borne && kit.clip_ix.contains_key("ride") { "ride" } else if easy { "relax" } else { "idle" });
         } else {
             let vx = clamp(gx * 0.12, -sp, sp) * if adx < 76.0 || round { 1.0 } else { brake };
             let vz = clamp(gz * 0.12, -st.depth, st.depth) * a.mind.drift.max(1.0);

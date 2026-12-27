@@ -125,7 +125,17 @@ impl Bot {
             }
         } else if let Some(f) = foe {
             let reach = arm(w, a);
-            let there = toward(f.x, f.z, reach, &mut held);
+            // The one he is busy with is taken from the other side, and not by
+            // walking through the two of them.
+            let far = boss.filter(|h| a.free() && (h.x - f.x).abs() < 80.0 && (h.z - f.z).abs() < 20.0 && (h.x - f.x) * (a.x - f.x) > 0.0).map(|h| if h.x > f.x { -1.0 } else { 1.0 });
+            let there = match far {
+                Some(s) => {
+                    let z = if f.z > w.depth() * 0.5 { f.z - 30.0 } else { f.z + 30.0 };
+                    toward(f.x + s * 46.0, z, 8.0, &mut held);
+                    false
+                }
+                None => toward(f.x, f.z, reach, &mut held),
+            };
             // Somebody is still reeling from the last one: finish what was begun.
             let reels = w.foes().filter(|q| matches!(q.st, St::Hit | St::Stun) && (q.x - a.x) * a.face > 0.0 && (q.x - a.x).abs() < reach + 52.0 && (q.z - a.z).abs() < 16.0);
             let string = reels.min_by_key(|q| (q.x - a.x).abs() as i32).filter(|_| (a.st == St::Attack && a.linked || a.free() && a.chain_t > 0) && a.y <= 0.0 && a.meter < 100.0).map(|q| q.x);
@@ -153,6 +163,8 @@ impl Bot {
                 }
             } else if floored && !w.foes().any(|q| q.alive() && !matches!(q.st, St::Down | St::GetUp) && (q.x - a.x).abs() < 70.0 && (q.z - a.z).abs() < 24.0) {
                 // Nobody punches the floor.
+            } else if far.is_some() {
+                // On the way round.
             } else if there || (f.x - a.x).abs() < reach && (f.z - a.z).abs() < 12.0 {
                 held |= if f.x > a.x { btn::RIGHT } else { btn::LEFT };
                 let crowd = w.foes().filter(|q| q.alive() && (q.x - a.x).abs() < 70.0 && (q.z - a.z).abs() < 24.0).count();

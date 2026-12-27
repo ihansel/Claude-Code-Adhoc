@@ -686,7 +686,7 @@ impl Crew {
             want.up = 0.12;
             want.roll = -0.012 * a.face;
             speed = 0.24;
-        } else if let (Some(a), Some(h)) = (w.actors.iter().find(|a| a.lost && !a.gone && a.t < haymaker_core::sim::NOTICE + 40), heroes.first()) {
+        } else if let (Some(a), Some(h)) = (w.actors.iter().find(|a| a.lost && !a.gone && a.t < haymaker_core::sim::NOTICE + 58), heroes.first()) {
             // Somebody is standing on nothing. That is worth a look, and so is
             // the way down.
             want.zoom = clamp(700.0 / ((a.x - h.x).abs() + 330.0), 1.04, 1.42);
@@ -715,6 +715,11 @@ impl Crew {
                 want.up += 0.10 * mob;
             }
             want.slide = ((lo + hi) * 0.5 * M - base) * clamp((want.zoom - 1.0) / 0.20, 0.0, 1.0) * 0.8;
+            // A fight at the back of the street is no reason to look at the front of
+            // it: the eye goes up and down with them, and the floor nobody is
+            // using leaves the page.
+            let deep = heroes.iter().map(|a| a.z).sum::<f32>() / heroes.len() as f32 / w.depth().max(1.0);
+            want.up += clamp((0.62 - deep) * 0.62, -0.10, 0.30);
             // The eye goes with whoever is flying, and stays for the landing.
             let far = |a: &&&Actor| (a.x - hx).abs() as i32;
             if let Some(a) = w.actors.iter().filter(on).filter(|a| a.team == 1 && a.st == St::Fly && a.vx.abs() > 2.2).max_by_key(|a| far(&&a)) {
@@ -1198,6 +1203,12 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             crate::peril::tinned(&mut v, w, art, a, at, alpha, act.side);
             continue;
         }
+        // Down past the edge of the page there is a long way to go: they do not
+        // leave it, they get smaller, turning over, until they are a dot.
+        let sunk = if a.lost { crate::peril::sinking((-at.y).max(0.0)) } else { (0.0, 1.0) };
+        if a.lost && at.y < 0.0 {
+            at.y = -sunk.0;
+        }
         let glass = a.st == St::Reel && a.end == GLASS;
         if glass {
             at = pasted(&mut v, at, a, if a.stop > 0 { a.t as f32 } else { a.t as f32 + alpha - 1.0 });
@@ -1222,6 +1233,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         let mut b = who.body(now.guise, pal, row, at);
         b.hurt = now.hurt;
         b.side = act.side;
+        if sunk.1 < 1.0 {
+            b.scale = sunk.1;
+            b.shadow = false;
+        }
         b.lead = act.lead;
         b.halo = act.halo;
         b.dusk = act.dusk * w.data.tuning.lurk.clamp(0.0, 1.0);

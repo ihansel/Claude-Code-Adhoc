@@ -13,6 +13,7 @@ pub mod night;
 pub mod sim;
 pub mod sling;
 pub mod sluice;
+pub mod spite;
 pub mod pace;
 pub mod practice;
 pub mod stage;

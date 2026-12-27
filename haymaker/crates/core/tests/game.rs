@@ -1677,3 +1677,68 @@ fn a_partner_goes_all_the_way() {
         assert!(w.actors.iter().any(|h| h.player == Some(1) && h.kos > 2), "{b} only watched");
     }
 }
+
+/// Whoever is beaten and has not come down yet pays for every blow more, and
+/// goes a long way with the last of them.
+#[test]
+fn a_beaten_man_in_the_air_is_worth_something() {
+    use haymaker_core::data::Hit;
+    let c = game();
+    let s = c.0.tuning.spite.clone();
+    let mut w = world(&c, "fishmarket", &["rook"], 5);
+    w.skip(0);
+    for _ in 0..260 {
+        tick(&mut w);
+    }
+    let i = w.actors.iter().position(|a| a.id != 0 && a.team == 1 && a.alive() && w.kits[a.kit].id == "grit").expect("no grit");
+    let me = w.actors.iter().position(|a| a.team == 0).unwrap();
+    let id = w.actors[me].id;
+    let mut v = std::mem::take(&mut w.actors[i]);
+    (v.hp, v.y, v.st, v.stop) = (0.0, 90.0, St::Fly, 0);
+    let mut won = vec![];
+    for _ in 0..s.blows + 1 {
+        w.tick += 12;
+        (v.y, v.st) = (90.0, St::Fly);
+        let was = w.actors[me].score;
+        let at = (v.x, 90.0, v.z);
+        w.wound(&mut v, &Hit::default(), 1.0, 1.0, id, 0, at);
+        won.push(w.actors[me].score - was);
+        if won.len() as u32 == s.blows {
+            assert!(v.vx > 10.0, "he only went {}", v.vx);
+        }
+    }
+    assert!(won[0] >= s.pay && won[1] >= 2 * s.pay && won[3] >= s.last && won[4] < s.pay, "{won:?}");
+    assert!(w.things.iter().any(|t| t.item == s.drop));
+}
+
+
+/// Four punches on somebody who stands still are four hits, from wherever the
+/// first of them lands.
+#[test]
+fn a_chain_goes_after_whoever_it_sends_back() {
+    let c = game();
+    for hero in ["rook", "juno", "bosun", "marlowe"] {
+        for from in (34..=124).step_by(6) {
+            let mut w = world(&c, "fishmarket", &[hero], 5);
+            (w.calm, w.still) = (true, true);
+            for _ in 0..180 {
+                w.step(&[Input::default()]);
+            }
+            w.props.clear();
+            let (x, z, face) = w.heroes().next().map(|a| (a.x, a.z, a.face)).unwrap();
+            let id = w.spawn(&Spawn { who: "grit".into(), ..Default::default() });
+            let i = w.find(id).unwrap();
+            let f = &mut w.actors[i];
+            (f.x, f.z, f.y, f.face, f.st, f.hp) = (x + face * from as f32, z, 0.0, -face, St::Idle, 900.0);
+            let (mut hp, mut hits) = (900.0, 0);
+            for t in 0..75 {
+                let on = t % 15 == 0 && t < 60;
+                w.step(&[Input { held: if on { btn::HIT } else { 0 }, pressed: if on { btn::HIT } else { 0 } }]);
+                let now = w.find(id).map_or(0.0, |i| w.actors[i].hp);
+                hits += (now < hp - 0.01) as u32;
+                hp = now;
+            }
+            assert!(hits >= 4 || from > 110, "{hero} from {from}: {hits} hits");
+        }
+    }
+}

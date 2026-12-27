@@ -51,6 +51,8 @@ pub struct Tuning {
     pub depth_range: f32,
     /// How far those who wait their turn pace up and down while they do. 0 has them stand.
     pub prowl: f32,
+    /// From how far off whoever is not called yet stands easy, hands down. 0: nobody does.
+    pub ease: f32,
     /// The room two fighters leave between them until somebody swings.
     pub room: f32,
     /// How far off a struck body is kept.
@@ -70,6 +72,29 @@ pub struct Tuning {
     /// How loud people grunt and shout, against the usual. 0: not at all.
     pub voices: f32,
     pub duet: Duet,
+    pub spite: Spite,
+}
+
+/// Blows on somebody who is beaten and has not come down yet.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Spite {
+    /// The one that ends it. 0: nobody counts.
+    pub blows: u32,
+    /// Points for the first, twice that for the second, and so on.
+    pub pay: u32,
+    /// Points and super meter for the last.
+    pub last: u32,
+    pub meter: f32,
+    pub push: f32,
+    /// Key into items: what falls out of them.
+    pub drop: String,
+    pub call: String,
+}
+impl Default for Spite {
+    fn default() -> Self {
+        Spite { blows: 4, pay: 100, last: 1000, meter: 15.0, push: 11.0, drop: "purse".into(), call: "OVERKILL!".into() }
+    }
 }
 
 /// Two heroes striking the same body at almost the same time.
@@ -99,6 +124,7 @@ impl Default for Tuning {
     fn default() -> Self {
         Tuning {
             duet: Duet::default(),
+            spite: Spite::default(),
             pace: 1.0,
             tempo: 1.0,
             enemy_tempo: 1.0,
@@ -122,6 +148,7 @@ impl Default for Tuning {
             regain: 0.45,
             depth_range: 15.0,
             prowl: 15.0,
+            ease: 128.0,
             room: 68.0,
             arm: 54.0,
             give: 230.0,

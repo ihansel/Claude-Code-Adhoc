@@ -519,6 +519,15 @@ impl Fx {
             self.kick = 0.8;
         }
     }
+    /// Somebody has reached the water, a long way down.
+    pub fn plip(&mut self, x: f32, y: f32, z: f32) {
+        let c = hex("#f4efe2");
+        self.ring(x, y, z, 15.0, c, 16.0, true);
+        for (dx, dy) in [(-0.35, 1.5), (0.05, 2.1), (0.4, 1.4)] {
+            self.bit(Sh::Disc, x, y + 2.0, z, [dx, dy, 0.0], 1.7, 2.4, c, 20.0);
+        }
+        self.shout(x, y + 26.0, z, "plip.", c, 0.34);
+    }
     pub fn splash(&mut self, x: f32, z: f32) {
         for _ in 0..16 {
             let (a, s, m) = (self.rng.range(-1.0, 1.0), self.rng.range(2.0, 5.6), self.rng.range(20.0, 40.0));

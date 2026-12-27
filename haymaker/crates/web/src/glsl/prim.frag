@@ -101,8 +101,12 @@ void main() {
     }
     float all = max(max(e, foam), drop);
     a = edge(all) * edge(p.y - .004);
-    float rib = fract((length(p - H) + .010 * sin(p.y * 21. + p.x * 9.)) * 9.);
-    c = mix(uWash, uSheet, edge(abs(rib - .5) - mix(.40, .26, clamp(p.y / max(up, .1), 0., 1.))));
+    // Not a zebra: a few strokes of a loaded brush, each its own width, that run
+    // dry on the way round. The body of the water is one flat wash.
+    vec2 hp = p - H; float rr = length(hp) * 6.2 + .22 * noise(p * 5. + s0), row = floor(rr), hr = hash(vec2(row, s0));
+    float dry = noise(vec2(atan(hp.y, hp.x) * 2.3 + row * 3.7 + s0, rr * 3.4));
+    float ink = .10 + .22 * hr * clamp(p.y / max(up, .1), 0., 1.) - abs(fract(rr) - .5) - max(0., .52 - dry) * 1.1;
+    c = mix(uWash, uSheet, edge(ink * .30));
     c = mix(c, INKC, edge(.016 - dug) * step(foam, 0.));                  // inside the curl
     if (foam > -.006 || drop > 0.) c = mix(mix(uSheet, vec3(1.), .6), uWash, edge(lit.x * .5 - lit.y * .8 - .42) * step(drop, 0.));
     c = mix(c, INKC, min(1., edge(.0115 - all) + edge(.006 - abs(foam + .003)) * edge(e) * edge(lit.x * .4 - lit.y * .9 - .10))); hot = 0.;

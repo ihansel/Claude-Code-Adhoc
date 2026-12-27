@@ -58,7 +58,7 @@ pub struct Insets {
 }
 
 /// How long each stays, and how long before there may be another like it.
-const STAY: [(f32, f32); 6] = [(34.0, 420.0), (44.0, 300.0), (36.0, 100.0), (74.0, 0.0), (54.0, 1500.0), (62.0, 0.0)];
+const STAY: [(f32, f32); 6] = [(34.0, 420.0), (44.0, 300.0), (36.0, 100.0), (56.0, 0.0), (54.0, 1500.0), (62.0, 0.0)];
 
 impl Insets {
     pub fn new() -> Insets {
@@ -222,7 +222,7 @@ impl App {
             Kind::Brink => (206.0, 58.0, 0.160, BLOOD),
             Kind::Fell => (112.0, 104.0, 0.56, paint),
             Kind::Turn => (150.0, 122.0, 0.52, BLOOD),
-            Kind::Debut => (112.0, 78.0, 0.50, paint),
+            Kind::Debut => (92.0, 60.0, 0.46, paint),
         };
         let tall = tall * kit.def.look.build.head.max(0.9) * kit.def.look.build.height / 1.82;
         // A name and a line under the picture want room of their own.

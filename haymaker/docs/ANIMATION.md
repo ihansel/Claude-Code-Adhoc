@@ -79,6 +79,8 @@ Give a fighter a pose called `stance` and use it in `idle`, `walk`, `run`, `rela
 its outline: blacked out and thumb-sized, nobody else should fit it. Keep the hands off the face,
 because the portraits are taken in `relax` (heroes) and `idle` (everybody else).
 
+An enemy with a clip called `stroll` walks in it, hands down, for as long as it is not their turn: then a crouch means somebody is coming.
+
 ### The last one standing
 
 When the last of a gang of three or more has been alone for half a second, with a little room, they

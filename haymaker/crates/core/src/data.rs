@@ -55,6 +55,13 @@ pub struct Tuning {
     pub press: u32,
     /// Least number of ticks between two blows from a gang.
     pub beat: u32,
+    /// How many more than an encounter's `overlap` may still be standing when its
+    /// next wave comes; not where it says 0.
+    pub crowding: u32,
+    /// How long a hero lies on the floor, in ticks, and how much faster than
+    /// drawn they get up.
+    pub floored: u32,
+    pub rise: f32,
     /// How far somebody whose turn it is may storm in under the warning of a blow. 0: they walk.
     pub rush: f32,
     /// From how far off whoever is not called yet stands easy, hands down. 0: nobody does.
@@ -166,6 +173,9 @@ impl Default for Tuning {
             room: 68.0,
             arm: 62.0,
             stature: 0.9,
+            crowding: 1,
+            floored: 10,
+            rise: 1.6,
             shove: 2.2,
             give: 230.0,
             slowmo_ko: 40,

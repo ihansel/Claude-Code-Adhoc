@@ -427,6 +427,11 @@ pub fn bottles(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
 pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
     use haymaker_core::hoist::Load;
     const HOOK: f32 = 1.50;
+    // Worth it just now, with somebody underneath and a hero near the winch.
+    let ripe = |n: usize| {
+        let wx = w.run.def.hoists[n].winch[0];
+        w.run.rigs[n].load == Load::Up && w.run.phase == haymaker_core::stage::Phase::Fight && w.actors.iter().any(|a| a.id != 0 && a.team == 0 && w.ripe(a.x, 2).is_some_and(|p| (p.0 - wx).abs() < 1.0))
+    };
     for (n, (h, r)) in w.run.def.hoists.iter().zip(&w.run.rigs).enumerate() {
         if (h.x * M - v.cam.at.x).abs() > 7.5 {
             continue;
@@ -441,7 +446,7 @@ pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
             b.shadow = id != h.load;
             // Part of the night until somebody has a hand on the winch.
             if id == h.load && r.load == Load::Up {
-                b.dusk = 1.15;
+                b.dusk = if ripe(n) { 0.0 } else { 0.42 };
             }
             v.bodies.push(b);
         };
@@ -475,8 +480,7 @@ pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
                 v.fx.push(Prim { flat: true, life: 0.06, seed: 0.21 + 0.4 * j as f32, ..Prim::on(Sh::Puff, foot + v3(0.0, 0.004 + 0.002 * j as f32, 0.0), rx * 1.22, rz * 1.22, [INK[0], INK[1], INK[2], k]) });
             }
             // Worth it just now: the winch says so, and the street underneath.
-            let ripe = r.load == Load::Up && w.run.phase == haymaker_core::stage::Phase::Fight && w.actors.iter().any(|a| a.id != 0 && a.team == 0 && w.ripe(a.x, 2).is_some_and(|p| (p.0 - wx).abs() < 1.0));
-            if ripe {
+            if ripe(n) {
                 let q = (t * 0.028).fract();
                 let c = [0.98, 0.80, 0.30, 0.95 * (1.0 - q)];
                 v.fx.push(Prim { flat: true, p: 0.12, ..Prim::on(Sh::Ring, foot + v3(0.0, 0.013, 0.0), rx * (0.8 + 0.6 * q), rz * (0.8 + 0.6 * q), c) });

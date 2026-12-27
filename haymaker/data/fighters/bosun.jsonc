@@ -112,7 +112,7 @@
     "landfall": {"name":"LANDFALL","clip":"landfall","ink":true,"cost_meter":100,"invuln":[0,130],"land":76,
               "glide":[{"at":37,"to":56,"vx":3.0,"vy":25,"home":2},{"at":57,"to":76,"vx":0,"vy":-40}],
               "cues":[{"at":1,"shot":[1.50,-2,0.34]}, {"at":20,"sfx":"quake","fx":"dust"}, {"at":36,"sfx":"whoosh","fx":"quake","shot":[1.20,3,0.20]}, {"at":39,"hold":34,"say":"LAND","loud":1.3}, {"at":46,"shot":[1.34,-2,0.0]},
-                      {"at":59,"sfx":"whoosh"}, {"at":77,"sfx":"boom","fx":"quake","say":"FALL!","loud":2.3,"shot":[1.16,-5,0.10]}, {"at":79,"fx":"burst"}, {"at":112,"shot":[1.30,0,0.04]}],
+                      {"at":59,"sfx":"whoosh"}, {"at":77,"sfx":"boom","fx":"quake","say":"FALL!","loud":1.7,"shot":[1.16,-5,0.10]}, {"at":79,"fx":"burst"}, {"at":112,"shot":[1.30,0,0.04]}],
               "hits":[{"at":77,"to":90,"joint":"around","r":210,"z":90,"dmg":58,"push":4.6,"lift":9,"stop":18,"react":"launch","sfx":"hit_super","fx":"super","shake":18,"otg":true,"bowl":true}]},
     "butt":  {"clip":"headbutt","hits":[{"at":6,"to":13,"joint":"head","r":26,"dmg":10,"stun":22,"push":0,"stop":11,"sfx":"hit_heavy","fx":"bang","shake":3}]},
     "slam":  {"name":"DEAD WEIGHT","clip":"slam","invuln":[0,44],"cues":[{"at":9,"sfx":"whoosh_s"},{"at":22,"sfx":"whoosh"}],"throw":{"grip":["waist","waist"],"track":[[0,28,0,0],[8,28,2,10],[13,8,72,74],[21,2,84,90],[24,26,76,112],[26,50,20,152],[27,56,-14,168]],"release":27,"dmg":32,"vx":1.2,"vy":-4,"quake":104}},

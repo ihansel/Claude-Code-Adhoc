@@ -51,31 +51,29 @@ fn wide(y: f32) -> f32 {
 /// The net, full. The bottom of it is at y = 0, the hook at 1.3.
 pub fn net() -> Vec<Part> {
     let mut v = vec![p(mat::LEGS2, 1).cell(0.02).add(Prim::new(ell(0.40, 0.38, 0.38), M3::ID, v3(0.0, 0.42, 0.0), 0.0)).add(Prim { k: 0.12, ..rod(v3(0.0, 0.6, 0.0), v3(0.0, 1.0, 0.0), 0.26, 0.06) })];
-    // All the way round, and no two the same way up.
-    for i in 0..22 {
-        let y = 0.09 + 0.80 * ((i as f32 + 0.5) / 22.0);
-        let a = i as f32 * 2.399;
-        let r = wide(y) - 0.045;
-        let out = v3(a.cos(), (y - 0.40) * 0.9, a.sin()).norm();
-        let side = v3(-a.sin(), 0.0, a.cos());
-        let along = side * (pick(i, 1) * 2.4 - 1.2) + v3(0.0, 1.0, 0.0) * (pick(i, 2) * 2.0 - 0.7);
+    // Few, large, and each one a fish from across the street: a dozen small ones
+    // were a black knot with something in it.
+    for (i, (turn, y, lean, l)) in [(1.20f32, 0.30f32, 0.45f32, 0.92f32), (2.15, 0.62, -0.55, 0.84), (0.30, 0.60, -0.70, 0.80), (3.30, 0.34, 0.60, 0.92), (4.30, 0.56, -0.40, 0.90), (5.30, 0.30, 0.50, 0.90), (5.95, 0.78, 0.30, 0.66), (1.62, 0.86, 0.85, 0.60)].into_iter().enumerate() {
+        let r = wide(y) - 0.055;
+        let out = v3(turn.cos(), (y - 0.44) * 0.5, turn.sin()).norm();
+        let along = v3(-turn.sin(), 0.0, turn.cos()) * if i % 2 == 0 { 1.0 } else { -1.0 } + v3(0.0, lean, 0.0);
         let along = along - out * along.dot(out);
-        fish(&mut v, v3(a.cos() * r, y, a.sin() * r), along, out, 0.50 + 0.14 * pick(i, 3), KINDS[i % 5], 2 + (i % 40) as u8 * 2);
+        fish(&mut v, v3(turn.cos() * r, y, turn.sin() * r), along, out, l, KINDS[i % 5], 2 + i as u8 * 2);
     }
-    // One that nearly got away.
-    fish(&mut v, v3(0.20, -0.06, 0.24), v3(0.35, -1.0, 0.15), v3(0.1, 0.0, 1.0), 0.42, mat::ACCENT, 90);
-    // The meshes, tarred.
+    // One that nearly got away: head and shoulders out of the bottom of it.
+    fish(&mut v, v3(0.16, -0.06, 0.30), v3(0.45, -1.0, 0.15), v3(0.1, 0.0, 1.0), 0.66, mat::ACCENT, 90);
+    // The meshes: wide ones, in rope that catches the light.
     for way in [-1.0f32, 1.0] {
-        for i in 0..11 {
+        for i in 0..6 {
             let at = |k: f32| {
                 let y = 0.0 + 1.04 * k;
-                let a = i as f32 / 11.0 * std::f32::consts::TAU + way * 1.5 * k;
-                let r = wide(y) + 0.012;
+                let a = i as f32 / 6.0 * std::f32::consts::TAU + way * 1.3 * k;
+                let r = wide(y) + 0.030;
                 v3(a.cos() * r, y, a.sin() * r)
             };
             // In short pieces: a whole one would have half the bag to look through.
             for j in 0..9 {
-                v.push(p(mat::LEATHER, 100 + (way > 0.0) as u8).cell(0.011).add(rod(at(j as f32 / 9.0), at((j + 1) as f32 / 9.0), 0.0130, 0.0130)));
+                v.push(p(mat::WOOD, 100 + (way > 0.0) as u8).cell(0.013).add(rod(at(j as f32 / 9.0), at((j + 1) as f32 / 9.0), 0.0165, 0.0165)));
             }
         }
     }

@@ -289,6 +289,52 @@ fn crowd(st: &str, h: &str, runs: u32, skill: f32, lead: f32) -> Crowd {
     c
 }
 
+/// Where the time goes in which nothing lands: how much of a fight lies in a
+/// pause longer than 45 ticks and than 90, and what both sides are doing then.
+type Lull = std::collections::BTreeMap<String, u32>;
+fn lull(st: &str, h: &str, runs: u32, skill: f32) -> Lull {
+    let g = Rc::new(load());
+    let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+    let mut c = Lull::default();
+    for seed in 0..runs {
+        let e = Entry { fighter: h.into(), lives: 9, ..Entry::default() };
+        let mut w = World::new(g.clone(), kits.clone(), st, &[e], 77 + seed * 13);
+        let mut b = Bot::new(skill);
+        let mut run: Vec<[String; 3]> = vec![];
+        while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 8 {
+            let i = b.play(&w, 0);
+            w.step(&[i]);
+            w.paused = false;
+            w.events.clear();
+            let Some(p) = w.actors.iter().find(|a| a.player == Some(0)) else { break };
+            if w.run.phase != Phase::Fight || w.hush > 0 {
+                run.clear();
+                continue;
+            }
+            *c.entry("ticks".into()).or_default() += 1;
+            if w.actors.iter().any(|a| a.id != 0 && a.stop > 0) {
+                if run.len() > 45 {
+                    *c.entry("long".into()).or_default() += run.len() as u32;
+                    *c.entry("very long".into()).or_default() += if run.len() > 90 { run.len() as u32 } else { 0 };
+                    for r in run.iter().flatten() {
+                        *c.entry(r.clone()).or_default() += 1;
+                    }
+                }
+                run.clear();
+                continue;
+            }
+            let up: Vec<&Actor> = w.foes().filter(|f| f.alive()).collect();
+            let near = up.iter().filter(|f| f.st != St::Enter).min_by_key(|f| ((f.x - p.x).abs() + (f.z - p.z).abs()) as i32);
+            let how = near.map_or("nobody there".to_string(), |f| {
+                let d = (f.x - p.x).abs();
+                format!("{:?}{} {}", f.st, if f.mind.slot { " called" } else { "" }, if d < 90.0 { "near" } else if d < 180.0 { "off" } else { "far" })
+            });
+            run.push([format!("hero {:?}", p.st), format!("foe {how}"), format!("foes {}{}", up.len().min(4), if up.iter().any(|f| f.boss) { " and a boss" } else { "" })]);
+        }
+    }
+    c
+}
+
 /// Somebody's silhouette on the page, limbs and all, in cells five units wide:
 /// one row of bits after another, from the top.
 type Shape = [u128; 96];
@@ -778,6 +824,27 @@ fn main() {
             let mut by: Vec<_> = by.into_iter().collect();
             by.sort_by_key(|b| std::cmp::Reverse(b.1));
             println!("it ends at: {}", by.iter().take(14).map(|(k, n)| format!("{k} x{n}")).collect::<Vec<_>>().join(", "));
+        }
+        "lull" => {
+            // What goes on while nothing does: lull [runs] [skill] [stage]
+            let runs: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(4);
+            let skill: f32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.6);
+            let only = a.get(4).cloned().unwrap_or_default();
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            let jobs: Vec<(String, String)> = g.stages.iter().filter(|(s, d)| s.contains(&only) && !d.encounters.is_empty()).flat_map(|(s, _)| heroes.iter().map(move |h| (s.clone(), h.clone()))).collect();
+            let mut all = Lull::default();
+            for c in parallel(&jobs, |(st, h)| lull(st, h, runs, skill)) {
+                for (k, n) in c {
+                    *all.entry(k).or_default() += n;
+                }
+            }
+            let (t, l) = (all.remove("ticks").unwrap_or(1).max(1) as f32, all.remove("long").unwrap_or(0).max(1) as f32);
+            println!("of a fight {:.1}% lies in pauses of more than 45 ticks, {:.1}% in pauses of more than 90", l / t * 100.0, all.remove("very long").unwrap_or(0) as f32 / t * 100.0);
+            for who in ["hero", "foe ", "foes"] {
+                let mut v: Vec<_> = all.iter().filter(|(k, _)| k.starts_with(who)).collect();
+                v.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
+                println!("{}", v.iter().take(14).map(|(k, n)| format!("{} {:.0}%", k, **n as f32 / l * 100.0)).collect::<Vec<_>>().join(", "));
+            }
         }
         "crowd" => {
             // Can you see your fighter? crowd [runs] [skill] [stage] [lead]

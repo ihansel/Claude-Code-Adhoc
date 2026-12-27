@@ -83,10 +83,10 @@ impl World {
         }
         let h = &mut self.run.hung;
         let gone = h.t >= s.tell && h.t > 0;
-        let want = if home { 0.0 } else { clamp(on * s.weigh, -0.60, 0.60) * if gone { 0.4 } else { 1.0 } + if gone { h.side * 0.74 } else { 0.0 } };
+        let want = if home { 0.0 } else { (if gone { clamp(on * s.weigh, -0.60, 0.60) * 0.4 } else { clamp(on * s.weigh, -0.50, 0.50) }) + if gone { h.side * 0.74 } else { 0.0 } };
         h.lean[0] = h.lean[1];
         h.v += (want - h.lean[1]) * 0.0042;
-        h.v *= if gone { 0.955 } else { 0.94 };
+        h.v *= if gone { 0.955 } else { 0.93 };
         h.lean[1] = clamp(h.lean[1] + h.v, -1.25, 1.25);
         let l = h.lean[1];
         if !home && l.abs() > 0.12 {

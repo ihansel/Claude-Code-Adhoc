@@ -382,8 +382,9 @@ impl World {
         };
         a.clip = self.kits[kit].clip("walk");
         a.mind.sack = sack;
-        a.mind.think = self.rng.int(20);
-        a.mind.cool = 20 + self.rng.int(40);
+        // They know why they have come.
+        a.mind.think = self.rng.int(8);
+        a.mind.cool = if boss { 20 } else { 0 } + self.rng.int(24);
         let inset = 40.0 + self.rng.range(0.0, 70.0);
         match s.from.as_str() {
             "left" => {
@@ -549,9 +550,9 @@ impl World {
                         // Whoever lies on the floor is nobody to fight: the next
                         // ones do not wait for them to get up.
                         let up = self.actors.iter().filter(|a| a.team == 1 && a.alive() && !matches!(a.st, St::Down | St::Fly | St::GetUp | St::Thrown)).count();
-                        if left.min(up + (left > 2) as usize * left) <= if self.run.wave == 0 { 99 } else { e.overlap as usize } {
+                        if left.min(up + (left > 2) as usize * left) <= if self.run.wave == 0 { 99 } else if e.overlap == 0 { 0 } else { (e.overlap + self.data.tuning.crowding) as usize } {
                             for (i, s) in e.waves[self.run.wave].iter().enumerate() {
-                                self.run.queue.push((s.delay + i as u32 * 14, s.clone()));
+                                self.run.queue.push(((s.delay + i as u32 * 14) * 2 / 3, s.clone()));
                             }
                             self.run.wave += 1;
                             self.run.waves_run += 1;

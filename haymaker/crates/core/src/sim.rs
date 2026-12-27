@@ -749,7 +749,7 @@ impl World {
                             a.gone = a.team == 1;
                         }
                     }
-                } else if a.t > if a.team == 0 { 26 } else if self.actors.iter().any(|o| o.id != 0 && o.id != a.id && o.team == 1 && o.alive() && !matches!(o.st, St::Down | St::Fly | St::Thrown)) { 30 } else {
+                } else if a.t > if a.team == 0 { self.data.tuning.floored } else if self.actors.iter().any(|o| o.id != 0 && o.id != a.id && o.team == 1 && o.alive() && !matches!(o.st, St::Down | St::Fly | St::Thrown)) { 30 } else {
                     // Nobody else is on their feet: no time to lie about.
                     12 + a.id % 3 * 8
                 } {
@@ -789,7 +789,7 @@ impl World {
                 }
             }
             St::GetUp => {
-                a.ct += 1.0;
+                a.ct += if a.team == 0 { self.data.tuning.rise.max(0.2) } else { 1.0 };
                 if a.ct as u32 >= clip.total {
                     a.inv = if a.team == 0 { 62 } else if a.boss { 24 } else { 8 };
                     self.idle(a);
@@ -2659,6 +2659,7 @@ impl World {
             // there have been: folded by one in the body, spun by whatever comes
             // round the side, and the fourth finds nobody at home.
             let up = (at.1 - v.y) / kit.tall;
+            let was = v.clip;
             v.clip = kit.clip(match (h.react, h.joint) {
                 _ if v.reels >= 4 && v.reels % 2 == 0 => "hit_out",
                 _ if up < 0.34 => "hit_leg",
@@ -2669,6 +2670,11 @@ impl World {
                 _ if v.reels == 3 => "hit_out",
                 _ => "hit_high",
             });
+            // Nor does anybody take the second like the first: head, body, head.
+            if v.reels > 1 && v.clip == was {
+                let low = kit.clip("hit_low");
+                v.clip = if was != low { low } else { kit.clip(if v.reels % 2 == 0 { "hit_turn" } else { "hit_high" }) };
+            }
             // Two of a trade struck by one blow do not take it as twins.
             let kit_ = v.kit;
             if self.actors.iter().any(|o| o.id != 0 && o.id != v.id && o.kit == kit_ && o.st == St::Hit && o.clip == v.clip && o.ct < 3.0) {
@@ -2676,7 +2682,7 @@ impl World {
             }
             v.ct = 0.0;
             // Being hit sends people somewhere, on their feet as well.
-            v.vx = dir * push * if v.team == 1 { t.shove } else { 1.7 };
+            v.vx = dir * push * if v.team == 1 { t.shove * (0.9 + 0.2 * (v.reels as f32 - 1.0).min(3.0)) } else { 1.7 };
             // Blows land at the end of an arm, not chest to chest.
             // Two broad people need more of it.
             if let Some(i) = self.find(by) {
@@ -3633,7 +3639,7 @@ impl World {
                 // moved, but is made room for.
                 let swings = |o: &Actor| matches!(o.st, St::Attack | St::Reel) && o.grounded();
                 let up = |o: &Actor| o.team == 1 && o.id != 0 && (gives(o) || swings(o));
-                if !up(a) || !up(b) || swings(a) && swings(b) {
+                if !up(a) || !up(b) {
                     continue;
                 }
                 let (dx, dz) = (b.x - a.x, b.z - a.z);
@@ -3645,6 +3651,8 @@ impl World {
                 if dx.abs() < wide && near > 0.0 {
                     // Whoever's turn it is walks on; the other makes way.
                     let (p, q) = match (a.mind.slot || swings(a), b.mind.slot || swings(b)) {
+                        // Two blows at once out of one place are nobody's blow.
+                        _ if swings(a) && swings(b) => (0.35, 0.35),
                         _ if swings(a) => (0.0, 1.0),
                         _ if swings(b) => (1.0, 0.0),
                         // A body knocked into the next one takes his place.

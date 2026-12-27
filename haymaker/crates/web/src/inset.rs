@@ -267,6 +267,10 @@ impl App {
         let hid = |to: V3| fists.iter().filter(|p| p.dot(to) > 0.0).map(|p| (0.30 - (*p - to * p.dot(to)).len()).max(0.0)).sum::<f32>();
         let way = if n.way != 0.0 { n.way } else if hid(from(-1.0)) + 0.04 < hid(from(1.0)) { -1.0 } else { 1.0 };
         let to = from(way);
+        // An arm across it from either cheek is no picture of anybody: shut it.
+        if h < 70.0 && n.t > 9.0 && n.t < n.long && (hid(to) > 0.13 || n.kind == Kind::Eyes && a.st == St::Attack) {
+            n.long = n.t;
+        }
         let (yaw, pitch) = (to.x.atan2(to.z), to.y.clamp(-0.95, 0.95).asin());
         let m = Cam { yaw, pitch, ..Cam::new(at, 6.0) }.turn();
         let up = turn(v3(0.0, 1.0, 0.0));

@@ -183,9 +183,16 @@ impl World {
         let hot = t.press > 0 && !br.boss && self.tick > self.swung + t.press as u64;
         // The same goes for whoever has the stage to themselves, a little later:
         // people came to see them do something.
-        let vain = t.press > 0 && br.boss && !resting && self.tick > self.swung + t.press as u64 + 14;
+        let vain = t.press > 0 && br.boss && !resting && self.tick > self.swung + t.press as u64;
         if vain {
-            a.mind.cool = a.mind.cool.saturating_sub(4);
+            a.mind.cool = a.mind.cool.saturating_sub(6);
+            a.mind.think = a.mind.think.min(3);
+        }
+        // One or two of them are no gang, and nobody is waiting for his turn:
+        // there is nothing to stand about for.
+        let few = t.press > 0 && !br.boss && !resting && self.actors.iter().filter(|o| o.team == 1 && o.id != 0 && o.alive()).count() <= 2;
+        if few {
+            a.mind.cool = a.mind.cool.saturating_sub(3);
             a.mind.think = a.mind.think.min(4);
         }
         if hot && !a.mind.slot && a.mind.act == 0 {
@@ -211,8 +218,8 @@ impl World {
                 // Whoever stands nearest on his side goes: nobody has to push
                 // through his own friends to get there.
                 let line: Vec<&Actor> = self.actors.iter().filter(peers).filter(|o| o.id != a.id && o.mind.side == a.mind.side && waits(o)).collect();
-                let first = hot || br.far > 0.0 || self.place(a, &line, tx, tid).1 == 0;
-                if br.boss || first && (hot || self.rng.chance(eager)) {
+                let first = hot || few || br.far > 0.0 || self.place(a, &line, tx, tid).1 == 0;
+                if br.boss || first && (hot || few || self.rng.chance(eager)) {
                     a.mind.slot = true;
                     a.mind.slot_t = 0;
                 }
@@ -298,7 +305,7 @@ impl World {
 
         // Too far for that, but not too far for a run at it.
         let near = self.sweet(br);
-        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && !br.boss && br.far <= 0.0 && t.rush > 0.0 && a.st != St::Land && dz.abs() < 44.0 && (24.0..t.rush).contains(&(adx - near)) {
+        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && !br.boss && br.far <= 0.0 && t.rush > 0.0 && a.st != St::Land && dz.abs() < 44.0 && (24.0..t.rush * if few { 1.5 } else { 1.0 }).contains(&(adx - near)) {
             if let Some((n, cool)) = self.pick(a, br, near).filter(|p| self.kits[a.kit].move_ix.get(&p.0).is_some_and(|m| self.kits[a.kit].moves[*m].shot.is_none())) {
                 self.swung = self.tick;
                 a.mind.slot = false;
@@ -423,7 +430,10 @@ impl World {
             if run {
                 a.face = gx.signum();
             }
-            self.set_clip(a, if run { "run" } else { "walk" });
+            // Nobody whose turn it is not crouches about the street: he strolls,
+            // and it is the crouch that says who is coming.
+            let easy = t.ease > 0.0 && !a.mind.slot && !a.boss && !resting && a.mind.drift <= 1.0 && adx > if a.clip == kit.clip("walk") { 116.0 } else { 98.0 } && kit.clip_ix.contains_key("stroll");
+            self.set_clip(a, if run { "run" } else if easy { "stroll" } else { "walk" });
         }
     }
 

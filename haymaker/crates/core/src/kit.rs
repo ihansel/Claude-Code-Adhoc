@@ -29,7 +29,7 @@ const COMMON: &[&str] = &[
 ];
 const HERO: &[&str] = &["dodge", "sidestep", "parry", "pickup", "victory", "taunt", "clinch", "eat"];
 /// What people do while it is somebody else's turn, and how they go down.
-const FOE: &[&str] = &["flinch", "jeer", "dare", "limber", "spar", "goad", "alone", "swipe", "crumple", "timber", "twirl", "sitdown", "splat", "ride", "untin", "sit"];
+const FOE: &[&str] = &["flinch", "stroll", "jeer", "dare", "limber", "spar", "goad", "alone", "swipe", "crumple", "timber", "twirl", "sitdown", "splat", "ride", "untin", "sit"];
 
 #[derive(Clone, Debug)]
 pub struct Kit {

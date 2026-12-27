@@ -10,7 +10,7 @@
   "shake": 1.0,
   "knockback": 1.0,
   "hero_damage": 1.15,
-  "enemy_damage": 0.68,
+  "enemy_damage": 0.57,
   "enemy_hp": 0.92,
   "buffer": 12,          // ticks an early press is remembered
   "chain_window": 26,    // ticks to continue a combo after a hit
@@ -26,8 +26,11 @@
   "press": 18,           // ticks without a blow after which one more of them goes in; 0 for no hurry
   "beat": 18,            // least number of ticks between two blows from a gang
   "rush": 150,           // how far one of them may storm in under the warning of a blow; 0 has them walk
+  "crowding": 1,         // the next wave comes with this many more still standing than an encounter says
+  "floored": 10,         // ticks a hero lies on the floor
+  "rise": 1.6,           // how much faster than drawn a hero gets up
   "prowl": 15,           // how far those who wait their turn pace about; 0 has them stand
-  "ease": 210,           // from how far off whoever is not called yet stands easy; 0 for nobody
+  "ease": 150,           // from how far off whoever is not called yet stands easy; 0 for nobody
   "room": 80,            // how far apart fighters stand until somebody swings
   "arm": 62,             // how far off a struck body is kept
   "stature": 0.88,       // how large people are drawn; smaller leaves more street between them

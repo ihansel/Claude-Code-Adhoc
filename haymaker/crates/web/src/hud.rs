@@ -176,10 +176,17 @@ impl Hud {
             not.extend([[0.0, 84.0, 124.0, 150.0], [W - 124.0, 84.0, W, 150.0]].map(|b| (b, 8.0)));
         }
         not.extend(self.inset.map(|b| (b, 20.0)));
-        for a in w.actors.iter().filter(|a| a.id != 0 && !a.gone && a.hp > 0.0) {
+        // Whoever has just been struck counts for as long as they can be seen, beaten
+        // or not: the word is about them.
+        for a in w.actors.iter().filter(|a| a.id != 0 && !a.gone && (a.hp > 0.0 || matches!(a.st, St::Fly | St::Hit | St::Reel) && a.t < 20)) {
             let tall = w.kits[a.kit].tall;
             let (foot, top) = (cam.project(world(a.x, a.y, a.z)), cam.project(world(a.x, a.y + tall, a.z)));
             let h = foot[1] - top[1];
+            if a.st == St::Fly && a.vy > 0.0 && a.team == 1 {
+                // On the way up: where they are going is taken as well.
+                let c = cam.project(world(a.x + a.vx * 6.0, a.y + tall * 0.5 + a.vy * 9.0, a.z));
+                not.push(([c[0] - h * 0.30, c[1] - h * 0.24, c[0] + h * 0.30, c[1] + h * 0.24], 3.0));
+            }
             let k = if a.player.is_some() || a.stop > 0 || a.boss { 1.0 } else { 0.4 };
             // Few of them stand up straight in a brawl: it is where the head is.
             if let Some(q) = self.heads.iter().find(|q| q.0 == a.id) {

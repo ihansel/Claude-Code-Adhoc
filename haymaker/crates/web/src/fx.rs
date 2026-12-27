@@ -259,11 +259,15 @@ impl Fx {
         self.shove[0].v += dir * 0.05;
     }
     /// A blow on a body: a big star behind it and a small one on the knuckles.
-    fn crack(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {
+    fn crack(&mut self, x: f32, y: f32, z: f32, dir: f32, r: f32, c: Rgb, t: f32) {
         if !self.burst(x, y, z, r * 1.7, c, t) {
             return;
         }
-        self.bits.last_mut().unwrap().back = true;
+        let b = self.bits.last_mut().unwrap();
+        b.back = true;
+        // Longest the way the fist was going.
+        (b.rot, b.p) = (0.0, dir);
+        b.x += dir * r * 0.25;
         self.flurry = self.flurry.map(|_| 0.0);
         // Small, and gone while the fist is still there: it marks the place.
         // However big the blow, no bigger than a fist and a bit: there is a head there.
@@ -372,10 +376,12 @@ impl Fx {
         let gold = hex("#ffc24a");
         let hot = hex("#ff7a3a");
         let cyan = hex("#7fe9ff");
-        let r = 15.0 + power * 9.0;
+        // A jab leaves a spark, a haymaker a crater: what a blow is worth has to
+        // show before the number does.
+        let r = 10.5 + power.min(1.0) * 19.0;
         match fx {
             "bang" => {
-                self.crack(x, y, z, r * 1.6, gold, 9.0);
+                self.crack(x, y, z, dir, r * 1.6, gold, 9.0);
                 self.rays(x, y, z, 150.0, INK, 5.0);
                 self.streaks(9, x, y, z, dir, gold, 8.0);
                 if power > 0.62 {
@@ -391,7 +397,7 @@ impl Fx {
                 self.light(x, y, z, 150.0, gold, 1.7, 10.0);
             }
             "super" => {
-                self.crack(x, y, z, 78.0, gold, 15.0);
+                self.crack(x, y, z, 0.0, 78.0, gold, 15.0);
                 self.rays(x, y, z, 260.0, INK, 9.0);
                 self.panel(x, y, z, hex("#d9261c"), 5.0);
                 self.shout(x + dir * 30.0, y.max(70.0) + 84.0, z, "KRA-KOOM!", hex("#ff4b32"), 1.15);
@@ -496,7 +502,7 @@ impl Fx {
                 }
             }
             "dent" => {
-                self.crack(x, y, z, 58.0, hex("#ffe2a0"), 8.0);
+                self.crack(x, y, z, dir, 58.0, hex("#ffe2a0"), 8.0);
                 self.scrap("shard", "hatch", x, y, z, 4);
                 self.streaks(10, x, y, z, dir, hex("#ffe2a0"), 7.0);
                 self.shout(x, y.max(70.0) + 66.0, z, "CRUMP!", gold, 0.86);
@@ -511,8 +517,8 @@ impl Fx {
                 self.scrap("plank", "crate", x, y, z, 3);
             }
             _ => {
-                self.crack(x, y, z, r * 1.45, gold, 7.0);
-                self.streaks(4, x, y, z, dir, gold, 5.0);
+                self.crack(x, y, z, dir, r * 1.45, gold, 7.0);
+                self.streaks(3 + (power * 8.0) as u32, x, y, z, dir, gold, 5.0);
                 self.light(x, y, z, 95.0, gold, 1.0, 7.0);
             }
         }

@@ -312,6 +312,15 @@ fn lull(st: &str, h: &str, runs: u32, skill: f32) -> Lull {
                 continue;
             }
             *c.entry("ticks".into()).or_default() += 1;
+            // Who stands over a hero on the floor, and what they think they are doing.
+            if matches!(p.st, St::Down | St::GetUp) && p.t > 12 {
+                *c.entry("floored".into()).or_default() += 1;
+                for f in w.foes().filter(|f| f.alive() && !f.boss && f.grounded() && f.st != St::Enter && (f.x - p.x).abs() < 84.0 && (f.z - p.z).abs() < 40.0) {
+                    *c.entry("over".into()).or_default() += 1;
+                    let why = if f.mind.act > 0 { format!("acting {}", w.kits[f.kit].clip_ix.iter().find(|c| *c.1 == f.mind.play).map_or("", |c| c.0.as_str())) } else if f.st == St::Idle { format!("idle, bound for {:.0}", ((f.mind.gx - p.x).abs() / 40.0).floor() * 40.0) } else { format!("{:?}", f.st) };
+                    *c.entry(format!("over: {why}")).or_default() += 1;
+                }
+            }
             if w.actors.iter().any(|a| a.id != 0 && a.stop > 0) {
                 if run.len() > 45 {
                     *c.entry("long".into()).or_default() += run.len() as u32;
@@ -838,6 +847,12 @@ fn main() {
                     *all.entry(k).or_default() += n;
                 }
             }
+            let down = all.remove("floored").unwrap_or(0).max(1) as f32;
+            println!("round a hero on the floor stand {:.2} of them at arm's length", all.remove("over").unwrap_or(0) as f32 / down);
+            let mut over: Vec<_> = all.iter().filter(|e| e.0.starts_with("over: ")).map(|e| (*e.1, e.0[6..].to_string())).collect();
+            over.sort();
+            println!("  {}", over.iter().rev().take(9).map(|(n, k)| format!("{k} {:.2}", *n as f32 / down)).collect::<Vec<_>>().join(", "));
+            all.retain(|k, _| !k.starts_with("over: "));
             let (t, l) = (all.remove("ticks").unwrap_or(1).max(1) as f32, all.remove("long").unwrap_or(0).max(1) as f32);
             println!("of a fight {:.1}% lies in pauses of more than 45 ticks, {:.1}% in pauses of more than 90", l / t * 100.0, all.remove("very long").unwrap_or(0) as f32 / t * 100.0);
             for who in ["hero", "foe ", "foes"] {

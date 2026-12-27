@@ -113,7 +113,8 @@ impl Insets {
         }
         let a = w.actors.iter().find(|a| {
             let kit = &w.kits[a.kit];
-            a.id != 0 && a.team == 1 && !a.boss && a.hp > 0.0 && !kit.def.tag.is_empty() && !met.contains(&kit.id) && matches!(a.st, St::Idle | St::Walk | St::Run) && (w.cam + 70.0..w.cam + 570.0).contains(&a.x)
+            // Nobody is introduced after the first punch.
+            a.id != 0 && a.team == 1 && !a.boss && a.hp >= a.max_hp && !kit.def.tag.is_empty() && !met.contains(&kit.id) && matches!(a.st, St::Idle | St::Walk | St::Run) && (w.cam + 70.0..w.cam + 570.0).contains(&a.x)
         })?;
         self.see(Kind::Debut, a.id, 0, k).then(|| w.kits[a.kit].id.clone())
     }
@@ -169,6 +170,12 @@ impl App {
             if hero || a.id == n.who || a.id == n.by {
                 (mid, m) = (mid + foot[0], m + 1.0);
             }
+        }
+        // The jaws of a press are somewhere to look, not somewhere to write.
+        for h in self.world.run.def.hazards.iter().filter(|h| h.kind == "press") {
+            let (x, _) = self.world.hang(h, 1.0);
+            let (p, q) = (v.cam.project(world(x - h.w * 0.6, 200.0, h.z)), v.cam.project(world(x + h.w * 0.6, 0.0, h.z)));
+            taken.push(([p[0], p[1].max(0.0), q[0], q[1]], 3.0));
         }
         let mid = mid / f32::max(m, 1.0);
         let two = self.world.actors.iter().any(|a| a.player == Some(1));

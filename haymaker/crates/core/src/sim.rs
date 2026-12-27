@@ -1740,7 +1740,7 @@ impl World {
     fn mow(&mut self, x: f32, y: f32, z: f32, dir: f32, but: u32, by: u32, team: u8) {
         for k in 0..self.actors.len() {
             let v = &self.actors[k];
-            if v.id == 0 || v.id == but || v.team == team || !v.hittable() || matches!(v.st, St::Down | St::Fly | St::Held | St::Enter) {
+            if v.id == 0 || v.id == but || v.team == team || team == u8::MAX && (v.id == by || v.boss) || !v.hittable() || matches!(v.st, St::Down | St::Fly | St::Held | St::Enter) {
                 continue;
             }
             if (v.x - x).abs() < 26.0 && (v.z - z).abs() < 20.0 && (v.y - y).abs() < 70.0 {
@@ -2605,6 +2605,9 @@ impl World {
             }
             if v.team == 1 && !was {
                 self.count_in(by);
+            } else if v.team == 0 && !was {
+                // They open the ring for a hero as well, to have a look.
+                self.awe = self.awe.max(self.tick + 56);
             }
             v.bounced = false;
             v.jug += 1;
@@ -2700,7 +2703,9 @@ impl World {
             }
             v.ct = 0.0;
             // Being hit sends people somewhere, on their feet as well.
-            v.vx = dir * push * if v.team == 1 { t.shove * (0.9 + 0.2 * (v.reels as f32 - 1.0).min(3.0)) } else { 1.7 };
+            // More with every one of a string, and by whoever has the weight for it.
+            let mass = self.find(by).map_or(1.0, |i| self.kits[self.actors[i].kit].def.stats.weight.clamp(0.9, 1.3));
+            v.vx = dir * push * if v.team == 1 { t.shove * mass * (0.85 + 0.3 * (v.reels as f32 - 1.0).min(3.0)) } else { 1.7 };
             // Blows land at the end of an arm, not chest to chest.
             // Two broad people need more of it.
             if let Some(i) = self.find(by) {
@@ -3328,6 +3333,13 @@ impl World {
                 }
                 let (by, team) = (t.owner, t.team);
                 self.mow(x, y, z, dir, id, by, team);
+            } else if v.team == 0 {
+                // Whoever hauls a hero in hauls him through whoever stands there,
+                // friends or not: nobody hangs on a line behind a broad back.
+                let (x, y, z, dir, id) = (v.x, v.y, v.z, v.face, v.id);
+                // Bodies keep a body's width between them: it has to reach that far.
+                let (by, team) = (t.owner, u8::MAX);
+                self.mow(x + dir * 30.0, y, z, dir, id, by, team);
             }
         }
         let v = &self.actors[k];

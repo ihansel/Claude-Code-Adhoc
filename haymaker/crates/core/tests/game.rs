@@ -1759,3 +1759,45 @@ fn a_chain_goes_after_whoever_it_sends_back() {
         }
     }
 }
+
+/// Whoever is hauled in on a line arrives, no matter who stands in the way.
+#[test]
+fn a_hook_is_not_held_up() {
+    let c = game();
+    let mut w = world(&c, "fishmarket", &["marlowe"], 5);
+    (w.calm, w.still) = (true, true);
+    for _ in 0..180 {
+        w.step(&[Input::default()]);
+    }
+    let (x, z) = w.heroes().next().map(|a| (a.x, a.z)).unwrap();
+    let put = |w: &mut World, who: &str, at: f32| {
+        let id = w.spawn(&Spawn { who: who.into(), ..Default::default() });
+        let i = w.find(id).unwrap();
+        let f = &mut w.actors[i];
+        (f.x, f.z, f.y, f.face, f.st, f.hp) = (at, z, 0.0, -1.0, St::Idle, 900.0);
+        id
+    };
+    let gaff = put(&mut w, "gaff", x + 230.0);
+    let i = w.find(gaff).unwrap();
+    let mut a = std::mem::take(&mut w.actors[i]);
+    assert!(w.start(&mut a, "cast"));
+    w.actors[i] = a;
+    let (mut hooked, mut came) = (0, f32::MAX);
+    for _ in 0..150 {
+        w.step(&[Input::default()]);
+        let h = w.heroes().next().unwrap();
+        if h.st == St::Stun {
+            hooked += 1;
+            if hooked == 1 {
+                let at = h.x + 50.0;
+                put(&mut w, "grit", at);
+            }
+        } else if hooked > 0 {
+            came = (w.actors[w.find(gaff).unwrap()].x - h.x).abs();
+            break;
+        }
+    }
+    assert!(hooked > 0, "it never bit");
+    // With nobody in the way it is 74.
+    assert!(came < 85.0, "still {came} off after {hooked} ticks on the line");
+}

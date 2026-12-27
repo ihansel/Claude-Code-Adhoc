@@ -693,94 +693,6 @@ impl App {
         let h = |i: usize| (m[i][0] * r[0] + m[i][1] * r[1] + m[i][2] * r[2] + m[i][3]) * k;
         Some(at + v3(h(0) * s.side, h(1), h(2)))
     }
-    /// Looks for a place to see somebody's face from: three quarters on, with
-    /// no arm in the way, his own or anybody's. Gives the lens its yaw, pitch
-    /// and roll. `yaw` is where it would like to stand and `way` the side of
-    /// the page the middle is on. Also says how much is still in the way: of
-    /// theirs, and of the other's.
-    #[allow(clippy::too_many_arguments)]
-    fn vantage(&self, v: &View, id: u32, other: u32, at: V3, yaw: f32, roll: f32, way: f32) -> crate::hud::Look {
-        let mut plain = crate::hud::Look { turn: [yaw, 0.0, roll], own: 0.0, other: 0.0, whole: None };
-        let Some(me) = self.crew.act(id) else { return plain };
-        let turn = |v: V3| v3(v.x * me.side, v.y, v.z);
-        // How a head is turned in the picture: a body sent flying tumbles as a
-        // whole, which its skeleton knows nothing about.
-        let drawn = |who: u32| {
-            let b = v.bodies.iter().find(|c| c.head[3] > 0.0 && c.smear[1] == who as f32)?;
-            let m = v.bones.mat(b.row, haymaker_forge::skin::HEAD as usize);
-            let col = |i: usize| v3(m[0][i], m[1][i], m[2][i]).norm();
-            let mid = v3(b.head[0], b.head[1], b.head[2]);
-            Some((b.at, M3 { x: col(0), y: col(1), z: col(2) }, v3(m[0][3], m[1][3], m[2][3]) + v3(m[0][0], m[1][0], m[2][0]) * mid.x + v3(m[0][1], m[1][1], m[2][1]) * mid.y + v3(m[0][2], m[1][2], m[2][2]) * mid.z))
-        };
-        let Some((_, seen, _)) = drawn(id) else { return plain };
-        let (face, up) = (turn(seen.x), turn(seen.y));
-        // Everything that could be in the way, as balls.
-        let mut balls: Vec<(V3, f32, bool)> = vec![];
-        for (who, own) in [(id, true), (other, false)] {
-            let Some(s) = self.crew.act(who) else { continue };
-            let k = &s.sk;
-            let Some((feet, turned, mid)) = drawn(who) else { continue };
-            let mut put = |p: V3, r: f32| {
-                let p = turned.apply(k.rh.unapply(p - k.head)) + mid;
-                balls.push((feet + v3(p.x * s.side, p.y, p.z), r * k.s, own));
-            };
-            for l in [&k.arm_r, &k.arm_l] {
-                for i in 0..5 {
-                    put(l.a + (l.b - l.a) * (0.45 + 0.11 * i as f32), 0.075);
-                    put(l.b + (l.c - l.b) * (0.2 * i as f32), 0.07);
-                }
-                put(l.c + l.end.y * 0.07, 0.115);
-            }
-            for l in [&k.leg_r, &k.leg_l] {
-                for i in 0..5 {
-                    put(l.b + (l.c - l.b) * (0.25 * i as f32), 0.08);
-                }
-            }
-            if own {
-                plain.whole = Some(feet + turn(turned.apply(k.rh.unapply(k.pelvis - k.head)) * 0.55 + mid));
-                // His own shoulders and collar.
-                put(k.arm_r.a, 0.13);
-                put(k.arm_l.a, 0.13);
-                put((k.arm_r.a + k.arm_l.a) * 0.5, 0.10);
-            } else {
-                put(k.head, 0.15);
-                put(k.chest, 0.24);
-                put(k.pelvis, 0.20);
-            }
-        }
-        let mut best = (f32::MAX, plain);
-        for i in -13..=13 {
-            for j in -5..=11 {
-                let mut cam = Cam::new(at, 6.0);
-                (cam.yaw, cam.pitch, cam.slope) = (i as f32 * 0.1, j as f32 * 0.1, 0.0);
-                let M3 { x: right, y: high, z: to } = cam.turn();
-                let front = to.dot(face);
-                let mut bad = if front < 0.72 { (0.72 - front) * 2.4 } else { (front - 0.72) * 0.5 };
-                bad += (cam.yaw - yaw).abs() * 0.16 + cam.pitch.abs() * 0.16;
-                // Better looking into the page than out of it.
-                bad += (-right.dot(face) * way).max(0.0) * 0.45;
-                let mut hid = [0.0; 2];
-                for (p, r, own) in &balls {
-                    let along = (*p - at).dot(to);
-                    if along > 0.02 {
-                        let off = (*p - at - to * along).len();
-                        hid[*own as usize] += (1.0 - off / (r + 0.125)).max(0.0);
-                    }
-                }
-                bad += (hid[0] + hid[1]).min(3.0) * 1.5;
-                if bad < best.0 {
-                    // Nobody's portrait hangs upside down, whatever befell them.
-                    let lean = up.dot(right).atan2(up.dot(high));
-                    let turn = lean.clamp(-0.55, 0.55) - lean;
-                    // Head over heels, or turned from every lens there is: then
-                    // all of them is the picture.
-                    let whole = plain.whole.filter(|_| lean.abs() > 1.9 || front < 0.35);
-                    best = (bad, crate::hud::Look { turn: [cam.yaw, cam.pitch, if turn.abs() > 0.01 { turn } else { roll }], own: hid[1], other: hid[0], whole });
-                }
-            }
-        }
-        best.1
-    }
 
     /// Takes a picture for the album when one is due: the same instant, seen
     /// from wherever both of them can be seen best.
@@ -957,37 +869,23 @@ impl App {
         let Some(l) = self.hud.last else { return };
         let (Some(a), Some(b)) = (self.world.find(l.by), self.world.find(l.who)) else { return };
         let (a, b) = (&self.world.actors[a], &self.world.actors[b]);
-        let (Some(p), Some(q)) = (self.crew.act(a.id), self.crew.act(b.id)) else { return };
         let (Some(ha), Some(hb)) = (self.head(v, a.id), self.head(v, b.id)) else { return };
         let hue = view::trail_color(&self.world.kits[a.kit].def);
         let star = (self.world.kits[a.kit].id.clone(), a.tint.clone());
+        let fell = (self.world.kits[b.kit].id.clone(), b.tint.clone());
         let page = self.world.run.def.mood.page.clone();
         let spot = page.get(4).map(|c| hex(c)).unwrap_or(BLOOD);
-        // Where they are drawn: a blow brings them together.
-        let drawn = |id: u32, or: V3| v.bodies.iter().find(|c| c.shadow && c.head[3] > 0.0 && c.smear[1] == id as f32).map_or(or, |c| c.at);
-        let (pa, pb) = (drawn(a.id, p.at), drawn(b.id, q.at));
         let dir = if hb.x >= ha.x { 1.0 } else { -1.0 };
         let out = ease(((l.t - l.long()) / 8.0).clamp(0.0, 1.0));
         let lean = 0.20;
         let mut u = Ui::new(&self.ty);
         // Struck from the left, read from the left.
-        let strips = [(ha, 0.66, 0.34 * dir, 0.05 * dir, hue, 3.0, -1.0, -dir), (hb.lerp(l.at, if (hb - l.at).len() < 0.7 { 0.06 } else { 0.0 }), 0.70, -0.16 * dir, -0.09 * dir, spot, 7.0, 1.0, dir)];
-        for (i, (at, tall, yaw, roll, field, from, way, place)) in strips.into_iter().enumerate() {
+        let strips = [(hue, 3.0, -1.0, -dir), (spot, 7.0, 1.0, dir)];
+        for (i, (field, from, way, place)) in strips.into_iter().enumerate() {
             let k = ease(((l.t - from) / 5.0).clamp(0.0, 1.0));
             if k <= 0.0 {
                 continue;
             }
-            // Found while the panel is still white: the bodies hold still from
-            // there on.
-            let (me, other) = if i == 0 { (a.id, b.id) } else { (b.id, a.id) };
-            let look = self.hud.look[i].filter(|_| l.t > from + 5.0).unwrap_or_else(|| self.vantage(v, me, other, at, yaw, roll, -place));
-            // Portraits. Whoever threw it has his to himself, with what is in his
-            // hands; whoever took it may have a fist in the face, but nothing that
-            // hides it.
-            let (home, alone) = (if i == 0 { pa } else { pb }, i == 0 || look.other > 0.30);
-            let pick = move |c: &Body| if c.head[3] > 0.0 { c.smear[1] == me as f32 || !alone && c.shadow && c.smear[1] == other as f32 } else { i == 0 && c.shadow && (c.at - home).len() < 0.22 };
-            let (at, tall) = look.whole.map_or((at, tall), |m| (m, 1.70));
-            self.hud.look[i] = Some(look);
             // Both run off the page; the street shows between them.
             let (w, h) = (208.0, H + 24.0);
             let x = if place < 0.0 { -38.0 } else { W + 38.0 - w - h * lean };
@@ -1000,15 +898,6 @@ impl App {
             u.fill(Fin::Plain, x, y, w, h, c4(field, 1.0), c4(lerp3(field, INK, 0.30), 1.0), lean, 0.0);
             u.fill(Fin::Dots, x, y, w, h, c4(lerp3(field, INK, 0.45), 0.9), c4(field, 0.0), lean, 9.0);
             u.fill(Fin::Speed, x, y, w, h, c4(INK, 1.0), [if dir > 0.0 { 0.0 } else { 1.0 }, 0.0, 0.0, 0.85], lean, 34.0);
-            let mut cam = Cam::new(at, 6.0);
-            let creep = 1.0 - 0.0032 * l.t;
-            [cam.yaw, cam.pitch, cam.roll] = look.turn;
-            cam.slope = 0.0;
-            if i == 1 && look.own > 0.45 && look.whole.is_none() {
-                // An arm of theirs, no matter from where: cut away.
-                cam.near = 6.0 - 0.21;
-            }
-            cam.zoom = 2.0 * 6.0 / (FOCAL * tall * creep);
             let (fw, fh) = (w + h * lean, h);
             let pic = if i == 0 {
                 // From the street nobody sees more of whoever threw it than a
@@ -1016,7 +905,10 @@ impl App {
                 let f = crate::studio::Framing { tall: 0.80 - 0.0012 * l.t, up: -0.055, across: 0.0, yaw: 0.44 * dir, side: dir };
                 self.studio.star(&mut self.art, &self.data, &self.kits, &star.0, &star.1, "last", Mood::Angry, "idle", Some(0.75), field, f, fw, fh)
             } else {
-                self.studio.close(v, pick, cam, field, dir, fw, fh)
+                // Nor of whoever took it, but for the back of a head. This is
+                // the face the player has been waiting for.
+                let f = crate::studio::Framing { tall: 0.66 + 0.0010 * l.t, up: -0.035, across: 0.0, yaw: -0.40 * dir, side: -dir };
+                self.studio.star(&mut self.art, &self.data, &self.kits, &fell.0, &fell.1, "fell", Mood::Hurt, "idle", Some(0.9), field, f, fw, fh)
             };
             // It comes in out of the ink, not out of a white flash: the page has
             // just flashed, and three in a second is all anybody's eyes should get.

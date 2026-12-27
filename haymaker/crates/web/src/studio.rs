@@ -217,6 +217,9 @@ impl Studio {
             Some(s) if !slot.starts_with("still") && art.trial.is_none() => *s,
             _ => art.shape(&g.fighters[who], who, 0, 1.0),
         };
+        // At the last blow it shows, all of it at once.
+        let fell = slot == "fell";
+        let now = if fell { crate::art::Shape { hurt: g.fighters[who].look.marks(0.0), ..now } } else { now };
         let pal = art.fighter_pal(g, who, tint, now.guise);
         let key = format!("{who}/{slot}");
         let act = kit.clip(clip);
@@ -303,6 +306,7 @@ impl Studio {
         let mut cam = Cam::new(v3((head.x + f.across) * f.side, head.y + f.up, head.z), dist);
         cam.yaw = f.yaw;
         cam.slope = 0.02;
+        cam.roll = if fell { 0.24 * f.side } else { 0.0 };
         cam.zoom = 2.0 * dist / (crate::render::FOCAL * f.tall);
         let mut t = tone(light, 1.0);
         if f.side < 0.0 {

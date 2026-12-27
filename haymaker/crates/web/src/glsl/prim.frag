@@ -47,6 +47,7 @@ void main() {
     float d = floor(min(life, .999) * 3.), an = atan(u.y, u.x), sp = 9. + floor(seed * 5.);
     float q = an / 6.2831853 * sp + seed * 9. + d * .37, id = mod(floor(q), sp), f = abs(fract(q) - .5) * 2.;
     float len = .50 + .50 * hash(vec2(id * 1.7 + 3., floor(seed * 77.) + d));
+    len *= 1. + abs(pr) * (.75 * pr * cos((floor(q) + .5 - seed * 9. - d * .37) / sp * 6.2831853) * .55 - .38);
     float lim = mix(.33 + .05 * d, len, pow(1. - f, 1.7)), in_ = lim - r;
     float hole = d < .5 ? -1. : d < 1.5 ? .30 + .10 * noise(vec2(an * 3., seed * 9.)) : mix(.56, .80, noise(vec2(an * 5., seed * 9.)));
     a = edge(in_) * edge(r - hole);

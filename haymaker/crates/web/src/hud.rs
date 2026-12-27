@@ -50,17 +50,6 @@ pub enum CardKind {
     Go,
 }
 
-/// Where a portrait is taken from: yaw, pitch and roll, and how much of their
-/// own and of somebody else's is in front of the face.
-#[derive(Clone, Copy, Debug)]
-pub struct Look {
-    pub turn: [f32; 3],
-    pub own: f32,
-    pub other: f32,
-    /// The middle of them, when a face alone would say nothing.
-    pub whole: Option<V3>,
-}
-
 /// The blow that ends a fight, given a page of its own.
 #[derive(Clone, Copy)]
 pub struct Last {
@@ -79,8 +68,6 @@ impl Last {
 #[derive(Default)]
 pub struct Hud {
     pub last: Option<Last>,
-    /// Where the lens stands for each of the two faces: yaw, pitch, roll.
-    pub look: [Option<Look>; 2],
     lag: [Lag; 2],
     foe: Lag,
     foe_t: u32,
@@ -212,13 +199,22 @@ impl Hud {
                     if self.foe2.0.id != a.id {
                         self.foe2.0 = Lag { id: a.id, shown: old, hold: 0, t: 0 };
                     }
-                    self.foe2.1 = 170;
+                    self.foe2.1 = 120;
                     continue;
                 }
                 if self.foe.id != a.id {
                     self.foe = Lag { id: a.id, shown: old, hold: 0, t: 0 };
                 }
-                self.foe_t = 170;
+                self.foe_t = 120;
+            }
+            // Whoever has just hit the hero is who it is about now.
+            if a.player == Some(0) && a.hp < old {
+                if let Some(f) = w.actors.iter().find(|f| f.id == a.by && f.id != 0 && f.team == 1 && !f.boss && f.hp > 0.0) {
+                    if self.foe.id != f.id {
+                        self.foe = Lag { id: f.id, shown: f.hp, hold: 0, t: 0 };
+                    }
+                    self.foe_t = 120;
+                }
             }
             if let Some(p) = a.player {
                 let p = p.min(1);
@@ -313,6 +309,10 @@ impl Hud {
         });
     }
     pub fn card(&mut self, k: CardKind) {
+        if matches!(k, CardKind::Boss(_)) {
+            // An entrance with the last fight's score over it is no entrance.
+            self.combo = Default::default();
+        }
         self.cards.push(Card { kind: k, t: 0.0 });
     }
 

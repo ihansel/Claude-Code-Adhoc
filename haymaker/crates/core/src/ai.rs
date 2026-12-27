@@ -156,6 +156,13 @@ impl World {
             }
         }
 
+        // Somebody on the floor gets the floor: whoever stands over them, or
+        // between them and whoever is watching, stops what he is doing and goes.
+        if resting && !a.boss && a.free() && adx < 100.0 && (dz.abs() < 36.0 || dz < 0.0 && dz > -70.0) && (a.mind.gx - a.x).abs() < 20.0 {
+            a.mind.act = 0;
+            a.mind.think = 0;
+        }
+
         // A start, a jeer, a beckoning hand: things people do while they wait.
         if a.mind.act > 0 {
             a.mind.act -= 1;
@@ -410,7 +417,7 @@ impl World {
         let run = br.runs && far;
         // In quickly when it is their turn, and no hurry to get back in line.
         // And back a step, smartly, from somebody on the floor.
-        let gait = if turn && (hot || round || adx > 130.0) { 2.1 } else if vain && adx > 70.0 { 1.9 } else if round || a.mind.slot && !resting || resting && adx < RING { 1.35 } else if adx < 76.0 || self.tick < self.awe && !a.mind.slot && gx * dx < 0.0 { 1.9 } else if gx.abs() > 70.0 { 1.05 } else { 0.78 };
+        let gait = if turn && (hot || round || adx > 130.0) { 2.1 } else if vain && adx > 70.0 { 1.9 } else if round || a.mind.slot && !resting || resting && adx < RING { 1.8 } else if adx < 76.0 || self.tick < self.awe && !a.mind.slot && gx * dx < 0.0 { 1.9 } else if gx.abs() > 70.0 { 1.05 } else { 0.78 };
         let sp = if run { st.run * 0.85 } else { st.walk * gait } * a.mind.drift.max(1.0) * (0.5 + 0.5 * self.data.tuning.pace);
         let still = gx.abs() < 5.0 && gz.abs() < 4.0;
         if still {
@@ -423,7 +430,7 @@ impl World {
             let easy = t.ease > 0.0 && !a.mind.slot && !a.boss && !resting && adx > if a.clip == kit.clip("relax") { t.ease - 26.0 } else { t.ease };
             self.set_clip(a, if borne && kit.clip_ix.contains_key("ride") { "ride" } else if easy { "relax" } else { "idle" });
         } else {
-            let vx = clamp(gx * 0.12, -sp, sp) * if adx < 76.0 || round { 1.0 } else { brake };
+            let vx = clamp(gx * 0.12, -sp, sp) * if adx < 76.0 || round || resting && adx < RING { 1.0 } else { brake };
             // Up or down into the hero's lane is the last step before a blow, and
             // the one that is not to be dawdled over.
             let quick = if vain { 2.4 } else if turn { 1.7 } else { 1.0 };
@@ -480,12 +487,15 @@ impl World {
         let others: Vec<&Actor> = self.actors.iter().filter(|o| o.id != 0 && o.id != a.id && o.team == 1 && !o.gone && o.mind.target == tid).collect();
         let near = RING + if self.tick < self.awe { GASP } else { 0.0 };
         let far = self.depth();
+        // Better shoulder to shoulder than over somebody on the floor.
+        let floor = self.find(tid).is_some_and(|i| matches!(self.actors[i].st, St::Down | St::GetUp));
+        let crush = if floor { 14.0 } else { 4.0 };
         // Two or three of them stay close; only a crowd needs the whole street.
         let n = others.iter().filter(|o| waits(o)).count() as f32;
         let reach = near + n * if n > 2.0 { 44.0 } else { 26.0 };
         let cost = |x: f32, z: f32| -> f32 {
             let (side, d) = (if x >= tx { 1.0 } else { -1.0 }, (x - tx).abs());
-            let mut c = (x - a.x).abs() + (z - a.z).abs() * 0.8 + (d - near).max(0.0) * 0.35 + (d - reach).max(0.0) * 1.3 + (near - d).max(0.0) * 4.0;
+            let mut c = (x - a.x).abs() + (z - a.z).abs() * 0.8 + (d - near).max(0.0) * 0.35 + (d - reach).max(0.0) * 1.3 + (near - d).max(0.0) * crush;
             // To the other side is a walk round the hero.
             if (a.x - tx) * side < 0.0 {
                 c += 90.0;

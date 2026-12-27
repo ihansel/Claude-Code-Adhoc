@@ -789,8 +789,18 @@ impl World {
             St::GetUp => {
                 a.ct += 1.0;
                 if a.ct as u32 >= clip.total {
-                    a.inv = if a.team == 0 { 50 } else if a.boss { 24 } else { 8 };
+                    a.inv = if a.team == 0 { 62 } else if a.boss { 24 } else { 8 };
                     self.idle(a);
+                    if a.team == 0 {
+                        // Room to begin again in: whoever stood over them is sent
+                        // back a step, and has to think about it.
+                        self.swung = self.swung.max(self.tick);
+                        self.events.push(Ev::Ring { x: a.x, y: 0.0, z: a.z, r: 70.0 });
+                        for o in self.actors.iter_mut().filter(|o| o.id != 0 && o.team == 1 && !o.boss && o.grounded() && o.free() && (o.x - a.x).abs() < 96.0 && (o.z - a.z).abs() < 60.0) {
+                            let out = if o.x >= a.x { 1.0 } else { -1.0 };
+                            o.vx = out * (110.0 - (o.x - a.x).abs()) * 0.11;
+                        }
+                    }
                     if a.boss {
                         // Up again, and it is personal.
                         (a.mind.cool, a.mind.think) = (0, 0);
@@ -3440,6 +3450,15 @@ impl World {
         if a.team == 0 && b.team == 0 {
             let loose = |o: &Actor| o.grounded() && o.stop == 0 && matches!(o.st, St::Idle | St::Walk | St::Run | St::Attack | St::Land);
             let (la, lb) = (loose(a), loose(b));
+            if self.hush > 0 && (a.id == self.super_by || b.id == self.super_by) && dx.abs() < 118.0 {
+                // It is the other one's page: out of the picture.
+                let (o, away) = if a.id == self.super_by { (k, side) } else { (i, -side) };
+                let o = &mut self.actors[o];
+                if o.grounded() && !matches!(o.st, St::Down | St::GetUp) {
+                    o.x += away * ((118.0 - dx.abs()) * 0.16).min(5.0);
+                }
+                return;
+            }
             if dx.abs() < 64.0 && dz.abs() < 62.0 && a.grounded() && b.grounded() && (la || lb) {
                 // A shoulder, not a wall: walking on wins. Whoever is held in a
                 // blow stays put, and the other makes all of the room.
@@ -3509,10 +3528,10 @@ impl World {
                         self.actors[f].x += away * (short * 0.7).min(7.0) * q;
                         continue;
                     }
-                    if dz >= 16.0 && dz < 54.0 && dx.abs() < 56.0 && e.free() && (o.free() || o.st == St::Attack) {
+                    if dz >= 16.0 && dz < 54.0 && dx.abs() < 64.0 && e.free() && (o.free() || o.st == St::Attack) {
                         // One behind the other is one picture of two people:
                         // whoever is not busy steps out of it, boss or no boss.
-                        let step = ((56.0 - dx.abs()) * 0.09).clamp(0.3, 2.4);
+                        let step = ((64.0 - dx.abs()) * 0.12).clamp(0.3, 3.6);
                         self.actors[f].x += away * step;
                     }
                     let (o, e) = (&self.actors[h], &self.actors[f]);

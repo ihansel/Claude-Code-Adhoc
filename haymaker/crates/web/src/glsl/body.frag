@@ -11,6 +11,7 @@ uniform vec4 uGlow;     // aura: colour, amount
 uniform vec4 uMood;     // eyes shut, mouth open, anger, and mirth (below zero: pain)
 uniform vec4 uHead;     // w: size of the head, 0 for a thing, below it for a thing that is a warning and stays lit
 uniform vec4 uGaze;     // look z, look y, stubble, features (bits)
+uniform float uOurs;    // one of the heroes, or something they hold
 uniform float uHurt;    // what a beating has left: a bit for each of look::MARKS
 uniform vec4 uCast;     // how wide the eyes open, their slant, weight of brow, width of mouth
 layout(location=0) out vec4 oC;
@@ -991,5 +992,5 @@ void main() {
   // amount of one makes paper of them.
   vec3 own = uTint.a < .99 ? c * 1.35 + uTint.rgb * .22 : uTint.rgb;
   c = mix(c, own * mix(.012, 1., 1. - black), uTint.a);
-  oC = vec4(c, 1.);
+  oC = vec4(c, uOurs > .5 ? 1. : .97);   // which of them is a hero: see the great lamp in grade.frag
 }

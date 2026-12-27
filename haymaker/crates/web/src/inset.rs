@@ -58,7 +58,7 @@ pub struct Insets {
 }
 
 /// How long each stays, and how long before there may be another like it.
-const STAY: [(f32, f32); 6] = [(34.0, 420.0), (44.0, 300.0), (36.0, 100.0), (56.0, 0.0), (54.0, 1500.0), (62.0, 0.0)];
+const STAY: [(f32, f32); 6] = [(34.0, 420.0), (44.0, 300.0), (36.0, 100.0), (40.0, 0.0), (54.0, 1500.0), (62.0, 0.0)];
 
 impl Insets {
     pub fn new() -> Insets {

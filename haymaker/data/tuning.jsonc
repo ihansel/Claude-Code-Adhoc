@@ -27,7 +27,7 @@
   "beat": 18,            // least number of ticks between two blows from a gang
   "rush": 150,           // how far one of them may storm in under the warning of a blow; 0 has them walk
   "prowl": 15,           // how far those who wait their turn pace about; 0 has them stand
-  "ease": 128,           // from how far off whoever is not called yet stands easy; 0 for nobody
+  "ease": 210,           // from how far off whoever is not called yet stands easy; 0 for nobody
   "room": 80,            // how far apart fighters stand until somebody swings
   "arm": 62,             // how far off a struck body is kept
   "shove": 2.2,          // how much further a blow sends an enemy who stays on their feet

@@ -137,8 +137,8 @@ fn bar(u: &mut Ui, x: f32, y: f32, w: f32, h: f32, top: Rgb, bot: Rgb, lit: f32)
 /// what covering them costs.
 fn settle(want: [f32; 2], half: f32, tall: f32, not: &[([f32; 4], f32)]) -> [f32; 2] {
     let mut best = (f32::MAX, want);
-    for j in -9..=6 {
-        for i in -14..=14 {
+    for j in -15..=6 {
+        for i in -16..=16 {
             let x = clamp(want[0] + i as f32 * 13.0, half + 6.0, (W - half - 6.0).max(half + 6.0));
             // Never up into the bars, which are drawn over it.
             let y = clamp(want[1] + j as f32 * 9.0, tall.max(28.0) + 50.0, H - 16.0);
@@ -185,6 +185,8 @@ impl Hud {
             if let Some(q) = self.heads.iter().find(|q| q.0 == a.id) {
                 let c = cam.project(q.1);
                 let r = h * if a.boss { 0.15 } else { 0.12 };
+                // The two it is about most of all.
+                let k = if a.player.is_some() || a.stop > 0 { 3.0 } else { k };
                 not.push(([c[0] - r, c[1] - r * 1.1, c[0] + r, c[1] + r], if a.st == St::Down { 0.6 } else { 3.2 } * k));
             }
             // The face, and what the arms are doing under it.

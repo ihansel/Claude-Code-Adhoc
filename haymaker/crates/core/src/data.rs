@@ -1135,7 +1135,7 @@ pub struct Hoist {
 }
 impl Default for Hoist {
     fn default() -> Self {
-        Hoist { x: 0.0, z: 60.0, swing: 70.0, beat: 220, high: 160.0, r: 62.0, dmg: 34.0, winch: [0.0, 6.0], item: "winch".into(), load: "net".into(), heap: "heap".into(), bits: "fish".into(), slick: 420, again: 0, call: "CATCH OF THE DAY!".into(), hint: "HIT THE WINCH!".into() }
+        Hoist { x: 0.0, z: 60.0, swing: 70.0, beat: 220, high: 196.0, r: 62.0, dmg: 34.0, winch: [0.0, 6.0], item: "winch".into(), load: "net".into(), heap: "heap".into(), bits: "fish".into(), slick: 420, again: 0, call: "CATCH OF THE DAY!".into(), hint: "HIT THE WINCH!".into() }
     }
 }
 
@@ -1162,7 +1162,7 @@ pub struct House {
 }
 impl Default for House {
     fn default() -> Self {
-        House { patience: 130, wide: 240.0, quick: 1.0, throws: 4, item: "bottle".into(), dmg: 7.0, daze: 80, call: "BOOO!".into(), thrown: "TOUGH CROWD!".into() }
+        House { patience: 130, wide: 240.0, quick: 1.0, throws: 4, item: "bottle".into(), dmg: 7.0, daze: 50, call: "BOOO!".into(), thrown: "TOUGH CROWD!".into() }
     }
 }
 

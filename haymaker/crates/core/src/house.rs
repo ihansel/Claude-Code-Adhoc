@@ -217,6 +217,9 @@ impl World {
                 let mut heard = None;
                 if old < 0.55 && c.heat >= 0.55 {
                     heard = Some(("boo", None));
+                } else if c.heat >= 1.0 && self.actors.iter().any(|a| a.id != 0 && a.team == 0 && (a.inv > 0 || matches!(a.st, St::Down | St::GetUp | St::Fly))) {
+                    // Even they do not throw at somebody who is down.
+                    self.run.crowd.heat = 0.99;
                 } else if c.heat >= 1.0 {
                     c.heat = 0.0;
                     c.thrown += 1;

@@ -12,6 +12,7 @@ uniform vec4 uLens;
 uniform vec4 uBeam;     // a follow-spot: middle and radii
 uniform vec4 uSlab;     // the light a fight stands against: middle, foot, half its width, how strong
 uniform float uLamp;    // and what it falls through: data::LIGHTS
+uniform vec3 uPit;      // the people in front of a stage: how high they come, how far along it the page is, how cross they are
 uniform vec2 uGloom;    // where its shaft starts; 1 when the lights are out
 uniform vec4 uSweep;    // the great lamp going by: left, right, how much, how deep people stand
 uniform vec3 uWedge;    // a lamp somebody holds: where it is, and where the ground is
@@ -27,6 +28,37 @@ layout(location=0) out vec4 oC;
 vec3 P[5];
 #else
 #define P uPage
+#endif
+#ifdef CUE
+// One row of an audience seen from behind: where it is black, and in y how far
+// under its edge. `r` is the row, larger and lower towards the page.
+vec2 seats(vec2 u, float r) {
+  float big = 1.22 + r * .40, w = .118 * big, X = u.x * 1.7778 + uPit.y * (1. + r * .5) + r * .057, id = floor(X / w);
+  float best = -1.;
+  for (float i = -1.; i < 1.5; i++) {
+    float n = id + i, h = fract(sin(n * 12.9898 + r * 78.233) * 43758.5453), g = fract(h * 57.31), m = fract(h * 311.7);
+    // Each to a beat of their own, and quicker the crosser they are.
+    float bob = sin(uT * (1.6 + g * 1.4 + uPit.z * 6.) + h * 40.) * (.0025 + .010 * uPit.z);
+    vec2 p = vec2(X - (n + .5 + (g - .5) * .34) * w, u.y - uPit.x + r * .046 - (h - .5) * .030 - bob) / big;
+    float head = 1. - length(p * vec2(1., .86)) / .0235;
+    float neck = min(.011 - abs(p.x), -p.y) * 40.;
+    float back = 1. - length((p + vec2(0., .088)) * vec2(1. / .062, 1. / .056));
+    float hat = -1.;
+    if (m < .22) hat = min(.034 - abs(p.x), .005 - abs(p.y - .011)) * 60.;           // a brim
+    if (m < .22) hat = max(hat, min(.019 - abs(p.x), min(p.y - .010, .036 - p.y)) * 60.);
+    else if (m < .40) hat = (1. - length((p - vec2(0., .026)) * vec2(1. / .012, 1. / .012)));   // a bun
+    float arm = -1.;
+    if (m > .62 && uPit.z > .45) {
+      // An arm goes up, and there is something in the hand.
+      float up = smoothstep(.45, .95, uPit.z) * .075 + bob * 1.6, x = p.x - .036 - p.y * .10;
+      arm = min(.0085 - abs(x), min(up - p.y, p.y + .07)) * 60.;
+      arm = max(arm, 1. - length(vec2(x, p.y - up)) / .0135);
+      if (m > .80) arm = max(arm, min(.0065 - abs(x + (p.y - up) * .3), min(up + .040 - p.y, p.y - up)) * 60.);
+    }
+    best = max(best, max(max(head, neck), max(back, max(hat, arm))));
+  }
+  return vec2(smoothstep(-.02, .03, best), best);
+}
 #endif
 vec3 film(vec3 x) {
   x = max(vec3(0.), x);
@@ -191,6 +223,14 @@ void main() {
     if (uGloom.y < .5) two = mix(two, mix(P[3], P[2], .62), q * smoothstep(.37, .43, u.y) * (1. - smoothstep(.4, .6, s.a)) * (1. - far));
     // With the lamp somewhere else there is still a floor to stand on.
     else two = mix(two, mix(P[0], P[1], .50), (1. - inside) * (1. - smoothstep(.4, .6, s.a)) * (1. - far) * smoothstep(cut - .10, cut - .04, t + mott * .10) * smoothstep(.45, .33, u.y + drag * .05));
+    // Nor is the room gone: what stood in it is there still, a tone or two of
+    // the wash over the ink, and what was bright is a rim.
+    if (uGloom.y > .5 && uGloom.y < 1.5) {
+      float room = (1. - inside) * (1. - smoothstep(.4, .6, s.a)) * (1. - far) * smoothstep(.40, .46, u.y + drag * .03);
+      float a1 = smoothstep(.150, .165, t + drag * .06), a2 = smoothstep(.335, .35, t + drag * .10 + mott * .06);
+      two = mix(two, mix(mix(P[0], P[1], .30), mix(P[0], P[1], .62), a1), room);
+      two = mix(two, mix(P[1], P[2], .34), a2 * room * .80);
+    }
     // Black cloth on a black page is nobody. One flat tone holds a body
     // together, with a hint of what colour it was; only folds are ink.
     vec3 hue = own / max(max(own.r, max(own.g, own.b)), .02);
@@ -220,6 +260,9 @@ void main() {
     float mx = max(own.r, max(own.g, own.b)), sat = (mx - min(own.g, own.b)) / max(mx, .01);
     float red = smoothstep(.70, .78, sat) * step(own.g, own.r * .42) * smoothstep(.20, .30, mx);
     vec3 two = mix(mix(P[3], P[0], smoothstep(.135, .115, t) * step(s.a, .9)), mix(P[0], vec3(.76, .06, .09), red), man);
+    // Whoever you are is never a hole: in the light of it their own colours, a
+    // shade up, and the ink they are drawn in.
+    two = mix(two, own * 1.12, man * smoothstep(.980, .995, s.a));
     c = mix(c, two, in1);
   }
   if (lamp > 0.) {
@@ -236,6 +279,15 @@ void main() {
     float sp = noise(vec2(a * 15., 2.)) * .6 + noise(vec2(a * 41., 9.)) * .4;
     two = mix(two, P[4], far * smoothstep(.0, .012, sp - .95 + .35 * min(uCone.y * 1.4, 1.) + 8. / max(r, 1.)) * smoothstep(26., 26.5, r));
     c = mix(c, two, lamp * (uCone.w > .5 ? far : 1.));
+  }
+  if (uPit.x > 0.) {
+    // Whoever has paid for this: in front of everything, with the light of the
+    // stage along their heads.
+    for (float r = 0.; r < 1.5; r++) {
+      vec2 k = seats(u, r);
+      float lit = smoothstep(.13, .02, k.y) * (.30 + .70 * smoothstep(.42, .05, abs(u.x - uBeam.x)));
+      c = mix(c, mix(P[0] * .55, mix(P[1], P[2], .35), lit * (1. - r * .45)), k.x);
+    }
   }
   // Inked before it is coloured.
   if (dry) c = mix(c, mix(P[0], P[3], step(.36, val(own * own))), s.a);

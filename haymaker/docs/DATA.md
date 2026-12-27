@@ -341,7 +341,7 @@ like that, or go at one; the cue `home` stands while a fight is `whole`, that is
 bollard), and `"bare":true` leaves a `lighthouse` without its door and steps.
 
 **Loads over people's heads.** `hoists` is a list:
-`{"x":2900,"z":62,"winch":[2790,7],"swing":96,"beat":250,"high":160,"r":62,"dmg":34,"slick":420,"again":780,"call":"CATCH OF THE DAY!","hint":"HIT THE WINCH!"}`.
+`{"x":2900,"z":62,"winch":[2790,7],"swing":96,"beat":250,"high":196,"r":62,"dmg":34,"slick":420,"again":780,"call":"CATCH OF THE DAY!","hint":"HIT THE WINCH!"}`.
 The `load` (an item of kind `prop`) hangs `high` over the street and swings `swing` to either side of `x`, there and back in `beat`
 ticks; its shadow shows where. The rope goes to a `winch`, which stands on the street as the prop `item`. Whoever hits that, or is
 thrown into it, lets the load go, and so does the cue `hoist` for every load on the page. It comes down on everybody within `r`, whichever side they are on (a hero
@@ -373,10 +373,11 @@ the deck is thrown `push` hard, to the right if it is more than 0, except whoeve
 where they are, and a hero who was is paid for everybody else. The scenery (`mood.drift`) slows down, stands for `halt` ticks and sets off again.
 
 **A house.** A stage with a `house` has an audience:
-`{"patience":130,"wide":240,"quick":1.0,"throws":4,"item":"bottle","dmg":7,"daze":80,"call":"BOOO!","thrown":"TOUGH CROWD!"}`. While the
+`{"patience":130,"wide":240,"quick":1.0,"throws":4,"item":"bottle","dmg":7,"daze":50,"call":"BOOO!","thrown":"TOUGH CROWD!"}`. While the
 lights are out (`dark`) its follow-spot goes after the heroes. As soon as anybody, on either side, has been in it for `patience`
 ticks, `throws` bottles come over the reader's head. The shadow of each finds its place first. They cost a hero `dmg`, and make one
 of the gang, or their star, dizzy for `daze` ticks. In a house the light only comes back in its own time: knocking the star over does not help.
+While it is dark the audience itself is seen in front of the stage, and grows restless as its patience runs out; it does not throw at a hero who is down or has just got up.
 
 **Belts take orders.** `belts:turn` runs them all the other way, `belts:x1.8` faster by so much, `belts:0.5` at half
 the speed they were built for (less than 0 is backwards), `belts:stop` stops them dead, `belts:jolt` does that for a

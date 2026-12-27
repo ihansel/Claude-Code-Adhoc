@@ -166,6 +166,9 @@ pub struct Body {
     /// Metres nearer to the eye than they stand, along the line of sight: the
     /// picture stays the same and they are in front of whoever is beside them.
     pub lead: f32,
+    /// One of the heroes, or in the hand of one: the great lamp leaves them
+    /// their colours.
+    pub ours: bool,
 }
 impl Body {
     fn level(&self, k: u32) {
@@ -173,7 +176,7 @@ impl Body {
         self.wear.level(k);
     }
     pub fn new(geo: Geo, pal: f32, row: usize, at: V3) -> Body {
-        Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], dusk: 0.0, halo: 0.0, cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0 }
+        Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], dusk: 0.0, halo: 0.0, cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0, ours: false }
     }
 }
 /// Bone rows for one frame.
@@ -502,6 +505,9 @@ pub struct View {
     pub shape: f32,
     /// Where its shaft comes from, and whether they are.
     pub gloom: [f32; 2],
+    /// An audience in front of it all: how high up the page their heads are, how
+    /// far along the page is, and how cross they are.
+    pub pit: [f32; 3],
     /// The great lamp going by: the left and right of its light on the page, 0
     /// to 1, and how much of it.
     pub sweep: [f32; 3],
@@ -575,6 +581,7 @@ impl Default for View {
             slab: [0.0; 4],
             shape: 0.0,
             gloom: [0.5, 0.0],
+            pit: [0.0; 3],
             sweep: [0.0; 3],
             wedge: [0.0; 3],
             ray: Default::default(),
@@ -1128,6 +1135,7 @@ impl Gfx {
             p.f("uFront", b.side);
             p.f("uFade", b.fade);
             p.f("uDusk", b.dusk);
+            p.f("uOurs", b.ours as u32 as f32);
             p.f4("uGaze", b.gaze);
             p.f4("uCast", b.cast);
             p.f("uHurt", b.hurt as f32);
@@ -1238,6 +1246,7 @@ impl Gfx {
         p.f4("uSlab", v.slab);
         p.f("uLamp", v.shape);
         p.f2("uGloom", v.gloom);
+        p.f3("uPit", v.pit);
         p.f3("uWedge", v.wedge);
         p.f4("uSweep", [v.sweep[0], v.sweep[1], v.sweep[2], v.cam.deep(WALL_Z - 0.6)]);
         p.f4("uRay", v.ray.at);

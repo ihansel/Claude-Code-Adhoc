@@ -399,7 +399,7 @@ impl Crew {
             act.dusk = if act.dusk < deep { (act.dusk + 0.07).min(deep) } else { (act.dusk - 0.20).max(deep) };
             // Whoever matters is cut out of whoever does not.
             let near = |o: &&Actor| o.id != a.id && !o.gone && (o.x - a.x).abs() < 74.0 && (o.z - a.z).abs() < 70.0;
-            let clear: f32 = if !beaten && crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else if deep == 0.0 { 0.45 } else { 0.25 } } else { 0.0 };
+            let clear: f32 = if !beaten && crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else if a.stop > 0 || a.st == St::Attack { 0.55 } else if deep == 0.0 { 0.30 } else { 0.0 } } else { 0.0 };
             // With the lights out, whoever is outside the lamp has an edge at least.
             let clear = if fx.dark.out() && a.team == 1 && !beaten { clear.max(0.55) } else { clear };
             act.halo += (clear - act.halo) * 0.18;
@@ -1267,6 +1267,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         }
         b.lead = act.lead;
         b.halo = act.halo;
+        b.ours = a.player.is_some();
         b.dusk = act.dusk * w.data.tuning.lurk.clamp(0.0, 1.0);
         b.smear = [if matches!(a.st, St::Fly | St::Thrown | St::Down | St::Dead) { 0.30 } else { 0.85 }, a.id as f32];
         let e = act.p.pose.0;
@@ -1373,7 +1374,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 between(&act.bob.mats[0], &act.bob.mats[1], alpha, &mut ma, &mut mb);
                 let shut = fx.dark.out();
                 for mut q in Bob::bodies(h, shut, art, &w.data, &mut v.bones, &ma, &mb, at + v3(0.0, lift * b.scale, 0.0)) {
-                    (q.tint, q.fade, q.lead) = (b.tint, b.fade, b.lead);
+                    (q.tint, q.fade, q.lead, q.ours) = (b.tint, b.fade, b.lead, b.ours);
                     v.bodies.push(q);
                 }
                 if let Some((c, r)) = w.data.items.get(&h.item).and_then(|d| d.light.as_ref()).filter(|_| !shut && !ma.is_empty()) {
@@ -1459,6 +1460,11 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         v.shape = haymaker_core::data::LIGHTS.iter().position(|l| *l == w.run.def.mood.light).unwrap_or(0) as f32;
     }
     fx.dark.light(m, &mut v, fx.flashy);
+    if let Some((_, _, hot)) = w.follow_spot(alpha).filter(|_| w.run.def.house.is_some()) {
+        // They lean in as it gets dark, and it is they who throw the bottles.
+        let up = clamp((w.run.sea.night as f32 - 40.0) / 50.0, 0.0, 1.0);
+        v.pit = [mix(-0.10, 0.052, up * up * (3.0 - 2.0 * up)), v.cam.at.x * 0.16, hot];
+    }
     if v.stark[0] > 0.0 {
         // The hero whose page it is keeps the colour that is theirs, even a cold one.
         let who = w.find(w.super_by).map(|i| &w.actors[i]).filter(|a| a.team == 0).or_else(|| w.heroes().next());

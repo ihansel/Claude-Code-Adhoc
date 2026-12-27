@@ -700,6 +700,12 @@ impl Hud {
         self.cards(w, art, st, ty, t, out);
     }
 
+    /// How far the name of a finisher has come down over the page, 0 to 1.
+    pub fn drop(&self, alpha: f32) -> f32 {
+        let k = 1.0 - (self.cutin - alpha).max(0.0) / 27.0;
+        ease((k * 5.0).clamp(0.0, 1.0)) * ease(((1.0 - k) * 4.0).clamp(0.0, 1.0))
+    }
+
     fn cards(&self, w: &World, art: &mut Art, st: &mut Studio, ty: &crate::text::Type, t: f32, out: &mut Vec<Page>) {
         if let (true, Some(a)) = (self.cutin > 0.0, w.actors.iter().find(|a| a.id == self.cut_id)) {
             // A finisher announces itself: a blade of colour, a face, a name.

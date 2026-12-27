@@ -521,6 +521,7 @@ impl App {
         }
         mark(Part::Pose);
         let live = self.world.tick as f32 + alpha;
+        self.fx.dip = self.hud.drop(alpha);
         let mut v = view::build(&self.world, &mut self.art, &self.set, &self.crew, &mut self.fx, live, alpha);
         self.fx.shake = shake;
         self.fx.last = self.hud.last.is_some_and(|l| l.t > 2.0 && l.t < l.long());

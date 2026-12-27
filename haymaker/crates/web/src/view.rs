@@ -914,6 +914,18 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     let mut riding: Vec<(V3, [f32; 3])> = vec![];
     fx.lift.place(&st.walls, &st.tricks, w, fx.lift.at(alpha), lens.map(|h| h.turn(now)), hang, &mut v.sets, |at, c| riding.push((at, hex(c))));
     v.cam.at.y += fx.lift.sway(t);
+    if fx.dip > 0.0 {
+        // The name of a finisher comes down over the top of the page. The picture
+        // makes way for it, as far as the feet in front allow, so that nobody
+        // at the back of the street loses their head to it.
+        let (mut top, mut foot, mut px) = (H, 0.0f32, 1.0f32);
+        for a in w.actors.iter().filter(|a| a.id != 0 && !a.gone && a.y < 90.0 && (a.x - w.cam - 320.0).abs() < 330.0) {
+            let p = v.cam.project(world(a.x, a.y + w.kits[a.kit].tall, a.z));
+            let q = v.cam.project(world(a.x, a.y, a.z));
+            (top, foot, px) = (top.min(p[1]), foot.max(q[1]), px.max((q[1] - p[1]) / (w.kits[a.kit].tall * M)));
+        }
+        v.cam.at.y += fx.dip * clamp(122.0 - top, 0.0, (H - 8.0 - foot).max(0.0)) / px;
+    }
     for (at, c) in riding {
         v.lights.push(Light { at, r: 4.6, c: mul(linear(c), 3.0), cone: 0.0 });
         v.fx.push(glow(Sh::Halo, at, 0.8, 0.7, c, 0.16));

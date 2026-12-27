@@ -89,6 +89,8 @@ pub struct Fx {
     pub last: bool,
     pub dark: crate::dark::Dark,
     pub lift: crate::lift::Lift,
+    /// How far a banner has come down over the top of the page, 0 to 1.
+    pub dip: f32,
     /// The name of the stage, standing in the street.
     pub bill: Option<crate::bill::Bill>,
     /// What is painted on the road, and the keys it was painted with.
@@ -162,6 +164,7 @@ impl Fx {
             white: 0.0,
             plate: None,
             plate_wait: 0.0,
+            dip: 0.0,
             gilt: 0.0,
             pales: vec![],
             flurry: None,

@@ -287,11 +287,13 @@ impl World {
         if round || !a.mind.slot {
             // Nobody walks through the hero's light. Going round means round
             // the back, and stepping off first when that is not where you are.
-            let back = tz > 36.0;
+            // Behind him if there is any floor there: who passes in front of
+            // a hero hides them, and the bigger the worse.
+            let back = tz > 22.0;
             let clear = if back { a.z < tz - 15.0 } else { a.z > tz + 17.0 };
             let out = if a.x >= tx { 1.0 } else { -1.0 };
             if round {
-                gz = if back { tz - 40.0 } else { tz + 42.0 } - a.z;
+                gz = if back { (tz - 40.0).max(1.0) } else { tz + 52.0 } - a.z;
             }
             let wall = (a.x + out * 90.0 - self.cam - VIEW_W * 0.5).abs() > VIEW_W * 0.5 + 50.0;
             if adx < 82.0 && !(round && clear) && !wall {
@@ -480,6 +482,9 @@ impl World {
         if self.rng.chance(if floored { 0.45 } else { 0.10 }) {
             let n = if floored || self.rng.chance(0.4) { "jeer" } else { "dare" };
             self.act(a, n);
+            if a.mind.act > 0 {
+                self.events.push(Ev::Cry(a.id, if n == "jeer" { "cry_laugh" } else { "cry_hey" }));
+            }
         }
     }
 

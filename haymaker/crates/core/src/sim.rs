@@ -335,6 +335,8 @@ pub enum Ev {
     Ring { x: f32, y: f32, z: f32, r: f32 },
     Burst { x: f32, y: f32, z: f32, r: f32 },
     Bark(u32, String),
+    /// A sound out of somebody's throat: which of the `cry_` sounds.
+    Cry(u32, &'static str),
     Scene(String),
     Flag(String),
     BossIntro(u32),
@@ -462,6 +464,7 @@ impl World {
         self.step_things();
         self.step_fires();
         self.separate();
+        self.strew();
         self.tally();
         self.furniture();
         self.step_stage();
@@ -518,6 +521,12 @@ impl World {
         a.brace = 0.0;
         a.linked = false;
         self.sfx(&mv.sfx, a.x);
+        // Whoever puts their back into it lets everybody know.
+        if mv.cost_meter >= 100.0 {
+            self.events.push(Ev::Cry(a.id, "cry_roar"));
+        } else if mv.tell || mv.hits.iter().any(|h| h.heavy || h.react == React::Launch && h.dmg >= 8.0) {
+            self.events.push(Ev::Cry(a.id, "cry_hup"));
+        }
         a.charge = if a.charge >= 1000 { 0 } else { a.charge };
         if !mv.air && a.grounded() {
             a.vx *= 0.3;
@@ -1650,6 +1659,8 @@ impl World {
             a.vx = -a.vx * self.data.tuning.wall_bounce;
             a.vy = a.vy.max(3.3);
             a.jug += 1;
+            // Back it comes, through whoever was standing there to watch.
+            a.bowl = a.team == 1 && !a.boss;
             self.lay(a, if a.spin_v < 0.0 { 1.0 } else { -1.0 }, 90.0);
             a.stop = 7;
             a.hp = if a.hp > 0.0 { (a.hp - 3.0).max(if a.team == 0 { 1.0 } else { 0.0 }) } else { a.hp };
@@ -1957,7 +1968,7 @@ impl World {
         // Flying bodies knock over whoever they meet.
         for i in 0..self.actors.len() {
             let f = &self.actors[i];
-            if f.st != St::Fly || !f.bowl || f.stop > 0 || f.vx.abs() < 1.6 {
+            if f.st != St::Fly || !f.bowl || f.stop > 0 || f.vx.abs() < 1.1 {
                 continue;
             }
             let (fx, fy, fz, vx, by, id, team) = (f.x, f.y, f.z, f.vx, f.by, f.id, f.team);
@@ -1980,12 +1991,82 @@ impl World {
         }
     }
 
+    /// Where a body will lie that is in the air now: over the ground, up and
+    /// down once more, and how long till it first touches.
+    fn landing(&self, a: &Actor) -> (f32, f32, f32) {
+        let t = &self.data.tuning;
+        let g = t.gravity * (1.0 + a.jug as f32 * t.juggle_weight) * (0.85 + 0.15 * self.kits[a.kit].def.stats.weight);
+        let k = t.air_speed;
+        let fall = |y: f32, v: f32| (v + (v * v + 2.0 * g * y.max(0.0)).sqrt()) / (g * k);
+        let n = fall(a.y, a.vy);
+        let v = if a.cruise * a.vx > 0.0 { a.cruise } else { a.vx };
+        let skid = if a.bounced { v * 4.0 } else { v * 0.55 * (2.0 * (0.4 * (a.vy * a.vy + 2.0 * g * a.y.max(0.0)).sqrt()).min(3.6) / (g * k) + 4.0) };
+        (a.x + v * n + skid, a.z + a.vz * n, n)
+    }
+
+    /// Bodies come down where there is floor. Each in the air knows where it is
+    /// going to lie, and if somebody lies there already, or is about to, it
+    /// drifts to the nearest row that is free: a body on the floor is wide and
+    /// low, and in rows each of them can be seen.
+    fn strew(&mut self) {
+        if self.hush > 0 {
+            return;
+        }
+        let flies = |a: &Actor| a.id != 0 && a.team == 1 && a.st == St::Fly && !a.lost && !a.boss && a.stop == 0;
+        let far = self.run.def.depth;
+        // Where everybody lies, or will.
+        let mut taken: Vec<(u32, f32, f32)> = self.actors.iter().filter(|a| a.id != 0 && a.team == 1 && !a.gone && matches!(a.st, St::Down | St::GetUp | St::Reel)).map(|a| (a.id, a.x, a.z)).collect();
+        for i in 0..self.actors.len() {
+            if !flies(&self.actors[i]) {
+                continue;
+            }
+            let a = &self.actors[i];
+            // First of all: is there anybody left to knock down? A body thrown at
+            // a crowd finds one, a lane or two off if need be. Nobody sees it
+            // drift, but everybody feels like a good shot.
+            if a.bowl && !a.bounced && a.vx.abs() > 2.0 {
+                let dir = a.vx.signum();
+                let pin = self.actors.iter().filter(|o| o.id != 0 && o.id != a.id && o.team == 1 && !o.boss && o.hittable() && o.grounded() && o.hp > 0.0 && matches!(o.st, St::Idle | St::Walk | St::Run | St::Land | St::Hit | St::Stun | St::Attack));
+                let pin = pin.map(|o| ((o.x - a.x) * dir, o.z - a.z)).filter(|(d, z)| (16.0..210.0).contains(d) && z.abs() < 24.0 + d * 0.32).min_by(|p, q| (p.0 + p.1.abs()).total_cmp(&(q.0 + q.1.abs())));
+                if let Some((d, z)) = pin {
+                    let n = (d / a.vx.abs()).max(3.0);
+                    let a = &mut self.actors[i];
+                    a.vz += (clamp(z / n, -3.0, 3.0) - a.vz) * 0.4;
+                    continue;
+                }
+            }
+            let (x, z, n) = self.landing(a);
+            let crush = |x: f32, z: f32| taken.iter().map(|t| (1.0 - (t.1 - x).abs() / 96.0).max(0.0) * (1.0 - (t.2 - z).abs() / 34.0).max(0.0)).sum::<f32>();
+            let mut best = (crush(x, z) * 100.0 - 6.0, z, 1.0);
+            for lane in 0..8 {
+                for pull in [1.0, 1.25, 0.75] {
+                    let q = 6.0 + lane as f32 * (far - 12.0) / 7.0;
+                    let to = a.x + (x - a.x) * pull;
+                    let c = crush(to, q) * 100.0 + (q - z).abs() * 0.22 + if pull != 1.0 { 5.0 } else { 0.0 };
+                    if c < best.0 {
+                        best = (c, q, pull);
+                    }
+                }
+            }
+            let a = &mut self.actors[i];
+            if n > 3.0 {
+                let want = clamp((best.1 - a.z) / n, -2.1, 2.1);
+                a.vz += (want - a.vz) * 0.35;
+                let k = 1.0 + (best.2 - 1.0) * 0.12;
+                a.vx *= k;
+                a.cruise *= k;
+            }
+            let (id, x) = (a.id, a.x + (x - a.x) * best.2);
+            taken.push((id, x, best.1));
+        }
+    }
+
     /// One more off his feet, and who by. Three in one go open the ring.
     fn count_in(&mut self, by: u32) {
         if by == 0 {
             return;
         }
-        let n = if self.haul.0 == by && self.tick < self.haul.2 + 30 { self.haul.1 + 1 } else { 1 };
+        let n = if self.haul.0 == by && self.tick < self.haul.2 + 40 { self.haul.1 + 1 } else { 1 };
         self.haul = (by, n, self.tick);
         self.awe = self.tick + if n > 1 { 64 } else { 40 };
         if n == 3 {
@@ -1997,7 +2078,7 @@ impl World {
     /// Says how many it was, once no more of them are coming.
     fn tally(&mut self) {
         let (by, n, at) = self.haul;
-        if n < 3 || self.tick < at + 30 {
+        if n < 3 || self.tick < at + 40 {
             return;
         }
         self.haul = (0, 0, 0);
@@ -2266,6 +2347,13 @@ impl World {
         let power = clamp(dmg / 22.0, 0.15, 1.0);
         self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2, dir, fx: h.fx.clone(), power, dmg, team });
         self.sfx(&h.sfx, at.0);
+        // Hits have three parts: the fist, the body, and a moment later the
+        // person. Not with every tap, or it is a farmyard.
+        if v.hp <= 0.0 && first && !(v.team == 0 && self.tough) {
+            self.events.push(Ev::Cry(v.id, "cry_ko"));
+        } else if h.react == React::Launch || dmg >= 11.0 || self.rng.chance(if v.team == 0 { 0.8 } else { 0.35 }) {
+            self.events.push(Ev::Cry(v.id, "cry_pain"));
+        }
         if h.shake > 0.0 || dmg > 14.0 {
             self.events.push(Ev::Shake(h.shake.max(dmg * 0.18)));
         }
@@ -2393,7 +2481,7 @@ impl World {
                 v.spin = -8.0;
             }
             self.lay(v, -1.0, if shove { 60.0 } else { 150.0 });
-            v.bowl = h.bowl || v.vx.abs() > 5.0;
+            v.bowl = h.bowl || v.vx.abs() > 3.2;
             // Several sent off by one blow go like skittles, not like a parcel:
             // each a little further, a little lower, and into another lane.
             let n = self.actors.iter().filter(|o| o.id != 0 && o.id != v.id && o.st == St::Fly && o.by == by && o.t < 9 && (o.x - v.x).abs() < 70.0).count() as f32;
@@ -3263,20 +3351,6 @@ impl World {
                             o.x += s * x * slides;
                             o.z = clamp(o.z + s * z * slides, 0.0, far);
                         }
-                    }
-                    continue;
-                }
-                // Whoever comes down does not come down on somebody lying there.
-                let lands = |o: &Actor| o.team == 1 && o.id != 0 && o.stop == 0 && o.st == St::Fly && !o.lost && !o.boss && o.vy < 0.0 && o.y < 60.0;
-                if self.hush == 0 && (lands(a) && limp(b) || lands(b) && limp(a)) {
-                    let (f, l) = if lands(a) { (i, k) } else { (k, i) };
-                    let dx = self.actors[f].x - self.actors[l].x;
-                    if dx.abs() < 70.0 && (self.actors[f].z - self.actors[l].z).abs() < 24.0 {
-                        let far = self.run.def.depth;
-                        let to = if self.actors[l].z > far * 0.5 { -1.3 } else { 1.3 };
-                        let o = &mut self.actors[f];
-                        o.x += if dx >= 0.0 { 2.2 } else { -2.2 };
-                        o.z = clamp(o.z + to, 0.0, far);
                     }
                     continue;
                 }

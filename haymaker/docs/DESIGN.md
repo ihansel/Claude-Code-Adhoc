@@ -96,6 +96,9 @@ Five and more are not a bigger fight but another one, and it has rules of its ow
 - **One blow, several people.** The next in line is hit a body further on, and thrown a little further, a little lower and into
   another lane. In the air, and rolling to a stop, they part. But only as far as the next blow still reaches: room to be seen
   must never be room to get away, and `three_at_once_go_three_ways` holds the game to it, supers above all.
+- **Everybody comes down where there is floor.** A body in the air knows where it is going to lie (`World::landing`), and
+  drifts to a lane where nobody lies yet (`World::strew`). If it still has the force to knock somebody down, it drifts at
+  him instead: nobody sees it, and everybody feels like a good shot. What comes back off the edge of the page bowls too.
 - **The eye steps back** for more than four, and the wings of the crowd may stand that much further out (`World::wing`).
 - **Whoever matters is cut out.** With somebody close behind them the hero gets a line of bare paper all round, whoever is
   fighting them a thinner one, and those who wait go down another value (`halo` and `dusk` in `view.rs`).

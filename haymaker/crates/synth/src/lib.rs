@@ -4,3 +4,4 @@
 pub mod dsp;
 pub mod sfx;
 pub mod song;
+pub mod vox;

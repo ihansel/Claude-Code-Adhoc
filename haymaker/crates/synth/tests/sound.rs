@@ -44,6 +44,19 @@ fn effects() {
     let all = read("sounds.jsonc");
     for (k, v) in all.as_object().unwrap() {
         let p: sfx::Patch = serde_json::from_value(v.clone()).unwrap_or_else(|e| panic!("{k}: {e}"));
+        // A cry is tried in every kind of throat, every take of it.
+        for take in 0..p.say.len() {
+            for (voice, mask) in [(0.6, 0.0), (0.72, 850.0), (1.0, 0.0), (1.4, 0.0)] {
+                let x = sfx::render_cry(&p, haymaker_synth::vox::Throat::of(voice, mask), take, 3 + take as u32);
+                assert!(x.iter().all(|v| v.is_finite()), "{k}/{take} breaks at {voice}");
+                let peak = x.iter().fold(0.0f32, |m, v| m.max(v.abs())) * p.gain;
+                assert!((0.05..1.0).contains(&peak), "{k}/{take} at {voice}: peak {peak}");
+                assert!(x.len() < 16000 * 2, "{k}/{take} is too long");
+            }
+        }
+        if !p.say.is_empty() {
+            continue;
+        }
         let (l, r) = sfx::render(&p, 3);
         assert_eq!(l.len(), r.len());
         assert!(l.iter().chain(&r).all(|v| v.is_finite()), "{k} breaks");

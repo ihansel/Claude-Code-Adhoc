@@ -4,11 +4,15 @@
 use crate::env;
 use haymaker_core::data::GameData;
 use haymaker_forge::math::Rng;
-use haymaker_synth::sfx::{render, Patch, RATE};
+use haymaker_synth::sfx::{render, render_cry, Patch, RATE, VOICE_RATE};
+use haymaker_synth::vox::Throat;
 use std::collections::HashMap;
 
 pub struct Snd {
     bank: HashMap<String, (Vec<u32>, Patch, u32)>,
+    throats: HashMap<String, Throat>,
+    /// When the last few people cried out, and what about.
+    cries: Vec<(u32, u8)>,
     next: u32,
     now: u32,
     rng: Rng,
@@ -19,7 +23,7 @@ pub struct Snd {
 }
 impl Default for Snd {
     fn default() -> Self {
-        Snd { bank: HashMap::new(), next: 0, now: 0, rng: Rng::new(3), combo: 0, soft: 1.0 }
+        Snd { bank: HashMap::new(), throats: HashMap::new(), cries: vec![], next: 0, now: 0, rng: Rng::new(3), combo: 0, soft: 1.0 }
     }
 }
 /// Renders of each sound, so a flurry never sounds like a machine gun.
@@ -29,24 +33,45 @@ const SOON: [&str; 16] = ["blip", "tick", "page", "turn", "start", "pick", "voic
 
 /// How many renders this sound gets.
 fn takes(p: &Patch) -> u32 {
-    if p.once { 1 } else { TAKES }
+    if !p.say.is_empty() {
+        p.say.len() as u32
+    } else if p.once { 1 } else { TAKES }
 }
 
-/// Everything a helper renders in one go: name, how many, and the sound itself
-/// handed over in that order.
-pub fn batch(g: &GameData, names: &[String]) -> Vec<(String, u32)> {
+/// Whose throat a sound comes out of, if its name says so: `cry_pain@grit`.
+fn throat(g: &GameData, name: &str) -> Option<Throat> {
+    let f = g.fighters.get(name.split_once('@')?.1)?;
+    Some(Throat::of(f.voice, f.mask))
+}
+/// Renders take `k` and hands it to the page.
+fn put(id: u32, p: &Patch, who: Option<Throat>, k: u32, seed: u32) {
+    match who {
+        Some(who) => {
+            let x = render_cry(p, who, k as usize, seed);
+            env::sound_put(id, &x, &x, VOICE_RATE as u32);
+        }
+        None => {
+            let (l, r) = render(p, seed);
+            env::sound_put(id, &l, &r, RATE as u32);
+        }
+    }
+}
+
+/// Everything a helper renders in one go: name, how many and at what rate, and
+/// the sound itself handed over in that order.
+pub fn batch(g: &GameData, names: &[String]) -> Vec<(String, u32, f32)> {
     let mut id = 0;
     names
         .iter()
         .filter_map(|n| {
-            let p = serde_json::from_value::<Patch>(g.sfx.get(n)?.clone()).ok()?;
+            let p = serde_json::from_value::<Patch>(g.sfx.get(n.split('@').next()?)?.clone()).ok()?;
+            let who = throat(g, n);
             for k in 0..takes(&p) {
                 let seed = n.bytes().fold(11u32, |h, b| h.wrapping_mul(31).wrapping_add(b as u32)) % 9973;
-                let (l, r) = render(&p, seed + k * 7);
-                env::sound_put(id, &l, &r, RATE as u32);
+                put(id, &p, who, k, seed + k * 7);
                 id += 1;
             }
-            Some((n.clone(), takes(&p)))
+            Some((n.clone(), takes(&p), if who.is_some() { VOICE_RATE } else { RATE }))
         })
         .collect()
 }
@@ -56,6 +81,15 @@ impl Snd {
         self.bank.clear();
         for (k, v) in g.sfx.as_object().into_iter().flatten() {
             match serde_json::from_value::<Patch>(v.clone()) {
+                Ok(p) if !p.say.is_empty() => {
+                    for f in g.fighters.keys() {
+                        let n = format!("{k}@{f}");
+                        if let Some(t) = throat(g, &n) {
+                            self.throats.insert(n.clone(), t);
+                            self.bank.insert(n, (vec![], p.clone(), 0));
+                        }
+                    }
+                }
                 Ok(p) => {
                     self.bank.insert(k.clone(), (vec![], p, 0));
                 }
@@ -74,7 +108,7 @@ impl Snd {
     /// The sounds still to be rendered, the soonest wanted first.
     pub fn waiting(&self) -> Vec<String> {
         let mut v: Vec<String> = self.bank.iter().filter(|(_, b)| (b.0.len() as u32) < takes(&b.1)).map(|(k, _)| k.clone()).collect();
-        v.sort_by_key(|k| (SOON.iter().position(|s| s == k).unwrap_or(SOON.len()), k.clone()));
+        v.sort_by_key(|k| (SOON.iter().position(|s| s == k).unwrap_or(SOON.len() + k.contains('@') as usize), k.clone()));
         v
     }
     /// Somebody else has rendered `n` of these: the number the first goes by.
@@ -87,8 +121,7 @@ impl Snd {
     }
     fn take(&mut self, n: &str) {
         let Some(b) = self.bank.get_mut(n) else { return };
-        let (l, r) = render(&b.1, 11 + self.next * 7);
-        env::sound_put(self.next, &l, &r, RATE as u32);
+        put(self.next, &b.1, self.throats.get(n).copied(), b.0.len() as u32, 11 + self.next * 7);
         b.0.push(self.next);
         self.next += 1;
     }
@@ -102,6 +135,8 @@ impl Snd {
                 self.bank.insert(n.into(), (vec![], Patch { once: true, ..Patch::default() }, 0));
                 return;
             }
+            // A throat that is not ready keeps quiet: half a second late is worse.
+            Some(b) if b.0.is_empty() && !b.1.say.is_empty() => return,
             Some(b) if b.0.is_empty() => self.take(n),
             _ => {}
         }
@@ -120,6 +155,34 @@ impl Snd {
             env::music_duck((b.1.duck * gain).min(0.95));
         }
         env::sound(id, gain * b.1.gain, pan, rate * j);
+    }
+    /// Somebody cries out. A fight has room for two voices at a time: the
+    /// loudest thing that can happen to people always gets one of them.
+    pub fn cry(&mut self, what: &str, who: &str, gain: f32, pan: f32) {
+        let now = self.now;
+        let rank = match what {
+            "cry_roar" => 4,
+            "cry_ko" => 3,
+            "cry_pain" => 2,
+            "cry_hup" => 1,
+            _ => 0,
+        };
+        self.cries.retain(|c| now.saturating_sub(c.0) < 16);
+        let louder = self.cries.iter().filter(|c| c.1 >= rank).count();
+        if louder >= if rank > 2 { 2 } else { 1 } {
+            return;
+        }
+        self.cries.push((now, rank));
+        self.play(&format!("{what}@{who}"), gain, pan);
+    }
+    /// A sound asked for by hand: a cry out of the throat named, or anybody's.
+    pub fn hear(&mut self, name: &str, who: &str) {
+        let whose = [who, "rook"].iter().map(|w| format!("{name}@{w}")).find(|n| self.throats.contains_key(n));
+        let Some(n) = whose else { return self.play(name, 1.0, 0.0) };
+        while self.bank.get(&n).is_some_and(|b| (b.0.len() as u32) < takes(&b.1)) {
+            self.take(&n);
+        }
+        self.play(&n, 1.0, 0.0);
     }
     /// One syllable of somebody talking.
     pub fn voice(&mut self, pitch: f32) {

@@ -65,6 +65,8 @@ pub struct Tuning {
     pub lurk: f32,
     /// How long inset panels stay on the page, against the usual. 0: none.
     pub insets: f32,
+    /// How loud people grunt and shout, against the usual. 0: not at all.
+    pub voices: f32,
 }
 impl Default for Tuning {
     fn default() -> Self {
@@ -99,6 +101,7 @@ impl Default for Tuning {
             limp: 1.0,
             lurk: 1.0,
             insets: 1.0,
+            voices: 1.0,
         }
     }
 }
@@ -562,6 +565,9 @@ pub struct Fighter {
     pub color: String,
     /// Pitch of the chatter under their dialogue; 0 is 1.
     pub voice: f32,
+    /// Something over the face: how much of the voice gets out, as the highest
+    /// pitch that does, in Hz. 0 for all of it.
+    pub mask: f32,
     /// The sound of the near foot coming down, if it is not an ordinary one.
     pub tread: String,
     /// Place on the select screen and in the cast roll.

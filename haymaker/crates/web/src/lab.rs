@@ -44,7 +44,7 @@ pub fn job(v: &Value) -> Value {
         "sfx" => {
             let names: Vec<String> = v.get("names").and_then(|n| n.as_array()).into_iter().flatten().filter_map(|n| n.as_str()).map(String::from).collect();
             match GameData::load(&files(v)) {
-                Ok(g) => json!({"ok":true,"rate":haymaker_synth::sfx::RATE,"got":crate::snd::batch(&g, &names)}),
+                Ok(g) => json!({"ok":true,"got":crate::snd::batch(&g, &names)}),
                 Err(e) => json!({ "err": e }),
             }
         }
@@ -460,7 +460,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             done
         }
         "sound" => {
-            a.snd.play(text(v, "name"), 1.0, 0.0);
+            a.snd.hear(text(v, "name"), text(v, "who"));
             done
         }
         "song" => {

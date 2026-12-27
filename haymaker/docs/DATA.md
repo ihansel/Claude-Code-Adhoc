@@ -525,6 +525,30 @@ can play at all; the thump alone is silent there.
 `duck` (0 to 1) is how far the music steps back for a moment to let the sound through. `climb` is
 how many semitones it goes up with every blow of a combo, for the first eight.
 
+### Voices
+
+A sound with `say` instead of `layers` is a cry, and comes out of somebody's throat: cords, breath and five resonances
+(`crates/synth/src/vox.rs`). `say` holds takes, a take holds syllables, and one take is picked each time.
+
+```jsonc
+"cry_pain": {"gain":0.40, "say":[
+  [{"say":"vu", "h":0.06, "d":0.15, "f":[1.25,1.32,0.85], "top":0.15, "keep":0.15, "rough":0.45}]]}
+```
+
+| Field | What it is |
+|---|---|
+| `say` | the vowel it starts on and the one it ends on: `a` father, `o` thought, `v` strut, `e` dress, `i` kit, `u` book, `w` oo, `r` nurse |
+| `f`, `top` | pitch at the start, the peak and the end, as shares of the speaker's own; where between 0 and 1 the peak is |
+| `h`, `d`, `gap` | seconds of breath before it, of voice, and of silence after |
+| `a`, `keep`, `amp` | seconds to full voice, what is left of it at the end, and how loud |
+| `air`, `rough` | breath and gravel in it |
+
+Every fighter gets their own set, from two fields of theirs: `voice` (1 for anybody, less is deeper and a bigger body) and
+`mask`, the highest pitch in Hz that gets out from under whatever they wear over their face. The game asks for `cry_hup`
+(putting your back into it), `cry_pain`, `cry_ko`, `cry_roar` (a super), `cry_hey` and `cry_laugh` (waiting their turn). A
+fight has room for one or two voices at a time, and the worst thing happening gets it. `voices` in `tuning.jsonc` is how
+loud they all are.
+
 ## `songs/<id>.jsonc` and `band.jsonc`
 
 `band.jsonc` holds the instruments, built like a Mega Drive's: four operators and an algorithm

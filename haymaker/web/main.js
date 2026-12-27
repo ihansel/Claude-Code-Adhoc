@@ -82,9 +82,9 @@ const HM = self.HM = { ready: null };
     try {
       await Promise.all(bits.map((b, i) => post({ do: 'sfx', names: b, files: edits }, null, i).then((m) => {
         let at = 0;
-        for (const [name, n] of m.r.got) {
+        for (const [name, n, rate] of m.r.got) {
           const { first } = HM.cmd({ do: 'heard', name, n });
-          for (let k = 0; k < n; k++, at++) if (first != null) audio.put(first + k, m.tracks[at][0], m.tracks[at][1], m.r.rate);
+          for (let k = 0; k < n; k++, at++) if (first != null) audio.put(first + k, m.tracks[at][0], m.tracks[at][1], rate);
         }
       })));
     } catch (e) {

@@ -320,6 +320,8 @@ struct Brawl {
     /// Ticks of fighting, and how often 3, 4, 5 and more went flying in one go.
     fight: u32,
     swept: [u32; 3],
+    /// Bodies lying on the floor, and how many of them lie across another.
+    lying: [u32; 2],
     /// Everybody seen in a fight, and how many of them on the back, middle and
     /// front third of the floor.
     floors: [u32; 3],
@@ -378,6 +380,10 @@ fn brawl(st: &str, h: &str, runs: u32, skill: f32) -> Brawl {
             }
             let lines: Vec<Shape> = all.iter().map(|a| shape(&w, a)).collect();
             let low = |a: &Actor| matches!(a.st, St::Down | St::GetUp | St::Dead);
+            for (i, _) in all.iter().enumerate().filter(|(_, a)| a.st == St::Down) {
+                c.lying[0] += 1;
+                c.lying[1] += (0..all.len()).any(|k| k != i && all[k].st == St::Down && area(&both(&lines[i], &lines[k])) > 0.25 * area(&lines[i]).min(area(&lines[k]))) as u32;
+            }
             for (k, a) in all.iter().enumerate() {
                 let mut over = [0u128; 96];
                 for (_, l) in all.iter().zip(&lines).filter(|(o, _)| (o.z, o.id) > (a.z, a.id)) {
@@ -693,6 +699,21 @@ fn main() {
             for (k, v) in g.sfx.as_object().into_iter().flatten() {
                 match serde_json::from_value::<haymaker_synth::sfx::Patch>(v.clone()) {
                     Err(e) => println!("{k}: {e}"),
+                    Ok(p) if !p.say.is_empty() => {
+                        for (f, who) in &g.fighters {
+                            for t in 0..p.say.len() {
+                                let x = haymaker_synth::sfx::render_cry(&p, haymaker_synth::vox::Throat::of(who.voice, who.mask), t, 5 + t as u32 * 7);
+                                let n = 800.min(x.len()).max(1);
+                                let loud = x.windows(n).step_by(200).map(|w| (w.iter().map(|v| v * v).sum::<f32>() / n as f32).sqrt()).fold(0.0f32, f32::max) * p.gain;
+                                println!("{:12} {:.2}s loud {loud:.3}", format!("{k}@{f}/{t}"), x.len() as f32 / 16000.0);
+                                if let Some(d) = a.get(2) {
+                                    // Twice as many samples, so that one kind of file holds them all.
+                                    let y: Vec<f32> = x.iter().flat_map(|v| [*v, *v]).collect();
+                                    wav(&format!("{d}/{k}-{f}-{t}.wav"), &y, &y);
+                                }
+                            }
+                        }
+                    }
                     Ok(p) => {
                         let (l, r) = haymaker_synth::sfx::render(&p, 5);
                         let pk = l.iter().fold(0.0f32, |m, v| m.max(v.abs())) * p.gain;
@@ -764,6 +785,7 @@ fn main() {
             let add = |a: Brawl, b: &Brawl| Brawl {
                 ticks: a.ticks + b.ticks,
                 fight: a.fight + b.fight,
+                lying: std::array::from_fn(|i| a.lying[i] + b.lying[i]),
                 floors: std::array::from_fn(|i| a.floors[i] + b.floors[i]),
                 swept: std::array::from_fn(|i| a.swept[i] + b.swept[i]),
                 size: std::array::from_fn(|i| a.size[i] + b.size[i]),
@@ -783,13 +805,13 @@ fn main() {
                     *e = add(*e, c);
                 }
             }
-            println!("{:15} five foes and more: heap of 3, of 4+   always: of 3   of 4+  for long   hidden: hero striker struck   trodden on   heaps are standing/struck/flying/floored   foes about 3 4 5 6 7+   sent flying at once, an hour: 3, 4, 5+   back, middle, front of the floor", "");
+            println!("{:15} five foes and more: heap of 3, of 4+   always: of 3   of 4+  for long   hidden: hero striker struck   trodden on   heaps are standing/struck/flying/floored   foes about 3 4 5 6 7+   sent flying at once, an hour: 3, 4, 5+   back, middle, front of the floor   lying across another", "");
             for (k, c) in &by {
                 let t = c.ticks.max(1) as f32;
                 let p = |n: u32, d: u32| n as f32 / d.max(1) as f32 * 100.0;
                 let hour = |n: u32| n as f32 * 216000.0 / c.fight.max(1) as f32;
                 let m: u32 = c.made.iter().sum();
-                println!("{:15} {:32.1}% {:6.1}% {:13.1}% {:5.1}% {:8.1}% {:13.1}% {:6.1}% {:6.1}% {:11.1}%   {:21.0} {:3.0} {:3.0} {:3.0} {:24.0} {:2.0} {:2.0} {:2.0} {:2.0} {:32.0} {:3.0} {:3.0} {:16.0} {:3.0} {:3.0}", k.trim_start_matches('~'), p(c.big[1], c.big[0]), p(c.big[2], c.big[0]), c.heap[0] as f32 / t * 100.0, c.heap[1] as f32 / t * 100.0, c.long as f32 / t * 100.0, c.who[0] / c.seen[0].max(1) as f32 * 100.0, c.who[1] / c.seen[1].max(1) as f32 * 100.0, c.who[2] / c.seen[2].max(1) as f32 * 100.0, p(c.under, c.floor), p(c.made[0], m), p(c.made[1], m), p(c.made[2], m), p(c.made[3], m), p(c.size[0], c.ticks), p(c.size[1], c.ticks), p(c.size[2], c.ticks), p(c.size[3], c.ticks), p(c.size[4], c.ticks), hour(c.swept[0]), hour(c.swept[1]), hour(c.swept[2]), p(c.floors[0], c.floors.iter().sum()), p(c.floors[1], c.floors.iter().sum()), p(c.floors[2], c.floors.iter().sum()));
+                println!("{:15} {:32.1}% {:6.1}% {:13.1}% {:5.1}% {:8.1}% {:13.1}% {:6.1}% {:6.1}% {:11.1}%   {:21.0} {:3.0} {:3.0} {:3.0} {:24.0} {:2.0} {:2.0} {:2.0} {:2.0} {:32.0} {:3.0} {:3.0} {:16.0} {:3.0} {:3.0} {:12.1}%", k.trim_start_matches('~'), p(c.big[1], c.big[0]), p(c.big[2], c.big[0]), c.heap[0] as f32 / t * 100.0, c.heap[1] as f32 / t * 100.0, c.long as f32 / t * 100.0, c.who[0] / c.seen[0].max(1) as f32 * 100.0, c.who[1] / c.seen[1].max(1) as f32 * 100.0, c.who[2] / c.seen[2].max(1) as f32 * 100.0, p(c.under, c.floor), p(c.made[0], m), p(c.made[1], m), p(c.made[2], m), p(c.made[3], m), p(c.size[0], c.ticks), p(c.size[1], c.ticks), p(c.size[2], c.ticks), p(c.size[3], c.ticks), p(c.size[4], c.ticks), hour(c.swept[0]), hour(c.swept[1]), hour(c.swept[2]), p(c.floors[0], c.floors.iter().sum()), p(c.floors[1], c.floors.iter().sum()), p(c.floors[2], c.floors.iter().sum()), p(c.lying[1], c.lying[0]));
             }
         }
         "reach" => {

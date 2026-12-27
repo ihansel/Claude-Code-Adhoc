@@ -1179,6 +1179,12 @@ impl App {
                     let _ = (dmg, team);
                 }
                 Ev::Sfx(n, x) => self.snd.play(&n, 1.0, pan(x)),
+                Ev::Cry(id, what) => {
+                    if let Some(a) = self.world.actors.iter().find(|a| a.id == id) {
+                        let (who, x) = (self.world.kits[a.kit].id.clone(), a.x);
+                        self.snd.cry(what, &who, self.world.data.tuning.voices, pan(x));
+                    }
+                }
                 Ev::Dust { x, z, big } => self.fx.dust(x, z, big, self.world.run.def.mood.wet),
                 Ev::Break { x, y, z, item } => {
                     let blast = self.world.data.items.get(&item).is_some_and(|d| d.blast > 0.0);

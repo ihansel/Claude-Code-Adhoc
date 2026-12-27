@@ -61,6 +61,17 @@ pub struct Patch {
     pub duck: f32,
     /// Semitones it climbs with every blow of a combo, for the first eight.
     pub climb: f32,
+    /// Not a noise but a voice: one entry for each take, each a few syllables.
+    /// Rendered once for every throat in the cast.
+    pub say: Vec<Vec<crate::vox::Syl>>,
+}
+
+/// What a voice is rendered at: nothing in it is higher than this can hold.
+pub const VOICE_RATE: f32 = 16000.0;
+
+/// One take of a cry, out of one throat.
+pub fn render_cry(p: &Patch, who: crate::vox::Throat, take: usize, seed: u32) -> Vec<f32> {
+    p.say.get(take % p.say.len().max(1)).map(|s| crate::vox::cry(s, who, seed, VOICE_RATE)).unwrap_or_default()
 }
 
 pub fn render(p: &Patch, seed: u32) -> (Vec<f32>, Vec<f32>) {

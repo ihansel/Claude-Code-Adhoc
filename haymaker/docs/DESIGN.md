@@ -109,9 +109,8 @@ is one black, and folds, seams and thrown shadows are nearly dropped (`few`). Wh
 their light. A portrait is still drawn with all its lines. When the lamps go out (`dark`), whoever stands in the one light
 left has all their colours, and everybody else a dim flat of theirs.
 
-**Heads.** People in the street are drawn for the size they are seen at. A head is a fifth larger than a body like that
-would have (`build.head`), because a face is what tells one brawler from another and shows that a blow has landed; small
-heads make giants on a poster and strangers across a street.
+**Heads.** Kept small on purpose. A fifth larger was tried, so that faces would read from across the street; they did,
+and the fighters looked like toys. Shoulders make these people, not heads.
 
 **One in front, one behind.** Of two fighters who overlap, the one behind goes down a value, as do those waiting their
 turn, so a heap of people stays a heap of *people*. Whoever is struck flares in their own colours for two ticks and keeps

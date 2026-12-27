@@ -1036,7 +1036,7 @@ fn step_chain(c: &ChainSpec, b: &Build, k: &Skel, pts: &mut [V3], old: &mut [V3]
                 let q = (pts[i] - k.neck).dot(f);
                 pts[i] = pts[i] - f * (q - most).max(0.0);
                 // It is heavy: thrown out by a turn, it still droops.
-                pts[i].y = pts[i].y.min(a.y - 0.24 * i as f32 * seg);
+                pts[i].y = pts[i].y.min(a.y - 0.50 * i as f32 * seg);
             }
             dir = (pts[i] - pts[i - 1]).norm();
             if c.kind == ChainKind::Beard {

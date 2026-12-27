@@ -884,7 +884,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         }
         if l.mode == "flame" {
             for q in 0..2 {
-                let p = glow(Sh::Flame, at + v3(q as f32 * 0.03 - 0.015, 0.27, 0.12), 0.13, 0.30, [1.0, 0.50, 0.12], 1.0);
+                let p = glow(Sh::Flame, at + v3(q as f32 * 0.03 - 0.015, 0.27, -0.12), 0.13, 0.30, [1.0, 0.50, 0.12], 1.0);
                 v.fx.push(Prim { seed: (i as f32 * 0.37 + q as f32 * 0.4).fract(), glow: 1.0, ..p });
             }
         }
@@ -1292,13 +1292,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 v.fx.push(glow(Sh::Halo, tip, 0.34, 0.34, hex(c), 0.5));
             }
         }
-        // A blot of ink to stand in, whatever the light is doing.
-        let up = 1.0 / (1.0 + at.y.max(0.0) * 0.9);
-        let wide = 0.36 * kit.half / 15.0;
+        // Their own shadow is all they stand in: a blot under the feet, soft or
+        // black, only ever cut through somebody's shoes.
         if glass {
             b.shadow = false;
-        } else if fx.plate.is_none() && !a.lost {
-            v.fx.push(Prim { flat: true, life: 1.0, seed: (a.id % 7) as f32 * 0.13, ..Prim::on(Sh::Disc, v3(at.x, 0.0, at.z), wide * 0.92 * up, wide * 0.30 * up, [0.006, 0.005, 0.009, if b.fade > 0.5 { 1.0 } else { 0.0 }]) });
         }
         v.bodies.push(b);
     }

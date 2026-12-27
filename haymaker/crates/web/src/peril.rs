@@ -88,12 +88,13 @@ fn press(v: &mut View, art: &mut Art, at: V3, (hw, hd): (f32, f32), warn: f32, o
     let foot = at + v3(-0.10 * side, 0.0, 0.0);
     let row = v.bones.rigid(&about, V3::ZERO, 1.0);
     let mut b = Body::new(art.thing("press_jaw"), pal, row, foot + v3(0.0, 0.10 * swim, 0.0));
-    (b.side, b.ink) = (side, 1.1);
+    // It says danger: red all over, whatever the light does.
+    (b.side, b.ink, b.head[3]) = (side, 1.1, -1.0);
     v.bodies.push(b);
     let tilt = about.mul(&M3::rot_z(-0.20 * open.min(1.0) + 0.16 * swim * (now * 0.09).sin()));
     let row = v.bones.rigid(&tilt, V3::ZERO, 1.0);
     let mut b = Body::new(art.thing("press"), pal, row, foot + v3(shake, 0.24 + 1.90 * open - 0.34 * swim, 0.0));
-    (b.side, b.ink) = (side, 1.1);
+    (b.side, b.ink, b.head[3]) = (side, 1.1, -1.0);
     v.bodies.push(b);
     if told {
         // Something is about to change, and it is not the time to look at the scenery.

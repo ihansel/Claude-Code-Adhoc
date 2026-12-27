@@ -374,7 +374,12 @@ impl Crew {
             let (front, shown) = fronts.get(&a.id).copied().unwrap_or_default();
             // Three is a crowd: then only those whose turn it is are in the light.
             let waits = crowd > 2 && a.team == 1 && !a.boss && !a.mind.slot && matches!(a.st, St::Idle | St::Walk);
-            act.dusk = if waits { (act.dusk + 0.05).min(1.0) } else { (act.dusk - 0.20).max(0.0) };
+            // And of two who overlap, the one behind goes down a value: that is
+            // what keeps a heap of people a heap of people.
+            let behind = a.team == 1 && !a.boss && a.stop == 0 && !matches!(a.st, St::Attack | St::Held | St::Thrown | St::Fly)
+                && w.actors.iter().any(|o| o.id != a.id && !o.gone && o.st != St::Down && o.z > a.z + 2.0 && (o.x - a.x).abs() < 34.0 && (o.y - a.y).abs() < 60.0);
+            let deep: f32 = if waits { 1.0 } else if behind { 0.75 } else { 0.0 };
+            act.dusk = if act.dusk < deep { (act.dusk + 0.07).min(deep) } else { (act.dusk - 0.20).max(deep) };
             act.lead += (front - act.lead) * if shown { 0.14 } else { 0.5 };
             // The blow, felt.
             if a.hp < act.hp - 0.01 {
@@ -1187,7 +1192,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             let c = linear(*c);
             b.tint = if a.stop > 0 && a.st != St::Attack { [0.92, 0.85, 0.68, 1.0] } else { [c[0] * 0.55, c[1] * 0.45, c[2] * 0.45, 1.0] };
         } else if a.flash > 2 && fx.flashy && fx.pale(a.id) {
-            b.tint = [0.92, 0.85, 0.70, 1.0];
+            b.tint = [0.92, 0.85, 0.70, 0.9];
         }
         if a.tell > 0 {
             let k = 0.45 + 0.55 * (a.tell as f32 * 0.55).sin().abs();
@@ -1287,13 +1292,13 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
                 v.fx.push(glow(Sh::Halo, tip, 0.34, 0.34, hex(c), 0.5));
             }
         }
-        // A soft pool of shade to stand in, whatever the light is doing.
+        // A blot of ink to stand in, whatever the light is doing.
         let up = 1.0 / (1.0 + at.y.max(0.0) * 0.9);
         let wide = 0.36 * kit.half / 15.0;
         if glass {
             b.shadow = false;
         } else if fx.plate.is_none() && !a.lost {
-            v.fx.push(Prim { flat: true, ..Prim::on(Sh::Halo, v3(at.x, 0.0, at.z), wide * 1.25, wide * 0.80, [0.0, 0.0, 0.02, 0.62 * up * b.fade]) });
+            v.fx.push(Prim { flat: true, life: 1.0, seed: (a.id % 7) as f32 * 0.13, ..Prim::on(Sh::Disc, v3(at.x, 0.0, at.z), wide * 0.92 * up, wide * 0.30 * up, [0.006, 0.005, 0.009, if b.fade > 0.5 { 1.0 } else { 0.0 }]) });
         }
         v.bodies.push(b);
     }

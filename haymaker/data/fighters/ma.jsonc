@@ -3,7 +3,7 @@
   "name": "MA HADDOCK", "title": "THE NIGHT SHIFT", "order": 13, "voice": 1.1,
   "bio": "Forty years on the night shift, and nobody has seen her sit. Moe gets his size from his father, and his manners from the fish.",
   "look": {
-    "build": {"height":1.50,"shoulders":0.80,"chest":0.90,"waist":0.92,"hips":1.0,"arms":0.80,"forearms":1.05,"hands":1.62,"thighs":0.35,"calves":0.5,"feet":1.3,"neck":0.72,"head":1.42,"jaw":0.52,"chin":1.2,"nose":1.75,"brow":1.1,"gaunt":1.5,"muscle":0.3,"eyes":0.8,"slant":0.0,"brows":0.7,"mouth":0.75,"leg_len":0.92,"torso_len":0.92},
+    "build": {"height":1.50,"shoulders":0.80,"chest":0.90,"waist":0.92,"hips":1.0,"arms":0.80,"forearms":1.05,"hands":1.62,"thighs":0.35,"calves":0.5,"feet":1.3,"neck":0.72,"head":1.51,"jaw":0.52,"chin":1.2,"nose":1.75,"brow":1.1,"gaunt":1.5,"muscle":0.3,"eyes":0.8,"slant":0.0,"brows":0.7,"mouth":0.75,"leg_len":0.92,"torso_len":0.92},
     "top":"longsleeve","over":"bell","legs":"tights","shoes":"boots","hands":"rubbers","hair":"loaf","hat":"none","face":["hooknose","pebbles","mole","lipstick"],"blacks":"weathered","gear":["pins","turtle"],
     "hurt":[["scuffs"],["cracked","cuts"],["nosebleed","torn","panting"]],
     "palette": {"top":"#1b1d26 .3","top2":"#3a3d4a","over":"#171922 .8","over2":"#0f1016 .4","leather":"#f1ebda .3","belt":"#c9c0a8","legs":"#23252f","legs2":"#23252f","shoe":"#f1ebda .7","sole":"#d3141c","glove":"#d3141c .7","accent":"#d3141c .4","hair":"#f3f0e8 .1","beard":"#f3f0e8","skin":"#d9a78a .1","lip":"#d3141c","metal":"#dfe5ec 1","wood":"#1a1c24 .4","eye":"#ffffff","ink":"#15121a .5"}

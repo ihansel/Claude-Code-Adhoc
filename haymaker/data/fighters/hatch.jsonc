@@ -2,8 +2,8 @@
 {
   "name": "HATCH", "title": "UNDERTOW DOORMAN", "tag": "BRINGS HIS OWN DOOR", "order": 10, "voice": 0.8, "wields": "hatch",
   "look": {
-    "build": {"height":1.93,"shoulders":1.42,"chest":1.38,"waist":1.36,"hips":1.04,"arms":1.5,"forearms":1.75,"hands":1.6,"thighs":1.14,"calves":1.10,"feet":1.14,"neck":1.6,"head":0.94,"jaw":1.34,"nose":1.25,"brow":1.35,"gaunt":0.5,"muscle":0.95,"leg_len":0.9},
-    "top":"tank","legs":"overalls","shoes":"boots","hands":"gloves","hair":"bald","hat":"welder","gear":["blackwork","toecaps"],"mark":"undertow",
+    "build": {"height":1.93,"shoulders":1.42,"chest":1.38,"waist":1.36,"hips":1.04,"arms":1.5,"forearms":1.75,"hands":1.6,"thighs":1.14,"calves":1.10,"feet":1.14,"neck":1.6,"head":1.17,"jaw":1.34,"nose":1.25,"brow":1.35,"gaunt":0.5,"muscle":0.95,"leg_len":0.9},
+    "top":"tank","legs":"overalls","shoes":"boots","hands":"gloves","hair":"bald","hat":"welder","gear":["toecaps"],"mark":"undertow",
     "hurt":[["scuffs"],["torn","cracked"],["cuts","sweat"]],
     "palette": {"top":"#efe6cf","legs":"#c4502c .1","legs2":"#93381d","hat":"#3f4754 .5","lip":"#d0202a","skin":"#c98a62 .2","glove":"#e9dcc0","shoe":"#33262a .4","sole":"#c4502c","leather":"#d2a463 .2","metal":"#8d97a3 .8","accent":"#efe6cf","beard":"#4a3630","glow":"#ffb52e .4 1","ink":"#14131c"}
   },
@@ -20,7 +20,7 @@
   },
   "anims": {"poses":{
       // Behind the door and pushing: one straight line from the back heel to the rim of the shield.
-      "stance": {"hip":[0.06,0.68,0],"pel":[54,22,0],"ch":[50,38,0],"hd":[30,-10,0],"hr":[0.68,-0.16,0.20],"hl":[0.66,-0.40,-0.06],"er":[-0.2,-0.8,1],"el":[0,-1,-0.8],"fr":[-0.72,0,0.16],"fl":[0.32,0,-0.18],"tr":[42,40],"tl":[0,12],"gr":1,"gl":1,"face":[0,0,1]},"guard":{"hip":[-0.02,0.82,0],"pel":[46,10,0],"ch":[52,16,0],"hd":[34,6,0],"hr":[0.62,-0.34,0.26],"hl":[0.40,-0.40,-0.36],"er":[-0.8,-0.5,0.9],"el":[-0.4,-0.6,-0.9],"fr":[-0.38,0,0.20],"fl":[0.36,0,-0.18],"tr":[8,30],"tl":[0,14],"gr":1,"gl":1,"face":[0,0,1],"wp":[90,0]}},
+      "stance": {"hip":[0.06,0.68,0],"pel":[54,22,0],"ch":[50,38,0],"hd":[30,-10,0],"hr":[0.68,-0.28,0.20],"hl":[0.66,-0.50,-0.06],"er":[-0.2,-0.8,1],"el":[0,-1,-0.8],"fr":[-0.72,0,0.16],"fl":[0.32,0,-0.18],"tr":[42,40],"tl":[0,12],"gr":1,"gl":1,"face":[0,0,1]},"guard":{"hip":[-0.02,0.82,0],"pel":[46,10,0],"ch":[52,16,0],"hd":[34,6,0],"hr":[0.62,-0.34,0.26],"hl":[0.40,-0.40,-0.36],"er":[-0.8,-0.5,0.9],"el":[-0.4,-0.6,-0.9],"fr":[-0.38,0,0.20],"fl":[0.36,0,-0.18],"tr":[8,30],"tl":[0,14],"gr":1,"gl":1,"face":[0,0,1],"wp":[90,0]}},
     "clips":{
     // @alone
     // Over the top, round the side, and then nothing to be seen of him but fingers.

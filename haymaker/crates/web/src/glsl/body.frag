@@ -8,6 +8,7 @@ uniform float uPalRow, uFade, uWet, uFront, uPx, uDusk;   // uFront: which way t
 uniform vec4 uTint;     // hit flash or status: colour, amount
 uniform vec4 uGlow;     // aura: colour, amount
 uniform vec4 uMood;     // eyes shut, mouth open, anger, and mirth (below zero: pain)
+uniform vec4 uHead;     // no head, no body: a thing
 uniform vec4 uGaze;     // look z, look y, stubble, features (bits)
 uniform float uHurt;    // what a beating has left: a bit for each of look::MARKS
 uniform vec4 uCast;     // how wide the eyes open, their slant, weight of brow, width of mouth
@@ -836,7 +837,7 @@ void main() {
 
   // One black for a whole figure, not one for every muscle: whatever is behind
   // the middle of a body is lost, and whatever reaches for somebody is lit.
-  if (m != FACE && m != EYE && !mane) {
+  if (m != FACE && m != EYE && !mane && uHead.w > 0.) {
     float ahead = clamp((vW.x - uAt.x) * uFront / .26, -1., 1.);
     L += few * (ahead < 0. ? .62 : .16) * ahead * (1. - .75 * pale) * (1. - .8 * skirt) * (1. - .8 * bib_) * (hard ? .4 : 1.);
   }
@@ -975,6 +976,9 @@ void main() {
   if (mk.a > 0.) c = mix(c, mk.rgb * lightc * mix(.74, 1.04, lit), mk.a);
   c += uFlash * alb * vec3(.7, .8, 1.) * .8;
   c = fog(c, vW);
-  c = mix(c, uTint.rgb * mix(.012, 1., 1. - black), uTint.a);
+  // Struck, they flare in their own colours and keep their blacks; only an
+  // amount of one makes paper of them.
+  vec3 own = uTint.a < .99 ? c * 1.35 + uTint.rgb * .22 : uTint.rgb;
+  c = mix(c, own * mix(.012, 1., 1. - black), uTint.a);
   oC = vec4(c, 1.);
 }

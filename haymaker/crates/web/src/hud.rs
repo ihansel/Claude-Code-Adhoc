@@ -158,7 +158,7 @@ impl Hud {
     /// Everything on the page that a word should not be written over.
     fn busy(&self, w: &World, cam: &Cam, boss: bool) -> Vec<([f32; 4], f32)> {
         let two = w.actors.iter().any(|a| a.player == Some(1));
-        let mut not = vec![([0.0, 0.0, 250.0, 60.0], 30.0)];
+        let mut not = vec![([0.0, 0.0, 266.0, 62.0], 30.0)];
         if boss && !two || two {
             not.push(([W - 254.0, 0.0, W, if two { 60.0 } else { 44.0 }], 30.0));
         }
@@ -374,6 +374,8 @@ impl Hud {
             } else {
                 (at[0], at[1] - rise)
             };
+            // One word shouts at a time.
+            let z = if p.kind >= 1 && !fx.shouts.is_empty() { z * 0.55 } else { z };
             u.scaled(f, x, y, &p.text, Al::C, c.alpha(a), z * pop);
         }
         for (id, s, bt) in &self.barks {
@@ -418,7 +420,7 @@ impl Hud {
                 }
             };
             self.words.push((key, [x, y, x + bw, y + bh]));
-            let k = ease((bt / 7.0).min(1.0));
+            let k = ease((bt / 4.0).min(1.0));
             let (cx, cy) = (x + bw / 2.0, y + bh);
             let (sw, sh) = (bw * k, bh * k);
             let paper = [0.97, 0.96, 0.91];
@@ -433,7 +435,7 @@ impl Hud {
                 let v = i as f32 * 0.5;
                 u.rect(tx - 4.0 + v * 0.75, cy - 0.2 + v, 8.0 - v * 1.5, 0.6, [0.86, 0.85, 0.82], 1.0);
             }
-            if k > 0.95 {
+            if k > 0.7 {
                 for (i, l) in lines.iter().enumerate() {
                     u.text(Face::Small, x + 8.0, y + 12.6 + i as f32 * 11.0, l, Al::L, ink([0.12, 0.10, 0.18]).bare());
                 }

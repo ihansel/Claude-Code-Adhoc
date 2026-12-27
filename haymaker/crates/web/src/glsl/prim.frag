@@ -19,7 +19,11 @@ void main() {
   int k = int(vB.w + .5);
   float soft = .12;
   if (k == 0) { a = max(0., 1. - r); a = a * a * (1.6 - .6 * a); soft = .5; }
-  else if (k == 1) a = smoothstep(1., 1. - aa, r);
+  else if (k == 1) {
+    // Alive, it is a blot: torn along the brush.
+    if (life > .5) r += .55 * abs(u.x) * (noise(vec2(u.x * 1.5 + seed * 40., u.y * 9.)) - .35);
+    a = smoothstep(1., 1. - aa, r);
+  }
   else if (k == 2) {
     // A ring from a loaded brush: fat and thin, broken where it ran dry.
     float an = atan(u.y, u.x), fat = .55 + .45 * sin(an * 2. + seed * 20.), e = pr * fat * (1. - life * .55) + .012;

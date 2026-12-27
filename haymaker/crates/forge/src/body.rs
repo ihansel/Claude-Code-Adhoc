@@ -71,8 +71,8 @@ impl ChainSpec {
     }
 }
 
-/// Small heads on big shoulders make giants; this is as small as a face can be
-/// and still read across a street.
+/// The size of a head whose `build.head` is one. Fighters in the street have
+/// larger ones: a face has to read from across it.
 pub const HEAD: f32 = 1.02;
 
 /// How much wider than usual an apron has to be cut.

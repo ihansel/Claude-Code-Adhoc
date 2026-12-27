@@ -43,7 +43,7 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, t: f32, now: f32) {
         let half = (p.w * M, p.d * DEPTH);
         match h.kind.as_str() {
             "steam" => steam(v, at, half, p.warn, p.on, t),
-            "wave" => wave(v, at, half.0, p.warn, p.on, h.x),
+            "wave" => wave(v, at, half.0, p.warn, p.on, h.x, now),
             "wire" => wire(v, at, w.depth() * DEPTH, p.on, t),
             "press" => press(v, art, at, half, p.warn, p.on, h, round, told.is_some(), now),
             _ => shock(v, at, half, p.warn, p.on, t),
@@ -249,7 +249,25 @@ fn steam(v: &mut View, at: V3, (hw, hd): (f32, f32), warn: f32, on: f32, t: f32)
 }
 
 /// The sea leans on the wall, looks over it and comes across.
-fn wave(v: &mut View, at: V3, hw: f32, warn: f32, on: f32, seed: f32) {
+/// How high the sea wall stands, in metres.
+const COPING: f32 = 0.94;
+
+/// Foam over the coping, so that a wave does not end in a ruled line where the
+/// wall begins: `k` how much of it, 0 to 1.
+fn spill(v: &mut View, x: f32, hw: f32, k: f32, seed: f32) {
+    for i in 0..11 {
+        let (h, g) = (hash2(i, seed as i32, 8), hash2(i, seed as i32, 9));
+        // Most of it in the middle, where the sea is highest.
+        let off = (i as f32 + 0.8 * h) / 10.4 * 2.0 - 1.0;
+        let r = (0.10 + 0.17 * g) * (1.0 - 0.45 * off * off) * (k * 2.4 - g * 0.8).clamp(0.0, 1.0);
+        if r > 0.02 {
+            let at = v3(x + off * hw * 1.45, COPING + r * (0.15 - 0.9 * h * (1.0 - k)), WALL_Z + 0.10 + 0.02 * h);
+            v.fx.push(Prim { life: 0.10 + 0.35 * (1.0 - k), seed: h, ..Prim::on(Sh::Puff, at, r * 1.5, r, [0.88, 0.90, 0.90, 1.0]) });
+        }
+    }
+}
+
+fn wave(v: &mut View, at: V3, hw: f32, warn: f32, on: f32, seed: f32, now: f32) {
     let wall = v3(at.x, 0.0, WALL_Z - 0.55);
     if warn > 0.0 {
         // It climbs, and spits.
@@ -260,6 +278,7 @@ fn wave(v: &mut View, at: V3, hw: f32, warn: f32, on: f32, seed: f32) {
             let q = Prim::on(Sh::Crest, wall + v3(x, 0.62 + big * 0.92, -0.05 * i as f32), big * 1.3, big, [1.0; 4]);
             v.fx.push(Prim { life: 0.04 + 0.34 * k, seed: 0.07 + (seed * 0.013 + i as f32 * 0.31).fract() * 0.08, ..q });
         }
+        spill(v, at.x, hw, k, seed);
         // Wet where it is going to land.
         v.fx.push(Prim { flat: true, life: 0.2, ..Prim::on(Sh::Puff, world(at.x / M, 0.0, 0.0) + v3(0.0, 0.006, 0.55), hw * (0.4 + 0.6 * warn), 0.5 * warn, [0.10, 0.11, 0.16, 0.7]) });
     }
@@ -268,6 +287,7 @@ fn wave(v: &mut View, at: V3, hw: f32, warn: f32, on: f32, seed: f32) {
     }
     let run = (on * 1.9).min(1.0);
     let past = ((on - 0.5) / 0.5).clamp(0.0, 1.0);
+    spill(v, at.x, hw, (1.0 - on / 0.7).max(0.0), seed);
     // The last of it still falling from the wall.
     if on < 0.45 {
         let k = on / 0.45;
@@ -290,6 +310,13 @@ fn wave(v: &mut View, at: V3, hw: f32, warn: f32, on: f32, seed: f32) {
     // Its front: a low white wall, running.
     if on < 0.62 {
         let k = (on / 0.62).min(1.0);
+        // It froths where it meets the road.
+        for i in 0..13 {
+            let (h, g) = (hash2(i, seed as i32, 11), hash2(i, (now * 0.16) as i32, 12));
+            let r = (0.09 + 0.10 * h) * (1.0 - 0.4 * k);
+            let x = ((i as f32 + 0.7 * h) / 12.7 * 2.0 - 1.0) * hw * 1.2;
+            v.fx.push(Prim { flat: true, life: 0.12 + 0.3 * k, seed: g, ..Prim::on(Sh::Puff, v3(at.x + x, 0.012, at.z + 0.10 + 0.14 * g), r * 1.9, r * 1.7, [0.88, 0.90, 0.90, 1.0]) });
+        }
         for row in 0..2 {
             for i in 0..5 {
                 let x = (i as f32 / 4.0 - 0.5) * 1.72 * hw + (row as f32 - 0.5) * 0.12;

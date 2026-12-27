@@ -40,7 +40,7 @@
   ],
   "hazards": [
     {"kind":"wave","x":470,"w":170,"every":560,"on":58,"dmg":7},
-    {"kind":"wave","x":1010,"w":180,"every":500,"on":58,"dmg":7},
+    {"kind":"wave","x":1056,"w":180,"every":500,"on":58,"dmg":7},
     {"kind":"wave","x":1330,"w":190,"every":620,"on":58,"dmg":7}
   ],
   // Rocks. Anybody who shows a light out there gets an answer.

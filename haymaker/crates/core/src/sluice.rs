@@ -68,6 +68,11 @@ impl World {
         self.things.iter().filter(near).map(|t| ((x - t.x) / t.vx) as u32).min()
     }
 
+    /// Whether the wave is on its way: from the first rumble until it has gone by.
+    pub fn surge(&self) -> bool {
+        self.run.def.sluice.as_ref().is_some_and(|s| self.run.gate.t > 0 && self.run.gate.t < s.tell + 80)
+    }
+
     /// Somebody has turned the wheel.
     pub(crate) fn turn_wheel(&mut self) {
         if self.run.def.sluice.is_some() && self.run.gate.t == 0 {
@@ -84,7 +89,9 @@ impl World {
         if g.t == 0 {
             if s.every > 0 && fight && foes >= 2 && (!boss || s.bosses) {
                 g.idle += 1;
-                if g.idle >= s.every {
+                // Not across a hose at neck height: a wave that has you off your
+                // feet as the line arrives leaves nothing to be done about it.
+                if g.idle >= s.every && self.run.tether.as_ref().is_none_or(|t| t.haul == crate::tether::Haul::Loose) {
                     self.raise("sluice");
                 }
             }

@@ -404,11 +404,13 @@ impl Crew {
                 && w.actors.iter().any(|o| o.id != a.id && !o.gone && o.st != St::Down && o.z > a.z + 2.0 && (o.x - a.x).abs() < 34.0 && (o.y - a.y).abs() < 60.0);
             let beaten = a.team == 1 && !a.boss && a.hp <= 0.0 && matches!(a.st, St::Down | St::Dead | St::Reel) && a.y <= 1.0;
             // The beaten are part of the floor.
-            let deep: f32 = if beaten { 1.2 } else if waits { if crowd > 4 { 0.62 } else { 0.5 } } else if behind { 0.42 } else { 0.0 };
+            // And whoever is down for now is not who to look at either.
+            let floored = a.team == 1 && !a.boss && a.st == St::Down && a.stop == 0 && a.y <= 1.0;
+            let deep: f32 = if beaten { 1.7 } else if floored { 0.75 } else if waits { if crowd > 4 { 0.62 } else { 0.5 } } else if behind { 0.42 } else { 0.0 };
             act.dusk = if act.dusk < deep { (act.dusk + 0.07).min(deep) } else { (act.dusk - 0.20).max(deep) };
             // Whoever matters is cut out of whoever does not.
             let near = |o: &&Actor| o.id != a.id && !o.gone && (o.x - a.x).abs() < 74.0 && (o.z - a.z).abs() < 70.0;
-            let clear: f32 = if !beaten && crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.0 } else if a.stop > 0 || a.st == St::Attack { 0.55 } else if deep == 0.0 { 0.30 } else { 0.0 } } else { 0.0 };
+            let clear: f32 = if !beaten && crowd > 2 && a.st != St::Down && w.actors.iter().any(|o| near(&o)) { if a.player.is_some() { 1.5 } else if a.stop > 0 || a.st == St::Attack { 0.55 } else if deep == 0.0 { 0.30 } else { 0.0 } } else { 0.0 };
             // With the lights out, whoever is outside the lamp has an edge at least.
             let clear = if fx.dark.out() && a.team == 1 && !beaten { clear.max(0.55) } else { clear };
             act.halo += (clear - act.halo) * 0.18;

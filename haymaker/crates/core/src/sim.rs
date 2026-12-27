@@ -3317,6 +3317,10 @@ impl World {
             v.z += v.vz;
             v.face = (ox - v.x).signum();
             v.touch = v.t + 40;
+            // On a line nobody stands there: they lean against it with both heels.
+            if let Some(&c) = self.kits[v.kit].clip_ix.get("skid").filter(|_| v.team == 0) {
+                (v.clip, v.ct) = (c, 4.0 + (v.t % 6) as f32 * 0.25);
+            }
             if hero {
                 let (x, y, z, dir, id) = (v.x, v.y, v.z, v.face, v.id);
                 if v.t % 4 == 0 {

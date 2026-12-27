@@ -159,7 +159,10 @@ void main() {
   a *= vC.a;
   if (uLens.z < .5) {
     float z = far(gl_FragCoord.xy / uRes);
-    a *= vB.w == 14. || soft < .2 ? step(vD - .35, z) : clamp((z - vD + soft * .5) / soft, 0., 1.);
+    // Steam stands on its grate and leans on the wall: behind everybody, and
+    // still in front of the floor at every height.
+    float d = vB.w == 19. ? vD + min(vP.x, (vU.y + 1.) * vB.y * 2.2) : vD;
+    a *= vB.w == 14. || soft < .2 ? step(d - .35, z) : clamp((z - d + soft * .5) / soft, 0., 1.);
     if (a <= .002) discard;
     c = lin(c) * (1. + hot * 2.4);
   } else if (a <= .002) discard;

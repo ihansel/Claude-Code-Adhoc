@@ -12,7 +12,7 @@
     {"hair":"bald","face":["gasmask"],"size":1.0,"bulk":1.0,"build":{"shoulders":1.2,"chest":1.16,"belly":0.45,"arms":1.18,"legs":1.12,"leg_len":0.84},"bearing":{"+hip":[-0.04,0.08,0],"+pel":[0,-12,0],"+ch":[0,-22,0],"+hd":[0,14,0],"+hl":[-0.12,-0.2,-0.12]}},
     {"hair":"bald","hat":"helmet","build":{"shoulders":1.22,"arms":1.25,"legs":0.95},"palette":{"hat":"#1c1922 .7","accent":"#c6ff3d"},"bearing":{"+hip":[0.02,0.08,0],"+ch":[20,4,0],"+hd":[-10,-10,14],"+hl":[0.1,0.4,0]}}
   ],
-  "tints": {"viper": {"over":"#ff9d2e .2","over2":"#4a1420","hair":"#ff9d2e .3","accent":"#22242e","sole":"#ff9d2e","legs":"#3a3f55","legs2":"#d3364a","skin":"#9a6242 .3"}},
+  "tints": {"viper": {"over":"#ff5a9e .2","over2":"#2a1430","hair":"#ff5a9e .3","accent":"#22242e","sole":"#ff5a9e","legs":"#2a2f45","legs2":"#ff5a9e","skin":"#9a6242 .3"}},
   "stats": {"hp":38,"walk":1.8,"run":4.2,"depth":1.2,"weight":0.85,"score":300},
   "wields": "knife",
   "moves": {

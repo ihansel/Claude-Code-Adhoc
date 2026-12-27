@@ -92,6 +92,14 @@ impl World {
         Some(a.x + (b.x - a.x) * k + t.dir * 4.0)
     }
 
+    /// Whether the two of them are due to run and only wait for each other: if
+    /// each kept starting another blow meanwhile, they would never go.
+    pub fn due(&self, id: u32) -> bool {
+        let Some(t) = self.run.tether.as_ref().filter(|t| t.haul == Haul::Loose && t.wait == 0 && t.def.every > 0) else { return false };
+        let mate = t.ends.iter().find(|e| **e != id).and_then(|e| self.find(*e));
+        t.ends.contains(&id) && !self.surge() && mate.is_some_and(|k| self.actors[k].free() || self.actors[k].st == St::Attack)
+    }
+
     /// What somebody on the line does while the two of them have a plan. False
     /// when they may please themselves.
     pub fn hauls(&mut self, a: &mut Actor) -> bool {
@@ -196,7 +204,7 @@ impl World {
                 let sore = (self.actors[a].hp + self.actors[b].hp) < (self.actors[a].max_hp + self.actors[b].max_hp) * 0.5;
                 t.wait = t.wait.saturating_sub(1 + sore as u32);
                 let mark = self.heroes().find(|h| h.alive()).map(|h| (h.x, h.st));
-                if let Some((x, st)) = mark.filter(|_| t.wait == 0 && ra && rb && t.def.every > 0) {
+                if let Some((x, st)) = mark.filter(|_| t.wait == 0 && !self.surge() && ra && rb && t.def.every > 0) {
                     if !matches!(st, St::Down | St::GetUp | St::Dead | St::Enter | St::Pose | St::Fly | St::Stun) {
                         // From the end of the street that is further from him.
                         t.dir = if x < (lo + hi) * 0.5 { -1.0 } else { 1.0 };
@@ -213,7 +221,7 @@ impl World {
             }
             Haul::Places => {
                 let there = |i: usize| (self.actors[i].x - t.x).abs() < 10.0 && self.actors[i].vx.abs() < 1.6;
-                if there(a) && there(b) && (self.actors[a].z - self.actors[b].z).abs() > self.depth() - 24.0 {
+                if there(a) && there(b) && !self.surge() && (self.actors[a].z - self.actors[b].z).abs() > self.depth() - 24.0 {
                     step(t, Haul::Brace);
                     t.hum = 0;
                     (t.caught, t.over) = (vec![], vec![]);

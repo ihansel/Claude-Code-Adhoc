@@ -36,7 +36,8 @@
   "room": 80,            // how far apart fighters stand until somebody swings
   "arm": 62,             // how far off a struck body is kept
   "stature": 0.88,       // how large people are drawn; smaller leaves more street between them
-  "shove": 2.2,          // how much further a blow sends an enemy who stays on their feet
+  "shove": 2.8,          // how much further a blow sends an enemy who stays on their feet
+  "recoil": 14,          // how hard bystanders spring back when somebody is sent flying next to them (0 has them stay)
   "give": 230,           // how far a fight may spill past its place, on either side
   "slowmo_ko": 40,
   "skid": 0.84,          // speed a runner keeps with every tick of braking

@@ -596,6 +596,7 @@ impl Hud {
                         // Whoever was hit last, under whoever hit them: each of
                         // the two has a fight of their own.
                         let (long, y) = (128.0, y + 1.0);
+                        u.grad(mx(53.0, long + 10.0), y - 4.0, long + 10.0, 23.0, DARK, DARK, 0.94, LEAN);
                         trough(&mut u, mx(58.0, long), y, long, 7.0);
                         let q = |v: f32| long * clamp(v / f.max_hp, 0.0, 1.0);
                         bar(&mut u, mx(58.0, q(foe.shown)), y, q(foe.shown), 7.0, [1.0, 0.95, 0.85], [1.0, 0.7, 0.55], 0.0);
@@ -653,6 +654,8 @@ impl Hud {
             let team: Vec<&Actor> = w.actors.iter().filter(|a| a.boss && a.team == 1 && !a.gone).collect();
             let red = [1.0, 0.20, 0.20];
             if solo {
+                // The same slab as everybody else: a net of fish is no place for a name.
+                u.grad(W - 276.0, 1.5, 216.0, 33.0, DARK, DARK, 0.96, LEAN);
                 let (fx, fy, fw, fh) = (W - 67.0, 6.0, 46.0, 40.0);
                 u.grad(fx - 2.4, fy - 2.0, fw + 4.8, fh + 4.0, DARK, DARK, 1.0, LEAN);
                 u.grad(fx - 1.0, fy - 0.9, fw + 2.0, fh + 1.8, [1.0, 0.65, 0.5], red, 1.0, LEAN);

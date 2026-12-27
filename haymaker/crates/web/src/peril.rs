@@ -241,10 +241,10 @@ fn steam(v: &mut View, at: V3, (hw, hd): (f32, f32), warn: f32, on: f32, t: f32)
     let (rise, drop) = ((on * 10.0).min(1.0), ((on - 0.74) / 0.26).max(0.0));
     // Both sheets of it at the back of the grate: whoever stands in it is
     // seen, in front of all that white, better than anywhere else.
-    for (i, z) in [(0, -0.34), (1, -0.22)] {
+    for (i, k) in [(0, 0.0), (1, 0.04)] {
         let h = (1.36 - 0.22 * i as f32) * rise.sqrt() * (1.0 + 0.12 * drop);
-        let q = Prim::on(Sh::Jet, at + v3(0.05 * i as f32, h + drop * 0.5, z), gw * 1.5 + 0.34 * rise + 0.15 * drop, h, [1.0; 4]);
-        v.fx.push(Prim { life: (drop * 0.9 + 0.12 * (1.0 - rise)).min(1.0), seed: 0.13 + 0.41 * i as f32, ..q });
+        let q = Prim::on(Sh::Jet, at + v3(0.05 * i as f32, h + drop * 0.5, k), gw * 1.5 + 0.34 * rise + 0.15 * drop, h, [1.0; 4]);
+        v.fx.push(Prim { p: (at.z - crate::render::WALL_Z - 0.15).max(0.0), life: (drop * 0.9 + 0.12 * (1.0 - rise)).min(1.0), seed: 0.13 + 0.41 * i as f32, ..q });
     }
 }
 

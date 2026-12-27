@@ -81,6 +81,8 @@ pub struct Tuning {
     pub stature: f32,
     /// How much further than its `push` a blow sends an enemy who stays on their feet.
     pub shove: f32,
+    /// How hard bystanders spring back from somebody sent flying next to them.
+    pub recoil: f32,
     /// How far a fight may spill past its place, on either side.
     pub give: f32,
     pub slowmo_ko: u32,
@@ -185,6 +187,7 @@ impl Default for Tuning {
             floored: 10,
             rise: 1.6,
             shove: 2.2,
+            recoil: 14.0,
             give: 230.0,
             slowmo_ko: 40,
             skid: 0.84,

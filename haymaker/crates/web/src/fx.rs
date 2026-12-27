@@ -470,7 +470,11 @@ impl Fx {
                 self.ring(x, y, z, 70.0, cyan, 13.0, false);
                 self.ring(x, y, z, 42.0, WHITE, 9.0, false);
                 self.rays(x, y, z, 170.0, INK, 6.0);
-                self.panel(x, y, z, hex("#2fb9cf"), 3.0);
+                // The whole page for it, but not for each of a run of them.
+                if self.t > self.gilt - 120.0 {
+                    self.panel(x, y, z, hex("#2fb9cf"), 3.0);
+                    self.gilt = self.t + 330.0;
+                }
                 let b = self.bit(Sh::Star, x, y, z, [0.0; 3], 40.0, 40.0, cyan, 12.0);
                 b.spin = 0.05;
                 self.streaks(9, x, y, z, 0.0, cyan, 6.0);

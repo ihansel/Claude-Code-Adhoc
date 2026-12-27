@@ -122,7 +122,10 @@ impl World {
         let adx = dx.abs();
         // All of them, not a shoulder: a blow nobody could see coming is no fight.
         let on_screen = a.x > self.cam + 36.0 && a.x < self.cam + VIEW_W - 36.0;
-        let resting = matches!(tst, St::Down | St::GetUp | St::Dead | St::Enter | St::Pose | St::Thrown);
+        let mut resting = matches!(tst, St::Down | St::GetUp | St::Dead | St::Enter | St::Pose | St::Thrown);
+        // With a hose coming through at neck height nobody else swings: held up
+        // by one and reaped by the other would be no fault of the player's.
+        resting |= self.run.tether.as_ref().is_some_and(|t| matches!(t.haul, crate::tether::Haul::Brace | crate::tether::Haul::Run)) || self.due(a.id);
 
         // The belt under them is about to run out, and they know a remedy.
         if let Some(t) = br.tactics.iter().find(|t| t.mouth > 0.0).filter(|_| a.mind.signal == 0 && on_screen) {
@@ -306,7 +309,7 @@ impl World {
 
         // Too far for that, but not too far for a run at it.
         let near = self.sweet(br);
-        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && !br.boss && br.far <= 0.0 && t.rush > 0.0 && a.st != St::Land && dz.abs() < 44.0 && (24.0..t.rush * if few { 1.5 } else { 1.0 }).contains(&(adx - near)) {
+        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && !br.boss && br.far <= 0.0 && t.rush > 0.0 && a.st != St::Land && dz.abs() < 44.0 && (if dz.abs() > 12.0 { -8.0 } else { 6.0 }..t.rush * if few || hot { 1.5 } else { 1.0 }).contains(&(adx - near)) {
             if let Some((n, cool)) = self.pick(a, br, near).filter(|p| self.kits[a.kit].move_ix.get(&p.0).is_some_and(|m| self.kits[a.kit].moves[*m].shot.is_none())) {
                 self.swung = self.tick;
                 a.mind.slot = false;
@@ -314,7 +317,7 @@ impl World {
                 a.mind.cool = (cool as f32 * (1.35 - t.aggression * 0.7) * self.rng.range(0.75, 1.25)) as u32;
                 (a.vx, a.vz) = (0.0, 0.0);
                 self.start(a, &n);
-                a.mind.rush = adx - near;
+                a.mind.rush = (adx - near).max(8.0);
                 return;
             }
         }
@@ -587,12 +590,24 @@ impl World {
     pub fn startle(&mut self, x: f32, z: f32) {
         for i in 0..self.actors.len() {
             let o = &self.actors[i];
-            if o.id == 0 || o.team != 1 || !o.alive() || o.boss || !matches!(o.st, St::Idle | St::Walk) || o.mind.slot || o.guard > 0.0 {
+            if o.id == 0 || o.team != 1 || !o.alive() || o.boss || !matches!(o.st, St::Idle | St::Walk) || o.guard > 0.0 {
                 continue;
             }
-            if (o.x - x).abs() < 170.0 && (o.z - z).abs() < 70.0 && self.rng.chance(0.7) {
+            let (dx, slot) = (o.x - x, o.mind.slot);
+            let close = dx.abs() < 115.0;
+            if dx.abs() < 170.0 && (o.z - z).abs() < 70.0 && (close || !slot && self.rng.chance(0.7)) {
                 let mut o = std::mem::take(&mut self.actors[i]);
                 self.act(&mut o, "flinch");
+                if close {
+                    // And back: a blow like that opens the ring, and whoever
+                    // threw it stands in the middle of it, to be seen.
+                    let out = self.actors.iter().find(|h| h.id != 0 && h.team == 0 && h.alive()).map_or(dx, |h| o.x - h.x);
+                    o.vx = if out >= 0.0 { 1.0 } else { -1.0 } * self.data.tuning.recoil * (1.0 - dx.abs() / 230.0);
+                }
+                if slot {
+                    // Whose turn it is gets over it sooner.
+                    o.mind.act = 13;
+                }
                 self.actors[i] = o;
             }
         }

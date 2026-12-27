@@ -1262,7 +1262,11 @@ impl App {
                 Ev::Text { x, y, z, text, kind } => self.fx.pop(x, y, z, text, kind),
                 Ev::Beat(what, who, by) => {
                     let kind = if what == Beat::Deflect { Kind::Eyes } else { Kind::Fell };
-                    self.insets.see(kind, who, by, self.world.data.tuning.insets);
+                    // Somebody on the way down a tower is the picture.
+                    let falls = self.world.actors.iter().any(|a| a.lost && !a.gone);
+                    if !falls {
+                        self.insets.see(kind, who, by, self.world.data.tuning.insets);
+                    }
                 }
                 Ev::Tell(id) => {
                     if let Some(i) = self.world.find(id) {

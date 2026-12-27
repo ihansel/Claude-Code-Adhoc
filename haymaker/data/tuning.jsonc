@@ -10,7 +10,7 @@
   "shake": 1.0,
   "knockback": 1.0,
   "hero_damage": 1.15,
-  "enemy_damage": 1.0,
+  "enemy_damage": 0.75,
   "enemy_hp": 0.92,
   "buffer": 12,          // ticks an early press is remembered
   "chain_window": 26,    // ticks to continue a combo after a hit
@@ -23,10 +23,12 @@
   "aggression": 0.5,
   "regain": 0.45,        // green health won back per point of damage dealt
   "depth_range": 15,
+  "press": 30,           // ticks without a blow after which one more of them goes in; 0 for no hurry
   "prowl": 15,           // how far those who wait their turn pace about; 0 has them stand
   "ease": 128,           // from how far off whoever is not called yet stands easy; 0 for nobody
   "room": 80,            // how far apart fighters stand until somebody swings
   "arm": 62,             // how far off a struck body is kept
+  "shove": 2.2,          // how much further a blow sends an enemy who stays on their feet
   "give": 230,           // how far a fight may spill past its place, on either side
   "slowmo_ko": 40,
   "skid": 0.84,          // speed a runner keeps with every tick of braking

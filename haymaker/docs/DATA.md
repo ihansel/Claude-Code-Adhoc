@@ -498,6 +498,9 @@ it hangs and how big it is, and `moon_rise` how far it still has to come up whil
 
 How the whole game feels. Every value has a slider in the Workshop.
 
+`press` is how many ticks a crowd may go without a blow before one
+more of them goes in, at once and at a run (`haymaker crowd` prints how much of a fight is quiet), and `shove` how much further
+than its `push` a blow sends an enemy who stays on their feet: the next link of a chain goes after them.
 `prowl` is how far those who wait their turn pace up and down, and `ease` from how far off they do it with
 their hands down: whoever has them up is coming. `duet` is what happens when two heroes strike the same body
 within `window` ticks of each other: the second blow counts `dmg` times, the body flies (`push`, `lift`), both get `meter`, and

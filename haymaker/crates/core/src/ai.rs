@@ -182,24 +182,32 @@ impl World {
             a.mind.drift = 1.7;
         }
 
+        let hot = t.press > 0 && !br.boss && self.tick > self.swung + t.press as u64;
+        if hot && !a.mind.slot && a.mind.act == 0 {
+            // They have all seen that nobody is doing anything.
+            a.mind.think = a.mind.think.min(5);
+            a.mind.cool = a.mind.cool.saturating_sub(3);
+        }
         if a.mind.think > 0 {
             a.mind.think -= 1;
         } else {
-            a.mind.think = 9 + self.rng.int(10);
+            a.mind.think = if a.mind.slot && !br.boss && t.press > 0 { 4 } else { 9 + self.rng.int(10) };
             a.mind.drift = 1.0;
             if a.mind.side.abs() != 1.0 {
                 a.mind.side = if dx > 0.0 { -1.0 } else { 1.0 };
             }
             let peers = |o: &&Actor| o.team == 1 && o.id != 0 && o.alive() && o.mind.target == tid;
+            // Too long without a blow, and a crowd is an audience. Then one more
+            // of them may go, and whoever can goes now.
             let mob = self.actors.iter().filter(peers).count();
             let slots = self.actors.iter().filter(peers).filter(|o| o.mind.slot).count();
-            if !a.mind.slot && a.mind.cool == 0 && !resting && (br.boss || slots < t.attackers as usize + (br.far > 0.0 && mob > 5) as usize) {
+            if !a.mind.slot && a.mind.cool == 0 && !resting && (br.boss || slots < t.attackers as usize + (br.far > 0.0 && mob > 5 || hot && mob > 2) as usize) {
                 let eager = 0.36 + br.nerve * 0.45 * (0.5 + t.aggression);
                 // Whoever stands nearest on his side goes: nobody has to push
                 // through his own friends to get there.
                 let line: Vec<&Actor> = self.actors.iter().filter(peers).filter(|o| o.id != a.id && o.mind.side == a.mind.side && waits(o)).collect();
-                let first = br.far > 0.0 || self.place(a, &line, tx, tid).1 == 0;
-                if br.boss || first && self.rng.chance(eager) {
+                let first = hot || br.far > 0.0 || self.place(a, &line, tx, tid).1 == 0;
+                if br.boss || first && (hot || self.rng.chance(eager)) {
                     a.mind.slot = true;
                     a.mind.slot_t = 0;
                 }
@@ -231,6 +239,10 @@ impl World {
                         return;
                     }
                 }
+                // Not through a friend who is being beaten: from the other side.
+                if !br.boss && br.far <= 0.0 && shut(a.mind.side) && !shut(-a.mind.side) && !taken(-a.mind.side) && lane(-a.mind.side) > PINCH {
+                    a.mind.side = -a.mind.side;
+                }
                 a.mind.gx = tx + a.mind.side * if mob > 2 && shut(a.mind.side) && !br.boss { near.max(REAR) } else { near };
                 a.mind.gz = clamp(tz + self.rng.range(-5.0, 0.5), 1.0, self.depth() - 1.0);
             } else {
@@ -261,8 +273,8 @@ impl World {
 
         // Attack if a tactic fits right now.
         // One blow at a time, and none for somebody already on the way down.
-        let beat = br.boss && !(br.fair && (tst == St::Fly || tst == St::Stun && tby != a.id)) || !br.boss && self.tick >= self.swung + BEAT && !matches!(tst, St::Fly | St::Stun);
-        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && dz.abs() < 11.0 {
+        let beat = br.boss && !(br.fair && (tst == St::Fly || tst == St::Stun && tby != a.id)) || !br.boss && self.tick >= self.swung + BEAT && !matches!(tst, St::Fly | St::Stun | St::Hit);
+        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && dz.abs() < 12.5 {
             if let Some((n, cool)) = self.pick(a, br, adx) {
                 self.swung = self.tick;
                 a.mind.slot = br.boss;
@@ -309,6 +321,7 @@ impl World {
             gx += s * if (a.x + s - tx).abs() < 100.0 { 0.0 } else { 1.0 };
             gz += clamp((self.tick as f32 / (beat * 1.37) * std::f32::consts::TAU + a.id as f32).cos() * 1.7, -1.0, 1.0) * t.prowl * 0.45;
         }
+        let turn = a.mind.slot && !resting && !br.boss && t.press > 0;
         // Eyes open on the way there: round whoever stands in it, round whoever
         // lies in it, and no treading on the heels of whoever is walking ahead.
         let mut brake = 1.0f32;
@@ -317,7 +330,8 @@ impl World {
             for o in self.actors.iter().filter(|o| o.id != 0 && o.team == 1 && !o.gone && o.y <= 0.0) {
                 let (ox, oz) = ((o.x - a.x) * go, o.z - a.z);
                 let floored = matches!(o.st, St::Down | St::GetUp | St::Reel);
-                if ox < -20.0 || ox > 86.0 || oz.abs() > if floored { 24.0 } else { 36.0 } || !floored && !waits(o) && !o.mind.slot {
+                // The last few steps to a blow are straight ones.
+                if turn && !round && adx < 120.0 || ox < -20.0 || ox > 86.0 || oz.abs() > if floored { 24.0 } else { 36.0 } || !floored && !waits(o) && !o.mind.slot {
                     continue;
                 }
                 if !floored && gx.abs() < ox + 40.0 {
@@ -357,7 +371,7 @@ impl World {
         let run = br.runs && far;
         // In quickly when it is their turn, and no hurry to get back in line.
         // And back a step, smartly, from somebody on the floor.
-        let gait = if round || a.mind.slot && !resting || resting && adx < RING { 1.35 } else if adx < 76.0 || self.tick < self.awe && !a.mind.slot && gx * dx < 0.0 { 1.9 } else if gx.abs() > 70.0 { 1.05 } else { 0.78 };
+        let gait = if turn && (hot || round || adx > 130.0) { 2.1 } else if round || a.mind.slot && !resting || resting && adx < RING { 1.35 } else if adx < 76.0 || self.tick < self.awe && !a.mind.slot && gx * dx < 0.0 { 1.9 } else if gx.abs() > 70.0 { 1.05 } else { 0.78 };
         let sp = if run { st.run * 0.85 } else { st.walk * gait } * a.mind.drift.max(1.0) * (0.5 + 0.5 * self.data.tuning.pace);
         let still = gx.abs() < 5.0 && gz.abs() < 4.0;
         if still {
@@ -371,7 +385,10 @@ impl World {
             self.set_clip(a, if borne && kit.clip_ix.contains_key("ride") { "ride" } else if easy { "relax" } else { "idle" });
         } else {
             let vx = clamp(gx * 0.12, -sp, sp) * if adx < 76.0 || round { 1.0 } else { brake };
-            let vz = clamp(gz * 0.12, -st.depth, st.depth) * a.mind.drift.max(1.0);
+            // Up or down into the hero's lane is the last step before a blow, and
+            // the one that is not to be dawdled over.
+            let quick = if turn { 1.7 } else { 1.0 };
+            let vz = clamp(gz * 0.12 * quick, -st.depth * quick, st.depth * quick) * a.mind.drift.max(1.0);
             a.vx += (vx - a.vx) * 0.25;
             a.vz += (vz - a.vz) * 0.25;
             a.st = St::Walk;

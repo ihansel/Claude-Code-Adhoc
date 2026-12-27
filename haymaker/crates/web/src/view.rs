@@ -405,7 +405,11 @@ impl Crew {
                 let name = kit.clips.get(a.clip).map(|c| c.name.as_str()).unwrap_or("");
                 let k = clamp((act.hp - a.hp) / 7.0, 0.5, 3.2);
                 let turn = if (a.id + self.n) % 2 == 0 { 0.8 } else { -0.8 };
-                act.p.strike(k, matches!(name, "hit_high" | "hit_turn" | "hit_up" | "hit_out") || matches!(name, "tumble" | "blown" | "wound"), turn);
+                // Whoever stands a blow has no clip to show it with: all of it
+                // goes into the lean, once the head and once the ribs.
+                let stands = !matches!(a.st, St::Hit | St::Fly | St::Stun | St::Held | St::Thrown);
+                let (k, up) = if stands { ((k * 1.9).max(1.7), (a.hp as u32) % 2 == 0) } else { (k, false) };
+                act.p.strike(k, up || matches!(name, "hit_high" | "hit_turn" | "hit_up" | "hit_out") || matches!(name, "tumble" | "blown" | "wound"), turn);
             }
             let lost = 1.0 - a.hp / a.max_hp.max(1.0);
             let was = act.hurt;
@@ -686,11 +690,12 @@ impl Crew {
             want.up = 0.12;
             want.roll = -0.012 * a.face;
             speed = 0.24;
-        } else if let (Some(a), Some(h)) = (w.actors.iter().find(|a| a.lost && !a.gone && a.t < haymaker_core::sim::NOTICE + 58), heroes.first()) {
+        } else if let (Some(a), Some(h)) = (w.actors.iter().find(|a| a.lost && !a.gone && a.t < haymaker_core::sim::NOTICE + 50), heroes.first()) {
             // Somebody is standing on nothing. That is worth a look, and so is
             // the way down.
             want.zoom = clamp(700.0 / ((a.x - h.x).abs() + 330.0), 1.04, 1.42);
-            want.slide = mix(h.x, a.x, 0.56) * M - base;
+            // The fight goes on up here: half way down the eye is on its way back.
+            want.slide = mix(h.x, a.x, if a.t > haymaker_core::sim::NOTICE + 24 { 0.26 } else { 0.56 }) * M - base;
             want.up = if a.t > haymaker_core::sim::NOTICE { -0.42 } else { -0.05 };
             speed = 0.13;
         } else if let (Some((x, n)), true) = (self.fell, w.slow > 4) {
@@ -1256,12 +1261,12 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         if let Some((_, c, _)) = &fx.plate {
             // Whoever is being hit is paper; everybody else is shadow.
             let c = linear(*c);
-            // With a crowd about, whoever threw it keeps their own colours, and
+            // Whoever threw it keeps their own colours, and with a crowd about
             // whoever has nothing to do with it goes darker still.
             let many = w.foes().filter(|f| f.alive()).count() > 3;
             b.tint = if a.stop > 0 && a.st != St::Attack {
                 [0.92, 0.85, 0.68, 1.0]
-            } else if many && a.st == St::Attack {
+            } else if a.st == St::Attack && (a.stop > 0 || many) {
                 [0.0; 4]
             } else {
                 let k = if many { 0.55 } else { 1.0 };

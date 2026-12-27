@@ -1607,7 +1607,10 @@ fn a_blow_is_taken_where_it_lands() {
 #[test]
 fn a_rope_goes() {
     let c = game();
-    let mut w = world(&c, "tower", &["rook"], 5);
+    // Who is on their back when it goes is a matter of luck: a few nights.
+    let mut over = 0;
+    for seed in 5..11 {
+    let mut w = world(&c, "tower", &["rook"], seed);
     w.skip(1);
     for _ in 0..240 {
         tick(&mut w);
@@ -1615,16 +1618,16 @@ fn a_rope_goes() {
     assert!(w.lean(1.0).abs() < 7.0 * 0.7, "too far over: {}", w.lean(1.0));
     w.tough = true;
     w.raise("snap");
-    let mut over = 0;
     let mut most = 0.0f32;
     for _ in 0..420 {
         over += tick(&mut w).iter().filter(|e| matches!(e, Ev::Overboard(_))).count();
         most = most.max(w.lean(1.0).abs());
     }
     assert!(most > 4.5, "one rope less and it hangs straight: {most}");
-    assert!(over > 0, "nobody went");
     let (lo, hi) = w.run.rim();
     assert!(w.heroes().all(|h| h.x >= lo - 0.1 && h.x <= hi + 0.1), "a hero went with them");
+    }
+    assert!(over > 0, "nobody went");
 }
 
 /// Two heroes on one jaw are worth more than two heroes.

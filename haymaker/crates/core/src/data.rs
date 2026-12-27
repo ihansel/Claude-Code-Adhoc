@@ -51,12 +51,16 @@ pub struct Tuning {
     pub depth_range: f32,
     /// How far those who wait their turn pace up and down while they do. 0 has them stand.
     pub prowl: f32,
+    /// Ticks without a blow from any of them after which one more may go, and goes. 0: no hurry.
+    pub press: u32,
     /// From how far off whoever is not called yet stands easy, hands down. 0: nobody does.
     pub ease: f32,
     /// The room two fighters leave between them until somebody swings.
     pub room: f32,
     /// How far off a struck body is kept.
     pub arm: f32,
+    /// How much further than its `push` a blow sends an enemy who stays on their feet.
+    pub shove: f32,
     /// How far a fight may spill past its place, on either side.
     pub give: f32,
     pub slowmo_ko: u32,
@@ -148,9 +152,11 @@ impl Default for Tuning {
             regain: 0.45,
             depth_range: 15.0,
             prowl: 15.0,
+            press: 45,
             ease: 128.0,
             room: 68.0,
-            arm: 54.0,
+            arm: 62.0,
+            shove: 2.2,
             give: 230.0,
             slowmo_ko: 40,
             skid: 0.84,

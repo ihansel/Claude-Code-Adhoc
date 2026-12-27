@@ -2425,6 +2425,22 @@ impl World {
                 v.poise -= blow;
                 if v.poise > 0.0 {
                     v.stop = stop / 2;
+                    // They stand it, but they are not furniture: every blow
+                    // moves them, and the one that is half way to breaking them
+                    // is answered with a face.
+                    let half = kit.def.stats.poise * 0.5;
+                    if matches!(v.st, St::Idle | St::Walk | St::Run) {
+                        let w = 1.0 / (0.6 + 0.4 * kit.def.stats.weight);
+                        v.x += dir * (h.push.abs() * w * 1.5).min(5.0);
+                        if v.boss && v.poise <= half && v.poise + blow > half {
+                            v.st = St::Hit;
+                            v.t = 0;
+                            v.ct = 0.0;
+                            v.touch = 16;
+                            v.clip = kit.clip(if h.react == React::Low { "hit_low" } else { "hit_high" });
+                        }
+                        self.keep_in(v);
+                    }
                     return;
                 }
                 v.poise = kit.def.stats.poise;
@@ -2575,7 +2591,8 @@ impl World {
                 v.clip = kit.clip(if h.react == React::Low { "hit_high" } else if v.clip == kit.clip("hit_turn") { "hit_low" } else { "hit_turn" });
             }
             v.ct = 0.0;
-            v.vx = dir * push;
+            // Being hit sends people somewhere, on their feet as well.
+            v.vx = dir * push * if v.team == 1 { t.shove } else { 1.0 };
             // Blows land at the end of an arm, not chest to chest.
             // Two broad people need more of it.
             if let Some(i) = self.find(by) {
@@ -3344,13 +3361,13 @@ impl World {
         if a.team == 0 && b.team == 0 {
             let loose = |o: &Actor| o.grounded() && o.stop == 0 && matches!(o.st, St::Idle | St::Walk | St::Run | St::Attack | St::Land);
             let (la, lb) = (loose(a), loose(b));
-            if dx.abs() < 46.0 && dz.abs() < 34.0 && a.grounded() && b.grounded() && (la || lb) {
+            if dx.abs() < 64.0 && dz.abs() < 62.0 && a.grounded() && b.grounded() && (la || lb) {
                 // A shoulder, not a wall: walking on wins. Whoever is held in a
                 // blow stays put, and the other makes all of the room.
-                let (p, far) = ((1.0 - dx.abs() / 46.0) * 2.6, self.run.def.depth);
+                let (p, far) = ((1.0 - dx.abs() / 64.0) * 2.8, self.run.def.depth);
                 // One in front and one behind can both be seen; two in one place
                 // are nobody. At the kerb it is the other who gives.
-                let z = if dz >= 0.0 { 1.5 } else { -1.5 } * (1.0 - dz.abs() / 34.0);
+                let z = if dz >= 0.0 { 1.5 } else { -1.5 } * (1.0 - dz.abs() / 34.0).max(0.0);
                 let (wa, wb) = match (la, lb) {
                     (true, true) => (1.0, 1.0),
                     (true, false) => (1.6, 0.0),
@@ -3395,7 +3412,7 @@ impl World {
                     // come close enough for it, and a boss may not even do that.
                     let loose = |o: &Actor| o.stop == 0 && matches!(o.st, St::Idle | St::Walk | St::Run | St::Land | St::Hit | St::Stun | St::Attack);
                     let open = e.guard <= 0.0 || e.face * -away < 0.0 || e.st == St::Stun;
-                    let body = if self.kits[e.kit].def.stats.grab && !e.boss && open { 28.0 } else { (self.kits[o.kit].half + self.kits[e.kit].half + 14.0).max(46.0) };
+                    let body = if self.kits[e.kit].def.stats.grab && !e.boss && open { 28.0 } else { (self.kits[o.kit].half + self.kits[e.kit].half + 14.0).max(46.0) + if open { 0.0 } else { e.bulwark(away) * 0.8 } };
                     if dx.abs() < body && dz < 16.0 && loose(o) && loose(e) {
                         let short = body - dx.abs();
                         // The one who is swinging keeps their feet.
@@ -3408,10 +3425,10 @@ impl World {
                         self.actors[f].x += away * (short * 0.5).min(4.0) * q;
                         continue;
                     }
-                    if dz >= 16.0 && dz < 50.0 && dx.abs() < 44.0 && e.free() && (o.free() || o.st == St::Attack) {
+                    if dz >= 16.0 && dz < 54.0 && dx.abs() < 56.0 && e.free() && (o.free() || o.st == St::Attack) {
                         // One behind the other is one picture of two people:
                         // whoever is not busy steps out of it, boss or no boss.
-                        let step = ((44.0 - dx.abs()) * 0.07).clamp(0.3, 1.7);
+                        let step = ((56.0 - dx.abs()) * 0.09).clamp(0.3, 2.4);
                         self.actors[f].x += away * step;
                     }
                     let (o, e) = (&self.actors[h], &self.actors[f]);

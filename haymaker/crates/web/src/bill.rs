@@ -380,7 +380,7 @@ impl Bill {
             } else if !self.deed.is_empty() {
                 // What is written on the road has been read by the time there
                 // are feet on it.
-                q.fade = 1.0 - 0.72 * self.dim;
+                q.tint = [0.0, 0.0, 0.0, 0.66 * self.dim];
             }
             v.bodies.push(q);
         }

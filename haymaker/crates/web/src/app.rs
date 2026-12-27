@@ -1145,6 +1145,7 @@ impl App {
             self.sfx(s);
         }
         let storm = self.world.run.def.mood.storm;
+        self.fx.taken = self.world.finisher();
         if self.fx.step(storm) {
             self.snd.play("thunder", 0.7, 0.0);
         }
@@ -1210,6 +1211,8 @@ impl App {
                     self.fx.smash(x, y, z, &item, blast);
                     if self.world.data.items.get(&item).is_some_and(|d| d.half[0] > 0.0) {
                         self.fx.scrap("shard", &item, x, y + 10.0, z, 14);
+                        self.fx.scrap("hubcap", &item, x, y, z + 6.0, 1);
+                        self.fx.scrap("fender", &item, x, y + 24.0, z + 4.0, 2);
                         // The last of it goes up.
                         if let Some(p) = self.world.props.iter().find(|p| p.item == item && p.hp <= 0.0) {
                             let (x, z) = (p.x + 60.0, p.z + 6.0);

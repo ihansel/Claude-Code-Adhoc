@@ -88,6 +88,8 @@ pub struct Fx {
     pub pops: Vec<Pop>,
     /// Small words that wait for a big one to be read.
     late: Vec<(f32, f32, f32, String)>,
+    /// Somebody has the page to themselves.
+    pub taken: bool,
     pub lights: Vec<(Light, f32, f32)>,
     trails: HashMap<u32, Trail>,
     pub shake: f32,
@@ -136,6 +138,7 @@ impl Fx {
             scraps: vec![],
             pops: vec![],
             late: vec![],
+            taken: false,
             lights: vec![],
             trails: HashMap::new(),
             shake: 0.0,
@@ -317,7 +320,7 @@ impl Fx {
     /// A number, or a word that says what has happened and what to do about it.
     pub fn pop(&mut self, x: f32, y: f32, z: f32, text: String, kind: u8) {
         // The big word first: this one waits until it has been read.
-        if kind == 2 && self.shouts.iter().any(|s| s.size >= 1.2 && s.t < 30.0) {
+        if kind == 2 && (self.taken || self.shouts.iter().any(|s| s.size >= 1.2 && s.t < 30.0)) {
             self.late.push((x, y, z, text));
             return;
         }
@@ -611,7 +614,7 @@ impl Fx {
             }
         }
         self.scraps.retain(|s| s.t < 90.0);
-        if !self.late.is_empty() && !self.shouts.iter().any(|s| s.size >= 1.2 && s.t < 30.0) {
+        if !self.late.is_empty() && !self.taken && !self.shouts.iter().any(|s| s.size >= 1.2 && s.t < 30.0) {
             // Only the last of them: the others are old news.
             let (x, y, z, s) = self.late.pop().unwrap_or_default();
             self.late.clear();

@@ -1,4 +1,4 @@
-//! The Commodore's car: a long saloon with too much chrome, in four states
+//! The Commodore's car: a long saloon with too much chrome, in five states
 //! from polished to finished. It lies along X with its nose to +X, and the
 //! side that matters is +Z.
 
@@ -27,7 +27,7 @@ const W: f32 = 0.60;
 const FRONT: f32 = 1.38;
 const BACK: f32 = -1.30;
 
-/// `worn` 0 is showroom, 3 is scrap.
+/// `worn` 0 is showroom, 3 is scrap, 4 is what is left of scrap.
 pub fn car(worn: u8) -> Vec<Part> {
     let hurt = worn as f32;
     let up = v3(0.0, 1.0, 0.0);
@@ -39,6 +39,7 @@ pub fn car(worn: u8) -> Vec<Part> {
         (1, 0.62, 0.70, W, 0.24), (1, -0.55, 0.62, W, 0.22), (1, 1.95, 0.80, 0.42, 0.24),
         (2, -1.65, 0.86, 0.50, 0.30), (2, 0.05, 0.52, W + 0.02, 0.27), (2, 1.20, 0.98, 0.20, 0.34), (2, -2.15, 0.62, 0.30, 0.26),
         (3, 1.70, 1.00, 0.20, 0.44), (3, -1.10, 1.00, 0.30, 0.40), (3, 0.62, 0.95, 0.40, 0.36),
+        (1, -1.95, 0.88, 0.40, 0.30), (2, -1.20, 0.95, 0.34, 0.34), (4, -0.90, 0.60, W, 0.40), (4, 0.95, 0.66, W, 0.42), (4, -1.80, 0.98, 0.20, 0.50),
     ];
     let mut body = p(mat::ACCENT, 1)
         .add(at(bx(2.12, 0.20, 0.50, 0.12), 0.0, 0.50, 0.0))
@@ -56,13 +57,13 @@ pub fn car(worn: u8) -> Vec<Part> {
     }
     for (n, x, y, z, r) in bowls {
         if worn >= n {
-            body = body.cut(Cut::Carve(at(ell(r, r * 0.8, r * 0.42), x, y, z + 0.03), 0.05));
+            body = body.cut(Cut::Carve(at(ell(r * 1.12, r * 0.92, r * 0.56), x, y, z + 0.03), 0.05));
         }
     }
     v.push(body);
 
     // The roof comes down a little further each time, and leans.
-    let (sink, lean) = ([0.0, 0.0, 0.11, 0.25][worn as usize], [0.0, 0.0, -0.05, -0.12][worn as usize]);
+    let (sink, lean) = ([0.0, 0.04, 0.14, 0.26, 0.36][worn as usize], [0.0, 0.03, -0.05, -0.12, -0.17][worn as usize]);
     let tilt = M3::rot_z(lean);
     let o = v3(-0.30, 0.72, 0.0);
     // The greenhouse, in its own frame: a box with its corners planed off.
@@ -101,7 +102,7 @@ pub fn car(worn: u8) -> Vec<Part> {
         let z = 0.455 + (0.30 - y) * slope.tan() + proud;
         Prim::new(bx(hx, hy, 0.012, 0.004), tilt.mul(&M3::rot_x(-slope)).mul(&M3::rot_z(a)), put(v3(x, y, z)), 0.0)
     };
-    let crush = [1.0, 1.0, 0.72, 0.42][worn as usize];
+    let crush = [1.0, 0.90, 0.66, 0.40, 0.20][worn as usize];
     let frames = [(-0.31, 0.30), (0.32, 0.30)];
     let trim = |mut q: Part, i: usize| {
         // Both follow the line of the post beside them.
@@ -117,7 +118,7 @@ pub fn car(worn: u8) -> Vec<Part> {
         } else {
             // Broken panes keep their teeth.
             let teeth = [(-0.17, 0.20, 0.060, 0.5), (0.02, 0.19, 0.075, -0.3), (0.13, 0.48, 0.065, 0.6), (-0.05, 0.50, 0.050, -0.7), (0.19, 0.20, 0.045, 0.2)];
-            for &(dx, y, r, a) in &teeth[..6 - worn as usize - i] {
+            for &(dx, y, r, a) in &teeth[..6usize.saturating_sub(worn as usize + i)] {
                 let tooth = lie(x + dx, y, r, r, 0.785 + a, 0.013);
                 v.push(trim(p(mat::TOP, 21).add(tooth).cut(Cut::Inside(lie(x, 0.19 + 0.155 * crush, hx - 0.012, 0.147 * crush, 0.0, 0.013))), i));
             }
@@ -138,7 +139,7 @@ pub fn car(worn: u8) -> Vec<Part> {
     }
 
     // Chrome along the flank, peeling off from the front.
-    let strip = [2.0, 1.55, 0.95, 0.0][worn as usize];
+    let strip = [2.0, 1.55, 0.95, 0.0, 0.0][worn as usize];
     if strip > 0.0 {
         v.push(p(mat::METAL, 2).add(at(bx(strip, 0.020, 0.012, 0.006), strip - 1.98, 0.70, W + 0.035)));
     }
@@ -166,7 +167,7 @@ pub fn car(worn: u8) -> Vec<Part> {
             v.push(p(mat::LEGS, 7).add(at(ell(0.05, 0.06, 0.05), -2.30, 0.80, (W - 0.13) * s)));
         }
     }
-    let drop = [0.0, 0.03, 0.16, 0.24][worn as usize];
+    let drop = [0.0, 0.08, 0.18, 0.26, 0.30][worn as usize];
     v.push(p(mat::METAL, 8).add(Prim::new(bx(0.055, 0.065, W, 0.05), M3::rot_x(drop * 1.1), v3(2.24, 0.36 - drop * 0.5, 0.0), 0.0)));
     v.push(p(mat::METAL, 8).add(Prim::new(bx(0.055, 0.065, W, 0.05), M3::rot_x(-drop * 0.9), v3(-2.26, 0.38 - drop * 0.4, 0.0), 0.0)));
     // Wrapped round the corners.
@@ -202,9 +203,16 @@ pub fn car(worn: u8) -> Vec<Part> {
         }
     }
 
+    // And the boot, which is where most people start.
+    if worn >= 1 {
+        let hinge = v3(-1.02, 0.95, 0.0);
+        let r = M3::rot_x(0.30).mul(&M3::rot_z(-[0.0, 0.26, 0.55, 0.95, 1.25][worn as usize]));
+        v.push(p(mat::ACCENT, 19).add(Prim::new(ell(0.56, 0.075, 0.40), r, hinge + r.apply(v3(-0.52, 0.0, 0.0)), 0.0)).cut(Cut::Plane(-r.apply(up), -r.apply(up).dot(hinge) + 0.012)));
+        v.push(p(mat::INK, 16).add(at(bx(0.40, 0.03, 0.30, 0.02), -1.52, 0.955, 0.02)));
+    }
     // The bonnet: sprung at two, up like a sail at three.
     if worn >= 2 {
-        let open = if worn == 2 { 0.42 } else { 1.05 };
+        let open = [0.42, 0.42, 0.42, 1.05, 1.30][worn as usize];
         let hinge = v3(0.60, 0.97, 0.0);
         let r = M3::rot_z(open);
         // Turned a little to the street, so it is seen and not only its edge.
@@ -231,7 +239,7 @@ mod tests {
 
     #[test]
     fn every_state_is_a_car() {
-        for worn in 0..4 {
+        for worn in 0..5 {
             let m = crate::scenery::mesh(&car(worn), crate::scenery::Way { row: 0, px: 0.006, wall: false, thing: true });
             let t = m.i.len() / 3;
             assert!((3_000..45_000).contains(&t), "state {worn} takes {t} triangles");

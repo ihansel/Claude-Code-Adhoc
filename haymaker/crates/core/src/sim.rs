@@ -422,6 +422,10 @@ impl World {
     pub fn heroes(&self) -> impl Iterator<Item = &Actor> {
         self.actors.iter().filter(|a| a.team == 0)
     }
+    /// Is somebody in the middle of a finisher? Then the page is theirs.
+    pub fn finisher(&self) -> bool {
+        self.super_by != 0 && (self.hush > 0 || self.actors.iter().any(|a| a.id == self.super_by && a.st == St::Attack && self.kits[a.kit].moves.get(a.mv).is_some_and(|m| m.cost_meter >= 100.0)))
+    }
     pub fn foes(&self) -> impl Iterator<Item = &Actor> {
         self.actors.iter().filter(|a| a.team == 1 && !a.gone)
     }
@@ -2186,7 +2190,8 @@ impl World {
             // From above there is nothing in the way.
             if v.guard > 0.0 && !(h.react == React::Slam && a.y > 20.0) {
                 let heavy = if h.heavy || h.shake >= 5.0 { 2.6 } else if matches!(h.react, React::Launch | React::Slam) || h.joint == Joint::Item { 1.7 } else { 1.0 };
-                let cost = h.dmg.max(3.0) * heavy;
+                // Three of a chain are enough for any door.
+                let cost = h.dmg.max(9.0) * heavy;
                 let mut v = std::mem::take(&mut self.actors[k]);
                 let met = self.shield(&mut v, cost, dir, at);
                 self.actors[k] = v;
@@ -2439,17 +2444,18 @@ impl World {
                 if v.poise > 0.0 {
                     v.stop = stop / 2;
                     // They stand it, but they are not furniture: every blow
-                    // moves them, and the one that is half way to breaking them
-                    // is answered with a face.
-                    let half = kit.def.stats.poise * 0.5;
+                    // moves them, and every third of the way to breaking them
+                    // is answered with a face. Nobody stands through a finisher.
+                    let third = kit.def.stats.poise / 3.0;
+                    let shows = (v.poise / third).ceil() < ((v.poise + blow) / third).ceil() || self.finisher() && v.st != St::Hit;
                     if matches!(v.st, St::Idle | St::Walk | St::Run) {
                         let w = 1.0 / (0.6 + 0.4 * kit.def.stats.weight);
                         v.x += dir * (h.push.abs() * w * 1.5).min(5.0);
-                        if v.boss && v.poise <= half && v.poise + blow > half {
+                        if v.boss && shows {
                             v.st = St::Hit;
                             v.t = 0;
                             v.ct = 0.0;
-                            v.touch = 16;
+                            v.touch = 14;
                             v.clip = kit.clip(if h.react == React::Low { "hit_low" } else { "hit_high" });
                         }
                         self.keep_in(v);

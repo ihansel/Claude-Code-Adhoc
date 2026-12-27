@@ -261,6 +261,13 @@ pub fn parts(model: &str) -> Vec<Part> {
         "car1" => crate::car::car(1),
         "car2" => crate::car::car(2),
         "car3" => crate::car::car(3),
+        "car4" => crate::car::car(4),
+        // What comes off it.
+        "hubcap" => vec![part(mat::TOP).add(Prim::new(Shape::Cyl(0.020, 0.20, 0.012), M3::rot_x(1.5708), V3::ZERO, 0.0)), part(mat::METAL).add(Prim::new(ell(0.13, 0.13, 0.05), M3::ID, V3::ZERO, 0.0)).group(1)],
+        "fender" => vec![
+            part(mat::ACCENT).add(at(ell(0.42, 0.20, 0.10), 0.0, 0.0, 0.0)).cut(Cut::Outside(Prim::new(ell(0.40, 0.18, 0.12), M3::ID, v3(0.0, -0.06, -0.06), 0.0))),
+            part(mat::METAL).add(rod(v3(-0.36, 0.02, 0.07), v3(0.36, 0.02, 0.07), 0.014, 0.014)).group(1),
+        ],
         "icebox" => vec![
             part(mat::TOP).add(at(Shape::Box(v3(0.30, 0.17, 0.19), 0.02), 0.0, 0.17, 0.0)).decal(at(Shape::Box(v3(0.20, 0.05, 0.5), 0.0), 0.0, 0.18, 0.0), mat::LEGS),
             part(mat::GLOW).add(at(ell(0.09, 0.07, 0.08), -0.14, 0.35, 0.0)).add(at(ell(0.09, 0.08, 0.08), 0.02, 0.36, 0.02)).add(at(ell(0.08, 0.06, 0.08), 0.16, 0.35, -0.02)).group(1),

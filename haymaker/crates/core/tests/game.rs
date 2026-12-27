@@ -398,7 +398,7 @@ fn the_car_gives_or_the_clock_does() {
             }
         }
         assert_eq!(w.run.won, !idle, "{who}");
-        assert_eq!(shapes.len(), if idle { 1 } else { 4 }, "{shapes:?}");
+        assert_eq!(shapes.len(), if idle { 1 } else { 5 }, "{shapes:?}");
         assert_eq!(w.actors[0].score >= 10000, !idle);
     }
 }

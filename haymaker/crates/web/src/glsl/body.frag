@@ -969,7 +969,9 @@ void main() {
     // And one ink for all of them, the ink of the page: a row of men who wait is
     // a frieze, and whoever steps out of it steps into colour.
     vec3 page_ = uRim / max(max(uRim.r, max(uRim.g, uRim.b)), .02);
-    c = mix(c, page_ * lum(c) * 1.10, .62 * min(uDusk, 1.) * (1. - rim));
+    // One thing each keeps: whatever on them shouts loudest.
+    float mx_ = max(local.r, max(local.g, local.b)), loud = smoothstep(.62, .80, (mx_ - min(local.r, min(local.g, local.b))) / max(mx_, .01)) * smoothstep(.22, .40, mx_) * (flesh ? 0. : 1.);
+    c = mix(c, page_ * lum(c) * 1.10, .60 * (1. - .85 * loud) * min(uDusk, 1.) * (1. - rim));
     float lost = smoothstep(.36, .46, noise(vec2(vW.y * 5.5 + uAt.x * 3., 4.))), w_ = wide * .62;
     float cut_ = smoothstep(w_ + .7, w_ - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.10, .30, dot(f, vec3(sign(uKeyDir.x + .001) * .90, .36, -.12))) * smoothstep(.10, .25, open);
     c = mix(c, uRim / max(max(uRim.r, max(uRim.g, uRim.b)), .02) * .62, cut_ * lost * uDusk);

@@ -137,8 +137,8 @@ impl Bot {
                 None => toward(f.x, f.z, reach, &mut held),
             };
             // Somebody is still reeling from the last one: finish what was begun.
-            let reels = w.foes().filter(|q| matches!(q.st, St::Hit | St::Stun) && (q.x - a.x) * a.face > 0.0 && (q.x - a.x).abs() < reach + 52.0 && (q.z - a.z).abs() < 16.0);
-            let string = reels.min_by_key(|q| (q.x - a.x).abs() as i32).filter(|_| (a.st == St::Attack && a.linked || a.free() && a.chain_t > 0) && a.y <= 0.0 && a.meter < 100.0).map(|q| q.x);
+            let reels = w.foes().filter(|q| matches!(q.st, St::Hit | St::Stun) && (q.x - a.x) * a.face > 0.0 && (q.x - a.x).abs() < reach + 86.0 && (q.z - a.z).abs() < 16.0);
+            let string = reels.min_by_key(|q| (q.x - a.x).abs() as i32).filter(|_| (a.st == St::Attack && a.linked || a.free() && a.chain_t > 0) && a.y <= 0.0).map(|q| q.x);
             let floored = matches!(f.st, St::Down | St::GetUp);
             if a.free() && floored && (f.x - a.x).abs() < 74.0 && (f.z - a.z).abs() < 24.0 {
                 // Room for them to get up in: the next one starts at arm's length.
@@ -156,7 +156,9 @@ impl Bot {
                     held |= btn::HIT | if roll(2) == 0 { btn::LEFT } else { btn::RIGHT };
                 }
             } else if let Some(x) = string {
-                held = if x > a.x { btn::RIGHT } else { btn::LEFT } | if self.t % if self.pal { 9 } else { 5 } == 0 { btn::HIT } else { 0 };
+                // With a full meter, the end of a chain is where the big one goes.
+                let big = a.meter >= 100.0 && a.chain >= 2 && self.t % 11 == 0;
+                held = if x > a.x { btn::RIGHT } else { btn::LEFT } | if big { btn::SUPER } else if self.t % if self.pal { 9 } else { 5 } == 0 { btn::HIT } else { 0 };
             } else if a.y > 6.0 {
                 if self.t % 6 == 0 {
                     held |= btn::HIT;
@@ -168,9 +170,10 @@ impl Bot {
             } else if there || (f.x - a.x).abs() < reach && (f.z - a.z).abs() < 12.0 {
                 held |= if f.x > a.x { btn::RIGHT } else { btn::LEFT };
                 let crowd = w.foes().filter(|q| q.alive() && (q.x - a.x).abs() < 70.0 && (q.z - a.z).abs() < 24.0).count();
-                if a.meter >= 100.0 && (crowd >= 2 || f.boss) {
+                // Pressed, not leant on: a button that is held does nothing twice.
+                if a.meter >= 100.0 && (crowd >= 2 || f.boss) && self.t % 9 == 0 {
                     held |= btn::SUPER;
-                } else if crowd >= 3 && a.hp > a.max_hp * 0.4 && roll(3) == 0 {
+                } else if crowd >= 3 && a.hp > a.max_hp * 0.4 && self.last & btn::SPECIAL == 0 && roll(3) == 0 {
                     held = btn::SPECIAL;
                 } else if self.t % if self.pal { 12 } else { 7 } == 0 {
                     held |= btn::HIT;
@@ -212,7 +215,7 @@ impl Bot {
         }
         // Nobody who is late walks.
         let way = held & (btn::LEFT | btn::RIGHT);
-        let late = boss.is_some_and(|h| (h.x - a.x).abs() > 150.0) && a.free() && way != 0 && held & (btn::HIT | btn::JUMP | btn::SPECIAL | btn::DODGE) == 0;
+        let late = (boss.is_some_and(|h| (h.x - a.x).abs() > 150.0) || foe.is_some_and(|f| (f.x - a.x).abs() > 170.0 && !w.foes().any(|q| q.alive() && (q.x - a.x).abs() < 90.0))) && a.free() && way != 0 && held & (btn::HIT | btn::JUMP | btn::SPECIAL | btn::DODGE) == 0;
         self.dash = if late { self.dash + 1 } else { 0 };
         if (4..7).contains(&self.dash) && a.st != St::Run {
             held &= !way;

@@ -769,7 +769,7 @@ impl ItemDef {
         if n < 2 || hp <= 0.0 {
             return n.saturating_sub(1);
         }
-        ((1.0 - (hp / self.hp).min(1.0)) * (n - 1) as f32) as usize
+        (((1.0 - (hp / self.hp).min(1.0)) * n as f32) as usize).min(n - 1)
     }
     /// The same for something that takes the blows meant for its owner: `left`
     /// goes from 1 to 0, and every sculpt has an equal share of the way.

@@ -560,7 +560,8 @@ impl Hud {
             let (n, bump, fade) = self.combo[p];
             let shy = self.shy[p];
             // And thin enough to see who is behind it.
-            let fade = fade * (1.0 - 0.5 * shy);
+            // A finisher keeps its own count, and the page is not big enough for two.
+            let fade = if w.finisher() { 0.0 } else { fade * (1.0 - 0.5 * shy) };
             if n >= 2 && fade > 0.0 {
                 // Out at one side and in at the other.
                 let slip = 1.0 - (2.0 * self.over[p] - 1.0).abs();

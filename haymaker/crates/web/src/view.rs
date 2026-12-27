@@ -847,6 +847,10 @@ pub fn preload(art: &mut Art, w: &World) {
         art.thing("drumwheel");
     }
     art.thing("plank");
+    if w.run.def.bonus.is_some() {
+        art.thing("hubcap");
+        art.thing("fender");
+    }
     art.thing("shard");
 }
 

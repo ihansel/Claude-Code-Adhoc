@@ -1312,7 +1312,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         b.halo = act.halo;
         b.ours = a.player.is_some();
         b.dusk = act.dusk * w.data.tuning.lurk.clamp(0.0, 1.0);
-        b.frieze = act.frieze * w.data.tuning.lurk.clamp(0.0, 1.0);
+        b.frieze = act.frieze * w.data.tuning.frieze.clamp(0.0, 1.0);
         b.smear = [if matches!(a.st, St::Fly | St::Thrown | St::Down | St::Dead) { 0.30 } else { 0.85 }, a.id as f32];
         let e = act.p.pose.0;
         // Eyes shut now and then, at nobody's convenience.

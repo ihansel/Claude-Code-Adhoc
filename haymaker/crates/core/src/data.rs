@@ -93,6 +93,8 @@ pub struct Tuning {
     pub limp: f32,
     /// How far those who wait their turn stand in the dark, 0 to 1.
     pub lurk: f32,
+    /// How far they are drawn in ink and the shadow colour of the page alone.
+    pub frieze: f32,
     /// How long inset panels stay on the page, against the usual. 0: none.
     pub insets: f32,
     /// How loud people grunt and shout, against the usual. 0: not at all.
@@ -193,6 +195,7 @@ impl Default for Tuning {
             skid: 0.84,
             limp: 1.0,
             lurk: 1.0,
+            frieze: 0.0,
             insets: 1.0,
             voices: 1.0,
         }

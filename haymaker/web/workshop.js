@@ -174,12 +174,14 @@
   // ---------------------------------------------------------------------------
   // Controls
   // ---------------------------------------------------------------------------
-  let late = 0, next = null;
-  const live = (fn) => { next = fn; const go = () => { late = 0; const f = next; next = null; if (f) { f(); late = setTimeout(go, 60); } }; if (!late) go(); };
+  // Every control has one change waiting at most, and none loses its to another.
+  let late = 0;
+  const next = new Map();
+  const live = (who, fn) => { next.set(who, fn); const go = () => { late = 0; if (!next.size) return; const all = [...next.values()]; next.clear(); all.forEach((f) => f()); late = setTimeout(go, 60); }; if (!late) go(); };
   const row = (label, ...kids) => h('div', { className: 'w-row' }, h('span', { className: 'w-l' }, label), ...kids);
   const slider = (label, v, [lo, hi, st], on, tip) => {
     const r = h('input', { type: 'range', min: lo, max: hi, step: st, value: v ?? 0, 'aria-label': label }), n = h('input', { type: 'number', step: st, value: trim(v ?? 0), 'aria-label': label });
-    r.addEventListener('input', () => { n.value = trim(r.value); live(() => on(+r.value)); });
+    r.addEventListener('input', () => { n.value = trim(r.value); live(r, () => on(+r.value)); });
     n.addEventListener('change', () => { if (n.value === '' || isNaN(+n.value)) return; r.value = n.value; on(+n.value); });
     return h('label', { className: 'w-row', title: tip }, h('span', { className: 'w-l' }, label), r, n);
   };
@@ -193,7 +195,7 @@
   const colour = (label, v, on) => {
     const [c = '#808080', shine = '', ...rest] = (v || '').split(' ').filter(Boolean);
     const e = h('input', { type: 'color', value: /^#[0-9a-f]{6}$/i.test(c) ? c : '#808080', 'aria-label': label });
-    e.addEventListener('input', () => live(() => on([e.value, shine, ...rest].filter(Boolean).join(' '))));
+    e.addEventListener('input', () => live(e, () => on([e.value, shine, ...rest].filter(Boolean).join(' '))));
     return h('label', { className: 'w-swatch', title: label }, e, h('span', {}, label));
   };
   const chips = (label, list, all, on) => row(label, h('div', { className: 'w-chips' }, all.map((g) => h('button', { type: 'button', className: list.includes(g) ? 'on' : '', 'aria-pressed': list.includes(g), onclick: (e) => { const has = list.includes(g); list = has ? list.filter((x) => x !== g) : [...list, g]; e.target.classList.toggle('on', !has); on(list); } }, nice(g)))));

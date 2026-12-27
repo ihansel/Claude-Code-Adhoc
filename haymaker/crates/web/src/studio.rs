@@ -319,7 +319,7 @@ impl Studio {
         let (win, pic) = self.window(w, h);
         // A thing in the hand would only get between us and the face. What
         // is behind it may stay.
-        let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, None, [back; 2], 0.0, V3::ZERO);
+        let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, None, [back; 2], 0.0, 1.0, V3::ZERO);
         bodies.iter_mut().for_each(|q| q.side = f.side);
         bodies.push(b);
         self.takes.push(Take { win, v: View { cam, tone: t, t: self.clock / 60.0, bodies, lights, ..View::default() } });
@@ -353,7 +353,7 @@ impl Studio {
         b.hurt = now.hurt;
         b.mood = [e[51], e[50], e[52], 0.0];
         (b.side, b.ink) = (side, 1.35);
-        let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, V3::ZERO);
+        let mut bodies = art.carried(g, who, tint, &kit.def.wields, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, 1.0, V3::ZERO);
         bodies.iter_mut().for_each(|q| q.side = side);
         bodies.push(b);
         let (win, pic) = self.window(w, h);
@@ -451,7 +451,7 @@ impl Studio {
             cam.slope = 0.2;
             cam.zoom = 2.0 * 16.0 / (crate::render::FOCAL * tall);
             let (win, pic) = self.window(w, h);
-            let mut bodies = art.carried(g, who, tint, &own, &mut self.bones, Some([now_at[0], was[0]]), [now_at[1], was[1]], 0.0, V3::ZERO);
+            let mut bodies = art.carried(g, who, tint, &own, &mut self.bones, Some([now_at[0], was[0]]), [now_at[1], was[1]], 0.0, 1.0, V3::ZERO);
             if let Some(h) = &hung {
                 bodies.extend(crate::bob::Bob::bodies(h, false, art, g, &mut self.bones, &bob.mats[1], &bob.mats[0], V3::ZERO));
             }
@@ -495,7 +495,7 @@ impl Studio {
         cam.zoom = 2.0 * 7.0 / (crate::render::FOCAL * f.tall);
         let (win, pic) = self.window(w, h);
         let [hand, back] = holds(&p.skel);
-        let mut bodies = art.carried(g, who, tint, it, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, V3::ZERO);
+        let mut bodies = art.carried(g, who, tint, it, &mut self.bones, Some([hand; 2]), [back; 2], 0.0, 1.0, V3::ZERO);
         bodies.iter_mut().for_each(|q| q.side = f.side);
         if let Some(h) = &hung {
             bodies.extend(crate::bob::Bob::bodies(h, false, art, g, &mut self.bones, &bob.mats[1], &bob.mats[1], V3::ZERO));

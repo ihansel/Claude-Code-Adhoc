@@ -777,8 +777,12 @@ impl World {
             St::GetUp => {
                 a.ct += 1.0;
                 if a.ct as u32 >= clip.total {
-                    a.inv = if a.team == 0 { 50 } else { 8 };
+                    a.inv = if a.team == 0 { 50 } else if a.boss { 24 } else { 8 };
                     self.idle(a);
+                    if a.boss {
+                        // Up again, and it is personal.
+                        (a.mind.cool, a.mind.think) = (0, 0);
+                    }
                 }
             }
             St::Dodge => {
@@ -2297,7 +2301,16 @@ impl World {
         if v.guard <= 0.0 || v.face * dir >= 0.0 || v.y > 4.0 || !matches!(v.st, St::Idle | St::Walk | St::Run | St::Land) {
             return false;
         }
+        let full = self.kits[v.kit].def.stats.guard.max(1.0);
+        let state = |g: f32| ((1.0 - g.max(0.0) / full) * 3.0) as u32;
+        let was = state(v.guard);
         v.guard -= cost;
+        if v.guard > 0.0 && state(v.guard) > was {
+            // Seen and heard: this is getting somewhere.
+            self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2 + 1.5, dir, fx: "dent".into(), power: 1.0, dmg: 0.0, team: 0 });
+            self.events.push(Ev::Shake(3.0));
+            v.vx += dir * 2.2;
+        }
         v.stop = 5;
         v.jolt = 4.0;
         v.vx = dir * 1.7;

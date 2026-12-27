@@ -162,13 +162,17 @@ impl Hud {
     fn busy(&self, w: &World, cam: &Cam, boss: bool) -> Vec<([f32; 4], f32)> {
         let two = w.actors.iter().any(|a| a.player == Some(1));
         let mut not = vec![([0.0, 0.0, 266.0, 62.0], 30.0)];
-        if boss && !two || two {
+        if boss || two || self.foe_t > 0 {
             not.push(([W - 254.0, 0.0, W, if two { 60.0 } else { 44.0 }], 30.0));
         }
         if boss && two {
             not.push(([160.0, 322.0, 480.0, H], 30.0));
         }
         not.extend((0..2).filter_map(|p| self.count(p)).map(|b| (b, 10.0)));
+        if two {
+            // With two of them a count is never far away: its place is kept.
+            not.extend([[0.0, 84.0, 124.0, 150.0], [W - 124.0, 84.0, W, 150.0]].map(|b| (b, 8.0)));
+        }
         not.extend(self.inset.map(|b| (b, 20.0)));
         for a in w.actors.iter().filter(|a| a.id != 0 && !a.gone && a.hp > 0.0) {
             let tall = w.kits[a.kit].tall;
@@ -230,11 +234,13 @@ impl Hud {
             let (home, away) = if p == 0 { (l, r) } else { (r, l) };
             let there = self.over[p] > 0.5;
             let (here, other) = if there { (away, home) } else { (home, away) };
-            let go = if !two && here > 0 && other < here { !there } else { there };
+            // Chosen while there is nothing to read, and kept to: a number that
+            // changes sides is a number nobody reads.
+            let go = if self.combo[p].0 < 2 { !two && home > 0 && away == 0 } else { there };
             // Somebody at both edges: then it is the number that gives way.
             let under = if go { other } else { here };
             self.shy[p] += (if under > 0 { 1.0 } else { 0.0 } - self.shy[p]) * 0.14;
-            self.over[p] = if self.combo[p].0 < 2 { 0.0 } else { clamp(self.over[p] + if go { 0.17 } else { -0.17 }, 0.0, 1.0) };
+            self.over[p] = go as i32 as f32;
         }
         self.foe_t = self.foe_t.saturating_sub(1);
         if let Some(a) = w.find(self.foe.id).map(|i| &w.actors[i]) {
@@ -518,11 +524,28 @@ impl Hud {
                 for i in 0..h.uses.min(16) {
                     u.grad(mx(62.0 + nw + 7.0 + i as f32 * 5.0, 3.4), ny - 6.6, 3.4, 6.6, [0.85, 0.93, 1.0], [0.45, 0.60, 0.95], 1.0, 0.3);
                 }
-            } else if self.foe_t > 0 && p == 0 && boss.is_none_or(|b| b.id != self.foe.id) {
+            }
+            if self.foe_t > 0 && p == 0 && (solo || a.item.is_none()) && boss.is_none_or(|b| b.id != self.foe.id) {
                 if let Some(f) = w.actors.iter().find(|f| f.id == self.foe.id) {
                     let k = clamp(self.foe_t as f32 / 12.0, 0.0, 1.0);
                     let y = 47.0;
-                    if k > 0.5 {
+                    if k > 0.5 && solo {
+                        // Across the page from whoever is hitting them, where
+                        // the boss will be: it is theirs, not one more of ours.
+                        let (long, y, end) = if boss.is_some() { (118.0, 36.0, W - 79.0) } else { (148.0, 22.0, W - 20.0) };
+                        let x = end - long;
+                        trough(&mut u, x, y, long, 7.5);
+                        let q = |v: f32| long * clamp(v / f.max_hp, 0.0, 1.0);
+                        let (s, h) = (q(self.foe.shown), q(f.hp));
+                        bar(&mut u, end - s, y, s, 7.5, [1.0, 0.95, 0.85], [1.0, 0.7, 0.55], 0.0);
+                        bar(&mut u, end - h, y, h, 7.5, [1.0, 0.45, 0.35], [0.78, 0.10, 0.20], 0.5);
+                        let name = &w.kits[f.kit].def.name;
+                        if boss.is_some() {
+                            u.scaled(Face::Head, x - 8.0, y + 8.0, name, Al::R, WHITE, 0.62);
+                        } else {
+                            u.scaled(Face::Head, end, y - 4.0, name, Al::R, WHITE, 0.78);
+                        }
+                    } else if k > 0.5 {
                         // Whoever was hit last: read out of the corner of an eye.
                         let long = 148.0;
                         trough(&mut u, 56.0, y, long, 7.5);
@@ -605,7 +628,7 @@ impl Hud {
                 let s = q(m.hp);
                 bar(&mut u, bx + bw - s, y, s, h, [1.0, 0.45, 0.33], [0.72, 0.06, 0.20], 0.0);
             }
-        } else if solo && prompt && (t / 40.0) as i32 % 3 != 0 {
+        } else if solo && prompt && self.foe_t == 0 && (t / 40.0) as i32 % 3 != 0 {
             u.text(Face::Small, W - 14.0, 16.0, "PLAYER 2 PRESS START", Al::R, DIM);
         }
         // The gauges leave the page to a card.

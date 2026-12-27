@@ -334,7 +334,9 @@ impl World {
             a.mind.named = true;
             self.events.push(Ev::BossIntro(a.id));
         }
-        if d.abs() < 6.0 {
+        // Whoever meets a hero on the way to their mark has arrived.
+        let met = a.team == 1 && on && self.heroes().any(|h| h.alive() && (h.x - a.x).abs() < if a.boss { 190.0 } else { 90.0 });
+        if d.abs() < 6.0 || met && (!a.boss || a.mind.named) {
             a.st = St::Idle;
             a.t = 0;
         }

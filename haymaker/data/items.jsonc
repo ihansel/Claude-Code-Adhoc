@@ -18,7 +18,7 @@
   "mic":    {"name":"MICROPHONE STAND","model":"mic","dmg":9,"reach":70,"uses":12,"react":"high","sfx":"hit_metal","palette":{"metal":"#d9dce6 .95","ink":"#15121a .5","accent":"#e0243c","top":"#f3e9d2 .8"}},
   "anchor": {"name":"THE ANCHOR","model":"anchor","dmg":16,"reach":76,"uses":99,"react":"launch","sfx":"hit_metal","palette":{"metal":"#6d7686 .7","accent":"#b03a2e","wood":"#6b4a30"}},
 
-  "hatch":  {"name":"BULKHEAD DOOR","model":"hatch","dmg":13,"reach":52,"uses":6,"react":"launch","sfx":"block","fx":"block","palette":{"accent":"#c4502c .3","metal":"#8d97a3 .8","top":"#efe6cf","leather":"#2a2226 .4"}},
+  "hatch":  {"name":"BULKHEAD DOOR","model":"hatch","wears":["hatch","hatch1","hatch2"],"dmg":13,"reach":52,"uses":6,"react":"launch","sfx":"block","fx":"block","palette":{"accent":"#c4502c .3","metal":"#8d97a3 .8","top":"#efe6cf","leather":"#2a2226 .4"}},
   // What the wrecker carries: the post, and what hangs from it.
   "gallows": {"name":"THE GALLOWS","model":"gallows","hangs":{"item":"wrecklamp","shut":"darklamp","at":[1.49,-1.20],"chain":0.36,"low":0.41},"dmg":14,"reach":124,"butt":84,"uses":99,"react":"launch","sfx":"hit_wood","fx":"wood","palette":{"wood":"#6d4a33 .1","metal":"#3a3f4c .5","leather":"#a8895a","eye":"#f3ecd8 .4","ink":"#17131a","glow":"#ffb02a .3 1"}},
   "gibbet": {"name":"WHAT IS LEFT OF IT","model":"gibbet","alight":[[1.55,0.10,1.55,-1.25],[0.62,0,1.30,0]],"light":["#ff7a24",190],"dmg":14,"reach":124,"butt":84,"uses":99,"react":"launch","sfx":"hit_wood","fx":"fire","palette":{"wood":"#5c3a28 .1","metal":"#3a3f4c .5","leather":"#6d5238","ink":"#17131a .2","glow":"#ff5a14 .3 1"}},

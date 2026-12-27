@@ -396,7 +396,7 @@ impl World {
     }
     /// In at one end a thug, out at the other a tin.
     fn tin(&mut self, v: &mut Actor, h: &Hazard, p: &Peril, out: f32) {
-        self.label(v, p.x + out * 24.0, 92.0, p.z);
+        self.label(v, p.x + out * 24.0, 156.0, p.z);
         self.fell(v);
         v.st = St::Dead;
         v.t = 0;

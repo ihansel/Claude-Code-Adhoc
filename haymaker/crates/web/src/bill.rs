@@ -61,6 +61,8 @@ pub struct Bill {
     deed: String,
     done: bool,
     t: f32,
+    /// How far it has given way to a fight, 0 to 1.
+    dim: f32,
 }
 
 /// Breaks a name into lines that fill the same width, whatever size that makes
@@ -229,6 +231,8 @@ impl Bill {
     /// A tick. Says what to play, how loud and where, and how hard to shake.
     pub fn step(&mut self, w: &World, fx: &mut Fx) -> Vec<(&'static str, f32, f32)> {
         self.t += 1.0;
+        let brawl = w.foes().filter(|f| f.alive() && matches!(f.st, St::Attack | St::Hit | St::Fly | St::Down)).count() > 0;
+        self.dim = (self.dim + if brawl { 0.06 } else { -0.008 }).clamp(0.0, 1.0);
         let t = self.t;
         let mut say = vec![];
         if !self.deed.is_empty() && !self.done && t > 30.0 && self.learnt(w) {
@@ -373,6 +377,10 @@ impl Bill {
             q.ink = 0.9;
             if let Way::Loose(n) = b.way {
                 q.fade = clamp((104.0 - n) / 20.0, 0.0, 1.0);
+            } else if !self.deed.is_empty() {
+                // What is written on the road has been read by the time there
+                // are feet on it.
+                q.fade = 1.0 - 0.72 * self.dim;
             }
             v.bodies.push(q);
         }

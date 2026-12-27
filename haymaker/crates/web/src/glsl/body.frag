@@ -966,6 +966,10 @@ void main() {
     // Three signs of life: the planes of the face, a hand, and an edge of lamp
     // light down one side that the brush keeps losing.
     c *= 1. - mix(.30, .16, pale) * uDusk * (1. - rim);
+    // And one ink for all of them, the ink of the page: a row of men who wait is
+    // a frieze, and whoever steps out of it steps into colour.
+    vec3 page_ = uRim / max(max(uRim.r, max(uRim.g, uRim.b)), .02);
+    c = mix(c, page_ * lum(c) * 1.10, .62 * min(uDusk, 1.) * (1. - rim));
     float lost = smoothstep(.36, .46, noise(vec2(vW.y * 5.5 + uAt.x * 3., 4.))), w_ = wide * .62;
     float cut_ = smoothstep(w_ + .7, w_ - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.10, .30, dot(f, vec3(sign(uKeyDir.x + .001) * .90, .36, -.12))) * smoothstep(.10, .25, open);
     c = mix(c, uRim / max(max(uRim.r, max(uRim.g, uRim.b)), .02) * .62, cut_ * lost * uDusk);

@@ -108,7 +108,7 @@ impl Insets {
             return None;
         }
         // Nor in the middle of a brawl: there is no corner of it that is empty.
-        if w.foes().filter(|f| f.alive()).count() > 4 {
+        if w.foes().filter(|f| f.alive()).count() > 4 || w.heroes().any(|h| h.combo > 0) {
             return None;
         }
         let a = w.actors.iter().find(|a| {
@@ -328,7 +328,7 @@ impl App {
             let (name, tag) = (&kit.def.name, &kit.def.tag);
             let a = 1.0 - out;
             let slide = |from: f32| ease(((n.t - from) / 5.0).clamp(0.0, 1.0));
-            let (p, q) = (slide(9.0), slide(15.0));
+            let (p, q) = (slide(2.0), slide(7.0));
             let nw = self.ty.width(Face::Big, name) * 0.84 + 28.0;
             let nx = x - 12.0 - (1.0 - p) * 60.0 * side;
             if p > 0.0 {

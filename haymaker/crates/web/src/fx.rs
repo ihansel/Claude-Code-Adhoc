@@ -86,6 +86,8 @@ pub struct Fx {
     pub bits: Vec<Bit>,
     pub scraps: Vec<Scrap>,
     pub pops: Vec<Pop>,
+    /// Small words that wait for a big one to be read.
+    late: Vec<(f32, f32, f32, String)>,
     pub lights: Vec<(Light, f32, f32)>,
     trails: HashMap<u32, Trail>,
     pub shake: f32,
@@ -133,6 +135,7 @@ impl Fx {
             bits: vec![],
             scraps: vec![],
             pops: vec![],
+            late: vec![],
             lights: vec![],
             trails: HashMap::new(),
             shake: 0.0,
@@ -313,6 +316,11 @@ impl Fx {
     }
     /// A number, or a word that says what has happened and what to do about it.
     pub fn pop(&mut self, x: f32, y: f32, z: f32, text: String, kind: u8) {
+        // The big word first: this one waits until it has been read.
+        if kind == 2 && self.shouts.iter().any(|s| s.size >= 1.2 && s.t < 30.0) {
+            self.late.push((x, y, z, text));
+            return;
+        }
         if kind == 1 || kind == 2 {
             if self.pops.iter().any(|p| p.kind < 3 && p.kind > kind && p.t < 24.0) {
                 return;
@@ -448,6 +456,12 @@ impl Fx {
                     let s = ["KLANG!", "TONK!", "DENG!"][self.rng.range(0.0, 2.99) as usize];
                     self.shout(x, y.max(70.0) + 66.0, z, s, hex("#dfe6ee"), 0.62);
                 }
+            }
+            "dent" => {
+                self.crack(x, y, z, 58.0, hex("#ffe2a0"), 8.0);
+                self.scrap("shard", "hatch", x, y, z, 4);
+                self.streaks(10, x, y, z, dir, hex("#ffe2a0"), 7.0);
+                self.shout(x, y.max(70.0) + 66.0, z, "CRUMP!", gold, 0.86);
             }
             "armor" => {
                 self.burst(x, y, z, r * 0.6, hex("#b9c4d8"), 5.0);
@@ -597,6 +611,12 @@ impl Fx {
             }
         }
         self.scraps.retain(|s| s.t < 90.0);
+        if !self.late.is_empty() && !self.shouts.iter().any(|s| s.size >= 1.2 && s.t < 30.0) {
+            // Only the last of them: the others are old news.
+            let (x, y, z, s) = self.late.pop().unwrap_or_default();
+            self.late.clear();
+            self.pop(x, y, z, s, 2);
+        }
         for p in &mut self.pops {
             p.t += 1.0;
         }

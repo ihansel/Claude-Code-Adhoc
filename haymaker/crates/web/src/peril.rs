@@ -439,6 +439,10 @@ pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
             b.ink = 0.9;
             // Its shade is where it will come down, not where the lamp has it.
             b.shadow = id != h.load;
+            // Part of the night until somebody has a hand on the winch.
+            if id == h.load && r.load == Load::Up {
+                b.dusk = 1.15;
+            }
             v.bodies.push(b);
         };
         // The drum of the winch, and how far it has run out.

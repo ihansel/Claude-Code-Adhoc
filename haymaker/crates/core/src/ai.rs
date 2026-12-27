@@ -183,6 +183,13 @@ impl World {
         }
 
         let hot = t.press > 0 && !br.boss && self.tick > self.swung + t.press as u64;
+        // The same goes for whoever has the stage to themselves, a little later:
+        // people came to see them do something.
+        let vain = t.press > 0 && br.boss && !resting && self.tick > self.swung + t.press as u64 + 14;
+        if vain {
+            a.mind.cool = a.mind.cool.saturating_sub(4);
+            a.mind.think = a.mind.think.min(4);
+        }
         if hot && !a.mind.slot && a.mind.act == 0 {
             // They have all seen that nobody is doing anything.
             a.mind.think = a.mind.think.min(5);
@@ -291,6 +298,14 @@ impl World {
             }
         }
 
+        // Somebody that big does not walk round anybody. The hero has gone past?
+        // Then he turns, and comes from here.
+        if vain && a.mind.slot && br.far <= 0.0 {
+            if (a.mind.gx - tx) * (a.x - tx) < 0.0 {
+                a.mind.gx = 2.0 * tx - a.mind.gx;
+            }
+            a.mind.gz = tz;
+        }
         // Walk it, but never loiter where the heroes cannot follow.
         a.mind.gx = clamp(a.mind.gx, self.cam + 26.0 - self.wing(), self.cam + VIEW_W - 26.0 + self.wing());
         a.mind.gz = clamp(a.mind.gz, 1.0, self.depth() - 1.0);
@@ -371,7 +386,7 @@ impl World {
         let run = br.runs && far;
         // In quickly when it is their turn, and no hurry to get back in line.
         // And back a step, smartly, from somebody on the floor.
-        let gait = if turn && (hot || round || adx > 130.0) { 2.1 } else if round || a.mind.slot && !resting || resting && adx < RING { 1.35 } else if adx < 76.0 || self.tick < self.awe && !a.mind.slot && gx * dx < 0.0 { 1.9 } else if gx.abs() > 70.0 { 1.05 } else { 0.78 };
+        let gait = if turn && (hot || round || adx > 130.0) { 2.1 } else if vain && adx > 70.0 { 1.9 } else if round || a.mind.slot && !resting || resting && adx < RING { 1.35 } else if adx < 76.0 || self.tick < self.awe && !a.mind.slot && gx * dx < 0.0 { 1.9 } else if gx.abs() > 70.0 { 1.05 } else { 0.78 };
         let sp = if run { st.run * 0.85 } else { st.walk * gait } * a.mind.drift.max(1.0) * (0.5 + 0.5 * self.data.tuning.pace);
         let still = gx.abs() < 5.0 && gz.abs() < 4.0;
         if still {
@@ -387,7 +402,7 @@ impl World {
             let vx = clamp(gx * 0.12, -sp, sp) * if adx < 76.0 || round { 1.0 } else { brake };
             // Up or down into the hero's lane is the last step before a blow, and
             // the one that is not to be dawdled over.
-            let quick = if turn { 1.7 } else { 1.0 };
+            let quick = if vain { 2.4 } else if turn { 1.7 } else { 1.0 };
             let vz = clamp(gz * 0.12 * quick, -st.depth * quick, st.depth * quick) * a.mind.drift.max(1.0);
             a.vx += (vx - a.vx) * 0.25;
             a.vz += (vz - a.vz) * 0.25;

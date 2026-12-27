@@ -408,7 +408,7 @@ impl Crew {
                 // Whoever stands a blow has no clip to show it with: all of it
                 // goes into the lean, once the head and once the ribs.
                 let stands = !matches!(a.st, St::Hit | St::Fly | St::Stun | St::Held | St::Thrown);
-                let (k, up) = if stands { ((k * 1.9).max(1.7), (a.hp as u32) % 2 == 0) } else { (k, false) };
+                let (k, up) = if stands { ((k * 1.9).max(1.7), true) } else { (k, false) };
                 act.p.strike(k, up || matches!(name, "hit_high" | "hit_turn" | "hit_up" | "hit_out") || matches!(name, "tumble" | "blown" | "wound"), turn);
             }
             let lost = 1.0 - a.hp / a.max_hp.max(1.0);
@@ -716,7 +716,7 @@ impl Crew {
             // A mob needs more page than there is: the eye steps back for it.
             let mob = w.wing() / WING;
             if mob > 0.0 {
-                want.zoom = want.zoom.min(mix(1.04, 0.88, mob));
+                want.zoom = want.zoom.min(mix(1.08, 0.95, mob));
                 want.up += 0.10 * mob;
             }
             want.slide = ((lo + hi) * 0.5 * M - base) * clamp((want.zoom - 1.0) / 0.20, 0.0, 1.0) * 0.8;
@@ -826,6 +826,11 @@ pub fn preload(art: &mut Art, w: &World) {
     ids.dedup();
     for i in ids {
         art.who(&w.data, &w.kits[i].id);
+        if let Some(d) = w.data.items.get(&w.kits[i].def.wields) {
+            d.wears.iter().for_each(|m| {
+                art.thing(m);
+            });
+        }
     }
     // What hangs from cranes is big, and only wanted where there are any.
     let slung = |k: &String| w.data.stages.values().flat_map(|s| &s.hoists).any(|h| [&h.item, &h.load, &h.heap, &h.bits].contains(&k));
@@ -1334,7 +1339,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
             let stuck = kit.moves.get(a.mv).filter(|_| a.st == St::Attack).and_then(|m| m.throw.as_ref()).is_some_and(|t| t.plant[1] > 0.0 && a.ct >= t.plant[0] && a.ct < t.plant[1]);
             let hand = has.map(|_| if stuck { [rigid(&M3::rot_z(-1.42), v3(-0.44, d.map_or(0.0, |d| d.reach) * M * 0.93, -0.30), 1.0); 2] } else { [ma[0], mb[0]] });
             between(&act.pack[..1], &act.pack[1..], alpha, &mut ma, &mut mb);
-            for mut q in art.carried(&w.data, &kit.id, &a.tint, &it, &mut v.bones, hand, [ma[0], mb[0]], paid(w, a), at) {
+            for mut q in art.carried(&w.data, &kit.id, &a.tint, &it, &mut v.bones, hand, [ma[0], mb[0]], paid(w, a), if kit.def.stats.guard > 0.0 { a.guard / kit.def.stats.guard } else { 0.0 }, at) {
                 q.side = b.side;
                 q.scale = b.scale;
                 q.at.y += lift * b.scale;

@@ -173,6 +173,10 @@ struct Crowd {
     /// how many of those come after a second of the same.
     calm: u32,
     dull: u32,
+    /// Ticks with a boss on their feet, and how many of them after a second
+    /// and a half without a blow from anybody.
+    lord: u32,
+    idle: u32,
 }
 
 /// The outline of somebody on the page: left, right, top, bottom. The street
@@ -211,7 +215,7 @@ fn crowd(st: &str, h: &str, runs: u32, skill: f32, lead: f32) -> Crowd {
         let e = Entry { fighter: h.into(), lives: 9, ..Entry::default() };
         let mut w = World::new(g.clone(), kits.clone(), st, &[e], 77 + seed * 13);
         let mut b = Bot::new(skill);
-        let (mut hp, mut quiet) = (0.0, 0u32);
+        let (mut hp, mut quiet, mut lazy) = (0.0, 0u32, 0u32);
         let mut since: std::collections::HashMap<u32, u32> = Default::default();
         while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 8 {
             let was = w.actors.iter().find(|a| a.player == Some(0)).map(|p| p.st).unwrap_or_default();
@@ -252,6 +256,11 @@ fn crowd(st: &str, h: &str, runs: u32, skill: f32, lead: f32) -> Crowd {
             quiet = if up.len() >= 3 && !foes.iter().any(|f| f.st == St::Attack) { quiet + 1 } else { 0 };
             c.calm += (quiet > 0) as u32;
             c.dull += (quiet > 60) as u32;
+            if foes.iter().any(|f| f.boss) {
+                lazy = if foes.iter().any(|f| f.st == St::Attack) { 0 } else { lazy + 1 };
+                c.lord += 1;
+                c.idle += (lazy > 90) as u32;
+            }
             if up.len() >= 3 {
                 c.thick += 1;
                 let mut sum = 0.0;
@@ -775,11 +784,11 @@ fn main() {
             let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
             let jobs: Vec<(String, String)> = g.stages.iter().filter(|(s, d)| s.contains(&only) && !d.encounters.is_empty()).flat_map(|(s, _)| heroes.iter().map(move |h| (s.clone(), h.clone()))).collect();
             let all = parallel(&jobs, |(st, h)| crowd(st, h, runs, skill, lead));
-            println!("{:18} hero half hidden  hidden on average  three or more: hidden, two in one, for long  at once  hits a minute: no warning, in a row, off screen  three or more and no blow, for over a second", "");
-            for ((st, h), c) in jobs.iter().zip(&all).map(|(j, c)| ((j.0.as_str(), j.1.as_str()), *c)).chain([(("everything", ""), all.iter().fold(Crowd::default(), |a, b| Crowd { ticks: a.ticks + b.ticks, lost: a.lost + b.lost, hidden: a.hidden + b.hidden, thick: a.thick + b.thick, merged: a.merged + b.merged, pairs: a.pairs + b.pairs, stuck: a.stuck + b.stuck, swings: a.swings + b.swings, hits: a.hits + b.hits, blind: a.blind + b.blind, double: a.double + b.double, away: a.away + b.away, calm: a.calm + b.calm, dull: a.dull + b.dull }))]) {
+            println!("{:18} hero half hidden  hidden on average  three or more: hidden, two in one, for long  at once  hits a minute: no warning, in a row, off screen  three or more and no blow, for over a second  boss idle", "");
+            for ((st, h), c) in jobs.iter().zip(&all).map(|(j, c)| ((j.0.as_str(), j.1.as_str()), *c)).chain([(("everything", ""), all.iter().fold(Crowd::default(), |a, b| Crowd { ticks: a.ticks + b.ticks, lost: a.lost + b.lost, hidden: a.hidden + b.hidden, thick: a.thick + b.thick, merged: a.merged + b.merged, pairs: a.pairs + b.pairs, stuck: a.stuck + b.stuck, swings: a.swings + b.swings, hits: a.hits + b.hits, blind: a.blind + b.blind, double: a.double + b.double, away: a.away + b.away, calm: a.calm + b.calm, dull: a.dull + b.dull, lord: a.lord + b.lord, idle: a.idle + b.idle }))]) {
                 let (t, k) = (c.ticks.max(1) as f32, c.thick.max(1) as f32);
                 let m = t / 3600.0;
-                println!("{st:11} {h:6} {:15.1}% {:17.1}% {:20.1}% {:9.1}% {:7.1}% {:8.2} {:14.1}: {:9.1} {:9.1} {:9.1} {:9.1}% {:6.1}%", c.lost as f32 / t * 100.0, c.hidden / t * 100.0, c.merged / k * 100.0, c.pairs as f32 / k * 100.0, c.stuck as f32 / k * 100.0, c.swings as f32 / t, c.hits as f32 / m, c.blind as f32 / m, c.double as f32 / m, c.away as f32 / m, c.calm as f32 / k * 100.0, c.dull as f32 / k * 100.0);
+                println!("{st:11} {h:6} {:15.1}% {:17.1}% {:20.1}% {:9.1}% {:7.1}% {:8.2} {:14.1}: {:9.1} {:9.1} {:9.1} {:9.1}% {:6.1}% {:6.1}%", c.lost as f32 / t * 100.0, c.hidden / t * 100.0, c.merged / k * 100.0, c.pairs as f32 / k * 100.0, c.stuck as f32 / k * 100.0, c.swings as f32 / t, c.hits as f32 / m, c.blind as f32 / m, c.double as f32 / m, c.away as f32 / m, c.calm as f32 / k * 100.0, c.dull as f32 / k * 100.0, c.idle as f32 / c.lord.max(1) as f32 * 100.0);
             }
         }
         "brawl" => {

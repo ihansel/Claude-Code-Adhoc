@@ -511,7 +511,7 @@ and the one that makes it `blows` is worth `last`, sends the body the length of 
 it, and shakes `drop` out of it. `blows` 0 turns it off.
 
 `insets` is how long the small close-up panels stay on the page in a fight, against the usual;
-at 0 there are none. `lurk` is how far those who wait their turn stand in the dark, 0 to 1. `limp` is how loose a flying body is.
+at 0 there are none. `lurk` is how far those who wait their turn stand in the dark and in the ink of the page, 0 to 1: whoever steps out of the row steps into colour. `limp` is how loose a flying body is.
 `give` is how far a fight may spill over the edge of its own room, in units, before the page stops following it: it never
 reaches the ground of the next one. What a fighter's `anims.takes` and a kin's `bearing` do is in `ANIMATION.md`.
 
@@ -563,6 +563,8 @@ it back to whoever it came from, and then or at the end of its time it goes off.
 
 A prop with `"half": [width, depth]` is big: nobody walks through it, and its `hp` counts damage and
 not blows. `wears` lists the sculpts it goes through on the way down. The last one stays in the road.
+Something a fighter with a `guard` holds up goes through its `wears` as the guard goes, an equal share each, and the last
+one is what is torn out of their hands.
 
 ## `sounds.jsonc`
 

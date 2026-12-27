@@ -100,27 +100,34 @@ pub fn parts(model: &str) -> Vec<Part> {
         }
         // A watertight door with the wheel still on it: carried like a shield,
         // upright when the grip points up, its face turned to the enemy.
-        "hatch" => {
+        "hatch" | "hatch1" | "hatch2" => {
+            // What has been done to it: nothing, dents and a bent wheel, stove in.
+            let bad = model.as_bytes().get(5).map_or(0, |b| b - b'0');
             let y = M3::rot_z(-1.5708);
             // Local: X along the door, N out of its face, S across it.
             let (n, s) = (v3(0.0, -0.80, 0.60), v3(0.0, 0.60, 0.80));
             let f = M3 { x, y: n, z: s };
             // Far enough out for a fist behind it.
             let c = n * 0.130 + v3(0.05, 0.0, 0.0);
+            let bite = |p: Part, k: usize| {
+                // Fists, and where they went in.
+                let at = [(0.27, 0.10, 0.115), (-0.24, -0.13, 0.125), (0.05, -0.24, 0.105), (-0.36, 0.14, 0.12), (0.40, -0.12, 0.13)];
+                at.iter().take(k).fold(p, |p, (dx, ds, r)| p.cut(Cut::Carve(Prim::new(Shape::Ellipsoid(v3(*r, 0.052, r * 0.86)), f, c + x * *dx + s * *ds + n * 0.030, 0.0), 0.014)))
+            };
             let slab = |hx: f32, hz: f32, th: f32, off: f32, r: f32| Prim::new(Shape::Box(v3(hx, th, hz), r), f, c + n * off, 0.0);
             let mut v = vec![
-                part(mat::ACCENT).add(slab(0.50, 0.30, 0.020, 0.0, 0.018)).cut(Cut::Inside(Prim::new(Shape::Ellipsoid(v3(0.60, 0.9, 0.37)), f, c, 0.0))).cell(0.012),
+                bite(part(mat::ACCENT).add(slab(0.50, 0.30, 0.020, 0.0, 0.018)), [0, 2, 5][bad as usize]).cut(Cut::Inside(Prim::new(Shape::Ellipsoid(v3(0.60, 0.9, 0.37)), f, c, 0.0))).cell(0.012),
                 part(mat::METAL).add(Prim::new(Shape::Ellipsoid(v3(0.535, 0.045, 0.325)), f, c, 0.0)).cut(Cut::Outside(Prim::new(Shape::Ellipsoid(v3(0.470, 0.9, 0.262)), f, c, 0.0))).group(1).cell(0.012),
-                part(mat::METAL).add(Prim::new(Shape::Torus(0.150, 0.026), f, c + n * 0.100 + x * 0.04, 0.0)).group(3).cell(0.009),
+                part(mat::METAL).add(Prim::new(Shape::Torus(0.150, 0.026), f.mul(&M3::rot_x(0.34 * bad as f32)), c + n * 0.100 + x * 0.04, 0.0)).group(3).cell(0.009),
             ];
             let hub = c + x * 0.04;
-            for i in 0..3 {
+            for i in 0..3 - bad as usize {
                 let a = i as f32 * 1.0472 + 0.3;
                 let d = x * a.cos() + s * a.sin();
                 v.push(part(mat::METAL).add(rod(hub + n * 0.100 - d * 0.145, hub + n * 0.100 + d * 0.145, 0.016, 0.016)).group(4).cell(0.008));
             }
             v.push(part(mat::METAL).add(rod(hub, hub + n * 0.115, 0.044, 0.038)).group(5).cell(0.009));
-            for (dx, ds) in [(0.36, 0.17), (0.36, -0.17), (-0.36, 0.17), (-0.36, -0.17), (0.0, 0.27), (0.0, -0.27)] {
+            for (dx, ds) in [(0.36, 0.17), (0.36, -0.17), (-0.36, 0.17), (-0.36, -0.17), (0.0, 0.27), (0.0, -0.27)].into_iter().skip(2 * bad as usize) {
                 v.push(part(mat::METAL).add(Prim::new(ell(0.026, 0.020, 0.026), f, c + x * dx + s * ds + n * 0.020, 0.0)).group(6).cell(0.008));
             }
             // The handle behind it.

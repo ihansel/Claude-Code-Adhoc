@@ -275,12 +275,12 @@ impl Art {
     /// `out` (0 to 1) has been paid out. `hand` and `back` are where those are
     /// now and were a tick ago; everything stands at `at`, where the body does.
     #[allow(clippy::too_many_arguments)]
-    pub fn carried(&mut self, g: &GameData, who: &str, tint: &str, it: &str, bones: &mut Bones, hand: Option<[Mat; 2]>, back: [Mat; 2], out: f32, at: V3) -> Vec<Body> {
+    pub fn carried(&mut self, g: &GameData, who: &str, tint: &str, it: &str, bones: &mut Bones, hand: Option<[Mat; 2]>, back: [Mat; 2], out: f32, left: f32, at: V3) -> Vec<Body> {
         let mut v = vec![];
         let Some(d) = g.items.get(it) else { return v };
         let pal = if g.fighters[who].wields == it { self.own_pal(g, who, tint, it) } else { self.item_pal(g, it) };
         if let Some(m) = hand {
-            v.push(Body::new(self.thing(&d.model), pal, bones.push(&m[..1], &m[1..]), at));
+            v.push(Body::new(self.thing(d.battered(left)), pal, bones.push(&m[..1], &m[1..]), at));
         }
         let n = d.coil.len();
         if n > 0 && g.fighters[who].wields == it {

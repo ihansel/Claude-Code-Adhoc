@@ -12,7 +12,7 @@
     {"hat":"helmet","face":["goggles","kerchief"],"size":1.03,"bulk":0.8,"build":{"shoulders":1.08,"belly":1.0,"legs":1.08,"leg_len":0.86},"palette":{"hat":"#d9a52c .5","accent":"#23303f","skin":"#8a573a .3"},"bearing":{"+hip":[0,0.06,0],"+pel":[0,-12,0],"+ch":[0,-18,0],"+hd":[0,12,0]}}
   ],
   "tints": {"scuttle": {"legs":"#33566e","legs2":"#24405a","hat":"#33566e .5","sole":"#33566e","skin":"#8a5a42 .3"}},
-  "stats": {"hp":74,"walk":1.15,"run":2.8,"depth":0.72,"weight":1.6,"poise":0,"guard":46,"power":1.05,"score":600},
+  "stats": {"hp":74,"walk":1.15,"run":2.8,"depth":0.72,"weight":1.6,"poise":0,"guard":36,"power":1.05,"score":600},
   "moves": {
     "bash":  {"clip":"shield_bash","windup":12,"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":3,"to":12,"vx":4.2}],"hits":[{"at":5,"to":14,"joint":"hand_r","r":20,"dmg":9,"push":5.4,"lift":3.6,"stop":9,"react":"launch","sfx":"block","fx":"block"}]},
     "slam":  {"clip":"overhead","windup":24,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"}],"hits":[{"at":9,"to":15,"joint":"item","r":20,"dmg":6,"push":2,"lift":3.6,"stop":11,"react":"slam","sfx":"hit_heavy","fx":"bang","shake":5,"heavy":true}]},

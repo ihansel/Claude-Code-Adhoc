@@ -771,6 +771,12 @@ impl ItemDef {
         }
         ((1.0 - (hp / self.hp).min(1.0)) * (n - 1) as f32) as usize
     }
+    /// The same for something that takes the blows meant for its owner: `left`
+    /// goes from 1 to 0, and every sculpt has an equal share of the way.
+    pub fn battered(&self, left: f32) -> &str {
+        let n = self.wears.len();
+        self.wears.get((((1.0 - left).clamp(0.0, 1.0) * n as f32) as usize).min(n.saturating_sub(1))).unwrap_or(&self.model)
+    }
     /// The sculpt to show.
     pub fn shape(&self, hp: f32) -> &str {
         self.wears.get(self.worn(hp)).unwrap_or(&self.model)

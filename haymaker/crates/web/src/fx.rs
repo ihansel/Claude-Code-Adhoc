@@ -486,7 +486,7 @@ impl Fx {
             self.burst(x, 40.0, z, 74.0, hot, 15.0);
             self.rays(x, 40.0, z, 260.0, INK, 8.0);
             self.panel(x, 40.0, z, hex("#ef7a1c"), 4.0);
-            self.shout(x, 96.0, z, "BA-DOOM!", hot, 1.4);
+            self.shout(x, 150.0, z, "BA-DOOM!", hot, 0.95);
             self.ring(x, 30.0, z, 210.0, hot, 18.0, false);
             self.ring(x, 1.0, z, 260.0, hex("#ffd08a"), 22.0, true);
             for _ in 0..20 {

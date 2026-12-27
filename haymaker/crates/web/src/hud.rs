@@ -530,10 +530,12 @@ impl Hud {
             // Combo.
             let (n, bump, fade) = self.combo[p];
             let shy = self.shy[p];
+            // And thin enough to see who is behind it.
+            let fade = fade * (1.0 - 0.5 * shy);
             if n >= 2 && fade > 0.0 {
                 // Out at one side and in at the other.
                 let slip = 1.0 - (2.0 * self.over[p] - 1.0).abs();
-                let (r, out) = (r != (self.over[p] > 0.5), (1.0 - fade) * 60.0 + slip * 130.0);
+                let (r, out) = (r != (self.over[p] > 0.5), (1.0 - fade / (1.0 - 0.5 * shy)) * 60.0 + slip * 130.0);
                 let mx = |x: f32, wd: f32| if r { W - x - wd } else { x };
                 let side = if r { Al::R } else { Al::L };
                 let x = mx(18.0, 0.0) + if r { out } else { -out };

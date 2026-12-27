@@ -463,8 +463,17 @@ impl World {
         best.1
     }
 
-    /// Waiting is acting too. One at a time, or it is a chorus line.
+    /// Waiting is acting too. One at a time, or it is a chorus line. In a crowd
+    /// now and then one of them comes in as if it were his turn, and thinks
+    /// better of it: a ring that only stands there threatens nobody.
     fn fidget(&mut self, a: &mut Actor, floored: bool) {
+        let mob = self.actors.iter().filter(|o| o.id != 0 && o.team == 1 && o.alive()).count();
+        if mob > 3 && !floored && !a.boss && self.tick >= self.awe && self.rng.chance(0.16) {
+            a.mind.gx -= a.mind.side * self.rng.range(26.0, 40.0);
+            a.mind.think = 16;
+            a.mind.drift = 1.9;
+            return;
+        }
         if self.actors.iter().any(|o| o.team == 1 && o.id != 0 && o.mind.act > 0) && !floored {
             return;
         }

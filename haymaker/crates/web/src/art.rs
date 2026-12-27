@@ -339,13 +339,13 @@ impl StageArt {
             }
             let geo = a.piece(&q);
             let x = p.x * M;
-            walls.push(Placed { geo, at: v3(x, p.num("y", 0.0) * M, WALL_Z + p.num("z", 0.0)), scale: SET_SCALE, x: [x - 0.4, x + p.w * M + 0.4], front: false, spin: [1.0, 0.0] });
+            walls.push(Placed { geo, at: v3(x, p.num("y", 0.0) * M, WALL_Z + p.num("z", 0.0)), scale: SET_SCALE, x: [x - 0.4, x + p.w * M + 0.4], front: false, sinks: 0.0, spin: [1.0, 0.0] });
             tricks.push(Trick::of(p, &s.wall));
         }
         for p in &s.front {
             let geo = a.piece(p);
             let x = p.x * M;
-            walls.push(Placed { geo, at: v3(x, 0.42, FRONT_Z), scale: SET_SCALE * 0.86, x: [x - 2.6, x + 4.2], front: true, spin: [1.0, 0.0] });
+            walls.push(Placed { geo, at: v3(x, 0.42, FRONT_Z), scale: SET_SCALE * 0.86, x: [x - 2.6, x + 4.2], front: true, sinks: if matches!(p.kit.as_str(), "bollards" | "ropes") { 0.85 } else { 0.0 }, spin: [1.0, 0.0] });
             tricks.push(Trick::default());
         }
         let mut far = vec![];

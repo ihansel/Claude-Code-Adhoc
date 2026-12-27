@@ -405,7 +405,7 @@ impl Crew {
                 let name = kit.clips.get(a.clip).map(|c| c.name.as_str()).unwrap_or("");
                 let k = clamp((act.hp - a.hp) / 7.0, 0.5, 3.2);
                 let turn = if (a.id + self.n) % 2 == 0 { 0.8 } else { -0.8 };
-                act.p.strike(k, name == "hit_high" || name == "hit_turn" || matches!(name, "tumble" | "blown" | "wound"), turn);
+                act.p.strike(k, matches!(name, "hit_high" | "hit_turn" | "hit_up" | "hit_out") || matches!(name, "tumble" | "blown" | "wound"), turn);
             }
             let lost = 1.0 - a.hp / a.max_hp.max(1.0);
             let was = act.hurt;
@@ -1370,6 +1370,11 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
     if def.house.is_some() {
         crate::peril::bottles(&mut v, w, art, alpha, t);
+    }
+    // What stands in front of a fight gets down.
+    let open = mix(crew.slab[1][2], crew.slab[0][2], alpha).clamp(0.0, 1.0);
+    for s in v.sets.iter_mut().filter(|s| s.sinks > 0.0) {
+        s.at.y -= s.sinks * smoothstep(0.0, 1.0, open);
     }
     // Nobody should lose their hero behind the scenery.
     if let Some(h) = w.actors.iter().find(|a| a.player.is_some() && a.alive()) {

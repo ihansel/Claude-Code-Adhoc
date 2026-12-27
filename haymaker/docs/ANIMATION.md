@@ -168,7 +168,10 @@ A fighter picks one with a word:
 
 `boxer` rolls with it, `ox` stands where he stood and only the head goes, `reed` whips back from the
 hips, `staff` has the weapon knocked wide, `imp` leaves the floor, `diva` makes a scene, `lord` is
-moved without bending. Leave it out for a brawler. A new one is four clips called `hit_high_yours`
+moved without bending. Leave it out for a brawler. Three more are the same for everybody, unless a fighter
+has one of their own: `hit_leg` for a blow below a third of their height, `hit_up` for a knee, an elbow or
+a head under the chin, and `hit_out` for the third blow without a pause: nobody at home, and the
+legs have not been told. The rest goes by where the blow lands: the middle folds, the head goes back. A new one is four clips called `hit_high_yours`
 and so on. To change one thing only, write `"hit_high":{"like":"hit_high","add":{…}}`, which starts
 from whatever `takes` says. The first key is the picture: it is held for as long as the blow is, and
 goes on a little by itself meanwhile, further from the pose at rest.

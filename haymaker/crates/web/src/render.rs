@@ -420,6 +420,8 @@ pub struct Placed {
     pub x: [f32; 2],
     /// Stands between the fight and the lens.
     pub front: bool,
+    /// How far it goes down out of the picture while people fight behind it.
+    pub sinks: f32,
     /// Turned about its own upright: cosine and sine.
     pub spin: [f32; 2],
 }

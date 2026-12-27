@@ -204,6 +204,8 @@ pub struct Actor {
     pub spin_v: f32,
     /// The speed a flight settles to: it leaves the fist at three times that.
     pub cruise: f32,
+    /// How many blows they have taken without once getting their hands back up.
+    pub reels: u32,
     pub bounced: bool,
     pub bowl: bool,
     pub by: u32,
@@ -2517,13 +2519,22 @@ impl World {
             v.ct = 0.0;
             v.vx = dir * push;
         } else {
+            v.reels = if v.st == St::Hit { v.reels + 1 } else { 1 };
             v.st = St::Hit;
             v.t = 0;
             v.touch = h.stun;
-            // Folded by a body blow, spun by whatever comes round the side.
+            // It goes by where the blow lands, what it comes with, and how many
+            // there have been: folded by one in the body, spun by whatever comes
+            // round the side, and the fourth finds nobody at home.
+            let up = (at.1 - v.y) / kit.tall;
             v.clip = kit.clip(match (h.react, h.joint) {
+                _ if v.reels >= 4 && v.reels % 2 == 0 => "hit_out",
+                _ if up < 0.34 => "hit_leg",
                 (React::Low, _) => "hit_low",
+                (_, Joint::KneeR | Joint::ElbowR | Joint::Head) if up > 0.55 => "hit_up",
                 (_, Joint::HandL | Joint::Around) if h.stop >= 5 => "hit_turn",
+                _ if up < 0.56 => "hit_low",
+                _ if v.reels == 3 => "hit_out",
                 _ => "hit_high",
             });
             // Two of a trade struck by one blow do not take it as twins.

@@ -1565,3 +1565,39 @@ fn half_a_ton_of_mackerel() {
     }
     assert_eq!(w.run.rigs[n].load, Load::Up);
 }
+
+/// Where a blow lands says what it looks like, and the third without a pause
+/// finds nobody at home.
+#[test]
+fn a_blow_is_taken_where_it_lands() {
+    use haymaker_core::data::{Hit, Joint};
+    let c = game();
+    let mut w = world(&c, "fishmarket", &["rook"], 5);
+    for _ in 0..60 {
+        tick(&mut w);
+    }
+    w.skip(0);
+    for _ in 0..200 {
+        tick(&mut w);
+    }
+    let i = w.actors.iter().position(|a| a.id != 0 && a.team == 1 && a.alive() && w.kits[a.kit].id == "grit").expect("no grit");
+    let tall = w.kits[w.actors[i].kit].tall;
+    let mut take = |up: f32, joint: haymaker_core::data::Joint, fresh: bool| {
+        let mut v = std::mem::take(&mut w.actors[i]);
+        if fresh {
+            v.st = St::Idle;
+        }
+        (v.hp, v.y, v.stop) = (v.max_hp, 0.0, 0);
+        let at = (v.x, up * tall, v.z);
+        w.wound(&mut v, &Hit { joint, stun: 14, ..Hit::default() }, 2.0, 1.0, 0, 0, at);
+        let name = w.kits[v.kit].clips[v.clip].name.clone();
+        w.actors[i] = v;
+        name
+    };
+    assert_eq!(take(0.2, Joint::FootR, true), "hit_leg");
+    assert_eq!(take(0.45, Joint::HandR, true), "hit_low");
+    assert_eq!(take(0.9, Joint::KneeR, true), "hit_up");
+    assert_eq!(take(0.9, Joint::HandR, true), "hit_high");
+    take(0.9, Joint::HandR, false);
+    assert_eq!(take(0.9, Joint::HandR, false), "hit_out");
+}

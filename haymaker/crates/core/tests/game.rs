@@ -1055,6 +1055,105 @@ fn a_ship_comes_where_it_was_shown() {
     }
 }
 
+/// The hero with their feet on the floor or off it when the wheels lock, and
+/// what it cost them and the gang.
+fn braked(c: &Cast, jumps: bool) -> (f32, usize, usize) {
+    let mut w = world(c, "tram", &["rook"], 5);
+    for _ in 0..60 {
+        tick(&mut w);
+    }
+    w.skip(0);
+    w.calm = true;
+    let mut standing = 0;
+    for _ in 0..900 {
+        tick(&mut w);
+        w.actors[0].hp = w.actors[0].max_hp;
+        standing = w.actors.iter().filter(|a| a.id != 0 && a.team == 1 && a.alive() && a.free() && a.y <= 0.0).count();
+        if standing >= 2 {
+            break;
+        }
+    }
+    assert!(standing >= 2, "nobody came");
+    w.raise("brake");
+    let mut warned = 0;
+    let mut felled = std::collections::HashSet::new();
+    while let Some(n) = w.jolt_in() {
+        warned += 1;
+        for a in w.actors.iter_mut().filter(|a| a.id != 0 && a.team == 0) {
+            (a.st, a.inv, a.stop) = (if jumps && n < 5 { St::Air } else { St::Idle }, 0, 0);
+            (a.y, a.vy) = (if jumps && n < 5 { 40.0 } else { 0.0 }, 0.0);
+        }
+        tick(&mut w);
+        assert!(warned < 200);
+    }
+    assert!(warned >= 45, "{warned} ticks are not a warning");
+    for _ in 0..3 {
+        felled.extend(w.actors.iter().filter(|a| a.team == 1 && a.st == St::Fly).map(|a| a.id));
+        tick(&mut w);
+    }
+    let slow = w.late(1.0);
+    assert!(slow > 15.0, "it hardly slowed down: {slow}");
+    (w.actors[0].max_hp - w.actors[0].hp, felled.len(), standing)
+}
+
+/// The brakes throw whoever stands on the deck and nobody who does not.
+#[test]
+fn whoever_jumps_does_not_notice_the_brakes() {
+    let c = game();
+    let (cost, felled, of) = braked(&c, false);
+    assert!(cost > 0.0 && cost < 20.0, "it cost {cost}");
+    assert!(felled + 1 >= of, "{felled} of {of} went down");
+    let (cost, felled, of) = braked(&c, true);
+    assert_eq!(cost, 0.0, "in the air, and hurt all the same");
+    assert!(felled + 1 >= of, "{felled} of {of} went down");
+}
+
+/// The house throws at whoever is in the light, is seen to do it, and is no
+/// friend of the star's.
+#[test]
+fn the_house_takes_no_sides() {
+    let c = game();
+    let run = |lit: bool, foe: bool| {
+        let mut w = world(&c, "mermaid", &["rook"], 9);
+        for _ in 0..200 {
+            tick(&mut w);
+        }
+        w.skip(3);
+        for _ in 0..600 {
+            tick(&mut w);
+            if w.actors.iter().any(|a| a.boss && a.st != St::Enter) {
+                break;
+            }
+        }
+        w.calm = true;
+        let b = w.actors.iter().position(|a| a.boss).expect("she is not singing tonight");
+        w.raise("dark");
+        let (mut cost, mut dizzy, mut seen) = ([0.0f32; 2], false, 0);
+        for _ in 0..460 {
+            let spot = w.follow_spot(1.0).map(|s| s.0[0]).unwrap_or(w.cam + 320.0);
+            let off = if spot < w.cam + 320.0 { 300.0 } else { -300.0 };
+            for (i, there) in [(0, lit), (b, foe)] {
+                let a = &mut w.actors[i];
+                if matches!(a.st, St::Idle | St::Walk | St::Run) {
+                    (a.x, a.z, a.inv) = (spot + if there { 0.0 } else { off }, 60.0, 0);
+                }
+            }
+            seen = seen.max(w.run.crowd.lobs.iter().map(|l| l.t).max().unwrap_or(0));
+            tick(&mut w);
+            for (n, i) in [0, b].into_iter().enumerate() {
+                cost[n] = cost[n].max(w.actors[i].max_hp - w.actors[i].hp);
+            }
+            dizzy |= w.actors[b].st == St::Stun;
+        }
+        (cost, dizzy, seen)
+    };
+    let (cost, _, seen) = run(true, false);
+    assert!(cost[0] > 0.0 && cost[1] == 0.0, "{cost:?}");
+    assert!(seen >= 20, "a bottle is in the air for {seen} ticks");
+    let (cost, dizzy, _) = run(false, true);
+    assert!(cost[1] > 0.0 && cost[0] == 0.0 && dizzy, "{cost:?} {dizzy}");
+}
+
 /// Half way he breaks the lamp himself, and goes on with what it hung from.
 #[test]
 fn he_breaks_his_own_lamp() {

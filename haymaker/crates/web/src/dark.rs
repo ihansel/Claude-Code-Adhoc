@@ -118,7 +118,13 @@ impl Dark {
         }
         self.v = (self.v + (to - self.at) * 0.020) * 0.80;
         self.at = self.at + self.v;
-        self.wide += ((1.75 + apart.min(1.6)) - self.wide) * 0.20;
+        let mut wide = 1.75 + apart.min(1.6);
+        if let Some((p, half, _)) = w.follow_spot(1.0) {
+            // Here the light means something: it is where the house says it is.
+            self.at = world(p[0], 0.0, p[1]);
+            wide = half * M;
+        }
+        self.wide += (wide - self.wide) * 0.20;
         (self.t == FOUND).then_some("spot")
     }
     pub fn light(&self, m: &Mood, v: &mut View, flashy: bool) {

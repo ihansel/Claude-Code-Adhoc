@@ -35,6 +35,8 @@
     {"item":"crate","x":470,"z":10,"holds":"chips"},{"item":"barrel","x":960,"z":10,"holds":"dumplings"},{"item":"barrel","x":1240,"z":12,"holds":"star"},{"item":"crate","x":1440,"z":10,"holds":"pipe"}
   ],
   "hazards": [],
+  // When the lights go out there is one lamp left, and the house has bottles.
+  "house": {"patience":130,"wide":240,"quick":1.0,"throws":4,"item":"bottle","dmg":7,"daze":80,"call":"BOOO!","thrown":"TOUGH CROWD!"},
   "encounters": [
     // Nobody gets in past the porter.
     {"x":60,"waves":[[{"who":"ballast","from":"right","z":60,"hp":1.4}],

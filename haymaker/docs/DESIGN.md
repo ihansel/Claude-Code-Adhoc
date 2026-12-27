@@ -28,6 +28,8 @@
 | Knights of the Round, two bosses at once | Two divers on one air hose. It trips you, they mow the road with it, and it is how you beat them: whatever sends one of them flying takes the other along | `stages/undercroft.jsonc`, `tie`, `tether.rs` |
 | Frank Miller's Sin City | The boss of Gallows Point owns the black and the white. Shut, his lamp leaves you two slits and an edge to go by; open, it makes holes in bare paper of whoever looks at it. Turn your back, or stand behind one of his own. When he breaks it, all the colour he has kept from you comes at once | `fighters/tallow.jsonc`, `beam`, the `dark` cue, `wreck.rs` |
 | Every story about wreckers | He waves a boat in, and it comes. You are shown the lane, and so is he; the way to beat him is to have him stand in it | a stage's `reef`, `ship:call`, `hull.rs` |
+| Every fight on a train | The brakes. Whoever stands goes flying, whoever jumped lands among them; and the Conductor has his hand on the cord | `stages/tram.jsonc`, `brake`, `house.rs` |
+| Every comedian who ever died on a stage | Lorelei has the lights cut, and the spot is after you. So are the bottles, for whoever is in it: she is no safer there than you are | `stages/mermaid.jsonc`, `house`, `house.rs` |
 | Every fishing story | A hero with a harpoon on a line. She hauls the light ones in and is pulled feet first into the heavy ones | `fighters/marlowe.jsonc`, `wields`, `reels` |
 | Absolum | Pick one trick of three between stages, and choose your road | `perks.jsonc`, `choice` nodes |
 | Absolum | The Long Night: twenty-four fights nobody wrote, no second go, and a trick every half an hour | `night.jsonc`, `night.rs` |

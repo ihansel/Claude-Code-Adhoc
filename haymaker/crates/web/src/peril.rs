@@ -340,3 +340,79 @@ fn wire(v: &mut View, at: V3, deep: f32, on: f32, t: f32) {
         v.lights.push(Light { at: v3(at.x, 0.35, z), r: 2.2, c: mul(linear(cy), 1.6 + 1.5 * noise2(t * 0.9, k as f32 * 3.0, 1)), cone: 0.0 });
     }
 }
+
+/// Shoes of iron on wheels of iron: sparks along the wheels, and the lean.
+pub fn brakes(v: &mut View, w: &World, t: f32) {
+    let pace = w.pace_of_train();
+    let Some(left) = w.jolt_in() else {
+        return;
+    };
+    let hard = 1.0 - pace;
+    v.cam.roll += 0.030 * hard;
+    v.cam.at.x += 0.16 * hard;
+    let mid = v.cam.at.x;
+    let s = t as i32 / 2;
+    for i in 0..26 {
+        if hash2(s, i, 3) > 0.35 + hard {
+            continue;
+        }
+        // Two rails: one behind the deck, one under our noses.
+        let near = i % 2 == 0;
+        let x = mid - 5.6 + 11.4 * hash2(s / 3, i, 1);
+        let (y, z) = if near { (-0.10, DEPTH * w.depth() + 0.35) } else { (0.30, WALL_Z - 0.15) };
+        let long = 0.24 + 0.60 * hash2(s, i, 2);
+        let at = v3(x + long * 0.5, y + 0.30 * hash2(s, i, 4), z);
+        let c = if hash2(s, i, 5) > 0.4 { [1.0, 0.78, 0.22, 1.0] } else { [1.0, 0.95, 0.80, 1.0] };
+        v.fx.push(Prim { rot: 0.10 + 0.55 * hash2(s, i, 6), glow: 1.0, ..Prim::on(Sh::Streak, at, long, 0.030, c) });
+        if i % 6 == 0 {
+            v.lights.push(Light { at, r: 1.9, c: mul([1.0, 0.62, 0.20], 1.2 * hard), cone: 0.0 });
+        }
+    }
+    // And the last moment for it, drawn: speed lines that point the way they
+    // are about to go.
+    if left < 12 {
+        let k = 1.0 - left as f32 / 12.0;
+        for i in 0..9 {
+            let at = v3(mid - 5.0 + 1.25 * i as f32 + 0.4 * hash2(s, i, 8), 0.5 + 2.6 * hash2(i, 9, 2), 0.2);
+            v.fx.push(Prim::on(Sh::Streak, at, 0.5 + 0.7 * k, 0.014, [0.96, 0.92, 0.82, 0.5 * k]));
+        }
+    }
+}
+
+/// What the house throws, and where it is going to land.
+pub fn bottles(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
+    use haymaker_core::house::FLIGHT;
+    if let Some((at, half, heat)) = w.follow_spot(alpha) {
+        // The edge of the light gets impatient before they do.
+        if heat > 0.45 {
+            let k = smoothstep(0.45, 1.0, heat);
+            let beat = 0.62 + 0.38 * (t * (0.18 + 0.30 * k)).sin();
+            let c = [0.92, 0.10, 0.10, k * beat];
+            v.fx.push(Prim { flat: true, p: 0.05 + 0.03 * k, ..Prim::on(Sh::Ring, world(at[0], 0.6, at[1]), half * M * 1.04, half * M * 0.40, c) });
+        }
+    }
+    let Some(h) = &w.run.def.house else { return };
+    let geo = art.thing(w.data.items.get(&h.item).map(|d| d.shape(1.0)).unwrap_or(""));
+    let pal = art.item_pal(&w.data, &h.item);
+    for l in &w.run.crowd.lobs {
+        let u = (l.t as f32 + alpha - 1.0) / FLIGHT as f32;
+        if u < 0.0 {
+            continue;
+        }
+        let u = u.min(1.0);
+        let g = world(l.to[0], 0.0, l.to[1]);
+        let from = world(l.from[0], l.from[1], l.from[2]);
+        // Up over our heads, and down.
+        let at = from.lerp(g, u) + v3(0.0, 1.5 * 4.0 * u * (1.0 - u), 0.0);
+        let spin = t * 0.34 + l.n as f32;
+        let row = v.bones.rigid(&M3::rot_z(spin).mul(&M3::rot_x(0.5)), V3::ZERO, 1.0);
+        let mut b = Body::new(geo, pal, row, at);
+        b.ink = 0.9;
+        b.shadow = false;
+        v.bodies.push(b);
+        // Its shadow finds the place first.
+        let r = mix(0.10, 0.42, u);
+        v.fx.push(Prim { flat: true, ..Prim::on(Sh::Disc, g + v3(0.0, 0.012, 0.0), r, r * 0.55, [0.01, 0.01, 0.02, 0.35 + 0.5 * u]) });
+        v.fx.push(Prim { flat: true, p: 0.16, ..Prim::on(Sh::Ring, g + v3(0.0, 0.014, 0.0), mix(0.95, 0.44, u), mix(0.95, 0.44, u) * 0.55, [0.92, 0.10, 0.10, 0.25 + 0.7 * u]) });
+    }
+}

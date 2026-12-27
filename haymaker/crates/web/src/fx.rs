@@ -280,6 +280,23 @@ impl Fx {
             b.drag = 0.8;
         }
     }
+    /// A train that has stopped, and a street that has not.
+    pub fn stops(&mut self, cam: f32, far: f32, way: f32) {
+        self.shove[0].v += way * 0.30;
+        self.shove[2].v += 0.07;
+        self.roll += way * 0.05;
+        self.word(world(cam + 300.0, -14.0, far), "KA-CHUNK!".into(), [0.96, 0.92, 0.82], 1.12, 20.0);
+        for i in 0..7 {
+            self.dust(cam + 40.0 + 92.0 * i as f32, far * (0.15 + 0.13 * (i % 6) as f32), i % 2 == 0, 0.0);
+        }
+        for _ in 0..26 {
+            let (x, y, z) = (cam + self.rng.range(-40.0, 600.0), self.rng.range(6.0, 190.0), self.rng.range(0.0, far));
+            let (l, w, m) = (self.rng.range(60.0, 190.0), self.rng.range(1.0, 4.0), self.rng.range(6.0, 13.0));
+            let c = if self.rng.range(0.0, 1.0) < 0.5 { INK } else { [0.95, 0.90, 0.80] };
+            let b = self.bit(Sh::Streak, x, y, z, [way * 15.0, 0.0, 0.0], l, w, c, m);
+            b.drag = 0.86;
+        }
+    }
     /// Lettering that was written for this very moment. There is one word on
     /// the page at a time: the newer one, unless the older is a good deal
     /// louder or has something to tell you.

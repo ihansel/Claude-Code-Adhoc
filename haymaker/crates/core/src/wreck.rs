@@ -133,7 +133,7 @@ impl World {
             s.night += 1;
             // It takes a hand to keep a shutter shut.
             let (late, hand) = (s.night > NIGHT, s.hand);
-            let let_go = hand != 0 && self.find(hand).is_none_or(|i| {
+            let let_go = hand != 0 && self.run.def.house.is_none() && self.find(hand).is_none_or(|i| {
                 let a = &self.actors[i];
                 a.hp > 0.0 && matches!(a.st, St::Stun | St::Fly | St::Down | St::Held | St::Thrown | St::Reel)
             });

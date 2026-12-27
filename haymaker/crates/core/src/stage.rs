@@ -47,6 +47,9 @@ pub struct Run {
     pub tether: Option<crate::tether::Tether>,
     /// Whether the lights are out, and what is coming in from the sea.
     pub sea: crate::wreck::Sea,
+    /// Whether the train is on time, and what the house thinks of this.
+    pub train: crate::house::Train,
+    pub crowd: crate::house::Crowd,
     /// What is said before this fight, until whoever says it is there.
     pub speak: String,
     /// How far to the left and right of the page there is still something to see:
@@ -590,6 +593,7 @@ impl World {
         self.belts();
         self.tethers();
         self.tide();
+        self.rooms();
         self.shine();
         self.hazards();
         self.bulk();
@@ -712,6 +716,9 @@ impl World {
         self.events.push(Ev::Flag(f.into()));
         if let Some(o) = f.strip_prefix("belts:") {
             self.order(o);
+        }
+        if f == "brake" {
+            self.cord(by);
         }
         if matches!(f, "dark" | "light") || f.starts_with("ship:") {
             self.hail(f, by);

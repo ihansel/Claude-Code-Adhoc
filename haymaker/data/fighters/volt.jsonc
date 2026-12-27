@@ -15,6 +15,8 @@
     "lunge": {"clip":"stab","windup":18,"tell":true,"cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":4,"to":15,"vx":9}],"hits":[{"at":5,"to":16,"joint":"item","r":14,"dmg":5,"push":5,"lift":4,"stop":10,"react":"launch","fx":"zap","sfx":"zap"}]},
     "spark": {"clip":"point","windup":16,"tell":true,"shot":{"at":9,"item":"bolt","vx":5.4,"vy":0,"y":52,"count":3}},
     "storm": {"clip":"conduct","windup":10,"tell":true,"armor":[0,40],"cues":[{"at":10,"sfx":"zap","fx":"burst"}],"hits":[{"at":10,"to":28,"joint":"around","r":104,"z":50,"dmg":13,"push":5,"lift":6,"stop":10,"react":"launch","fx":"zap","sfx":"zap","heavy":true,"shake":7}]},
+    // The communication cord. What happens next happens to everybody but him.
+    "cord":  {"clip":"cord","windup":12,"tell":true,"cues":[{"at":6,"sfx":"bell"},{"at":7,"raise":"brake"}]},
     "kick":  {"clip":"roundhouse","windup":10,"trail":"foot_r","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":13,"joint":"foot_r","r":18,"dmg":10,"push":5,"lift":4,"stop":9,"react":"launch","sfx":"hit_mid"}]}
   },
   "anims": {"takes":"staff","poses":{
@@ -55,7 +57,7 @@
       {"p":"stance","+hip":[0,0.02,0],"+ch":[0,-6,-4],"+hd":[0,-14,-4],"hr":[-0.08,0.92,0.56],"hl":[0.60,0.70,-0.50],"wp":[124,0],"d":14},
       {"p":"stance","+hip":[0,0.02,0],"+ch":[0,-7,-4],"+hd":[0,-16,-6],"hr":[-0.08,0.94,0.56],"hl":[0.62,0.74,-0.50],"wp":[126,0],"face":[0,0.8,0],"d":26}]}}},
   "brain": {"nerve":0.9,"ring":150,"boss":true,"evade":0.7,"runs":true,
-    "tactics":[{"move":"tap","min":10,"max":86,"weight":3,"cool":56},{"move":"kick","min":10,"max":66,"weight":2,"cool":60},{"move":"lunge","min":90,"max":270,"weight":3,"cool":84},{"move":"spark","min":140,"max":420,"weight":2,"cool":110},{"move":"storm","max":90,"weight":2.4,"cool":150,"below":0.6}],
+    "tactics":[{"move":"tap","min":10,"max":86,"weight":3,"cool":56},{"move":"kick","min":10,"max":66,"weight":2,"cool":60},{"move":"lunge","min":90,"max":270,"weight":3,"cool":84},{"move":"spark","min":140,"max":420,"weight":2,"cool":110},{"move":"cord","min":70,"max":400,"weight":2.6,"cool":300,"below":0.9},{"move":"storm","max":90,"weight":2.4,"cool":150,"below":0.6}],
     "barks":[[0.66,"TICKETS, PLEASE."],[0.33,"END OF THE LINE!"]],
     "calls":[[0.5,"siren",2]]}
 }

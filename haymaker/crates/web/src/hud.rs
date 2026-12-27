@@ -401,7 +401,7 @@ impl Hud {
             let key = u32::MAX - *id;
             // Somebody's head has come up under it: it slides off.
             let shy = self.spots.iter().find(|q| q.0 == key).map(|q| q.1).filter(|p| {
-                self.heads.iter().map(|h| cam.project(h.1)).any(|c| (c[0] - p[0]).abs() < bw / 2.0 + 9.0 && c[1] > p[1] - bh - 9.0 && c[1] < p[1] + 11.0)
+                self.heads.iter().map(|h| cam.project(h.1)).any(|c| (c[0] - p[0]).abs() < bw / 2.0 + 9.0 && c[1] > p[1] - bh - 24.0 && c[1] < p[1] + 11.0)
             });
             if let Some(p) = shy {
                 let all: Vec<_> = not.iter().copied().chain(self.words.iter().map(|q| (q.1, 12.0))).collect();

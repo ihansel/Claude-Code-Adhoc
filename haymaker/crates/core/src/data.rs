@@ -936,6 +936,58 @@ impl Default for Bonus {
     }
 }
 
+/// The brakes of a train. The cue `brake` pulls the cord; `tell` ticks later the
+/// wheels lock, and whoever is standing is thrown along the deck, gang and
+/// heroes alike. Whoever is in the air is not.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Brake {
+    /// Ticks of fighting from one time to the next; 0, only when somebody pulls it.
+    pub every: u32,
+    pub tell: u32,
+    /// Ticks it stands still.
+    pub halt: u32,
+    pub dmg: f32,
+    /// How hard they are thrown; below 0, to the left.
+    pub push: f32,
+    /// What is shouted the first times, and once two or more have gone down
+    /// under a hero who jumped.
+    pub call: String,
+    pub thrown: String,
+}
+impl Default for Brake {
+    fn default() -> Self {
+        Brake { every: 0, tell: 66, halt: 54, dmg: 6.0, push: 5.0, call: "BRAKES! JUMP!".into(), thrown: "ALL CHANGE!".into() }
+    }
+}
+
+/// An audience. While the lights are out its follow-spot goes after the heroes,
+/// and whoever stands in it for long enough has bottles thrown at them,
+/// whichever side they are on.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct House {
+    /// Ticks of somebody in the light before they throw.
+    pub patience: u32,
+    /// How wide the spot is, and how quick whoever works it.
+    pub wide: f32,
+    pub quick: f32,
+    /// How many they throw, what, and what one costs.
+    pub throws: u32,
+    pub item: String,
+    pub dmg: f32,
+    /// How long one of the gang is dizzy after it.
+    pub daze: u32,
+    /// What they shout, and what is said when it was the star they hit.
+    pub call: String,
+    pub thrown: String,
+}
+impl Default for House {
+    fn default() -> Self {
+        House { patience: 130, wide: 240.0, quick: 1.0, throws: 4, item: "bottle".into(), dmg: 7.0, daze: 80, call: "BOOO!".into(), thrown: "TOUGH CROWD!".into() }
+    }
+}
+
 /// Rocks, and a street behind them. The cue `ship:call` brings a ship in at the
 /// berth nearest the hero, `ship:self` at the one nearest whoever called, and
 /// `ship:2` at that one; never where the last one came in, unless told.
@@ -1000,6 +1052,10 @@ pub struct Stage {
     pub lift: [f32; 2],
     /// Where ships come ashore when somebody calls them.
     pub reef: Option<Reef>,
+    /// It is a train, and has brakes.
+    pub brake: Option<Brake>,
+    /// Somebody is watching, and not for free.
+    pub house: Option<House>,
     /// No fight, only something to break and a clock.
     pub bonus: Option<Bonus>,
     /// Once it is won it is over: nobody takes a bow.

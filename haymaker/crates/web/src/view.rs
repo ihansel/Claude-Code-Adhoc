@@ -877,7 +877,9 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     v.kick = fx.kick;
     v.moon = [def.sky.num("moon", 0.0), def.sky.num("moon_y", 58.0) + def.sky.num("moon_rise", 0.0) * (-(w.tick as f32 + alpha) / 150.0).exp(), def.sky.num("moon_r", 21.0)];
     v.stars = def.sky.num("stars", 0.3);
-    v.drift = m.drift * t * M;
+    // A train that is behind time has come less far.
+    let rode = t - w.late(alpha);
+    v.drift = m.drift * rode * M;
     v.floor.drift = v.drift;
     if w.run.brink != def.brink {
         // A deck level with a floor is all one floor.
@@ -1346,7 +1348,11 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         fx.rain(&mut v, t, m.rain, m.wind);
     }
     if m.drift > 0.0 && fx.plate.is_none() {
-        rush(&mut v, t, m.drift, w.run.phase == Phase::Fight);
+        rush(&mut v, rode, m.drift, w.run.phase == Phase::Fight, w.pace_of_train());
+        crate::peril::brakes(&mut v, w, t);
+    }
+    if def.house.is_some() {
+        crate::peril::bottles(&mut v, w, art, alpha, t);
     }
     // Nobody should lose their hero behind the scenery.
     if let Some(h) = w.actors.iter().find(|a| a.player.is_some() && a.alive()) {
@@ -1606,13 +1612,13 @@ const PAN: f32 = 0.055;
 const EDGE: f32 = 1.5;
 
 /// Speed lines and signal gantries, seen from a moving train.
-fn rush(v: &mut View, t: f32, drift: f32, busy: bool) {
+fn rush(v: &mut View, t: f32, drift: f32, busy: bool, pace: f32) {
     let mid = v.cam.at.x;
     for i in 0..16 {
         let sp = drift * M * (2.6 + hash2(i, 1, 4));
         let x = 9.0 - (t * sp + hash2(i, 2, 4) * 60.0) % (18.0 + 4.0 * hash2(i, 3, 4));
         let at = v3(mid + x, 0.6 + hash2(i, 4, 4) * 3.0, -1.6);
-        v.fx.push(glow(Sh::Streak, at, 0.9, 0.010, [1.0, 0.82, 0.66], 0.22));
+        v.fx.push(glow(Sh::Streak, at, 0.9 * pace, 0.010, [1.0, 0.82, 0.66], 0.22 * pace));
     }
     // A gantry whips past, but never between the reader and a fight.
     if busy {

@@ -339,6 +339,19 @@ wall `breach:<berth>` is raised: give the piece of `parapet` that stands there `
 like that, or go at one; the cue `home` stands while a fight is `whole`, that is, with its open edge closed. The `first` of a parapet says which of the things along it comes first (0 a lamp, 1 a lifebuoy, 2 a
 bollard), and `"bare":true` leaves a `lighthouse` without its door and steps.
 
+**Brakes.** A stage with a `brake` is a train:
+`{"every":640,"tell":66,"halt":54,"dmg":6,"push":5.2,"call":"BRAKES! JUMP!","thrown":"ALL CHANGE!"}`. The cue `brake` pulls the cord,
+and so does the timetable, `every` so many ticks of a fight with two or more of the gang in it (0: never; and never in a boss's
+fight, who can do it himself: a move's cue with `"raise":"brake"`). `tell` ticks later the wheels lock. Whoever has their feet on
+the deck is thrown `push` hard, to the right if it is more than 0, except whoever pulled the cord. Whoever is in the air stays
+where they are, and a hero who was is paid for everybody else. The scenery (`mood.drift`) slows down, stands for `halt` ticks and sets off again.
+
+**A house.** A stage with a `house` has an audience:
+`{"patience":130,"wide":240,"quick":1.0,"throws":4,"item":"bottle","dmg":7,"daze":80,"call":"BOOO!","thrown":"TOUGH CROWD!"}`. While the
+lights are out (`dark`) its follow-spot goes after the heroes. As soon as anybody, on either side, has been in it for `patience`
+ticks, `throws` bottles come over the reader's head. The shadow of each finds its place first. They cost a hero `dmg`, and make one
+of the gang, or their star, dizzy for `daze` ticks. In a house the light only comes back in its own time: knocking the star over does not help.
+
 **Belts take orders.** `belts:turn` runs them all the other way, `belts:x1.8` faster by so much, `belts:0.5` at half
 the speed they were built for (less than 0 is backwards), `belts:stop` stops them dead, `belts:jolt` does that for a
 second, and `belts:go` starts them again. Whoever gives the order, a fight, a brain or a move, it is heard first: a klaxon,

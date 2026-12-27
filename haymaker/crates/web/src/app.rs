@@ -1310,6 +1310,13 @@ impl App {
                         self.beam = 1.0;
                         self.fx.white = 0.9;
                         self.sfx("lamp");
+                    } else if f == "brake" && self.world.run.def.brake.is_some() {
+                        let (x, z) = (self.world.cam + 320.0, self.world.depth());
+                        self.fx.word(crate::render::world(x - 40.0, -14.0, z), "SKREEEEEE!".into(), [1.0, 0.80, 0.24], 1.0, 46.0);
+                    } else if f == "jolt" {
+                        // Everything on the page goes on without it.
+                        let way = self.world.run.def.brake.as_ref().map_or(1.0, |b| b.push.signum());
+                        self.fx.stops(self.world.cam, self.world.depth(), way);
                     } else if f == "lens" {
                         self.fx.white = 0.9;
                         self.sfx("lamp");

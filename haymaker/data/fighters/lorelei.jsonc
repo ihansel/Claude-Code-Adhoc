@@ -55,7 +55,7 @@
       {"p":"stance","+hip":[0.02,-0.02,-0.02],"+pel":[0,0,8],"+ch":[0,4,-6],"hl":[0.60,-0.20,-0.40],"face":[0.2,0.3,0],"d":17}]}}},
   "brain": {"nerve":0.85,"ring":150,"boss":true,"evade":0.75,"runs":true,
     "tactics":[{"move":"stand","min":16,"max":104,"weight":3,"cool":58},{"move":"kick","min":10,"max":66,"weight":2,"cool":64},{"move":"encore","min":40,"max":130,"weight":1.6,"cool":100},{"move":"waltz","min":70,"max":240,"weight":2,"cool":130},{"move":"verse","min":130,"max":420,"weight":2.6,"cool":110},{"move":"aria","max":120,"weight":2.2,"cool":170,"below":0.5}],
-    "barks":[[0.75,"DON'T STEP ON MY LINES."],[0.5,"KILL THE LIGHTS!"],[0.22,"ONE LAST VERSE..."]],
-    "cues":[[0.5,"dark"]],
+    "barks":[[0.72,"KILL THE LIGHTS!"],[0.5,"DON'T STEP ON MY LINES."],[0.22,"ONE LAST VERSE..."]],
+    "cues":[[0.72,"dark"],[0.34,"dark"]],
     "calls":[[0.5,"slick",2]]}
 }

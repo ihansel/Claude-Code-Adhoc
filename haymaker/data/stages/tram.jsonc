@@ -32,6 +32,8 @@
     {"item":"crate","x":420,"z":12,"holds":"pipe"},{"item":"barrel","x":700,"z":10,"holds":"dumplings"},{"item":"drum","x":980,"z":64},
     {"item":"crate","x":1120,"z":8,"holds":"chips"},{"item":"crate","x":1160,"z":14,"holds":"star"},{"item":"barrel","x":1500,"z":8,"holds":"chips"}
   ],
+  // The driver brakes for signals. Both feet on the floor is a bad idea.
+  "brake": {"every":640,"tell":66,"halt":54,"dmg":6,"push":5.2,"call":"BRAKES! JUMP!","thrown":"ALL CHANGE!"},
   "hazards": [
     {"kind":"wire","x":820,"w":420,"every":760,"on":112,"dmg":8},
     {"kind":"wire","x":1500,"w":400,"every":900,"on":112,"dmg":8}

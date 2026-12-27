@@ -133,7 +133,8 @@ void main() {
     // Black on paper is for whoever stands in front of it. What the wall behind
     // them has in black is printed there in wash.
     float back = smoothstep(.020, .036, s.a) * smoothstep(.12, .06, s.a);
-    inky = max(inky, .27 * back * in1 * uSlab.w);
+    // Above their heads it may be as black as it likes.
+    inky = max(inky, .27 * back * in1 * uSlab.w * smoothstep(.80, .68, u.y + (noise(q * vec2(.014, .10)) - .5) * .06));
     hush = 1. - in1 * uSlab.w;
     // Behind the bars there is ink: no sign over a shop, no light, no writing.
     float bars = (noise(q * vec2(.008, .11)) - .5) * .05;

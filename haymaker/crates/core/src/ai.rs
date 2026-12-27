@@ -300,6 +300,15 @@ impl World {
                 gx = out * (88.0 - adx);
             }
         }
+        // Nobody waits like a cardboard cut-out: each paces about his own spot,
+        // stops, looks, and paces back, to a beat of his own.
+        if !a.mind.slot && !a.boss && !round && !resting && waits(a) && adx > 92.0 && gx.abs() < t.prowl * 2.2 && gz.abs() < t.prowl * 1.6 {
+            let beat = 150.0 + (a.id * 37 % 70) as f32;
+            let s = (self.tick as f32 / beat * std::f32::consts::TAU + a.id as f32 * 2.4).sin();
+            let s = clamp(s * 1.9, -1.0, 1.0) * t.prowl;
+            gx += s * if (a.x + s - tx).abs() < 100.0 { 0.0 } else { 1.0 };
+            gz += clamp((self.tick as f32 / (beat * 1.37) * std::f32::consts::TAU + a.id as f32).cos() * 1.7, -1.0, 1.0) * t.prowl * 0.45;
+        }
         // Eyes open on the way there: round whoever stands in it, round whoever
         // lies in it, and no treading on the heels of whoever is walking ahead.
         let mut brake = 1.0f32;

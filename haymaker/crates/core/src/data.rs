@@ -49,6 +49,8 @@ pub struct Tuning {
     /// Share of dealt damage that wins back spent (green) health.
     pub regain: f32,
     pub depth_range: f32,
+    /// How far those who wait their turn pace up and down while they do. 0 has them stand.
+    pub prowl: f32,
     /// The room two fighters leave between them until somebody swings.
     pub room: f32,
     /// How far off a struck body is kept.
@@ -93,6 +95,7 @@ impl Default for Tuning {
             aggression: 0.5,
             regain: 0.45,
             depth_range: 15.0,
+            prowl: 15.0,
             room: 68.0,
             arm: 54.0,
             give: 230.0,

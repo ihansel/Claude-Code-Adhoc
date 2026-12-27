@@ -234,7 +234,8 @@ impl Fx {
         }
         self.bits.last_mut().unwrap().back = true;
         self.flurry = self.flurry.map(|_| 0.0);
-        self.burst(x, y, z, r * 0.42, c, (t * 0.6).max(4.0));
+        // Small, and gone while the fist is still there: it marks the place.
+        self.burst(x, y, z, r * 0.30, c, (t * 0.4).max(3.0));
     }
     /// Lines rushing in on a blow.
     fn rays(&mut self, x: f32, y: f32, z: f32, r: f32, c: Rgb, t: f32) {

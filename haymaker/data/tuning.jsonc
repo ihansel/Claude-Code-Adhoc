@@ -23,6 +23,7 @@
   "aggression": 0.5,
   "regain": 0.45,        // green health won back per point of damage dealt
   "depth_range": 15,
+  "prowl": 15,           // how far those who wait their turn pace about; 0 has them stand
   "room": 80,            // how far apart fighters stand until somebody swings
   "arm": 54,             // how far off a struck body is kept
   "give": 230,           // how far a fight may spill past its place, on either side

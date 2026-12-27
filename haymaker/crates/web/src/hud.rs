@@ -632,9 +632,9 @@ impl Hud {
             let c = trail_color(&kit.def);
             let k = 1.0 - self.cutin / 27.0;
             let open = ease((k * 7.0).min(1.0)) * ease(((1.0 - k) * 7.0).min(1.0));
-            let h = 112.0 * open;
+            let h = 84.0 * open;
             // Across the top: whoever it is winds up in the picture below.
-            let y = 82.0 - h / 2.0;
+            let y = 62.0 - h / 2.0;
             let right = a.face > 0.0;
             let mut u = Ui::new(ty);
             for (g, q) in [(7.0, INK), (5.0, PAPER), (1.6, INK)] {
@@ -646,7 +646,7 @@ impl Hud {
             if open > 0.02 {
                 let slide = (1.0 - ease((k * 4.5).clamp(0.0, 1.0))) * 260.0;
                 let drift = k * 34.0;
-                let (pw, ph) = (250.0, 160.0);
+                let (pw, ph) = (203.0, 130.0);
                 let side = a.face;
                 let f = Framing { tall: 0.62 - 0.05 * k, up: -0.02, across: 0.0, yaw: (0.50 - 0.12 * k) * side, side };
                 let pic = st.star(art, &w.data, &w.kits, &kit.id, &a.tint, "cut", Mood::Angry, "idle", (k > 0.25).then(|| 0.5 + 0.5 * (t * 0.55).sin() * (t * 0.23).cos()), c, f, pw, ph);
@@ -659,15 +659,15 @@ impl Hud {
                 let name = kit.def.moves.get(&kit.def.binds.superm).map(|m| m.name.clone()).unwrap_or_default();
                 let nx = if right { 300.0 + slide * 1.4 - drift * 0.4 } else { 340.0 - slide * 1.4 + drift * 0.4 };
                 let al2 = if right { Al::L } else { Al::R };
-                let z = 1.35;
+                let z = 1.2;
                 let room = 300.0;
                 match name.rsplit_once(' ').filter(|_| ty.width(Face::Big, &name) * z > room) {
                     Some((a1, b1)) => {
-                        u.scaled(Face::Big, nx, 78.0, a1, al2, GOLD.alpha(open), z);
-                        u.scaled(Face::Big, nx + 22.0 * a.face, 114.0, b1, al2, GOLD.alpha(open), z);
+                        u.scaled(Face::Big, nx, 59.0, a1, al2, GOLD.alpha(open), z);
+                        u.scaled(Face::Big, nx + 22.0 * a.face, 91.0, b1, al2, GOLD.alpha(open), z);
                     }
                     None => {
-                        u.scaled(Face::Big, nx, 96.0, &name, al2, GOLD.alpha(open), z);
+                        u.scaled(Face::Big, nx, 75.0, &name, al2, GOLD.alpha(open), z);
                     }
                 }
             }

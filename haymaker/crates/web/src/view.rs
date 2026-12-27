@@ -1239,6 +1239,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         if a.tell > 0 {
             let k = 0.45 + 0.55 * (a.tell as f32 * 0.55).sin().abs();
             b.glow = [2.2, 0.28, 0.12, 0.85 * k];
+            b.halo = b.halo.max(0.35 + 0.65 * k);
         } else if a.st == St::Attack && a.team == 1 && a.brace > 0.0 {
             // An ordinary blow on its way: one pale flash, gone before it lands.
             b.glow = [2.0, 1.7, 1.0, 0.9 * (1.0 - a.brace * 1.6).max(0.0)];

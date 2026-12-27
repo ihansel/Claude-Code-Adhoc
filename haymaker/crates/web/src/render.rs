@@ -1003,6 +1003,7 @@ impl Gfx {
         self.light(p, v, l);
         p.f("uFlip", if mirror { -1.0 } else { 1.0 });
         p.f("uCheap", mirror as i32 as f32);
+        p.f3("uBars", [self.size[0] as f32 * 0.43, self.size[1] as f32 * 0.815, if mirror { 0.0 } else { v.slab[3] }]);
         p.f("uWet", v.tone.wet);
         p.f("uWind", v.tone.wind);
         p.f("uInk", 0.0);

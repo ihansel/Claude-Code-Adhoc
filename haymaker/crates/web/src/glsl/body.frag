@@ -955,6 +955,9 @@ void main() {
   float off = nv2 / max(fwidth(nv2), 1e-4);          // pixels in from the outline
   float heat = clamp(uGlow.a, 0., 1.);
   float wide = 6. * clamp(.0042 / mpp, .7, 3.);
+  // A warning is an edge, and most of it is outside of them (`uHalo`): inside
+  // it a thin limb would be nothing but red.
+  wide *= mix(1., .36, smoothstep(.45, .80, heat));
   float rim = smoothstep(wide + .7, wide - .7, off) * smoothstep(.34, .16, fwidth(nv2)) * smoothstep(.05, .25, dot(f, vec3(-uFront * .90, .36, -.22)));
   rim *= smoothstep(.20, .50, heat) * smoothstep(.12, .30, open) * (m == EYE ? 0. : 1.);
   if (uDusk > 0.) {

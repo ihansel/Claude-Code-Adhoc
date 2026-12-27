@@ -182,9 +182,19 @@ impl App {
         let far = if mid < W * 0.5 { W - 30.0 - wide } else { 30.0 };
         // A name can wait for an empty corner. The turn of a fight cannot.
         let mut best = (if n.kind == Kind::Debut { 0.62 } else { 1.1 }, None);
-        for (y, late) in [(60.0, 0.0), (76.0, 0.06), (92.0, 0.12), (H - h - 24.0, 0.25)] {
+        // Beside the bars there is a corner that is nobody's, unless a boss or a
+        // second player has it. A name never goes at the foot of the page:
+        // that is where people are fighting.
+        let corner = !two && !self.world.actors.iter().any(|a| a.boss && a.hp > 0.0);
+        for (y, late) in [(16.0, 0.0), (34.0, 0.03), (60.0, 0.04), (76.0, 0.10), (92.0, 0.16), (H - h - 24.0, 0.45)] {
+            if y < 60.0 && !corner || y > 200.0 && n.kind == Kind::Debut {
+                continue;
+            }
             for i in 0..=20 {
                 let x = 18.0 + (W - 36.0 - wide) * i as f32 / 20.0;
+                if y < 60.0 && x < 300.0 {
+                    continue;
+                }
                 let me = [x - 6.0, y - 6.0, x + wide + 6.0, y + h + 8.0];
                 let bad: f32 = taken.iter().map(|t| share(me, t.0) * t.1).sum();
                 let bad = bad + (x - far).abs() / W * 0.35 + late;
@@ -212,7 +222,7 @@ impl App {
             Kind::Brink => (206.0, 58.0, 0.160, BLOOD),
             Kind::Fell => (112.0, 104.0, 0.56, paint),
             Kind::Turn => (150.0, 122.0, 0.52, BLOOD),
-            Kind::Debut => (136.0, 100.0, 0.50, paint),
+            Kind::Debut => (112.0, 78.0, 0.50, paint),
         };
         let tall = tall * kit.def.look.build.head.max(0.9) * kit.def.look.build.height / 1.82;
         // A name and a line under the picture want room of their own.
@@ -319,11 +329,11 @@ impl App {
             let a = 1.0 - out;
             let slide = |from: f32| ease(((n.t - from) / 5.0).clamp(0.0, 1.0));
             let (p, q) = (slide(9.0), slide(15.0));
-            let nw = self.ty.width(Face::Big, name) + 30.0;
+            let nw = self.ty.width(Face::Big, name) * 0.84 + 28.0;
             let nx = x - 12.0 - (1.0 - p) * 60.0 * side;
             if p > 0.0 {
-                u.fill(Fin::Brush, nx, y + h - 27.0, nw, 32.0, c4(INK, a), c4(INK, a), 0.0, 0.0);
-                u.text(Face::Big, nx + 14.0, y + h - 3.0, name, Al::L, WHITE.alpha(a * p));
+                u.fill(Fin::Brush, nx, y + h - 23.0, nw, 28.0, c4(INK, a), c4(INK, a), 0.0, 0.0);
+                u.scaled(Face::Big, nx + 13.0, y + h - 2.0, name, Al::L, WHITE.alpha(a * p), 0.84);
             }
             if q > 0.0 {
                 let tw = self.ty.width(Face::Small, tag) + 14.0;

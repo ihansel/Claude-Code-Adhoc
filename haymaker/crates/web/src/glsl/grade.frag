@@ -130,7 +130,14 @@ void main() {
     float paper = spot * (.57 + .32 * smoothstep(.28, .62, t));
     inky = mix(inky, mix(inky * .62, paper, in1), uSlab.w);
     warm = mix(warm, 1., in1 * uSlab.w);
+    // Black on paper is for whoever stands in front of it. What the wall behind
+    // them has in black is printed there in wash.
+    float back = smoothstep(.020, .036, s.a) * smoothstep(.12, .06, s.a);
+    inky = max(inky, .27 * back * in1 * uSlab.w);
     hush = 1. - in1 * uSlab.w;
+    // Behind the bars there is ink: no sign over a shop, no light, no writing.
+    float bars = (noise(q * vec2(.008, .11)) - .5) * .05;
+    inky *= 1. - .92 * uSlab.w * smoothstep(.006, -.006, u.x - .43 + bars * 1.6) * smoothstep(-.006, .006, u.y - .815 + bars * .5);
   }
   vec3 c = washes(inky + mott * .16 * smoothstep(.1, .3, t), warm);
   c *= 1. - rim * .22;

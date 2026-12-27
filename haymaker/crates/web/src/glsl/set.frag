@@ -4,6 +4,7 @@ flat in vec2 vR;
 uniform float uWet, uCheap, uPart;
 uniform vec4 uLamp[4];    // brightness of sixteen lamp groups
 uniform vec3 uCut;        // see-through hole: x, y, radius
+uniform vec3 uBars;       // the corner the bars are in: its right edge, its foot, how much of a fight there is
 layout(location=0) out vec4 oC;
 const int PANE = 4, NEON = 20, LAMP = 21, NEON2 = 27, GLASS = 31, METAL = 10, IRON = 11, STEEL = 16, RUST = 12;
 void main() {
@@ -66,7 +67,7 @@ void main() {
     float core = smoothstep(.90, .95, dot(n, v));
     bool warmSpot = uSpot.g > .10 && uSpot.b < .10;                    // a stage whose spot is fire or lamplight
     if (warmSpot && (m == LAMP || m == PANE) && on > .3) oC = vec4(uSpot, 1.);
-    else if (m == NEON || m == NEON2) oC = on > .3 ? vec4(mix(uSpot, vec3(.80, .76, .66), core * .80), 1.) : vec4(value(T[1], 0.), 0.);
+    else if (m == NEON || m == NEON2) oC = on > .3 && (uBars.z < .5 || gl_FragCoord.x > uBars.x || gl_FragCoord.y < uBars.y) ? vec4(mix(uSpot, vec3(.80, .76, .66), core * .80), 1.) : vec4(value(T[1], 0.), 0.);
     else oC = vec4(value(on > .3 ? (m == PANE ? .74 : .95) : T[1], 1.), 0.);
   }
   // Behind the lane, up to the height of a head, a wall keeps its voice down:

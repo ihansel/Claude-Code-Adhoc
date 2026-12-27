@@ -382,6 +382,9 @@ impl Hud {
             };
             // One word shouts at a time.
             let z = if p.kind >= 1 && !fx.shouts.is_empty() { z * 0.55 } else { z };
+            // Born large, but not larger than the page.
+            let wide = ty.width(f, &p.text) * z * pop * 0.5 + 8.0;
+            let x = if p.kind >= 1 { clamp(x, wide, (W - wide).max(wide)) } else { x };
             u.scaled(f, x, y, &p.text, Al::C, c.alpha(a), z * pop);
         }
         for (id, s, bt) in &self.barks {
@@ -518,13 +521,15 @@ impl Hud {
             } else if self.foe_t > 0 && p == 0 && boss.is_none_or(|b| b.id != self.foe.id) {
                 if let Some(f) = w.actors.iter().find(|f| f.id == self.foe.id) {
                     let k = clamp(self.foe_t as f32 / 12.0, 0.0, 1.0);
-                    let y = 48.5;
+                    let y = 47.0;
                     if k > 0.5 {
-                        trough(&mut u, 58.0, y, 112.0, 5.0);
-                        let q = |v: f32| 112.0 * clamp(v / f.max_hp, 0.0, 1.0);
-                        bar(&mut u, 58.0, y, q(self.foe.shown), 5.0, [1.0, 0.95, 0.85], [1.0, 0.7, 0.55], 0.0);
-                        bar(&mut u, 58.0, y, q(f.hp), 5.0, [1.0, 0.45, 0.35], [0.78, 0.10, 0.20], 0.5);
-                        u.text(Face::Small, 178.0, y + 5.8, &w.kits[f.kit].def.name, Al::L, WHITE);
+                        // Whoever was hit last: read out of the corner of an eye.
+                        let long = 148.0;
+                        trough(&mut u, 56.0, y, long, 7.5);
+                        let q = |v: f32| long * clamp(v / f.max_hp, 0.0, 1.0);
+                        bar(&mut u, 56.0, y, q(self.foe.shown), 7.5, [1.0, 0.95, 0.85], [1.0, 0.7, 0.55], 0.0);
+                        bar(&mut u, 56.0, y, q(f.hp), 7.5, [1.0, 0.45, 0.35], [0.78, 0.10, 0.20], 0.5);
+                        u.scaled(Face::Head, 212.0, y + 8.4, &w.kits[f.kit].def.name, Al::L, WHITE, 0.74);
                     }
                 }
             }

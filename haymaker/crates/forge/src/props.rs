@@ -412,6 +412,25 @@ pub fn parts(model: &str) -> Vec<Part> {
         "puddle" => crate::hull::puddle(),
         // `bow HOPE`: the front of a ship of that name.
         m if m.starts_with("bow") => crate::hull::bow(m[3..].trim()),
+        // Not a name but the thing itself, in a line of data.
+        m if m.starts_with(':') => m[1..].split(';').filter_map(|p| written(p, &mat::NAMES)).collect(),
         _ => vec![part(mat::ACCENT).add(at(ell(0.1, 0.1, 0.1), 0.0, 0.1, 0.0))],
     }
+}
+
+/// A part written out in data: a colour slot, a shape and its numbers.
+/// `metal rod x y z x y z r r`, `metal box|ball x y z hx hy hz turn tilt`,
+/// `metal disc|ring x y z half_height|r r 0 turn tilt` (angles in degrees).
+pub fn written(p: &str, slots: &[&str]) -> Option<Part> {
+    let w: Vec<&str> = p.split_whitespace().collect();
+    let m = slots.iter().position(|s| Some(s) == w.first())? as u8;
+    let n = |i: usize| w.get(i + 2).and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
+    let (a, b, turn) = (v3(n(0), n(1), n(2)), v3(n(3), n(4), n(5)), M3::rot_z(n(6).to_radians()).mul(&M3::rot_x(n(7).to_radians())));
+    Some(part(m).group(m).add(match *w.get(1)? {
+        "rod" => rod(a, b, n(6), n(7)),
+        "box" => Prim::new(Shape::Box(b, b.x.min(b.y).min(b.z).min(0.012)), turn, a, 0.0),
+        "disc" => Prim::new(Shape::Cyl(b.x, b.y, 0.006), turn, a, 0.0),
+        "ring" => Prim::new(Shape::Torus(b.x, b.y), turn, a, 0.0),
+        _ => Prim::new(Shape::Ellipsoid(b), turn, a, 0.0),
+    }))
 }

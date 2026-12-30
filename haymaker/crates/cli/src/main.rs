@@ -1,6 +1,7 @@
 //! The bench: check data, playtest with bots, render sound, put the build
 //! together.
 
+mod fights;
 mod trace;
 
 use haymaker_core::bot::Bot;
@@ -950,6 +951,49 @@ fn main() {
                 println!("{}", v.iter().take(14).map(|(k, n)| format!("{} {:.0}%", k, **n as f32 / l * 100.0)).collect::<Vec<_>>().join(", "));
             }
         }
+        "tail" => {
+            // Do fights die when one or two are left? tail [runs] [skill] [stage]
+            let (runs, skill, only) = (a.get(2).and_then(|s| s.parse().ok()).unwrap_or(4), a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.6), a.get(4).cloned().unwrap_or_default());
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            let stages: Vec<String> = g.stages.iter().filter(|(s, d)| s.contains(&only) && !d.encounters.is_empty()).map(|(s, _)| s.clone()).collect();
+            let jobs: Vec<(String, String)> = stages.iter().flat_map(|s| heroes.iter().map(move |h| (s.clone(), h.clone()))).collect();
+            let all = parallel(&jobs, |(st, h)| fights::tail(st, h, runs, skill));
+            println!("{:12} s a fight   with one or two left: s   nothing going on: s (share)   of it more to come   in pauses over 1 s   the last one strikes after: middle, nine in ten", "");
+            for st in stages.iter().map(|s| s.as_str()).chain(["everything"]) {
+                let mut c = fights::Tail::default();
+                for (_, t) in jobs.iter().zip(&all).filter(|(j, _)| j.0 == st || st == "everything") {
+                    (c.fights, c.ticks, c.few, c.dead, c.gap, c.long) = (c.fights + t.fights, c.ticks + t.ticks, c.few + t.few, c.dead + t.dead, c.gap + t.gap, c.long + t.long);
+                    c.waits.extend(&t.waits);
+                    (c.lump, c.hug, c.high) = (c.lump + t.lump, c.hug + t.hug, c.high + t.high);
+                    (0..4).for_each(|i| c.blows[i] += t.blows[i]);
+                    t.lumps.iter().for_each(|(k, n)| *c.lumps.entry(k.clone()).or_default() += n);
+                    t.why.iter().for_each(|(k, n)| *c.why.entry(k.clone()).or_default() += n);
+                }
+                let s = |n: u32| n as f32 / 60.0 / c.fights.max(1) as f32;
+                println!("{st:12} {:9.1} {:26.2} {:23.2} ({:3.0}%) {:20.2} {:20.2} {:33} {:5}", s(c.ticks), s(c.few), s(c.dead), c.dead as f32 / c.few.max(1) as f32 * 100.0, s(c.gap), s(c.long), fights::at(&mut c.waits.clone(), 0.5), fights::at(&mut c.waits, 0.9));
+                if st == "everything" {
+                    let p = |n: u32| n as f32 / c.ticks.max(1) as f32 * 100.0;
+                    println!("two of them on one spot {:.1}% of the time, one of them and the hero {:.1}%, somebody above the bars {:.1}%; blows at once 0 1 2 3+: {:.0} {:.0} {:.0} {:.0}%", p(c.lump), p(c.hug), p(c.high), p(c.blows[0]), p(c.blows[1]), p(c.blows[2]), p(c.blows[3]));
+                    let mut v: Vec<_> = c.lumps.iter().map(|(k, n)| (*n, k)).collect();
+                    v.sort_by(|a, b| b.cmp(a));
+                    println!("on one spot: {}", v.iter().take(12).map(|(n, k)| format!("{k} {:.2}%", p(*n))).collect::<Vec<_>>().join(", "));
+                    let mut v: Vec<_> = c.why.iter().map(|(k, n)| (*n, k)).collect();
+                    v.sort_by(|a, b| b.cmp(a));
+                    println!("the hero, and they: {}", v.iter().take(10).map(|(n, k)| format!("{k} {:.0}%", *n as f32 / c.dead.max(1) as f32 * 100.0)).collect::<Vec<_>>().join(", "));
+                }
+            }
+        }
+        "bosses" => {
+            // How long does each of them last, and does he get a word in? bosses [runs] [skill] [stage]
+            let (runs, skill, only) = (a.get(2).and_then(|s| s.parse().ok()).unwrap_or(6), a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.6), a.get(4).cloned().unwrap_or_default());
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            let jobs: Vec<(String, String)> = g.stages.iter().filter(|(s, d)| s.contains(&only) && d.encounters.iter().any(|e| e.boss)).flat_map(|(s, _)| heroes.iter().map(move |h| (s.clone(), h.clone()))).collect();
+            println!("{:19} won   lasts: s, shortest, longest   first blow after   most lost in one go   blows a minute   in the air   helpless   hero: lives, damage", "");
+            for ((_, h), mut r) in jobs.iter().zip(parallel(&jobs, |(st, h)| fights::reign(st, h, runs, skill))) {
+                let (n, t) = (r.runs.max(1) as f32, r.ticks.iter().sum::<u32>().max(1) as f32);
+                println!("{:11} {h:7} {:2}/{:<2} {:8.0} {:6} {:6} {:19} {:18.0}% {:16.0} {:14.0}% {:9.0}% {:12.1} {:6.0}", r.who, r.won, r.runs, t / n / 60.0, fights::at(&mut r.ticks.clone(), 0.0) / 60, fights::at(&mut r.ticks, 1.0) / 60, fights::at(&mut r.first, 0.9), r.worst * 100.0, r.blows as f32 / t * 3600.0, r.air as f32 / t * 100.0, r.out as f32 / t * 100.0, r.lives as f32 / n, r.taken / n);
+            }
+        }
         "crowd" => {
             // Can you see your fighter? crowd [runs] [skill] [stage] [lead]
             let runs: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(4);
@@ -1027,6 +1071,6 @@ fn main() {
                 println!("{name:26} {sum:6.1} cm in all   worst tick {worst:5.1} cm at {when}");
             }
         }
-        x => eprintln!("unknown command {x}. Try: check, play, night, crowd, brawl, feet, reach, apply, dist, songs, sounds"),
+        x => eprintln!("unknown command {x}. Try: check, play, night, crowd, tail, bosses, brawl, feet, reach, apply, dist, songs, sounds"),
     }
 }

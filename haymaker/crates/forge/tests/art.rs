@@ -52,7 +52,10 @@ fn every_thing_and_every_kit_is_there() {
     for m in props::MODELS {
         sound(&scenery::mesh(&props::parts(m), Way { row: 0, px: props::fine(m), wall: false, thing: true }), m);
     }
-    for k in kits().into_iter().chain(["skyline", "rooftops", "harbor", "hills", "keep"]) {
+    // Nothing yet, which is what a wall is while somebody is writing it.
+    let bare: Piece = serde_json::from_value(json!({"kit":"made","x":0,"w":300})).unwrap();
+    assert!(scenery::piece(&bare, 0).i.is_empty());
+    for k in kits().into_iter().filter(|k| *k != "made").chain(["skyline", "rooftops", "harbor", "hills", "keep"]) {
         let p: Piece = serde_json::from_value(json!({"kit":k,"x":0,"w":300,"height":120})).unwrap();
         sound(&scenery::piece(&p, 0), k);
     }

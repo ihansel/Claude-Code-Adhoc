@@ -102,6 +102,9 @@ pub fn levels(m: &mut Mesh, all: &[Limits]) {
 }
 
 fn fold(all: &[Vtx], mut tris: Vec<u32>, l: Limits) -> Vec<u32> {
+    if tris.is_empty() {
+        return tris;
+    }
     let n = all.len();
     let p: Vec<V3> = all.iter().map(|v| v3(v.p[0], v.p[1], v.p[2])).collect();
     let mut q = vec![Quad::default(); n];

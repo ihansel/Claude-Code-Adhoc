@@ -4,7 +4,8 @@ use haymaker_synth::{sfx, song};
 use serde_json::Value;
 
 fn read(p: &str) -> Value {
-    let t = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data").join(p)).unwrap();
+    let top = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let t = std::fs::read_to_string(top.join("games/tidebreakers").join(p)).or_else(|_| std::fs::read_to_string(top.join("kit").join(p))).unwrap();
     // The data allows // comments. None of these files has one inside a string.
     serde_json::from_str(&t.lines().map(|l| l.split("//").next().unwrap()).collect::<Vec<_>>().join("\n")).unwrap_or_else(|e| panic!("{p}: {e}"))
 }
@@ -14,7 +15,7 @@ fn rms(b: &[f32]) -> f32 {
 
 #[test]
 fn songs() {
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/songs");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../games/tidebreakers/songs");
     let names: Vec<String> = std::fs::read_dir(dir).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into()).collect();
     assert!(names.len() >= 12);
     std::thread::scope(|s| {

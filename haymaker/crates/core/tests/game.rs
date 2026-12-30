@@ -10,20 +10,7 @@ use std::path::Path;
 use std::rc::Rc;
 
 fn files() -> Files {
-    fn walk(d: &Path, root: &Path, out: &mut Files) {
-        for e in std::fs::read_dir(d).unwrap() {
-            let p = e.unwrap().path();
-            if p.is_dir() {
-                walk(&p, root, out)
-            } else {
-                out.0.insert(p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), std::fs::read_to_string(&p).unwrap());
-            }
-        }
-    }
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    let mut f = Files(Default::default());
-    walk(&root, &root, &mut f);
-    f
+    Files::default()
 }
 type Cast = (Rc<GameData>, Rc<Vec<Kit>>);
 fn game() -> Cast {

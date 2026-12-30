@@ -9,7 +9,9 @@ const HM = self.HM = { ready: null };
   let ex, reply = null, failed = false;
   const mem = () => ex.memory;
   const S = (p, n) => td.decode(new Uint8Array(ex.memory.buffer, p, n));
-  const store = { get(k) { try { return localStorage.getItem('haymaker.' + k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem('haymaker.' + k, v); } catch (e) { /* private mode */ } } };
+  // Games on one address keep out of each other's drawers. The first one's has no name on it.
+  const id = document.documentElement.dataset.game, own = !id || id === 'tidebreakers' ? 'haymaker.' : `haymaker.${id}.`;
+  const store = { get(k) { try { return localStorage.getItem(own + k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(own + k, v); } catch (e) { /* private mode */ } } };
   HM.store = store;
 
   const fail = (e) => {

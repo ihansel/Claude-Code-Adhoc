@@ -8,7 +8,7 @@ use crate::stage::Entry;
 use haymaker_forge::math::Rng;
 use serde::{Deserialize, Serialize};
 
-/// Everything about the mode that can be changed: `data/night.jsonc`.
+/// Everything about the mode that can be changed: a game's `night.jsonc`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Night {

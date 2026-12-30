@@ -61,6 +61,10 @@ pub enum Joint {
     Butt,
 }
 
+/// What a blow can look like as it lands. `block`, `grab`, `parry`, `steam`,
+/// `wall` and `armor` the engine uses itself.
+pub const FX: [&str; 18] = ["spark", "bang", "super", "slash", "ice", "zap", "sing", "steam", "wet", "fire", "grab", "wall", "slam", "parry", "block", "dent", "armor", "wood"];
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Hit {
@@ -295,6 +299,8 @@ pub struct Binds {
 }
 
 impl Binds {
+    /// Every one of them that names a single move.
+    pub const NAMES: [&'static str; 19] = ["finish_lift", "finish_push", "charge", "back", "dash", "air", "air_down", "air_neutral", "special", "special_dir", "special_air", "superm", "pummel", "throw_fwd", "throw_back", "swing", "stab", "toss", "flick"];
     /// The move behind a bind.
     pub fn named(&self, n: &str) -> Option<&String> {
         Some(match n {

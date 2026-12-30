@@ -26,8 +26,12 @@ pub fn fine(model: &str) -> f32 {
 /// Weapons lie along +X with the grip at the origin; everything else stands on
 /// the ground.
 pub fn parts(model: &str) -> Vec<Part> {
+    named(model).unwrap_or_else(|| vec![part(mat::ACCENT).add(at(ell(0.1, 0.1, 0.1), 0.0, 0.1, 0.0))])
+}
+/// The same, or nothing if there is no such thing.
+pub fn named(model: &str) -> Option<Vec<Part>> {
     let x = v3(1.0, 0.0, 0.0);
-    match model {
+    Some(match model {
         "pipe" => vec![
             part(mat::METAL).add(rod(v3(-0.10, 0.0, 0.0), v3(0.62, 0.0, 0.0), 0.024, 0.024)),
             part(mat::METAL).add(Prim::new(Shape::Cyl(0.045, 0.040, 0.008), M3::rot_z(-1.5708), v3(0.60, 0.0, 0.0), 0.0)).group(2),
@@ -412,6 +416,6 @@ pub fn parts(model: &str) -> Vec<Part> {
         "puddle" => crate::hull::puddle(),
         // `bow HOPE`: the front of a ship of that name.
         m if m.starts_with("bow") => crate::hull::bow(m[3..].trim()),
-        _ => vec![part(mat::ACCENT).add(at(ell(0.1, 0.1, 0.1), 0.0, 0.1, 0.0))],
-    }
+        _ => return None,
+    })
 }

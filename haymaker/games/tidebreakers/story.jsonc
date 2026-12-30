@@ -21,9 +21,9 @@
     {"kind":"perk","id":"p1","next":"c1"},
     {"kind":"choice","id":"c1","title":"THREE WAYS TO THE POINT","choices":[["HIGH ROAD: jump the night freight tram","s2a"],["LOW ROAD: the smugglers' cut under the city","s2b"],["SHORT CUT: in at one end of the cannery and out at the other","s2d"]],
      "views":[
-      {"cam":[715,84,0.92],"cast":[{"who":"siren","clip":"guard","x":822,"z":14,"left":true},{"who":"grit","tint":"brack","clip":"guard","x":858,"z":54,"left":true},{"who":"lead","clip":"run","x":706,"z":52},{"who":"second","clip":"run","x":630,"z":26}]},
-      {"cam":[655,62,1.02],"cast":[{"who":"hatch","clip":"guard","x":742,"z":18,"left":true},{"who":"gaff","clip":"guard","x":566,"z":10,"left":true},{"who":"lead","clip":"idle","x":660,"z":62},{"who":"second","clip":"idle","x":604,"z":46}]},
-      {"cam":[1086,64,0.86],"cast":[{"who":"grit","clip":"ko","x":1030,"z":62},{"who":"ma","clip":"ride","x":1190,"z":26,"left":true},{"who":"lead","clip":"guard","x":980,"z":20},{"who":"second","clip":"idle","x":930,"z":50}]}]},
+      {"cam":[715,84,0.92],"cast":[{"who":"siren","clip":"idle","x":822,"z":14,"left":true},{"who":"grit","tint":"brack","clip":"idle","x":858,"z":54,"left":true},{"who":"lead","clip":"run","x":706,"z":52},{"who":"second","clip":"run","x":630,"z":26}]},
+      {"cam":[655,62,1.02],"cast":[{"who":"hatch","clip":"idle","x":742,"z":18,"left":true},{"who":"gaff","clip":"idle","x":566,"z":10,"left":true},{"who":"lead","clip":"idle","x":660,"z":62},{"who":"second","clip":"idle","x":604,"z":46}]},
+      {"cam":[1086,64,0.86],"cast":[{"who":"grit","clip":"ko","x":1030,"z":62},{"who":"ma","clip":"ride","x":1190,"z":26,"left":true},{"who":"lead","clip":"idle","x":980,"z":20},{"who":"second","clip":"idle","x":930,"z":50}]}]},
     {"kind":"stage","id":"s2a","stage":"tram","next":"p2"},
     {"kind":"stage","id":"s2b","stage":"undercroft","next":"p2"},
     {"kind":"stage","id":"s2d","stage":"cannery","next":"p2"},

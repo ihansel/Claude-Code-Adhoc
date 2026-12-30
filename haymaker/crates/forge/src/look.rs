@@ -40,6 +40,20 @@ pub mod mat {
     ];
 }
 
+/// Every word a [`Look`] may be written in. Any other would be drawn as if it
+/// were not there, so the data is held to these when it is loaded.
+pub const HAIR: &[&str] = &["bald", "buzz", "short", "flattop", "slick", "spiky", "mohawk", "undercut", "ponytail", "topknot", "bun", "braid", "twintails", "bob", "long", "waves", "mane", "curly", "afro", "dreads", "shock", "quiff", "whip", "loaf", "fallen"];
+pub const HATS: &[&str] = &["none", "beanie", "cap", "bucket", "bandana", "durag", "captain", "hood", "souwester", "helmet", "diver", "hankie", "topper", "welder", "lantern", "bicorne", "fishhead", "drowned"];
+pub const TOPS: &[&str] = &["bare", "tank", "singlet", "crop", "tee", "shirt", "longsleeve", "hoodie"];
+pub const OVERS: &[&str] = &["none", "vest", "jacket", "coat", "cloak", "robe", "gown", "lifevest", "plate", "bell", "oilskin"];
+pub const LEGS: &[&str] = &["jeans", "cargo", "baggy", "bells", "camo", "shorts", "trunks", "tights", "overalls"];
+pub const SHOES: &[&str] = &["boots", "ankle", "sneakers", "waders", "heels", "bare"];
+pub const HANDS: &[&str] = &["bare", "wraps", "gloves", "fingerless", "gauntlets", "opera", "boxing", "rubbers"];
+pub const FACES: &[&str] = &["stubble", "moustache", "handlebar", "walrus", "goatee", "chops", "beard", "bigbeard", "seabeard", "mask", "kerchief", "gasmask", "shades", "goggles", "eyepatch", "scar", "lipstick", "warpaint", "stripesface", "plaster", "cigar", "wisps", "bulbnose", "hooknose", "brokennose", "broadnose", "roundcheeks", "bolt", "lens", "ruddy", "freckles", "mole", "fulllips", "heavylids", "stare", "smirk", "sour", "pebbles"];
+pub const GEAR: &[&str] = &["belt", "disc", "clasp", "studs", "title", "sash", "rope", "chain", "scarf", "suspenders", "bandolier", "satchel", "pouches", "pockets", "backpack", "tank", "apron", "padr", "padl", "epaulets", "armband", "bracers", "kneepads", "longwraps", "rings", "earrings", "badge", "tattoo", "blackwork", "stripe", "stripes", "plaid", "floral", "legcamo", "highcollar", "turtle", "tight", "panel", "long", "torn", "nofringe", "rows", "spikes", "fur", "knives", "loot", "candle", "anchor", "legplaid", "loadline", "bands", "toecaps", "horns", "headlamp", "jaws", "starfish", "mitt", "pins", "hull", "lifering", "peg"];
+pub const PRINTS: &[&str] = &["none", "rook", "moon", "undertow", "bones", "loadline"];
+pub const BLACKS: &[&str] = &["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe", "", "lamplit", "slash", "salt"];
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Look {
@@ -215,11 +229,11 @@ impl Default for Look {
 impl Look {
     /// The number the shader knows the mark by.
     pub fn printed(&self) -> u8 {
-        ["none", "rook", "moon", "undertow", "bones", "loadline"].iter().position(|m| *m == self.mark).unwrap_or(0) as u8
+        PRINTS.iter().position(|m| *m == self.mark).unwrap_or(0) as u8
     }
     /// The number the shader knows the blacks of the face by.
     pub fn laid(&self) -> i32 {
-        ["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe", "", "lamplit", "slash", "salt"].iter().position(|m| *m == self.blacks).unwrap_or(0) as i32
+        BLACKS.iter().position(|m| *m == self.blacks).unwrap_or(0) as i32
     }
     /// Which marks show when this much of their health is left, 1 to 0, one
     /// bit each.

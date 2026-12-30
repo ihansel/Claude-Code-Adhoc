@@ -6,7 +6,6 @@ use haymaker_core::kit::Kit;
 use haymaker_core::sim::St;
 use haymaker_core::stage::{Entry, Phase};
 use haymaker_core::*;
-use std::path::Path;
 use std::rc::Rc;
 
 fn files() -> Files {
@@ -496,24 +495,68 @@ fn the_story_ends() {
     assert_eq!(seen.len(), g.story.nodes.len(), "some of the story cannot be reached");
 }
 
-/// Mistakes in a file are refused with its name, not half accepted.
+/// A slip in the data is found as it is loaded, and what is said about it names
+/// the file, the place in it, and what was probably meant.
 #[test]
 fn mistakes_are_named() {
-    for (name, from, to) in [
-        ("tuning.jsonc", "\"gravity\"", "\"gravitas\""),
-        ("fighters/rook.jsonc", "\"hand_r\"", "\"tail\""),
-        ("stages/fishmarket.jsonc", "\"who\":\"grit\"", "\"who\":\"nobody\""),
-        ("fighters/grit.jsonc", "\"name\"", "\"hero\":true, \"name\""),
-        ("story.jsonc", "\"next\":\"s1\"", "\"nxt\":\"s1\""),
-        ("story.jsonc", "\"next\":\"s1\"", "\"next\":\"s99\""),
-    ] {
+    // Where, what stands there, what somebody writes instead, and what they are told.
+    let slips = [
+        ("tuning.jsonc", "\"gravity\"", "\"gravitas\"", "tuning.jsonc: gravitas: unknown field; did you mean \"gravity\"?"),
+        ("tuning.jsonc", "\"gravity\":", "\"gravity\":\"low\", \"x\":", "tuning.jsonc: gravity: is \"low\", but should be a number"),
+        ("items.jsonc", "\"kind\":\"food\"", "\"kind\":\"fod\"", ".kind: no choice called \"fod\"; did you mean \"food\"?"),
+        ("fighters/rook.jsonc", "\"react\"", "\"reactt\"", "reactt: unknown field; did you mean \"react\"?"),
+        ("fighters/rook.jsonc", "\"hand_r\"", "\"hand_rr\"", "there is no \"hand_rr\" here; did you mean \"hand_r\"?"),
+        ("fighters/rook.jsonc", "\"chain\": [\"", "\"chain\": [\"x\",\"", "fighters/rook.jsonc: binds.chain[0]: no move called \"x\""),
+        ("fighters/rook.jsonc", "\"clip\":\"hook\"", "\"clip\":\"hok\"", ".clip: no clip called \"hok\"; did you mean \"hook\"?"),
+        ("fighters/rook.jsonc", "\"sfx\":\"whoosh\"", "\"sfx\":\"woosh\"", ".sfx: no sound called \"woosh\"; did you mean \"whoosh\"?"),
+        ("fighters/grit.jsonc", "\"name\"", "\"hero\":true, \"name\"", "fighters/grit.jsonc: binds.chain: a hero needs at least one blow in it"),
+        ("fighters/grit.jsonc", "\"hat\":\"", "\"hat\":\"x", "no hat called \"x"),
+        ("stages/fishmarket.jsonc", "\"who\":\"grit\"", "\"who\":\"girt\"", "stages/fishmarket.jsonc: encounters[0].waves[0][0].who: no fighter called \"girt\"; did you mean \"grit\"?"),
+        ("stages/fishmarket.jsonc", "\"music\": \"", "\"music\": \"x", "stages/fishmarket.jsonc: music: no song called \"x"),
+        ("stages/fishmarket.jsonc", "\"kit\":\"shop\"", "\"kit\":\"shoop\"", ".kit: no scenery called \"shoop\"; did you mean \"shop\"?"),
+        ("story.jsonc", "\"next\":\"s1\"", "\"nxt\":\"s1\"", "story.jsonc: nodes[0].nxt: unknown field; did you mean \"next\"?"),
+        ("story.jsonc", "\"next\":\"s1\"", "\"next\":\"s99\"", "story.jsonc: nodes[0].next: no node called \"s99\""),
+        ("story.jsonc", "\"stage\":\"tram\"", "\"stage\":\"trm\"", ".stage: no file in stages/ called \"trm\"; did you mean \"tram\"?"),
+        ("story.jsonc", "\"text\":\"@moe\"", "\"text\":\"@mo\"", "scenes.moe[1].text: lead_lines."),
+        ("night.jsonc", "\"who\":\"grit\"", "\"who\":\"grot\"", "no fighter called \"grot\"; did you mean \"grit\"?"),
+        ("anims.jsonc", "\"hip\"", "\"hipp\"", "no channel called \"hipp\"; did you mean \"hip\"?"),
+    ];
+    let (mut all, mut both) = (files(), vec![]);
+    for (name, from, to, told) in slips {
         let mut f = files();
-        let t = f.0[name].clone();
-        assert!(t.contains(from), "{name} no longer has {from}");
-        f.0.insert(name.into(), t.replacen(from, to, 1));
-        let e = GameData::load(&f).err().unwrap_or_else(|| panic!("{to} was let into {name}"));
-        assert!(e.contains(name.trim_end_matches(".jsonc").rsplit('/').next().unwrap()), "the message should name {name}: {e}");
+        let put = |t: &str| {
+            assert!(t.contains(from), "{name} no longer has {from}");
+            t.replacen(from, to, 1)
+        };
+        f.0.insert(name.into(), put(&f.0[name]));
+        let e = GameData::read(&f).err().unwrap_or_else(|| panic!("{to} was let into {name}"));
+        assert!(e.iter().any(|e| e.starts_with(name) && e.contains(told)), "{to} in {name} should be told as\n  {told}\nand was\n  {}", e.join("\n  "));
+        // Two of them are about the same words.
+        if all.0[name].contains(from) {
+            all.0.insert(name.into(), put(&all.0[name]));
+            both.push(told);
+        }
     }
+    // Made all at once, they are told all at once: none hides behind another.
+    let e = GameData::read(&all).err().unwrap();
+    for told in both {
+        assert!(e.iter().any(|e| e.contains(told)), "among many, this is missing: {told}\n  {}", e.join("\n  "));
+    }
+
+    let with = |name: &str, text: &str| {
+        let mut f = files();
+        f.0.insert(name.into(), text.into());
+        GameData::read(&f).err().unwrap_or_default().join("\n")
+    };
+    assert!(with("items.jsonc", "{\"a\": }").starts_with("items.jsonc: line 1, column 7"));
+    assert!(with("itms.jsonc", "{}").contains("did you mean \"items\"?"));
+    assert!(with("fighters/new.jsonc", "{\"base\":\"gritt\"}").contains("fighters/new.jsonc: base: no fighter called \"gritt\"; did you mean \"grit\"?"));
+    assert!(with("fighters/new.jsonc", "{\"base\":\"new\"}").contains("goes round in a circle"));
+    // What is wrong in the one somebody is made from is wrong there, and once.
+    let e = with("fighters/rook.jsonc", &files().0["fighters/rook.jsonc"].replacen("\"hand_r\"", "\"hand_rr\"", 1));
+    assert_eq!(e.lines().count(), 1, "{e}");
+    let e = with("fighters/new.jsonc", "{\"base\":\"grit\",\"stats\":{\"hp\":[1,2]}}");
+    assert_eq!(e, "fighters/new.jsonc: stats.hp: is a list, but should be a number");
 }
 
 /// Nobody gets hit out of nowhere: every blow an enemy can start gives at

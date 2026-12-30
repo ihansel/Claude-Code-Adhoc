@@ -6,12 +6,14 @@
   "enemy_tempo": 1.06,
   "air_speed": 1.14,     // time runs faster off the ground; arcs keep their shape
   "gravity": 0.34,
+  "drop": 1.25,          // how much faster a body that was sent flying comes down than it went up
+  "lid": 62,             // how high its feet may go: any higher and it is behind the health bars
   "hitstop": 0.9,        // multiplies every hit's freeze
   "shake": 1.0,
   "knockback": 1.0,
   "hero_damage": 1.15,
-  "enemy_damage": 0.57,
-  "enemy_hp": 0.92,
+  "enemy_damage": 0.51,
+  "enemy_hp": 0.84,
   "buffer": 12,          // ticks an early press is remembered
   "chain_window": 26,    // ticks to continue a combo after a hit
   "combo_timeout": 130,
@@ -19,7 +21,7 @@
   "wall_bounce": 0.62,
   "parry_window": 11,
   "dodge_invuln": 18,
-  "attackers": 3,        // enemies allowed to attack one hero at once
+  "attackers": 2,        // enemies allowed to attack one hero at once
   "aggression": 0.5,
   "regain": 0.45,        // green health won back per point of damage dealt
   "depth_range": 15,
@@ -49,6 +51,13 @@
   // Two heroes on one jaw: within `window` ticks the second blow is worth `dmg` times itself
   // and takes the body off its feet. `vice` is what it is called from both sides at once.
   "duet": {"window":14,"every":150,"dmg":1.7,"push":6.4,"lift":4.6,"meter":8,"call":"TOGETHER!","vice":"SANDWICH!"},
+  // A blow on a raised shield: both stand still for `hold` ticks, and he goes back `slide` units in
+  // `ticks`, `heavy` times that at most. The one that breaks it stops everything for `shatter`.
+  "block": {"hold":4,"slide":15,"heavy":1.8,"ticks":9,"shatter":12,"fling":30,"slow":16},
+  // How a gang stands about while it waits, on top of the `ring` each of them keeps: air between
+  // two of them, how much further back behind one who is about to strike, how far they fall back
+  // when somebody is sent flying. The last one left waits no longer than `sole` ticks between blows.
+  "mob": {"elbow":52,"rear":44,"gasp":38,"pinch":104,"wing":44,"lane":18,"close":46,"reach":50,"sole":14,"early":0.3},
   // Keeping somebody up who is beaten already: `pay` points for the first blow, twice that for
   // the second, and the one that makes it `blows` sends him the length of the street.
   "spite": {"blows":4,"pay":100,"last":1000,"meter":15,"push":11,"drop":"purse","call":"OVERKILL!"}

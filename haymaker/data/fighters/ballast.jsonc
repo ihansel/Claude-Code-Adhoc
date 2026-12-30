@@ -75,5 +75,5 @@
       {"p":"stance","+hip":[-0.02,-0.03,0],"ch":[64,-16,-2],"hd":[40,26,0],"hl":[0.32,-0.46,0.42],"gl":0,"face":[0.6,0.6,0],"d":4},
       {"p":"stance","+hip":[0.04,0.0,0],"ch":[70,-24,2],"hd":[40,18,0],"hl":[0.60,-0.34,0.40],"gl":0,"face":[0.4,0.6,0],"d":7},
       {"p":"stance","+hip":[-0.02,-0.03,0],"ch":[66,-18,-1],"hd":[40,24,0],"hl":[0.32,-0.46,0.42],"gl":0,"face":[0.6,0.6,0],"d":6}]}}},
-  "brain": {"last":["WHO'S LEFT? ...OH.","IS IT JUST ME?"],"nerve":0.35,"ring":110,"tactics":[{"move":"slap","max":56,"weight":3,"cool":70},{"move":"belly","min":60,"max":200,"weight":3,"cool":130},{"move":"stomp","max":74,"weight":1,"cool":150}]}
+  "brain": {"last":["WHO'S LEFT? ...OH.","IS IT JUST ME?"],"nerve":0.35,"ring":116,"tactics":[{"move":"slap","max":56,"weight":3,"cool":70},{"move":"belly","min":60,"max":200,"weight":3,"cool":130},{"move":"stomp","max":74,"weight":1,"cool":150}]}
 }

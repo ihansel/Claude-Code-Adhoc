@@ -67,5 +67,5 @@
       {"p":"stance","+hip":[-0.03,0.05,0],"ch":[54,42,0],"hd":[120,-8,-8],"hr":[0.40,-0.36,0.20],"hl":[0.50,-0.38,-0.10],"face":[0.4,0,1],"d":17},
       {"p":"stance","+hip":[-0.01,0.02,0],"ch":[34,54,0],"hd":[12,0,8],"d":6},
       {"p":"stance","+hip":[0,0.0,0],"ch":[34,58,0],"hd":[10,4,8],"d":16}]}}},
-  "brain": {"last":["IT'S GONE VERY QUIET.","WHO PUT THE OTHERS OUT?"],"nerve":0.5,"ring":190,"far":170,"tactics":[{"move":"lob","min":90,"max":330,"weight":3,"cool":150},{"move":"shove","max":52,"weight":3,"cool":60}]}
+  "brain": {"last":["IT'S GONE VERY QUIET.","WHO PUT THE OTHERS OUT?"],"nerve":0.5,"ring":176,"far":170,"tactics":[{"move":"lob","min":90,"max":330,"weight":3,"cool":150},{"move":"shove","max":52,"weight":3,"cool":60}]}
 }

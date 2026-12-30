@@ -131,6 +131,14 @@ pub struct Mind {
     /// Ticks until they give another order to the belts because they must.
     pub signal: u32,
     pub age: u32,
+    /// Ticks for which a blocked blow still pushes them back, and how far in all.
+    pub rock: u32,
+    pub give: f32,
+    /// A boss: how many of the `floors` are behind them, whether they owe an
+    /// answer, and whether they have made their first blow.
+    pub phase: usize,
+    pub owed: bool,
+    pub opened: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -511,6 +519,7 @@ impl World {
         self.step_fires();
         self.muster();
         self.separate();
+        self.berth();
         self.strew();
         self.tally();
         self.furniture();

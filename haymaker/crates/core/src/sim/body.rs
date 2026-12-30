@@ -201,7 +201,8 @@ impl World {
                 a.spin += a.spin_v;
                 let heavy = 1.0 + a.jug as f32 * self.data.tuning.juggle_weight;
                 let k = self.data.tuning.air_speed;
-                a.vy -= g * heavy * (0.85 + 0.15 * kit.def.stats.weight) * k;
+                self.lid(a);
+                a.vy -= g * heavy * (0.85 + 0.15 * kit.def.stats.weight) * k * if a.vy < 0.0 && !a.lost { self.data.tuning.drop } else { 1.0 };
                 a.y += a.vy * k;
                 if a.vx * a.cruise > a.cruise * a.cruise {
                     a.vx += (a.cruise - a.vx) * 0.15;
@@ -442,7 +443,7 @@ impl World {
 
     pub(crate) fn walls(&mut self, a: &mut Actor) {
         let (lo, hi) = (self.cam - self.run.past[0] + 15.0, self.cam + VIEW_W + self.run.past[1] - 15.0);
-        if (a.x + a.vx <= lo && a.vx < -2.4) || (a.x + a.vx >= hi && a.vx > 2.4) {
+        if (a.x + a.vx <= lo && a.vx < -1.6) || (a.x + a.vx >= hi && a.vx > 1.6) {
             a.vx = -a.vx * self.data.tuning.wall_bounce;
             a.vy = a.vy.max(3.3);
             a.jug += 1;

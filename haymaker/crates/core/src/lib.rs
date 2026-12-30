@@ -3,9 +3,11 @@
 
 pub mod ai;
 pub mod belts;
+mod berth;
 pub mod bot;
 pub mod data;
 pub mod duet;
+mod guard;
 pub mod hoist;
 pub mod house;
 pub mod kit;

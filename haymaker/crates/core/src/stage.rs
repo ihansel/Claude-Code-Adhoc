@@ -316,7 +316,7 @@ impl World {
         }
         let d = a.mind.gx - a.x;
         a.face = if d >= 0.0 { 1.0 } else { -1.0 };
-        let run = a.team == 1 && kit.def.brain.runs;
+        let run = a.team == 1 && (kit.def.brain.runs || !a.boss && self.thin());
         self.set_clip(a, if run { "run" } else { "walk" });
         // Somebody in the doorway: round him, not through him.
         let block = self.actors.iter().find(|o| a.team == 1 && o.id != 0 && o.id != a.id && o.team == 1 && !o.gone && o.st != St::Fly && (o.x - a.x) * a.face > -10.0 && (o.x - a.x) * a.face < 74.0 && (o.z - a.z).abs() < 30.0).map(|o| (o.z, o.st == St::Enter));
@@ -553,10 +553,7 @@ impl World {
                 if self.run.queue.is_empty() {
                     let left = self.live_foes();
                     if self.run.wave < e.waves.len() {
-                        // Whoever lies on the floor is nobody to fight: the next
-                        // ones do not wait for them to get up.
-                        let up = self.actors.iter().filter(|a| a.team == 1 && a.alive() && !matches!(a.st, St::Down | St::Fly | St::GetUp | St::Thrown)).count();
-                        if left.min(up + (left > 2) as usize * left) <= if self.run.wave == 0 { 99 } else if e.overlap == 0 { 0 } else { (e.overlap + self.data.tuning.crowding) as usize } {
+                        if self.wanted(&e) {
                             for (i, s) in e.waves[self.run.wave].iter().enumerate() {
                                 self.run.queue.push(((s.delay + i as u32 * 14) * 2 / 3, s.clone()));
                             }

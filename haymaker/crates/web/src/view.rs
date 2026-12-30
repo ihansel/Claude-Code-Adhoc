@@ -9,7 +9,6 @@ use crate::gl::Geo;
 use crate::render::*;
 use crate::studio::pant;
 use haymaker_core::data::*;
-use haymaker_core::ai::WING;
 use haymaker_core::sim::*;
 use haymaker_core::stage::Phase;
 use haymaker_core::tether::Haul;
@@ -747,7 +746,7 @@ impl Crew {
             let few = w.foes().filter(|a| a.alive()).count() <= 2;
             want.zoom = if few { clamp(740.0 / span, 1.10, 1.46) } else { clamp(700.0 / span, 1.04, 1.34) };
             // A mob needs more page than there is: the eye steps back for it.
-            let mob = w.wing() / WING;
+            let mob = w.wing() / w.data.tuning.mob.wing.max(1.0);
             if mob > 0.0 {
                 want.zoom = want.zoom.min(mix(1.08, 0.95, mob));
                 want.up += 0.10 * mob;

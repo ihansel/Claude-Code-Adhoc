@@ -43,6 +43,11 @@
     "relax": {"loop":true,"keys":[
       {"p":"stand","hip":[-0.10,0.90,0.02],"pel":[50,12,-5],"ch":[52,26,4],"hd":[34,-14,0],"hr":[0.56,-0.46,0.22],"hl":[0.60,-0.40,-0.04],"er":[-0.6,-0.4,1],"el":[0.2,-0.4,-1],"fr":[-0.34,0,0.14],"tr":[10,60],"fl":[0.10,0,-0.12],"gr":1,"gl":0.7,"d":32},
       {"hip":[-0.09,0.885,0.025],"ch":[52,31,5],"hd":[34,-18,0],"d":32},{"hd":[60,-8,-4],"ch":[54,27,4],"d":26},{"hip":[-0.10,0.89,0.02],"hd":[26,-14,3],"d":26}]},
+    // It rang, and all of it went into him: shield and shoulders thrown back, heels in, and forward again.
+    "blocked": {"keys":[
+      {"p":"stance","hip":[-0.16,0.74,0],"pel":[52,2,0],"ch":[52,10,-4],"hd":[32,-22,6],"hr":[0.46,-0.10,0.22],"hl":[0.46,-0.30,-0.08],"wp":[112,0],"fr":[-0.80,0,0.16],"fl":[0.24,0,-0.18],"tl":[-16,12],"face":[0.7,0.6,1],"d":3},
+      {"p":"stance","hip":[-0.20,0.70,0],"pel":[52,4,0],"ch":[52,14,-3],"hd":[32,-18,4],"hr":[0.42,-0.12,0.22],"hl":[0.44,-0.32,-0.08],"wp":[108,0],"fr":[-0.82,0,0.16],"fl":[0.22,0,-0.18],"tl":[-12,12],"d":4,"e":"out"},
+      {"p":"stance","+hip":[-0.03,-0.02,0],"wp":[90,0],"d":5}]},
     // Knocks on it from behind.
     "dare": {"keys":[
       {"p":"stance","d":3},
@@ -76,6 +81,6 @@
       {"p":"stance","+hip":[-0.12,0.13,0],"ch":[54,13,0],"hd":[46,0,-6],"hr":[0.62,-0.38,0.22],"hl":[0.60,-0.60,-0.06],"face":[0,0.3,0.6],"d":18},
       {"p":"stance","+hip":[0.0,-0.06,0.05],"ch":[60,40,16],"hd":[36,-6,14],"hr":[0.64,-0.04,0.10],"hl":[0.60,-0.28,-0.14],"d":20},
       {"p":"stance","+hip":[0.02,-0.02,0],"d":14}]}}},
-  "brain": {"last":["WHO AM I GUARDING?","ABANDON... OH. THEY HAVE."],"nerve":0.55,"ring":84,"tactics":[{"move":"bash","min":20,"max":92,"weight":3,"cool":90},{"move":"slam","max":64,"weight":1.6,"cool":140},{"move":"hook","max":46,"weight":1.6,"cool":80}],
+  "brain": {"last":["WHO AM I GUARDING?","ABANDON... OH. THEY HAVE."],"nerve":0.55,"ring":108,"tactics":[{"move":"bash","min":20,"max":92,"weight":3,"cool":90},{"move":"slam","max":64,"weight":1.6,"cool":140},{"move":"hook","max":46,"weight":1.6,"cool":80}],
     "barks":[[0.45,"THAT'S SHIP'S PROPERTY!|MIND THE PAINT!|I SIGNED FOR THIS!|KNOCK FIRST!|MY GOOD DOOR!|WE'RE CLOSED!"]]}
 }

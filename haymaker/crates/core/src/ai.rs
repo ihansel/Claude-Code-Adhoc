@@ -8,28 +8,10 @@ use crate::sim::*;
 use crate::stage::Phase;
 use haymaker_forge::math::clamp;
 
-/// Air between two bodies who wait, besides what each of them is wide: arms and
-/// a stance take up more of the page than a body does.
-const ELBOW: f32 = 52.0;
-/// The nearest anybody waits. Closer is for whoever's turn it is.
-const RING: f32 = 112.0;
-/// The same with somebody in front whose turn it is.
-const REAR: f32 = 156.0;
-/// How much further off everybody stands for a moment after somebody was sent
-/// flying. A crowd that opens and closes is alive.
-const GASP: f32 = 38.0;
-/// Less than this between the hero and the edge of the page, and nobody goes there.
-const PINCH: f32 = 104.0;
 /// Ticks before the end of `alone` at which they swallow.
 const GULP: u32 = 24;
-/// Ticks of quiet before the last of a gang notices that they are.
-const LULL: u32 = 34;
 /// Ticks before the end of `swipe` at which the thing is in the hand.
 const SCOOP: u32 = 18;
-
-/// How far the wings of a mob may stand off the ordinary page, either side: the
-/// eye steps back to see them.
-pub const WING: f32 = 44.0;
 
 /// Whether somebody is standing in line, rather than fighting or on the floor.
 fn waits(o: &Actor) -> bool {
@@ -38,19 +20,45 @@ fn waits(o: &Actor) -> bool {
 
 impl World {
     /// How much further out this fight reaches than a page is wide: nothing for
-    /// four of them, all of [`WING`] for seven.
+    /// four of them, all of `mob.wing` for seven.
     pub fn wing(&self) -> f32 {
         // Where the floor ends there is nowhere to stand.
         if self.run.brink[1] > self.run.brink[0] {
             return 0.0;
         }
         let n = self.actors.iter().filter(|o| o.id != 0 && o.team == 1 && o.alive() && !o.boss).count() as f32;
-        WING * clamp((n - 4.0) / 3.0, 0.0, 1.0)
+        self.data.tuning.mob.wing * clamp((n - 4.0) / 3.0, 0.0, 1.0)
+    }
+
+    /// Whether a fight wants its next group: with one more standing than it says
+    /// itself (`overlap`, and `crowding` on top), so that there is no end of a
+    /// fight in the middle of one. Whoever lies on the floor is nobody to fight:
+    /// the next ones do not wait for them to get up.
+    pub(crate) fn wanted(&self, e: &Encounter) -> bool {
+        if self.run.wave == 0 {
+            return true;
+        }
+        let left = self.live_foes();
+        let up = self.actors.iter().filter(|a| a.team == 1 && a.alive() && !matches!(a.st, St::Down | St::Fly | St::GetUp | St::Thrown)).count();
+        if e.overlap == 0 {
+            // Somebody who is to be met alone, until there is little left of him.
+            let early = self.data.tuning.mob.early;
+            return left == 0 || left == 1 && self.foes().any(|a| a.hp > 0.0 && a.hp < a.max_hp * early);
+        }
+        left.min(up + if left > 2 { left } else { 0 }) <= (e.overlap + self.data.tuning.crowding) as usize
+    }
+
+    /// Whether whoever comes now had better run: hardly anybody is there.
+    pub(crate) fn thin(&self) -> bool {
+        self.run.phase == Phase::Fight && self.actors.iter().filter(|o| o.id != 0 && o.team == 1 && o.alive() && o.st != St::Enter).count() <= 2
     }
 
     pub fn think(&mut self, a: &mut Actor, kit: &Kit) {
         let br = &kit.def.brain;
-        let t = self.data.tuning.clone();
+        // Held on to, not copied: this runs for everybody, every tick.
+        let data = self.data.clone();
+        let t = &data.tuning;
+        let m = &t.mob;
         a.mind.age = a.mind.age.saturating_add(1);
         a.mind.cool = a.mind.cool.saturating_sub(1);
         if a.mind.slot {
@@ -69,9 +77,13 @@ impl World {
             return;
         }
         self.threshold(a, br);
+        if self.rocked(a) {
+            return;
+        }
         if let Some((at, mv)) = br.once.get(a.mind.vowed).filter(|_| !self.calm) {
             if a.hp <= a.max_hp * at {
                 a.mind.vowed += 1;
+                self.settle(a, br);
                 (a.vx, a.vz) = (0.0, 0.0);
                 self.start(a, mv);
                 return;
@@ -122,6 +134,9 @@ impl World {
         let adx = dx.abs();
         // All of them, not a shoulder: a blow nobody could see coming is no fight.
         let on_screen = a.x > self.cam + 36.0 && a.x < self.cam + VIEW_W - 36.0;
+        if on_screen && self.has_a_say(a, br, dx) {
+            return;
+        }
         let mut resting = matches!(tst, St::Down | St::GetUp | St::Dead | St::Enter | St::Pose | St::Thrown);
         // With a hose coming through at neck height nobody else swings: held up
         // by one and reaped by the other would be no fault of the player's.
@@ -140,20 +155,25 @@ impl World {
             }
         }
 
-        // The last one of a gang looks left, looks right, and understands.
-        if a.mind.alone < LULL && !br.boss && self.forsaken() {
-            // Not with somebody's fist in their face.
-            let room = a.mind.act == 0 && on_screen && !resting && adx > ELBOW + 20.0;
-            a.mind.alone += (a.mind.alone + 1 < LULL || room) as u32;
-        }
-        if a.mind.alone == LULL {
-            a.mind.alone += 1;
-            a.mind.slot = false;
-            self.act(a, "alone");
+        // Nobody is left but him: then he comes, and he comes now. No circling, no
+        // waiting for a turn, and what he thinks of it he says on the way.
+        let sole = !br.boss && !self.actors.iter().any(|o| o.id != 0 && o.team == 1 && o.alive() && self.kits[o.kit].def.brain.flees == 0);
+        if sole && a.mind.alone == 0 && self.forsaken() {
+            a.mind.alone = 1;
             if !br.last.is_empty() {
                 let n = self.rng.int(br.last.len() as u32) as usize;
                 self.events.push(Ev::Bark(a.id, br.last[n].clone()));
             }
+        }
+        if sole && !resting {
+            a.mind.act = 0;
+            a.mind.cool = a.mind.cool.min(m.sole).saturating_sub(1);
+            (a.mind.slot, a.mind.think) = (true, a.mind.think.min(2));
+        } else if a.mind.alone == 1 && resting && a.mind.act == 0 && on_screen && adx > 72.0 {
+            // The hero is on the floor, and nobody hits anybody there. So that is
+            // the moment to look left, look right, and understand.
+            a.mind.alone = 2;
+            self.act(a, "alone");
         }
 
         // Somebody on the floor gets the floor: whoever stands over them, or
@@ -166,14 +186,8 @@ impl World {
         // A start, a jeer, a beckoning hand: things people do while they wait.
         if a.mind.act > 0 {
             a.mind.act -= 1;
-            if a.mind.alone > LULL && kit.clip_ix.get("alone") == Some(&a.mind.play) {
-                if a.mind.act == GULP {
-                    self.events.push(Ev::Sfx("gulp".into(), a.x));
-                }
-                if a.mind.act == 0 {
-                    // Nothing for it, then.
-                    (a.mind.slot, a.mind.slot_t, a.mind.cool, a.mind.think) = (true, 0, 0, 0);
-                }
+            if a.mind.act == GULP && kit.clip_ix.get("alone") == Some(&a.mind.play) {
+                self.events.push(Ev::Sfx("gulp".into(), a.x));
             }
             a.vx *= 0.7;
             a.vz *= 0.7;
@@ -220,11 +234,11 @@ impl World {
                 a.mind.side = if dx > 0.0 { -1.0 } else { 1.0 };
             }
             let peers = |o: &&Actor| o.team == 1 && o.id != 0 && o.alive() && o.mind.target == tid;
-            // Too long without a blow, and a crowd is an audience. Then one more
-            // of them may go, and whoever can goes now.
             let mob = self.actors.iter().filter(peers).count();
-            let slots = self.actors.iter().filter(peers).filter(|o| o.mind.slot).count();
-            if !a.mind.slot && a.mind.cool == 0 && !resting && (br.boss || slots < t.attackers as usize + (br.far > 0.0 && mob > 5 || hot && mob > 2) as usize) {
+            // Whoever is in the middle of a blow has not finished his turn either:
+            // so many at one hero at once, and never one more.
+            let slots = self.actors.iter().filter(peers).filter(|o| o.mind.slot || o.st == St::Attack).count();
+            if !a.mind.slot && a.mind.cool == 0 && !resting && (br.boss || slots < t.attackers as usize) {
                 let eager = 0.36 + br.nerve * 0.45 * (0.5 + t.aggression);
                 // Whoever stands nearest on his side goes: nobody has to push
                 // through his own friends to get there.
@@ -241,16 +255,16 @@ impl World {
             let lane = |s: f32| wing + if s > 0.0 { self.cam + VIEW_W - 26.0 - tx } else { tx - self.cam - 26.0 };
             // Between the hero and the edge of the page there is no room for
             // anybody: whoever is there comes out, and nobody else goes in.
-            let pinned = |s: f32| lane(s) < PINCH;
+            let pinned = |s: f32| lane(s) < m.pinch;
             if a.mind.slot && !resting {
                 let near = if br.far > 0.0 { br.far } else { self.sweet(br) };
                 // One from the left and one from the right: a pincer can be
                 // read. A second pair of fists on one side only waits behind.
                 a.mind.side = if dx > 0.0 { -1.0 } else { 1.0 };
-                if pinned(a.mind.side) {
+                if pinned(a.mind.side) && !sole {
                     a.mind.side = -a.mind.side;
                 }
-                let taken = |s: f32| self.actors.iter().filter(peers).any(|o| o.mind.slot && o.mind.side == s && (o.mind.slot_t, a.id) > (a.mind.slot_t, o.id) && br.far <= 0.0);
+                let taken = |s: f32| self.actors.iter().filter(peers).any(|o| o.mind.side == s && br.far <= 0.0 && (o.st == St::Attack || o.mind.slot && (o.mind.slot_t, a.id) > (a.mind.slot_t, o.id)));
                 if taken(a.mind.side) {
                     if !taken(-a.mind.side) && lane(-a.mind.side) > 90.0 {
                         a.mind.side = -a.mind.side;
@@ -263,10 +277,10 @@ impl World {
                     }
                 }
                 // Not through a friend who is being beaten: from the other side.
-                if !br.boss && br.far <= 0.0 && shut(a.mind.side) && !shut(-a.mind.side) && !taken(-a.mind.side) && lane(-a.mind.side) > PINCH {
+                if !br.boss && br.far <= 0.0 && shut(a.mind.side) && !shut(-a.mind.side) && !taken(-a.mind.side) && lane(-a.mind.side) > m.pinch {
                     a.mind.side = -a.mind.side;
                 }
-                a.mind.gx = tx + a.mind.side * if mob > 2 && shut(a.mind.side) && !br.boss { near.max(REAR) } else { near };
+                a.mind.gx = tx + a.mind.side * if mob > 2 && shut(a.mind.side) && !br.boss { near.max(br.ring + m.rear) } else { near };
                 a.mind.gz = clamp(tz + self.rng.range(-5.0, 0.5), 1.0, self.depth() - 1.0);
             } else {
                 // The hero has walked past: then this is the side, unless there are
@@ -316,7 +330,7 @@ impl World {
 
         // Too far for that, but not too far for a run at it.
         let near = self.sweet(br);
-        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && !br.boss && br.far <= 0.0 && t.rush > 0.0 && a.st != St::Land && dz.abs() < 44.0 && (if dz.abs() > 12.0 { -8.0 } else { 6.0 }..t.rush * if few || hot { 1.5 } else { 1.0 }).contains(&(adx - near)) {
+        if a.face == want && a.mind.slot && a.mind.cool == 0 && on_screen && !resting && beat && !br.boss && br.far <= 0.0 && t.rush > 0.0 && a.st != St::Land && dz.abs() < if sole { 60.0 } else { 44.0 } && (if dz.abs() > 12.0 { -8.0 } else { 6.0 }..t.rush * if sole { 2.0 } else if few || hot { 1.5 } else { 1.0 }).contains(&(adx - near)) {
             if let Some((n, cool)) = self.pick(a, br, near).filter(|p| self.kits[a.kit].move_ix.get(&p.0).is_some_and(|m| self.kits[a.kit].moves[*m].shot.is_none())) {
                 self.swung = self.tick;
                 a.mind.slot = false;
@@ -417,7 +431,7 @@ impl World {
         let run = br.runs && far;
         // In quickly when it is their turn, and no hurry to get back in line.
         // And back a step, smartly, from somebody on the floor.
-        let gait = if turn && (hot || round || adx > 130.0) { 2.1 } else if vain && adx > 70.0 { 1.9 } else if round || a.mind.slot && !resting || resting && adx < RING { 1.8 } else if adx < 76.0 || self.tick < self.awe && !a.mind.slot && gx * dx < 0.0 { 1.9 } else if gx.abs() > 70.0 { 1.05 } else { 0.78 };
+        let gait = if turn && (sole || hot || round || adx > 130.0) { 2.1 } else if vain && adx > 70.0 { 1.9 } else if round || a.mind.slot && !resting || resting && adx < br.ring { 1.8 } else if adx < 76.0 || self.tick < self.awe && !a.mind.slot && gx * dx < 0.0 { 1.9 } else if gx.abs() > 70.0 { 1.05 } else { 0.78 };
         let sp = if run { st.run * 0.85 } else { st.walk * gait } * a.mind.drift.max(1.0) * (0.5 + 0.5 * self.data.tuning.pace);
         let still = gx.abs() < 5.0 && gz.abs() < 4.0;
         if still {
@@ -430,7 +444,7 @@ impl World {
             let easy = t.ease > 0.0 && !a.mind.slot && !a.boss && !resting && adx > if a.clip == kit.clip("relax") { t.ease - 26.0 } else { t.ease };
             self.set_clip(a, if borne && kit.clip_ix.contains_key("ride") { "ride" } else if easy { "relax" } else { "idle" });
         } else {
-            let vx = clamp(gx * 0.12, -sp, sp) * if adx < 76.0 || round || resting && adx < RING { 1.0 } else { brake };
+            let vx = clamp(gx * 0.12, -sp, sp) * if adx < 76.0 || round || resting && adx < br.ring { 1.0 } else { brake };
             // Up or down into the hero's lane is the last step before a blow, and
             // the one that is not to be dawdled over.
             let quick = if vain { 2.4 } else if turn { 1.7 } else { 1.0 };
@@ -468,11 +482,12 @@ impl World {
         before.sort_by(|p, q| (key(p), p.id).partial_cmp(&(key(q), q.id)).unwrap());
         // Somebody is about to swing over there: leave him the room for it.
         let busy = self.actors.iter().any(|o| o.id != 0 && o.id != a.id && o.team == 1 && o.alive() && o.mind.target == tid && o.mind.side == a.mind.side && (o.mind.slot || o.st == St::Attack));
-        let mut far = if busy { REAR } else { RING } + if self.tick < self.awe { GASP } else { 0.0 };
+        let m = &self.data.tuning.mob;
+        let mut far = self.kits[a.kit].def.brain.ring + if busy { m.rear } else { 0.0 } + if self.tick < self.awe { m.gasp } else { 0.0 };
         for (i, o) in before.iter().enumerate() {
             // Two who stand on different lanes may stand closer: there is floor
             // between them.
-            let air = ELBOW * 0.75;
+            let air = m.elbow * 0.75;
             far += air + wide(o) + before.get(i + 1).map_or(wide(a), |n| wide(n));
         }
         (far, before.len())
@@ -485,7 +500,8 @@ impl World {
     fn spot(&self, a: &Actor, (tx, tz): (f32, f32), tid: u32, left: f32, right: f32) -> (f32, f32) {
         let wide = |o: &Actor| self.kits[o.kit].half;
         let others: Vec<&Actor> = self.actors.iter().filter(|o| o.id != 0 && o.id != a.id && o.team == 1 && !o.gone && o.mind.target == tid).collect();
-        let near = RING + if self.tick < self.awe { GASP } else { 0.0 };
+        let m = &self.data.tuning.mob;
+        let near = self.kits[a.kit].def.brain.ring + if self.tick < self.awe { m.gasp } else { 0.0 };
         let far = self.depth();
         // Better shoulder to shoulder than over somebody on the floor.
         let floor = self.find(tid).is_some_and(|i| matches!(self.actors[i].st, St::Down | St::GetUp));
@@ -515,7 +531,7 @@ impl World {
                 }
                 // Where they are going, if they are going anywhere.
                 let (ox, oz) = if waits(o) { (o.mind.gx, o.mind.gz) } else { (o.x, o.z) };
-                let sep = wide(a) + wide(o) + ELBOW;
+                let sep = wide(a) + wide(o) + m.elbow;
                 let twin = if o.kit == a.kit { 1.25 } else { 1.0 };
                 let k = 1.0 - (ox - x).abs() / sep;
                 if k > 0.0 {
@@ -530,7 +546,7 @@ impl World {
         let mut best = (f32::MAX, (a.mind.gx, a.mind.gz));
         let mut look = |x: f32, z: f32, keep: f32| {
             let d = if x >= tx { right } else { left };
-            if (x - tx).abs() > d.max(PINCH) && d >= PINCH || d < PINCH {
+            if (x - tx).abs() > d.max(m.pinch) && d >= m.pinch || d < m.pinch {
                 return;
             }
             let c = cost(x, z) - keep;
@@ -719,7 +735,7 @@ impl World {
             n += t.weight;
         }
         if n > 0.0 {
-            (s / n).min(120.0)
+            (s / n).clamp(self.data.tuning.mob.reach, 120.0)
         } else {
             40.0
         }

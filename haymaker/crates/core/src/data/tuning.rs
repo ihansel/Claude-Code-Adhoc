@@ -14,6 +14,11 @@ pub struct Tuning {
     /// How fast time runs for anything off the ground. Arcs keep their shape.
     pub air_speed: f32,
     pub gravity: f32,
+    /// How much faster a body that was sent flying comes down than it went up.
+    pub drop: f32,
+    /// How high its feet may go, in stage units, whatever sent it there: higher
+    /// than this and it is behind the health bars. 0: no matter.
+    pub lid: f32,
     /// Multiplies every hit's freeze.
     pub hitstop: f32,
     pub shake: f32,
@@ -90,6 +95,68 @@ pub struct Tuning {
     pub voices: f32,
     pub duet: Duet,
     pub spite: Spite,
+    pub block: Block,
+    pub mob: Mob,
+}
+
+/// How a gang stands about while it waits for its turn: distances in stage
+/// units, on top of what each of them keeps by himself (`ring` in his brain).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Mob {
+    /// Air between two bodies who wait, besides what each of them is wide: arms
+    /// and a stance take up more of the page than a body does.
+    pub elbow: f32,
+    /// How much further back with somebody in front whose turn it is.
+    pub rear: f32,
+    /// How much further off everybody stands for a moment after somebody was sent
+    /// flying. A crowd that opens and closes is alive.
+    pub gasp: f32,
+    /// Less than this between the hero and the edge of the page, and nobody goes there.
+    pub pinch: f32,
+    /// How far the wings of a big one may stand off the ordinary page, either
+    /// side: the eye steps back to see them.
+    pub wing: f32,
+    /// Two of them nearer to each other than `close` along the street keep at least
+    /// `lane` between them in depth, whatever they are doing. 0: they do not.
+    pub lane: f32,
+    pub close: f32,
+    /// The nearest anybody goes to hit somebody: less, and two people are one.
+    pub reach: f32,
+    /// The longest the last one left waits between two blows of his, in ticks.
+    pub sole: u32,
+    /// Where a fight brings its groups one at a time (`overlap` 0): the share of
+    /// health the last of one still has when the next sets out.
+    pub early: f32,
+}
+impl Default for Mob {
+    fn default() -> Self {
+        Mob { elbow: 52.0, rear: 44.0, gasp: 38.0, pinch: 104.0, wing: 44.0, lane: 18.0, close: 46.0, reach: 50.0, sole: 14, early: 0.3 }
+    }
+}
+
+/// What a blow on a raised shield does to whoever is behind it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Block {
+    /// Ticks for which both of them stand still.
+    pub hold: u32,
+    /// How far an ordinary one sends him back, and how many times that the
+    /// heaviest does.
+    pub slide: f32,
+    pub heavy: f32,
+    /// How long he slides, and has nothing else on his mind.
+    pub ticks: u32,
+    /// The one that breaks it: how long that stands still, how far he goes, and
+    /// how long everything runs slowly afterwards.
+    pub shatter: u32,
+    pub fling: f32,
+    pub slow: u32,
+}
+impl Default for Block {
+    fn default() -> Self {
+        Block { hold: 4, slide: 15.0, heavy: 1.8, ticks: 9, shatter: 12, fling: 30.0, slow: 16 }
+    }
 }
 
 /// Blows on somebody who is beaten and has not come down yet.
@@ -142,11 +209,15 @@ impl Default for Tuning {
         Tuning {
             duet: Duet::default(),
             spite: Spite::default(),
+            block: Block::default(),
+            mob: Mob::default(),
             pace: 1.0,
             tempo: 1.0,
             enemy_tempo: 1.0,
             air_speed: 1.0,
             gravity: 0.34,
+            drop: 1.0,
+            lid: 0.0,
             hitstop: 1.0,
             shake: 1.0,
             knockback: 1.0,

@@ -77,6 +77,18 @@ pub struct Brain {
     /// A boss who waits, when somebody is reeling or in the air from what others
     /// have done to them. Anybody else does so anyway.
     pub fair: bool,
+    /// The first thing a boss does once the talking is over: a move that is
+    /// announced, from wherever they stand.
+    pub opener: String,
+    /// Shares of health, from the top down, that nothing takes a boss past before
+    /// they have answered. A boss with none of them can be beaten in one go.
+    pub floors: Vec<f32>,
+    /// The answer: made on reaching a floor, and on getting their guard back. Give
+    /// the move `armor`, or it is no answer.
+    pub answer: String,
+    /// How many blows keep a boss in the air before they come down whatever is
+    /// thrown at them; 0 any number.
+    pub juggles: u32,
     /// How a boss goes, instead of lying there until they fade.
     pub exit: Option<Exit>,
 }
@@ -100,7 +112,7 @@ pub struct Exit {
 }
 impl Default for Brain {
     fn default() -> Self {
-        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], last: vec![], calls: vec![], send: String::new(), release: String::new(), cues: vec![], once: vec![], rides: false, fair: false, exit: None, flees: 0, sack: vec![] }
+        Brain { nerve: 0.5, ring: 95.0, far: 0.0, evade: 0.0, runs: false, boss: false, tactics: vec![], barks: vec![], last: vec![], calls: vec![], send: String::new(), release: String::new(), cues: vec![], once: vec![], rides: false, fair: false, exit: None, opener: String::new(), floors: vec![], answer: String::new(), juggles: 0, flees: 0, sack: vec![] }
     }
 }
 

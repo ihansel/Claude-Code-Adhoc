@@ -6,6 +6,6 @@
     "page":["#080b14","#4b6886","#d8a040","#f2eeda","#ffd24a"],"rain":0.6,"wind":0.8,"wet":1.0,"saturation":1.1,"contrast":1.1},
   "sky": {"kit":"stormsky"},
   "floor": {"kit":"water","color":"#22406a","seed":2},
-  "wall": [{"kit":"beacon","x":140,"w":300,"z":-1.3,"color":"#e4e2dc"},{"kit":"ferry","x":690,"w":330,"z":-3.0,"go":-0.03,"color":"#2a3f6a"},{"kit":"reef","x":590,"w":240,"color":"#5a6478"}],
+  "wall": [{"kit":"beacon","x":140,"w":300,"z":-1.3,"color":"#e4e2dc"},{"kit":"ferry","words":"MARIGOLD","x":690,"w":330,"z":-3.0,"go":-0.03,"color":"#2a3f6a"},{"kit":"reef","x":590,"w":240,"color":"#5a6478"}],
   "lamps": [{"x":300,"y":178,"z":-2,"color":"#fff0b8","r":70,"power":0.7,"mode":"steady"},{"x":352,"y":40,"z":4,"color":"#ffb060","r":90,"power":0.8,"mode":"ember"}]
 }

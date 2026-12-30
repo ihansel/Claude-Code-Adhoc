@@ -71,7 +71,7 @@ pub fn named(model: &str) -> Option<Vec<Part>> {
             part(mat::GLOW).add(rod(v3(0.06, 0.0, 0.0), v3(0.22, 0.0, 0.0), 0.046, 0.046)).add(Prim { k: 0.05, ..rod(v3(-0.06, 0.0, 0.0), v3(0.06, 0.0, 0.0), 0.018, 0.022) }),
             part(mat::TOP).add(rod(v3(0.09, 0.0, 0.0), v3(0.19, 0.0, 0.0), 0.049, 0.049)).slab(v3(0.14, 0.0, 0.0), x, -0.045, 0.045).group(1),
         ],
-        // The Haddock family heirloom.
+        // Stiff as a board and held by the tail.
         "swordfish" => {
             let body = Prim::new(ell(0.52, 0.145, 0.10), M3::ID, v3(0.62, 0.0, 0.0), 0.0);
             vec![

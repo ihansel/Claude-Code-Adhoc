@@ -7,6 +7,6 @@
   "sky": {"kit":"night","stars":0.6},
   "far": [{"kit":"skyline","seed":21,"color":"#33427a","light":"#ffcf7a","height":52}],
   "floor": {"kit":"water","color":"#2c4a7e","seed":5},
-  "wall": [{"kit":"ferry","x":205,"w":330,"z":-1.0,"go":0.05,"color":"#2a3f6a"},{"kit":"reef","x":96,"w":150,"color":"#5a6478"},{"kit":"beacon","x":640,"w":300,"z":-6.0,"color":"#e4e2dc"}],
+  "wall": [{"kit":"ferry","words":"MARIGOLD","x":205,"w":330,"z":-1.0,"go":0.05,"color":"#2a3f6a"},{"kit":"reef","x":96,"w":150,"color":"#5a6478"},{"kit":"beacon","x":640,"w":300,"z":-6.0,"color":"#e4e2dc"}],
   "lamps": [{"x":300,"y":60,"z":12,"color":"#ffc46a","r":190,"power":1.0,"mode":"steady"},{"x":410,"y":52,"z":12,"color":"#ffc46a","r":170,"power":0.9,"mode":"steady"},{"x":310,"y":160,"z":0,"color":"#fff0c0","r":70,"power":0.6,"mode":"pulse"},{"x":710,"y":150,"z":-2,"color":"#fff0b8","r":90,"power":0.8,"mode":"steady"}]
 }

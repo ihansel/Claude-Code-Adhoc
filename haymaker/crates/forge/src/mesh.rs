@@ -201,27 +201,39 @@ pub fn net(part: &Part, cell: f32) -> (Vec<V3>, Vec<V3>, Vec<u32>, Vec<Lump>, f3
     // Vertices that sit on a cut edge.
     let mut sharp: Vec<bool> = vec![];
     let mut lumps = vec![];
-    let mut close: Vec<u16> = vec![];
+    let mut close = Near::default();
+    // Further than this from the surface only the sign of a corner matters.
+    let far = cell * 3.0;
     for bz in (0..nz).step_by(B) {
         for by in (0..ny).step_by(B) {
             for bx in (0..nx).step_by(B) {
                 let h = B as f32 * 0.5;
                 let c = o + v3(bx as f32 + h, by as f32 + h, bz as f32 + h) * cell;
                 part.close(c, reach * 1.6 + cell, &mut close);
-                if close.is_empty() || part.dist_of(&close, c).abs() > reach * 1.5 + cell {
+                if close.list.is_empty() || part.dist_of(&close, c, reach * 2.0 + cell).abs() > reach * 1.5 + cell {
                     continue;
+                }
+                // Most of a block near the surface is not at it: ask its eight
+                // corners again, each for itself, before going cell by cell.
+                let mut full = [false; 8];
+                for (i, f) in full.iter_mut().enumerate() {
+                    let q = c + v3((i & 1) as f32 - 0.5, (i >> 1 & 1) as f32 - 0.5, (i >> 2) as f32 - 0.5) * (h * cell);
+                    *f = part.dist_of(&close, q, reach * 2.0 + cell).abs() <= reach * 1.3 + cell;
                 }
                 let from = pos.len();
                 for z in bz..(bz + B).min(nz) {
                     for y in by..(by + B).min(ny) {
                         for x in bx..(bx + B).min(nx) {
+                            if !full[(x - bx) / 2 | (y - by) / 2 << 1 | (z - bz) / 2 << 2] {
+                                continue;
+                            }
                             let mut d = [0.0f32; 8];
                             let mut mask = 0u8;
                             for (i, q) in d.iter_mut().enumerate() {
                                 let (cx, cy, cz) = (x + (i & 1), y + (i >> 1 & 1), z + (i >> 2));
                                 let ix = cz * sxy + cy * sx + cx;
                                 if val[ix].is_nan() {
-                                    val[ix] = part.dist_of(&close, at(cx, cy, cz));
+                                    val[ix] = part.dist_of(&close, at(cx, cy, cz), far);
                                 }
                                 *q = val[ix];
                                 mask |= ((*q < 0.0) as u8) << i;

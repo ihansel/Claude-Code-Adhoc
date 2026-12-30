@@ -1,4 +1,4 @@
-//! The Commodore's car: a long saloon with too much chrome, in five states
+//! A gangster's car: a long saloon with too much chrome, in five states
 //! from polished to finished. It lies along X with its nose to +X, and the
 //! side that matters is +Z.
 

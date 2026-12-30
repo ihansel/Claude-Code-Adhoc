@@ -264,7 +264,7 @@ pub enum Bump {
     /// A boot in pen: half its size, and which foot.
     Boot(f32, f32),
     /// The body of a garment in pen: half its size, and a mark printed on it
-    /// (0 none, 1 rook, 2 moon, 3 undertow, 4 fishbone, 5 load line).
+    /// (0 none, 1 rook, 2 moon, 3 tide, 4 fishbone, 5 load line).
     Cloth(f32, u8),
     /// `Fist`, in bandages.
     Taped(f32, f32),

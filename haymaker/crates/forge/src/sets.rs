@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
 
-mod cannery;
+mod factory;
 mod castle;
 mod club;
 mod tower;
@@ -366,8 +366,8 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
         "foyer" => club::foyer(&mut b, p),
         "palm" => club::palm(&mut b),
         "ropes" => club::ropes(&mut b),
-        "cannery" => cannery::cannery(&mut b, p),
-        "chains" => cannery::chains(&mut b),
+        "factory" | "cannery" => factory::factory(&mut b, p),
+        "chains" => factory::chains(&mut b),
         "shaft" => tower::shaft(&mut b, p),
         "hoist" => tower::hoist(&mut b, p),
         "lamproom" => tower::lamproom(&mut b, p),
@@ -393,10 +393,11 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
     }
     b.parts
 }
+/// Arguments that change nothing but colours and lettering: a piece is the same
+/// piece, to the last scratch, whatever they say.
+pub const COLOURS: [&str; 4] = ["color", "neon", "paint", "words"];
 /// Kits the Workshop can offer.
-/// Arguments that only touch the palette.
-pub const COLOURS: [&str; 3] = ["color", "neon", "paint"];
-pub const KITS: [&str; 44] = ["rampart", "gatehouse", "tower", "hall", "palisade", "cottage", "tree", "brazier", "torch", "banner", "stakes", "lifeboat", "cannery", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "breach", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
+pub const KITS: [&str; 44] = ["rampart", "gatehouse", "tower", "hall", "palisade", "cottage", "tree", "brazier", "torch", "banner", "stakes", "lifeboat", "factory", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "breach", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
 
 fn shop(b: &mut B, p: &Piece) {
     let w = b.w;
@@ -424,7 +425,7 @@ fn shop(b: &mut B, p: &Piece) {
         let s = b.bx(METAL, [x0, 0.06, -0.12], [x1, top, -0.08]);
         s.bump = Bump::Slat(0.105, 1.1);
         // Somebody has been here with a spray can.
-        B::paint_text(s, RED, "UNDERTOW", mid, 0.95, -0.08, 0.42, 0.75);
+        B::paint_text(s, RED, p.str("words", "KEEP OUT"), mid, 0.95, -0.08, 0.42, 0.75);
         for (i, x) in [(0, -0.9f32), (1, 0.2), (2, 0.8)] {
             s.decals.push(Decal { vol: Prim::new(Shape::Ellipsoid(v(0.05, 0.22 + 0.05 * i as f32, 0.2)), M3::ID, v(mid + x, 0.80, -0.08), 0.0), mat: RED });
         }
@@ -1125,7 +1126,7 @@ fn lighthouse(b: &mut B, p: &Piece) {
         b.rod(IRON, v(c + sx * 0.92, 1.92, 0.0), v(c + sx * 0.92, 2.02, 0.26), 0.022);
         b.lantern(c + sx * 0.92, 1.72, 0.28, LAMP);
     }
-    b.sign(FRUIT, INK, "CALDER LIGHT", c, 2.78, 0.26, 0.17, 0.09);
+    b.sign(FRUIT, INK, p.str("words", "THE LIGHT"), c, 2.78, 0.26, 0.17, 0.09);
     // The anchor chain nobody has moved since 1891.
     for i in 0..9 {
         let x = 3.3 + i as f32 * 0.17;
@@ -1138,7 +1139,7 @@ fn lighthouse(b: &mut B, p: &Piece) {
 
 // ---- small worlds for the story pictures ---------------------------------------
 
-/// The Calder Light seen from the water: rock, stair, tower, lamp room. It can
+/// A lighthouse seen from the water: rock, stair, tower, lamp room. It can
 /// be `out`.
 fn beacon(b: &mut B, out: bool) {
     let c = b.w * 0.5;
@@ -1182,7 +1183,7 @@ fn beacon(b: &mut B, out: bool) {
     b.bx(WOOD2, [c + 0.92, 0.44, 0.10], [c + 1.05, 0.74, 0.18]);
 }
 
-/// The night boat Marigold, all lit up.
+/// A night ferry, all lit up; `words` is her name.
 fn ferry(b: &mut B, p: &Piece) {
     let w = b.w;
     let (x0, x1) = (0.15, w - 0.15);
@@ -1193,7 +1194,7 @@ fn ferry(b: &mut B, p: &Piece) {
     b.push(Part::new(WALL).add(hull).add(bow).slab(v(0.0, 0.0, 0.0), up, -0.12, 0.56));
     b.push(Part::new(RED).shell(&[hull, bow], 0.012).slab(v(0.0, 0.0, 0.0), up, -0.12, 0.09));
     b.push(Part::new(PAPER).shell(&[hull, bow], 0.014).slab(v(0.0, 0.50, 0.0), up, -0.035, 0.045));
-    let n = ((x1 - x0 - 1.65 - letter::measure(p.str("sign", "MARIGOLD")) * 0.13 / 6.0) / 0.24) as i32;
+    let n = ((x1 - x0 - 1.65 - letter::measure(p.str("words", "NIGHT BOAT")) * 0.13 / 6.0) / 0.24) as i32;
     for i in 0..n {
         let x = x0 + 0.5 + i as f32 * 0.24;
         b.push(Part::new(PANE).add(Prim::new(Shape::Cyl(0.05, 0.042, 0.0), M3::rot_x(90.0 * DEG), v(x, 0.32, 0.40), 0.0)));
@@ -1245,7 +1246,7 @@ fn ferry(b: &mut B, p: &Piece) {
     b.cable(INK, v(x0 + 0.3, 1.2, 0.0), v(br - 0.82, 2.72, 0.0), 0.05, 0.007);
     b.cable(INK, v(br - 0.82, 2.72, 0.0), v(x1 - 0.1, 0.72, 0.0), 0.05, 0.007);
     let u = 0.13 / 6.0;
-    let s = p.str("sign", "MARIGOLD");
+    let s = p.str("words", "NIGHT BOAT");
     let lx = x1 - 1.05 - letter::measure(s) * u;
     for (a, c) in letter::segments(s) {
         b.push(Part::new(PAPER).add(Prim::bone(v(lx + a[0] * u, 0.335 + a[1] * u - 0.02, 0.425), v(lx + c[0] * u, 0.335 + c[1] * u - 0.02, 0.425), 0.011, 0.011, 0.0))).line_group = 251;

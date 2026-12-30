@@ -60,7 +60,7 @@ pub struct Look {
     pub shoes: String,
     /// bare, wraps, gloves, fingerless, gauntlets, opera, boxing
     pub hands: String,
-    /// bald, buzz, short, flattop, slick, spiky, mohawk, undercut, ponytail,
+    /// bald, buzz, short, flattop, slicked, spiky, mohawk, undercut, ponytail,
     /// topknot, bun, braid, twintails, bob, long, waves, mane, curly, afro, dreads,
     /// shock (on end; under a hat, what sticks out of it), quiff (a prow of
     /// grease over shaved sides), whip (a tail as long as its owner, taped in
@@ -116,7 +116,8 @@ pub struct Look {
     /// `over2` down a tabard)
     pub gear: Vec<String>,
     /// Printed on the back of what they wear over the rest, small on its
-    /// breast, and large on an apron, a bib or a hull: none, rook, moon, undertow,
+    /// breast, and large on an apron, a bib or a hull: none, rook, moon, tide
+    /// (a ring, a wave and an arrow that goes down),
     /// bones, loadline (a ship's)
     pub mark: String,
     /// What a beating does to them, in steps: a list of marks for each, from
@@ -222,7 +223,8 @@ impl Default for Look {
 impl Look {
     /// The number the shader knows the mark by.
     pub fn printed(&self) -> u8 {
-        ["none", "rook", "moon", "undertow", "bones", "loadline"].iter().position(|m| *m == self.mark).unwrap_or(0) as u8
+        let mark = if self.mark == "undertow" { "tide" } else { &self.mark };
+        ["none", "rook", "moon", "tide", "bones", "loadline"].iter().position(|m| *m == mark).unwrap_or(0) as u8
     }
     /// The number the shader knows the blacks of the face by.
     pub fn laid(&self) -> i32 {

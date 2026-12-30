@@ -1713,8 +1713,8 @@ impl Tailor<'_> {
                 }
                 self.put(q.zone(z));
             }
-            "slick" | "ponytail" | "whip" | "braid" | "undercut" | "twintails" | "bun" | "topknot" => {
-                let tied = !matches!(l.hair.as_str(), "slick" | "undercut");
+            "slicked" | "slick" | "ponytail" | "whip" | "braid" | "undercut" | "twintails" | "bun" | "topknot" => {
+                let tied = !matches!(l.hair.as_str(), "slicked" | "slick" | "undercut");
                 if tied && l.has("rows") {
                     // Plaited flat to the head, nine rows from the brow to the
                     // knot, and skin in the partings.

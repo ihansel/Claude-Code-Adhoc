@@ -1,4 +1,4 @@
-//! Calder Canning: white tile, black iron, sulphur light and far too many tins.
+//! A place where fish go into tins: white tile, black iron, sulphur light and far too many tins.
 
 use super::*;
 
@@ -68,7 +68,7 @@ fn vat(b: &mut B, x: f32, z: f32, r: f32) {
 }
 
 /// One wall of it. `show`: `vats`, `hooks`, `tins`, `office` or `gate`.
-pub(super) fn cannery(b: &mut B, p: &Piece) {
+pub(super) fn factory(b: &mut B, p: &Piece) {
     let w = b.w;
     b.wall(WALL, 0.0, 1.16, w, 3.95, 0.0, Bump::Brick(0.34, 0.15));
     b.wall(PAPER, 0.0, 0.0, w, 1.16, 0.03, Bump::Tile(0.24, 0.18));
@@ -147,7 +147,7 @@ pub(super) fn cannery(b: &mut B, p: &Piece) {
             b.bx(RED, [x0 - 0.14, 0.0, 0.0], [x0, top + 0.14, 0.14]);
             b.bx(RED, [x1, 0.0, 0.0], [x1 + 0.14, top + 0.14, 0.14]);
             b.bx(RED, [x0 - 0.14, top, 0.0], [x1 + 0.14, top + 0.16, 0.14]);
-            let s = p.str("sign", "CALDER CANNING CO.");
+            let s = p.str("sign", p.str("words", "CANNING CO."));
             let cap = ((w - 0.9) / letter::measure(s).max(1.0) * 6.0).min(0.34);
             b.sign(RED, PAPER, s, c, 2.32, 0.12, cap, 0.14);
             for s in [-1.0f32, 1.0] {

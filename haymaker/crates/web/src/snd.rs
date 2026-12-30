@@ -141,7 +141,7 @@ impl Snd {
             _ => {}
         }
         let now = self.now;
-        let b = self.bank.get_mut(n).unwrap();
+        let Some(b) = self.bank.get_mut(n) else { return };
         // Two of the same on one tick would only be louder.
         if b.2 == now && now > 0 {
             return;
@@ -175,9 +175,10 @@ impl Snd {
         self.cries.push((now, rank));
         self.play(&format!("{what}@{who}"), gain, pan);
     }
-    /// A sound asked for by hand: a cry out of the throat named, or anybody's.
-    pub fn hear(&mut self, name: &str, who: &str) {
-        let whose = [who, "rook"].iter().map(|w| format!("{name}@{w}")).find(|n| self.throats.contains_key(n));
+    /// A sound asked for by hand: a cry out of the throat named, or
+    /// without one the first hero's.
+    pub fn hear(&mut self, name: &str, who: &str, lead: &str) {
+        let whose = [who, lead].iter().map(|w| format!("{name}@{w}")).find(|n| self.throats.contains_key(n));
         let Some(n) = whose else { return self.play(name, 1.0, 0.0) };
         while self.bank.get(&n).is_some_and(|b| (b.0.len() as u32) < takes(&b.1)) {
             self.take(&n);

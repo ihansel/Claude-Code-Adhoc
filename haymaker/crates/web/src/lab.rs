@@ -73,6 +73,7 @@ impl App {
     /// Whoever is the same as before keeps their clips, since compiling them is
     /// most of the wait, unless the `shared` poses have changed under them.
     pub fn reload(&mut self, shared: bool) -> Result<Vec<String>, String> {
+        let house = crate::house::read(&self.files)?;
         let g = GameData::load(&self.files)?;
         let kept = |k: &str, f: &Fighter| self.kits.iter().find(|o| !shared && o.id == k && o.def == *f).cloned();
         let kits = g.fighters.iter().map(|(k, f)| kept(k, f).map_or_else(|| Kit::build(k, f, &g.anims), Ok)).collect::<Result<Vec<Kit>, String>>()?;
@@ -89,6 +90,8 @@ impl App {
             a.clip = kits[k].clip(&name);
             a.ct = a.ct.min(kits[k].clips[a.clip].total as f32 - 1.0).max(0.0);
         }
+        crate::house::settle(house);
+        self.fx.looks = crate::house::now();
         self.kits = Rc::new(kits);
         self.data = Rc::new(g);
         self.world.kits = self.kits.clone();
@@ -125,7 +128,12 @@ impl App {
 
 pub fn run(a: &mut App, v: &Value) -> Value {
     let done = json!({"ok":true});
+    if let Err(e) = crate::door::check(a, v) {
+        return json!({ "err": e });
+    }
     match text(v, "do") {
+        "help" => crate::door::help(text(v, "name")),
+        "game" => json!({"game": a.data.story.title, "line": a.data.story.subtitle}),
         "files" => json!(a.files.0),
         "write" => {
             // {"files":{name:text}}: all of them take, or none do.
@@ -182,6 +190,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "story" => Some(json!(g.story)),
                 "sound" => g.sfx.get(id).cloned(),
                 "song" => g.songs.get(id).cloned(),
+                "shell" => Some(json!(*crate::house::now())),
                 "hit" => Some(json!(Hit::default())),
                 "move" => Some(json!(Move { speed: 1.0, ..Move::default() })),
                 _ => None,
@@ -213,7 +222,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         "heard" => json!({"first":a.snd.heard(text(v, "name"), v.get("n").and_then(|n| n.as_u64()).unwrap_or(1) as u32)}),
         "stale" => {
             let all = a.art.stale(&a.data);
-            let title: Vec<&String> = a.data.scenes.get("title").into_iter().flat_map(|s| &s.cast).map(|c| &c.who).collect();
+            let title: Vec<&String> = a.data.scenes.get(crate::house::scene("title")).into_iter().flat_map(|s| &s.cast).map(|c| &c.who).collect();
             let (first, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(|k| title.contains(&k));
             let (mut first, mut rest) = (first, rest);
             rest.sort_by_key(|k| (!a.data.fighters[k].hero, a.data.fighters[k].order));
@@ -459,7 +468,11 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         // {"who":"rook","all":[{"clip":"hook","t":6}]}: drawings for the last page of
         // a fight, side by side. No `all`, and they are gone.
         "proofs" => {
-            a.hud.proofs = serde_json::from_value(v["all"].clone()).ok().map(|l| (text(v, "who").to_string(), l));
+            let all = match v.get("all").map(|l| serde_json::from_value(l.clone())).transpose() {
+                Ok(l) => l,
+                Err(e) => return json!({"err": format!("proofs: all: {e}")}),
+            };
+            a.hud.proofs = all.map(|l| (text(v, "who").to_string(), l));
             json!({"ok": a.hud.proofs.is_some()})
         }
         "calm" => {
@@ -467,7 +480,8 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             done
         }
         "sound" => {
-            a.snd.hear(text(v, "name"), text(v, "who"));
+            let lead = a.lead();
+            a.snd.hear(text(v, "name"), text(v, "who"), &lead);
             done
         }
         "song" => {
@@ -528,8 +542,11 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             json!(rows)
         }
         "opts" => {
-            if let Ok(o) = serde_json::from_value::<Opts>(v.get("set").cloned().unwrap_or_default()) {
-                a.opts = o;
+            if let Some(set) = v.get("set") {
+                match serde_json::from_value::<Opts>(set.clone()) {
+                    Ok(o) => a.opts = o,
+                    Err(e) => return json!({"err": format!("opts: {e}")}),
+                }
                 a.apply_opts();
             }
             json!(a.opts)
@@ -539,8 +556,11 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             done
         }
         "keys" => {
-            if let Some(n) = v.get("names").and_then(|n| serde_json::from_value(n.clone()).ok()) {
-                a.keys = n;
+            if let Some(n) = v.get("names") {
+                match serde_json::from_value(n.clone()) {
+                    Ok(n) => a.keys = n,
+                    Err(e) => return json!({"err": format!("keys: names: {e}")}),
+                }
             }
             if let Some(h) = v.get("hands").and_then(|h| h.as_u64()) {
                 a.hands = h as u8;

@@ -7,6 +7,7 @@
 use crate::app::*;
 use crate::env;
 use crate::gl::{mark, Part};
+use crate::house::{self, fill, say};
 use crate::hud::*;
 use crate::leaf::Pane;
 use crate::render::*;

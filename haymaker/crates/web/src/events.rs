@@ -193,6 +193,9 @@ impl App {
                 }
                 Ev::Scene(s) => self.scene_start(&s),
                 Ev::Flag(f) => {
+                    if self.fx.looks.fx.contains_key(&f) {
+                        self.fx.show(&f, self.world.cam + 320.0, 90.0, 40.0, 1.0, 1.0);
+                    }
                     if let Some(m) = f.strip_prefix("music:") {
                         let m = if m == "boss" { self.world.run.def.boss_music.clone() } else { m.to_string() };
                         self.music(&m);
@@ -244,7 +247,7 @@ impl App {
                 Ev::Clear => {
                     self.hud.card(CardKind::Clear);
                     self.music("");
-                    env::song("clear", 0.05);
+                    env::song(crate::house::song("clear"), 0.05);
                 }
                 Ev::Over => {
                     if matches!(self.scr, Scr::Play(Mode::Story)) && self.camp.long.is_some() {
@@ -260,6 +263,12 @@ impl App {
                     }
                 }
                 Ev::Pickup(_, _) => {}
+            }
+        }
+        for (sound, shake) in std::mem::take(&mut self.fx.asks) {
+            self.fx.shake = self.fx.shake.max(shake * self.opts.shake as f32 / 10.0);
+            if !sound.is_empty() {
+                self.sfx(&sound);
             }
         }
     }

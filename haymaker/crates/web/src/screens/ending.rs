@@ -12,18 +12,18 @@ pub fn enter_over(a: &mut App) {
     let dawn = match a.camp.long {
         Some((seed, n)) => a.last_page(seed, n),
         None => {
-            a.picture("ferry");
+            a.picture(house::scene("ferry"));
             a.world.run.def.lamps.clear();
             false
         }
     };
     a.scr = Scr::Over;
-    a.music(if dawn { "dawn" } else { "over" });
+    a.music(house::song(if dawn { "dawn" } else { "over" }));
 }
 pub fn enter_cast(a: &mut App) {
-    a.picture("dawn");
+    a.picture(house::scene("dawn"));
     a.scr = Scr::Cast { i: 0 };
-    a.music("dawn");
+    a.music(house::song("dawn"));
 }
 /// Black, white, and one colour.
 fn dark(_: &mut App, v: &mut View) {
@@ -135,22 +135,22 @@ impl App {
             }
         } else if k >= ids.len() && self.world.actors.len() == 1 {
             // Everybody back on for the curtain call.
-            self.picture("dawn");
+            self.picture(house::scene("dawn"));
         }
     }
     fn d_over(&mut self, out: &mut Vec<Page>) {
         let mut u = Ui::new(&self.ty);
         let k = ease((self.t / 40.0).min(1.0));
-        let (dark, end) = (ink(INK).bare(), "THE LIGHT STAYS OUT");
+        let (dark, end) = (ink(INK).bare(), say("GAME OVER"));
         u.fill(Fin::Brush, 26.0, 96.0, 596.0 * k, 78.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
         u.scaled(Face::Big, W / 2.0, 149.0, end, Al::C, WHITE.alpha(k), 1.42 + (1.0 - k) * 0.8);
         let a = ((self.t - 40.0) / 14.0).clamp(0.0, 1.0);
         if a > 0.0 {
-            let say = "The Marigold is still out there.";
+            let say = say("It is not over yet.");
             caption(&mut u, 18.0, 312.0, self.ty.width(Face::Small, say) + 20.0, 30.0, 0.0);
             u.text(Face::Small, 28.0, 331.0, say, Al::L, dark);
             let s = self.camp.heroes.iter().map(|h| h.e.score).max().unwrap_or(0);
-            let say = format!("SCORE {s}   BEST {}", self.opts.hi);
+            let say = fill("SCORE {}   BEST {}", &[&s, &self.opts.hi]);
             let w = self.ty.width(Face::Head, &say) + 24.0;
             caption(&mut u, W - w - 20.0, 312.0, w, 30.0, 0.0);
             u.text(Face::Head, W - 32.0, 332.0, &say, Al::R, dark);
@@ -165,7 +165,7 @@ impl App {
         let mut u = Ui::new(&self.ty);
         let dark = ink(INK).bare();
         let a = ((self.t - 40.0) / 14.0).clamp(0.0, 1.0);
-        let head = if dawn { "YOU SAW THE SUN COME UP" } else { "YOU LASTED UNTIL" };
+        let head = say(if dawn { "YOU SAW THE SUN COME UP" } else { "YOU LASTED UNTIL" });
         let w = self.ty.width(Face::Head, head) * 1.3 + 30.0;
         caption(&mut u, 18.0 - (1.0 - ease(a)) * (w + 40.0), 16.0, w, 28.0, 0.12);
         u.scaled(Face::Head, 18.0 - (1.0 - ease(a)) * (w + 40.0) + w * 0.5, 36.4, head, Al::C, dark, 1.3);
@@ -174,8 +174,8 @@ impl App {
             caption(&mut u, 18.0, 312.0, self.ty.width(Face::Small, say) + 20.0, 30.0, 0.0);
             u.text(Face::Small, 28.0, 331.0, say, Al::L, dark);
             let s = self.camp.heroes.iter().map(|h| h.e.score).max().unwrap_or(0);
-            let best = if self.opts.night >= night.fights() { "DAWN".into() } else { night.clock(self.opts.night) };
-            let say = if self.opts.night <= n && n > 0 { format!("SCORE {s}   YOUR LONGEST YET") } else { format!("SCORE {s}   LONGEST {best}") };
+            let best = if self.opts.night >= night.fights() { house::say("DAWN").into() } else { night.clock(self.opts.night) };
+            let say = if self.opts.night <= n && n > 0 { fill("SCORE {}   YOUR LONGEST YET", &[&s]) } else { fill("SCORE {}   LONGEST {}", &[&s, &best]) };
             let w = self.ty.width(Face::Head, &say) + 24.0;
             caption(&mut u, W - w - 20.0, 312.0, w, 30.0, 0.0);
             u.text(Face::Head, W - 20.0 - w * 0.5, 332.0, &say, Al::C, dark);
@@ -188,7 +188,7 @@ impl App {
         let mut u = Ui::new(&self.ty);
         let dark = ink(INK).bare();
         caption(&mut u, 18.0, 14.0, 176.0, 28.0, 0.12);
-        u.scaled(Face::Head, 106.0, 34.0, "CONTINUE?", Al::C, dark, 1.4);
+        u.scaled(Face::Head, 106.0, 34.0, say("CONTINUE?"), Al::C, dark, 1.4);
         if n >= 0 {
             // The count, slapped on in red, and drying as it runs out.
             let z = 1.7 + 2.4 * (1.0 - (f * 7.0).min(1.0)).powi(2);
@@ -196,9 +196,9 @@ impl App {
             u.scaled(Face::Huge, W - 120.0, 196.0 + (z - 1.7) * 22.0, &n.to_string(), Al::C, WHITE, z);
         }
         caption(&mut u, 18.0, 312.0, 226.0, 30.0, 0.0);
-        u.text(Face::Small, 28.0, 331.0, "Your score is halved. The night is not.", Al::L, dark);
+        u.text(Face::Small, 28.0, 331.0, say("Your score is halved. The night is not."), Al::L, dark);
         if (t * 0.05) as i32 % 3 != 2 {
-            u.scaled(Face::Head, W - 120.0, 262.0, "PRESS START", Al::C, WHITE, 1.1);
+            u.scaled(Face::Head, W - 120.0, 262.0, say("PRESS START"), Al::C, WHITE, 1.1);
         }
         out.push(Page::Flat(u.q));
     }
@@ -209,7 +209,7 @@ impl App {
         let done = (i >= n).then(|| {
             let sway = (self.clock * 0.02).sin();
             let lamps = vec![Light { at: v3(sway * 5.0, 0.8, 1.2), r: 3.4, c: [3.2, 2.7, 1.6], cone: 0.0 }];
-            self.word("THE LIGHT IS ON", 46.0, [sway * 0.08, 0.0], [0.3, 0.6, 0.9], lamps, 0.0)
+            self.word(say("THE END"), 46.0, [sway * 0.08, 0.0], [0.3, 0.6, 0.9], lamps, 0.0)
         });
         let mut u = Ui::new(&self.ty);
         gutter(&mut u, 26.0, 34.0);
@@ -218,7 +218,7 @@ impl App {
             let k = ease(((self.t % 170.0 - 14.0) / 18.0).clamp(0.0, 1.0));
             let x = 300.0 + (1.0 - k) * 300.0;
             let c = if f.hero { trail_color(&f) } else { hex("#e8453a") };
-            let role = if f.hero { "STARRING" } else if f.brain.boss { "AND THE BOSS OF THE NIGHT" } else { "WITH" };
+            let role = say(if f.hero { "STARRING" } else if f.brain.boss { "AND THE BOSS OF THE NIGHT" } else { "WITH" });
             let wide = (self.ty.width(Face::Big, &f.name) * 1.3).max(self.ty.width(Face::Head, &f.title)) + 70.0;
             u.fill(Fin::Brush, x - 34.0, 118.0, wide * k, 56.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
             u.fill(Fin::Brush, x - 18.0, 168.0, (wide - 20.0) * k, 26.0, al4(lerp3(c, INK, 0.12), 1.0), al4(lerp3(c, INK, 0.12), 1.0), 0.0, 0.0);
@@ -233,13 +233,13 @@ impl App {
             if let Some((pic, w, h)) = done {
                 u.pic(&pic, W / 2.0 - w / 2.0, 70.0 - h / 2.0 - (1.0 - ease(k)) * 90.0, w, h, [1.0; 3], 1.0, [0.0; 4]);
             }
-            u.text(Face::Head, W / 2.0, 116.0, "THANK YOU FOR PLAYING", Al::C, WHITE.alpha(k));
+            u.text(Face::Head, W / 2.0, 116.0, say("THANK YOU FOR PLAYING"), Al::C, WHITE.alpha(k));
             if let Some(h) = self.camp.heroes.first() {
                 let s = self.camp.time / 60;
-                u.text(Face::Small, W / 2.0, 134.0, &format!("SCORE {}    BEST COMBO {}    TIME {}:{:02}    CONTINUES {}", h.e.score, h.best, s / 60, s % 60, self.camp.credits), Al::C, WHITE.alpha(k));
+                u.text(Face::Small, W / 2.0, 134.0, &fill("SCORE {}    BEST COMBO {}    TIME {}    CONTINUES {}", &[&h.e.score, &h.best, &format!("{}:{:02}", s / 60, s % 60), &self.camp.credits]), Al::C, WHITE.alpha(k));
             }
         }
-        u.text(Face::Small, W / 2.0, H - 13.0, "TIDEBREAKERS runs on HAYMAKER, a beat-em-up engine written from scratch in Rust.", Al::C, ink(INK).bare());
+        u.text(Face::Small, W / 2.0, H - 13.0, say("This game runs on HAYMAKER, a beat-em-up engine written from scratch in Rust."), Al::C, ink(INK).bare());
         out.push(Page::Flat(u.q));
     }
 }

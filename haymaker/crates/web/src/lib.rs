@@ -10,6 +10,7 @@ pub mod bonus;
 pub mod env;
 pub mod fx;
 pub mod gl;
+pub mod house;
 pub mod hud;
 pub mod lab;
 mod events;
@@ -17,6 +18,7 @@ mod inset;
 pub mod leaf;
 pub mod cover;
 pub mod dark;
+mod door;
 pub mod lift;
 mod peril;
 pub mod ray;
@@ -130,10 +132,10 @@ pub unsafe extern "C" fn body(p: *mut u8, n: usize) -> usize {
 #[no_mangle]
 pub unsafe extern "C" fn cmd(p: *mut u8, n: usize) {
     let s = take(p, n);
-    let v: serde_json::Value = serde_json::from_slice(&s).unwrap_or_default();
-    let r = match app() {
-        Some(a) => lab::run(a, &v),
-        None => lab::job(&v),
+    let r = match (serde_json::from_slice(&s), app()) {
+        (Ok(v), Some(a)) => lab::run(a, &v),
+        (Ok(v), None) => lab::job(&v),
+        (Err(e), _) => serde_json::json!({ "err": format!("that is not JSON: {e}") }),
     };
     env::reply(r.to_string().as_bytes());
 }

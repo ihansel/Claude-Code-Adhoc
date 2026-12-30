@@ -6,16 +6,34 @@ const HM = self.HM = { ready: null };
   const $ = (s) => document.querySelector(s);
   const canvas = $('#game'), stage = $('#stage'), bar = $('#bar'), note = $('#note');
   const td = new TextDecoder(), te = new TextEncoder();
-  let ex, reply = null, failed = false;
+  let ex, reply = null, failed = false, edits = {};
   const mem = () => ex.memory;
   const S = (p, n) => td.decode(new Uint8Array(ex.memory.buffer, p, n));
-  const store = { get(k) { try { return localStorage.getItem('haymaker.' + k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem('haymaker.' + k, v); } catch (e) { /* private mode */ } } };
+  // Says whether it was kept: a private window has no room, and a full one none left.
+  const store = {
+    get(k) { try { return localStorage.getItem('haymaker.' + k) || ''; } catch (e) { return ''; } },
+    set(k, v) { try { localStorage.setItem('haymaker.' + k, v); return true; } catch (e) { return false; } },
+  };
   HM.store = store;
 
+  // The end of the road: nothing in there can be trusted after a panic, so the
+  // game stops, says what is left of the story, and offers to begin again. The
+  // first thing to go wrong is the one that is told.
   const fail = (e) => {
+    if (failed) return;
     failed = true;
     console.error(e);
-    note.textContent = 'Something went wrong: ' + (e && e.message || e);
+    try { audio.hush(true); } catch (x) { /* not even a sound */ }
+    const text = String(e && e.message || e).replace(/^panic: panicked at ([^\n]*):\n/, '$1: ');
+    let kept = false;
+    try { kept = !!JSON.parse(store.get('opts') || '{}').run; } catch (x) { /* nothing then */ }
+    note.textContent = `Something went wrong. ${text}${kept ? '\n\nYour story is kept up to its last page.' : ''}`;
+    const again = (label, f) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => { f(); location.reload(); }; return b; };
+    const row = document.createElement('div'); row.className = 'row';
+    row.append(again('Start again', () => {}));
+    // What somebody changed in the Workshop may be the reason, every time.
+    if (Object.keys(edits).length || HM.saved) row.append(again('Start again without my changes', () => { store.set('edits.old', store.get('edits')); store.set('edits', '{}'); }));
+    $('#load').append(row);
     $('#load').hidden = false; bar.parentNode.hidden = true;
   };
 
@@ -58,9 +76,8 @@ const HM = self.HM = { ready: null };
   });
 
   // Edited files, kept in this browser until they are thrown away.
-  let edits = {};
   HM.edits = () => edits;
-  HM.setEdits = (e) => { edits = e; store.set('edits', JSON.stringify(e)); };
+  HM.setEdits = (e) => { edits = e; return store.set('edits', JSON.stringify(e)); };
   const renderSong = (name) => post({ do: 'song', name, files: edits }).then((m) => ({ base: m.tracks[0], battle: m.tracks[1], back: m.r.back, once: m.r.once, title: m.r.title, levels: m.r.levels }));
   const audio = HM.audio = makeAudio(renderSong);
   const HANDS = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));
@@ -109,8 +126,14 @@ const HM = self.HM = { ready: null };
     page_keep: (k, kn, n, nn) => { if (HM.comic) HM.comic.keep(S(k, kn), S(n, nn), canvas); },
     snd_mix: (s, m) => audio.setMix(s, m),
   };
+  // JSON in, JSON out. After a panic there is nobody behind the door.
   const put = (bytes) => { const p = ex.alloc(bytes.length); new Uint8Array(ex.memory.buffer, p, bytes.length).set(bytes); return p; };
-  HM.cmd = (o) => { const b = te.encode(JSON.stringify(o)); reply = null; ex.cmd(put(b), b.length); return JSON.parse(reply); };
+  HM.cmd = (o) => {
+    if (failed) return { err: 'the game has stopped' };
+    const b = te.encode(JSON.stringify(o)); reply = null;
+    try { ex.cmd(put(b), b.length); } catch (e) { fail(e); }
+    return failed || reply === null ? { err: 'the game has stopped' } : JSON.parse(reply);
+  };
 
   // ---- the picture ----
   const fit = () => {
@@ -153,6 +176,7 @@ const HM = self.HM = { ready: null };
     return o;
   };
   const boot = async () => {
+    if (typeof WebAssembly !== 'object') throw new Error('This browser cannot run it: it has no WebAssembly.');
     const show = (k) => { bar.style.transform = `scaleX(${k})`; };
     const wasm = await (HM.embed ? HM.embed('engine') : grab('haymaker.wasm', (k) => show(k * 0.35)));
     note.textContent = 'Sculpting the cast';
@@ -166,6 +190,9 @@ const HM = self.HM = { ready: null };
     const o = te.encode(store.get('opts') || '{}'), q = put(o);
     ex.boot(q, o.length);
     if (failed) return;
+    // The page is called what the game is called.
+    const { game } = HM.cmd({ do: 'game' });
+    if (game) document.title = game.replace(/\S+/g, (w) => w[0] + w.slice(1).toLowerCase());
     // Everybody is sculpted afresh from their recipe. The faces on the first
     // screen come first; the rest follow while it plays.
     const want = HM.cmd({ do: 'stale', first: true });

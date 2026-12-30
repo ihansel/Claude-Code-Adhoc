@@ -8,7 +8,7 @@ pub fn enter(a: &mut App, _: &Node) {
     a.sheet = None;
     a.scr = Scr::Choice { sel: 0 };
     a.choice_view(0);
-    a.music("select");
+    a.music(house::song("select"));
 }
 fn ready(a: &mut App) {
     if let Scr::Choice { sel } = a.scr {

@@ -9,7 +9,7 @@ pub fn enter(a: &mut App, n: &Node) {
     (a.sheet, a.fresh) = (None, None);
     a.upto = a.upto.min(n.panels.len().saturating_sub(1));
     a.panel((0..=a.upto).rev().find(|k| n.panels[*k].turn).unwrap_or(0));
-    a.music(if a.camp.stages == 0 { "story" } else { "dawn" });
+    a.music(house::song(if a.camp.stages == 0 { "story" } else { "dawn" }));
 }
 fn tick(a: &mut App, _: [u16; 2], any: u16) {
     a.live(true);
@@ -262,7 +262,7 @@ impl App {
         }
         let done = shown >= from as f32 && !(v.ray.turns < 1.0 && v.ray.how[2] > 0.5);
         if done && self.wipe.is_none() && (self.clock / 22.0) as i32 % 3 != 2 {
-            let q = "PRESS HIT";
+            let q = say("PRESS HIT");
             let qw = self.ty.width(Face::Small, q) + 14.0;
             u.rect(W - qw - 6.0, H - 15.0, qw, 13.0, INK, 1.0);
             u.text(Face::Small, W - 13.0, H - 5.0, q, Al::R, WHITE);

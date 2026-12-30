@@ -5,10 +5,10 @@ use super::*;
 pub const SCREEN: Screen = Screen { name: "select", tick, draw, ..BLANK };
 
 pub fn enter(a: &mut App, two: bool, train: bool) {
-    a.picture("select");
+    a.picture(house::scene("select"));
     a.scr = Scr::Select { cur: [0, 1], lock: [0; 2], two, train };
     a.moved = [a.clock; 2];
-    a.music("select");
+    a.music(house::song("select"));
 }
 fn tick(a: &mut App, press: [u16; 2], _: u16) {
     a.live(false);
@@ -157,7 +157,7 @@ impl App {
         let ids = self.hero_ids();
         let mut u = Ui::new(&self.ty);
         u.rect(0.0, 0.0, W, H, PAPER, 1.0);
-        let ask = if train { "WHO IS TRAINING?" } else if self.long { "WHO STAYS UP?" } else if self.pal && lock[0] > 0 { "AND WHO GOES ALONG?" } else { "WHO GOES TO THE POINT?" };
+        let ask = say(if train { "WHO IS TRAINING?" } else if self.long { "WHO STAYS UP?" } else if self.pal && lock[0] > 0 { "AND WHO GOES ALONG?" } else { "WHO GOES?" });
         let aw = self.ty.width(Face::Head, ask) * 1.15 + 64.0;
         u.fill(Fin::Brush, -14.0, 7.0, aw * ease((self.t / 12.0).min(1.0)), 31.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
         u.scaled(Face::Head, 16.0, 28.6, ask, Al::L, WHITE.alpha((self.t / 12.0).min(1.0)), 1.15);
@@ -243,7 +243,7 @@ impl App {
         out.push(Page::Flat(std::mem::take(&mut u.q)));
         out.push(Page::Fx(glass));
         for (x, y, k) in ready.into_iter().filter(|r| r.2 > 0.0) {
-            u.scaled(Face::Big, x, y, "READY!", Al::C, GOLD.alpha(k), 1.25 + 2.2 * (1.0 - ease(k)));
+            u.scaled(Face::Big, x, y, say("READY!"), Al::C, GOLD.alpha(k), 1.25 + 2.2 * (1.0 - ease(k)));
         }
         // What there is to say about them, on the bare paper.
         let dark = ink(INK).bare();
@@ -267,7 +267,7 @@ impl App {
                     u.text(Face::Small, bx, py + 14.0 + i as f32 * 13.0, l, Al::L, dark.alpha(k));
                 }
             }
-            for (i, (n, v)) in [("POWER", d.power), ("SPEED", d.speed), ("REACH", d.reach)].iter().enumerate() {
+            for (i, (n, v)) in [(say("POWER"), d.power), (say("SPEED"), d.speed), (say("REACH"), d.reach)].iter().enumerate() {
                 let y = sy + i as f32 * 14.0;
                 u.text(Face::Small, sx, y, n, Al::L, dark);
                 for b in 0..5 {

@@ -4,10 +4,11 @@ use super::*;
 
 /// Where the title menu sits.
 const MX: f32 = 510.0;
-const TITLE: [&str; 9] = [CONTINUE, READ, "1 PLAYER", PAL, "2 PLAYERS", LONG, "TRAINING", "OPTIONS", "CREDITS"];
+/// Everything that can be on the list; `title` of `shell.jsonc` says what is.
+pub const ROWS: [&str; 9] = [CONTINUE, READ, "1 PLAYER", PAL, "2 PLAYERS", LONG, "TRAINING", "OPTIONS", "CREDITS"];
 /// The run just played, as the comic it was.
-const READ: &str = "READ YOUR COMIC";
-const CONTINUE: &str = "CONTINUE";
+pub const READ: &str = "READ YOUR COMIC";
+pub const CONTINUE: &str = "CONTINUE";
 /// Two of them, and one of you.
 const PAL: &str = "WITH A PARTNER";
 /// The one that is played until morning.
@@ -16,11 +17,11 @@ const LONG: &str = "THE LONG NIGHT";
 pub const SCREEN: Screen = Screen { name: "title", tick, view, draw, ..BLANK };
 
 pub fn enter(a: &mut App) {
-    a.picture("title");
+    a.picture(house::scene("title"));
     a.world.tick = 200;
     a.camp = Camp::default();
     a.scr = Scr::Title { menu: false, sel: 0 };
-    a.music("title");
+    a.music(house::song("title"));
 }
 fn tick(a: &mut App, _: [u16; 2], any: u16) {
     a.live(true);
@@ -39,7 +40,7 @@ fn draw(a: &mut App, v: &mut View, out: &mut Vec<Page>) {
 impl App {
     /// The title's list; a story to go on with stands first, if there is one.
     fn title_rows(&self) -> Vec<&'static str> {
-        TITLE.into_iter().filter(|r| match *r { CONTINUE => self.half_way().is_some(), READ => self.leaves > 1, _ => true }).collect()
+        house::now().title.iter().filter_map(|r| ROWS.into_iter().find(|x| x == r)).filter(|r| match *r { CONTINUE => self.half_way().is_some(), READ => self.leaves > 1, _ => true }).collect()
     }
     fn title_tick(&mut self, any: u16) {
         let rows = self.title_rows();
@@ -125,16 +126,16 @@ impl App {
                 if i == sel {
                     let p = 1.0 + 0.03 * (self.clock * 0.13).sin();
                     u.fill(Fin::Brush, MX - 104.0 * p, y - 18.0, 208.0 * p, 25.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
-                    u.scaled(Face::Head, MX, y, t, Al::C, WHITE, 1.25);
+                    u.scaled(Face::Head, MX, y, say(t), Al::C, WHITE, 1.25);
                 } else {
-                    u.text(Face::Head, MX + (1.0 - q) * 80.0, y, t, Al::C, DIM.alpha(q));
+                    u.text(Face::Head, MX + (1.0 - q) * 80.0, y, say(t), Al::C, DIM.alpha(q));
                 }
             }
         } else {
             // A stroke of night, so nothing on the wall reads through the words.
             u.fill(Fin::Brush, W - 262.0, 184.0, 270.0, 74.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
             if (self.clock / 26.0) as i32 % 3 != 2 {
-                u.scaled(Face::Big, W - 26.0, 238.0, "PRESS START", Al::R, GOLD, 0.95);
+                u.scaled(Face::Big, W - 26.0, 238.0, say("PRESS START"), Al::R, GOLD, 0.95);
             }
         }
         let row = if menu { self.title_rows().get(sel).copied().unwrap_or("") } else { "" };
@@ -142,12 +143,12 @@ impl App {
         let best = if let (CONTINUE, Some(r)) = (row, self.half_way()) {
             let who: Vec<String> = r.heroes.iter().map(|h| self.data.fighters[&h.e.fighter].name.to_uppercase()).collect();
             let at = self.node(&r.node).and_then(|n| self.data.stages.get(&n.stage)).map(|s| s.name.clone()).filter(|n| !n.is_empty());
-            format!("{}   {}", who.join(" AND "), at.unwrap_or_else(|| format!("AFTER STAGE {}", r.stages)))
+            format!("{}   {}", who.join(say(" AND ")), at.unwrap_or_else(|| fill("AFTER STAGE {}", &[&r.stages])))
         } else if long {
             let n = &self.data.night;
-            if self.opts.night == 0 { n.line.clone() } else { format!("{}   LONGEST {}", n.line, if self.opts.night >= n.fights() { "DAWN".into() } else { n.clock(self.opts.night) }) }
+            if self.opts.night == 0 { n.line.clone() } else { fill("{}   LONGEST {}", &[&n.line, &if self.opts.night >= n.fights() { say("DAWN").into() } else { n.clock(self.opts.night) }]) }
         } else {
-            format!("BEST {:06}", self.opts.hi)
+            fill("BEST {}", &[&format!("{:06}", self.opts.hi)])
         };
         if long {
             caption(&mut u, 10.0, H - 34.0, self.ty.width(Face::Small, &best) + 22.0, 24.0, 0.0);
@@ -155,7 +156,7 @@ impl App {
         } else {
             u.text(Face::Small, 12.0, H - 9.0, &best, Al::L, DIM);
         }
-        u.text(Face::Small, W - 12.0, H - 9.0, "HAYMAKER ENGINE 2", Al::R, DIM);
+        u.text(Face::Small, W - 12.0, H - 9.0, say("HAYMAKER ENGINE 2"), Al::R, DIM);
         out.push(Page::Flat(u.q));
     }
 }

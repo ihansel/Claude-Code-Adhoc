@@ -101,15 +101,19 @@ impl App {
         let grade = |a: &haymaker_core::sim::Actor| -> (String, String) {
             let (mark, next) = if let Some((won, left, b)) = &job {
                 let at = |k: f32| (b.seconds * k) as u32 + 1;
-                let need = |m: &str, k: f32| Some((m.to_string(), vec![format!("{} SECONDS LEFT", at(k))]));
-                if !won { ("C", Some(("B".to_string(), vec!["THE JOB DONE".to_string()]))) } else if *left >= at(0.40) { ("S", None) } else if *left >= at(0.15) { ("A", need("S", 0.40)) } else { ("B", need("A", 0.15)) }
+                let need = |m: &str, k: f32| Some((m.to_string(), vec![fill("{} SECONDS LEFT", &[&at(k)])]));
+                if !won { ("C", Some(("B".to_string(), vec![say("THE JOB DONE").to_string()]))) } else if *left >= at(0.40) { ("S", None) } else if *left >= at(0.15) { ("A", need("S", 0.40)) } else { ("B", need("A", 0.15)) }
             } else {
                 let f = haymaker_core::data::Fought { taken: a.taken, bar: a.max_hp, falls: falls[a.player.unwrap_or(0).min(1)], sec, par, combo: a.best };
                 let (m, n) = story.story.rank(&f);
                 (match m.as_str() { "S" => "S", "A" => "A", "B" => "B", _ => "C" }, n)
             };
             // Two things are enough to be told at once.
-            let next = next.map_or(String::new(), |(m, n)| format!("{} {m} IS {}{}.", if m == "B" { "A" } else { "AN" }, n[..n.len().min(2)].join(" AND "), if n.len() > 2 { ", TO BEGIN WITH" } else { "" }));
+            let next = next.map_or(String::new(), |(m, n)| {
+                let what = n[..n.len().min(2)].join(say(" AND "));
+                let mark = format!("{} {m}", say(if m == "B" { "A" } else { "AN" }));
+                fill(if n.len() > 2 { "{} IS {}, TO BEGIN WITH." } else { "{} IS {}." }, &[&mark, &what])
+            });
             (mark.to_string(), next)
         };
         let heroes: Vec<_> = self.world.actors.iter().filter(|a| a.team == 0).cloned().collect();
@@ -161,15 +165,15 @@ impl App {
             u.scaled(Face::Big, x + 14.0, y + 15.0, &kit.def.name, Al::L, WHITE, 0.9);
             let rows: Vec<(&str, String, u32)> = match &job {
                 Some((won, left, b)) => vec![
-                    ("THE JOB", if *won { "DONE".into() } else { "NOT TODAY".into() }, if *won { b.score } else { 0 }),
-                    ("TIME LEFT", format!("{left} S"), if *won { left * b.spare } else { 0 }),
+                    (say("THE JOB"), say(if *won { "DONE" } else { "NOT TODAY" }).into(), if *won { b.score } else { 0 }),
+                    (say("TIME LEFT"), fill("{} S", &[left]), if *won { left * b.spare } else { 0 }),
                 ],
                 None => vec![
-                    ("TIME", format!("{}:{:02}", sec / 60, sec % 60), par.saturating_sub(sec) * 40),
-                    ("KNOCKOUTS", a.kos.to_string(), a.kos * 60),
-                    ("BEST COMBO", a.best.to_string(), a.best * 50),
-                    ("DAMAGE TAKEN", (a.taken as i32).to_string(), (300.0 - a.taken).max(0.0) as u32 * 10),
-                    ("LIVES LEFT", a.lives.max(0).to_string(), a.lives.max(0) as u32 * 500),
+                    (say("TIME"), format!("{}:{:02}", sec / 60, sec % 60), par.saturating_sub(sec) * 40),
+                    (say("KNOCKOUTS"), a.kos.to_string(), a.kos * 60),
+                    (say("BEST COMBO"), a.best.to_string(), a.best * 50),
+                    (say("DAMAGE TAKEN"), (a.taken as i32).to_string(), (300.0 - a.taken).max(0.0) as u32 * 10),
+                    (say("LIVES LEFT"), a.lives.max(0).to_string(), a.lives.max(0) as u32 * 500),
                 ],
             };
             // Two people share the column, so their figures stand closer.
@@ -194,7 +198,7 @@ impl App {
                 total = 0;
             }
             let foot = y + ph;
-            u.text(if tight { Face::Small } else { Face::Head }, x + if comic { 9.0 } else { 16.0 }, foot - if tight { 24.0 } else { 46.0 }, "SCORE", Al::L, dark);
+            u.text(if tight { Face::Small } else { Face::Head }, x + if comic { 9.0 } else { 16.0 }, foot - if tight { 24.0 } else { 46.0 }, say("SCORE"), Al::L, dark);
             u.scaled(Face::Big, x + if comic { 8.0 } else { 15.0 }, foot - if tight { 7.0 } else { 18.0 }, &(a.score + total).to_string(), Al::L, red, if tight { 0.62 } else { 0.9 });
             // What was missing for a better one, where the figures end.
             let k = ease(((t - 136.0) / 9.0).clamp(0.0, 1.0));
@@ -230,7 +234,7 @@ impl App {
         if t > 140.0 && self.wipe.is_none() && (self.clock / 24.0) as i32 % 3 != 2 {
             // Beside two sheets there is no room for it but under the pictures.
             let (x, al) = if comic && two { (12.0, Al::L) } else { (W - 16.0, Al::R) };
-            u.text(Face::Small, x, if comic && two { 358.0 } else if comic { 351.0 } else { 330.0 }, "PRESS HIT TO GO ON", al, if comic { dark } else { WHITE });
+            u.text(Face::Small, x, if comic && two { 358.0 } else if comic { 351.0 } else { 330.0 }, say("PRESS HIT TO GO ON"), al, if comic { dark } else { WHITE });
         }
         out.push(Page::Flat(u.q));
     }

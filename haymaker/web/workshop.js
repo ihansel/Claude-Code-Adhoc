@@ -115,7 +115,7 @@
     memo.clear(); names = null;
     const e = {};
     for (const k of new Set([...Object.keys(shipped), ...Object.keys(files)])) if (files[k] !== shipped[k]) e[k] = files[k] === undefined ? null : files[k];
-    HM.setEdits(e);
+    if (!HM.setEdits(e)) say('This browser has no room to keep your changes: they last until you leave the page.', true);
     if (changed.some((k) => k === 'band.jsonc')) HM.audio.forget();
     for (const k of changed) if (k.startsWith('songs/')) HM.audio.forget(k.slice(6, -6));
     chrome();
@@ -877,7 +877,7 @@
     shipped = cmd({ do: 'files' }); files = { ...shipped };
     if (HM.saved) {
       const r = cmd({ do: 'write', files: HM.saved });
-      if (r.err) { console.warn('saved edits no longer fit: ' + r.err); HM.setEdits({}); } else { for (const k in HM.saved) { if (HM.saved[k] == null) delete files[k]; else files[k] = HM.saved[k]; } HM.setEdits(HM.saved); cmd({ do: 'goto', node: 'title' }); redraw(r.stale); }
+      if (r.err) { console.warn('saved edits no longer fit, and are put aside as haymaker.edits.old: ' + r.err); HM.store.set('edits.old', HM.store.get('edits')); HM.setEdits({}); } else { for (const k in HM.saved) { if (HM.saved[k] == null) delete files[k]; else files[k] = HM.saved[k]; } HM.setEdits(HM.saved); cmd({ do: 'goto', node: 'title' }); redraw(r.stale); }
     }
   };
   HM.shop = { S, Doc, ed, cut, go, show, toggle, commit, back, forth, get files() { return files; }, get busy() { return busy || queue.length > 0; }, start, rehearse };

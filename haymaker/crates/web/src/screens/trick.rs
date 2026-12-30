@@ -5,11 +5,11 @@ use super::*;
 pub const SCREEN: Screen = Screen { name: "perk", ready, tick, view, draw };
 
 pub fn enter(a: &mut App) {
-    a.picture("select");
+    a.picture(house::scene("select"));
     a.world.actors.clear();
     a.world.run.def.cast.clear();
     a.offer(0);
-    a.music("select");
+    a.music(house::song("select"));
 }
 fn ready(a: &mut App) {
     if let Scr::Perk { sel, picks, .. } = &a.scr {
@@ -175,16 +175,16 @@ impl App {
         let id = h.e.fighter.clone();
         let hero = self.data.fighters.get(&id).cloned().unwrap_or_default();
         out.push(Page::Leaf);
-        let ask = "LEARN A TRICK";
+        let ask = say("LEARN A TRICK");
         let aw = self.ty.width(Face::Big, ask) * 1.1;
         u.fill(Fin::Brush, 4.0, 10.0, aw + 40.0, 36.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
         u.scaled(Face::Big, 20.0, 38.0, ask, Al::L, WHITE, 1.1);
         // What is known already goes under it, in as many lines as there is room for.
         let known: Vec<&str> = h.perks.iter().filter(|p| done == 0.0 || !picks.contains(p)).filter_map(|p| self.data.perks.get(p)).map(|p| p.name.as_str()).collect();
-        let mut lines = if known.is_empty() { vec![] } else { self.ty.wrap(Face::Small, &format!("Knows {}.", known.join(", ")), W - aw - 70.0) };
+        let mut lines = if known.is_empty() { vec![] } else { self.ty.wrap(Face::Small, &fill("Knows {}.", &[&known.join(", ")]), W - aw - 70.0) };
         lines.truncate(2);
         let top = if lines.is_empty() { 34.0 } else { 20.0 };
-        u.text(Face::Small, aw + 58.0, top, &format!("{} picks one. It lasts all night.", hero.name), Al::L, ink(INK).bare());
+        u.text(Face::Small, aw + 58.0, top, &fill("{} picks one. It lasts all night.", &[&hero.name]), Al::L, ink(INK).bare());
         for (i, l) in lines.iter().enumerate() {
             u.text(Face::Small, aw + 58.0, top + 12.5 + 11.5 * i as f32, l, Al::L, ink(INK).bare().alpha(0.72));
         }

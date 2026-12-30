@@ -293,11 +293,11 @@ impl App {
             self.d_zones(&v.cam, &mut u);
         }
         if m == Mode::Demo && (self.clock / 30.0) as i32 % 3 != 2 {
-            u.scaled(Face::Big, W / 2.0, 120.0, "PRESS START", Al::C, GOLD, 1.3);
-            u.text(Face::Small, W / 2.0, 136.0, "DEMONSTRATION", Al::C, WHITE);
+            u.scaled(Face::Big, W / 2.0, 120.0, say("PRESS START"), Al::C, GOLD, 1.3);
+            u.text(Face::Small, W / 2.0, 136.0, say("DEMONSTRATION"), Al::C, WHITE);
         }
         if m == Mode::Train {
-            u.text(Face::Small, W - 12.0, 15.0, "TRAINING     START: MOVE LIST", Al::R, DIM);
+            u.text(Face::Small, W - 12.0, 15.0, say("TRAINING     START: MOVE LIST"), Al::R, DIM);
             self.d_inputs(&mut u);
         }
         pages.push(Page::Flat(u.q));
@@ -461,15 +461,15 @@ impl App {
     }
 
     /// How to do things, read off the fighter's own data.
-    pub fn move_rows(&self, p: usize) -> Vec<(String, String)> {
+    pub fn move_rows(&self, p: usize) -> Vec<(&'static str, String)> {
         let Some(h) = self.camp.heroes.get(p) else { return vec![] };
         let f = &self.data.fighters[&h.e.fighter];
         let b = &f.binds;
         let n = |m: &str| f.moves.get(m).map(|m| m.name.clone()).filter(|n| !n.is_empty());
         let mut v = vec![];
-        let mut add = |how: &str, m: &str| {
+        let mut add = |how: &'static str, m: &str| {
             if let Some(n) = n(m) {
-                v.push((how.to_string(), n));
+                v.push((say(how), n));
             }
         };
         add("HIT x4", &b.finish_push);

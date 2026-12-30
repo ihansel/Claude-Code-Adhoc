@@ -3,6 +3,7 @@
 
 use crate::app::*;
 use crate::env;
+use crate::house::{self, fill};
 use crate::hud::CardKind;
 use haymaker_core::data::*;
 use haymaker_core::stage::Entry;
@@ -17,7 +18,7 @@ impl App {
             }
         };
         if matches!(self.scr, Scr::Title { .. }) {
-            add("select");
+            add(house::song("select"));
         }
         if let Some((seed, n)) = self.camp.long {
             for k in n..(n + 3).min(self.data.night.fights()) {
@@ -25,10 +26,10 @@ impl App {
                 add(&d.music);
                 if self.data.night.strikes(k) {
                     add(&d.boss_music);
-                    add("clear");
+                    add(house::song("clear"));
                 }
             }
-            add("select");
+            add(house::song("select"));
             out.truncate(6);
             env::songs_ahead(&out.join(" "));
             return;
@@ -38,18 +39,18 @@ impl App {
         let mut seen = 0;
         while let Some(n) = road.pop_front().and_then(|id| self.node(&id)) {
             match n.kind.as_str() {
-                "panels" => add(if self.camp.stages == 0 && seen < 2 { "story" } else { "dawn" }),
+                "panels" => add(house::song(if self.camp.stages == 0 && seen < 2 { "story" } else { "dawn" })),
                 "stage" => {
                     if let Some(d) = self.data.stages.get(&n.stage) {
                         add(&d.music);
                         for m in d.encounters.iter().flat_map(|e| e.start.iter().chain(&e.end)).filter_map(|c| c.strip_prefix("music:")) {
                             add(if m == "boss" { &d.boss_music } else { m });
                         }
-                        add("clear");
+                        add(house::song("clear"));
                     }
                 }
-                "choice" | "perk" => add("select"),
-                _ => add("dawn"),
+                "choice" | "perk" => add(house::song("select")),
+                _ => add(house::song("dawn")),
             }
             road.extend(n.choices.iter().map(|c| c.1.clone()).chain((!n.next.is_empty()).then(|| n.next.clone())));
             seen += 1;
@@ -95,7 +96,7 @@ impl App {
         let song = def.music.clone();
         self.begin(&id, def, x, Mode::Story, seed.wrapping_add(n * 7919));
         self.camp.stages = n + 1;
-        self.hud.card(CardKind::Stage(if twist.is_empty() { night.name.clone() } else { twist }, String::new(), place, format!("FIGHT {}", n + 1)));
+        self.hud.card(CardKind::Stage(if twist.is_empty() { night.name.clone() } else { twist }, String::new(), place, fill("FIGHT {}", &[&(n + 1)])));
         self.letters(&name, brink);
         self.music(&song);
     }
@@ -104,7 +105,7 @@ impl App {
     pub(crate) fn last_page(&mut self, seed: u32, n: u32) -> bool {
         let night = self.data.night.clone();
         let dawn = n >= night.fights();
-        let mut def = if dawn { self.data.scenes.get("dawn").cloned().unwrap_or_default() } else { night.fight(&self.data, seed, n, 1).1 };
+        let mut def = if dawn { self.data.scenes.get(house::scene("dawn")).cloned().unwrap_or_default() } else { night.fight(&self.data, seed, n, 1).1 };
         let x = if dawn { def.pan[0].max(0.0) } else { def.encounters[0].x };
         def.pan = [x, x, 0.0];
         def.front.clear();

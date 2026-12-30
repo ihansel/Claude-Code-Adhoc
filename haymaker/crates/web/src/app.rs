@@ -3,6 +3,7 @@
 use crate::art::*;
 use crate::env;
 use crate::fx::Fx;
+use crate::house::{self, fill, say};
 use crate::hud::*;
 use crate::inset::Insets;
 use crate::render::*;
@@ -277,6 +278,7 @@ impl App {
         let files = Files::default();
         let data = Rc::new(GameData::load(&files).expect("shipped data"));
         let kits = Rc::new(build_kits(&data).expect("shipped fighters"));
+        house::settle(house::read(&files).expect("shipped words"));
         let mut gfx = Gfx::new();
         let (ty, font) = Type::new();
         gfx.font = font;
@@ -390,7 +392,7 @@ impl App {
     /// Loads a picture and shows it.
     pub fn picture(&mut self, name: &str) {
         let mut def = self.data.scenes.get(name).cloned().unwrap_or_default();
-        if name == "select" {
+        if name == house::scene("select") {
             // However many heroes there are, each gets a spot and a lamp.
             let ids = self.hero_ids();
             let lamp = def.lamps.first().cloned().unwrap_or_default();
@@ -489,7 +491,7 @@ impl App {
                 self.start_stage(&s, Mode::Story, 1 + self.clock as u32);
                 let d = &self.world.run.def;
                 self.camp.stages += d.bonus.is_none() as u32;
-                self.hud.card(CardKind::Stage(if d.bonus.is_some() { "BONUS ROUND".into() } else { format!("STAGE {}", self.camp.stages) }, if d.bonus.is_some() { d.name.clone() } else { String::new() }, d.place.clone(), d.clock.clone()));
+                self.hud.card(CardKind::Stage(if d.bonus.is_some() { say("BONUS ROUND").into() } else { fill("STAGE {}", &[&self.camp.stages]) }, if d.bonus.is_some() { d.name.clone() } else { String::new() }, d.place.clone(), d.clock.clone()));
                 let (name, brink) = (d.name.clone(), d.brink);
                 if d.bonus.is_none() {
                     self.letters(&name, brink);
@@ -515,7 +517,7 @@ impl App {
             Go::Train(st) => {
                 self.start_stage(&st, Mode::Train, 4);
                 self.dummy();
-                self.music("select");
+                self.music(house::song("select"));
             }
         }
     }

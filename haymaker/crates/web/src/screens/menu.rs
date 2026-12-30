@@ -125,13 +125,13 @@ impl App {
         let mut u = Ui::new(&self.ty);
         match self.menu {
             Menu::Pause(s) => {
-                u.text(Face::Big, W / 2.0, 96.0, "PAUSED", Al::C, GOLD);
+                u.text(Face::Big, W / 2.0, 96.0, say("PAUSED"), Al::C, GOLD);
                 for (i, t) in PAUSE.iter().enumerate() {
                     let y = 140.0 + i as f32 * 26.0;
                     if i == s {
                         u.fill(Fin::Brush, W / 2.0 - 122.0, y - 19.0, 244.0, 27.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
                     }
-                    u.text(Face::Head, W / 2.0, y, t, Al::C, if i == s { WHITE } else { DIM });
+                    u.text(Face::Head, W / 2.0, y, say(t), Al::C, if i == s { WHITE } else { DIM });
                 }
                 let mut y = 290.0;
                 for h in &self.camp.heroes {
@@ -152,7 +152,7 @@ impl App {
                 u.text(Face::Big, 112.0, 66.0, &name, Al::L, WHITE);
                 let seat = if self.people() < 2 { 0 } else { 1 + p.min(1) };
                 let key = |i: usize| self.keys.get(seat).and_then(|k| k.get(i)).and_then(|k| k.split(" / ").next()).unwrap_or("").to_string();
-                u.text(Face::Small, 526.0, 62.0, &format!("{} hit   {} jump   {} special   {} dodge   {} super", key(4), key(5), key(6), key(7), key(8)), Al::R, dark);
+                u.text(Face::Small, 526.0, 62.0, &fill("{} hit   {} jump   {} special   {} dodge   {} super", &[&key(4), &key(5), &key(6), &key(7), &key(8)]), Al::R, dark);
                 for (i, (k, n)) in self.move_rows(p).iter().enumerate() {
                     let y = 90.0 + i as f32 * 15.0;
                     if i % 2 == 0 {
@@ -163,23 +163,23 @@ impl App {
                 }
                 let y = 90.0 + 12.0 * 15.0 + 8.0;
                 for (i, l) in ["Tap DODGE as a blow lands to deflect it. Hold a direction to roll.", "Specials turn health green. Land hits to win it back.", "Walk into someone to grab them. Hold HIT to wind up a big one."].iter().enumerate() {
-                    u.text(Face::Small, 118.0, y + i as f32 * 13.0, l, Al::L, dark.alpha(0.75));
+                    u.text(Face::Small, 118.0, y + i as f32 * 13.0, say(l), Al::L, dark.alpha(0.75));
                 }
             }
             Menu::Options(s, _) => {
                 panel(&mut u, 150.0, 46.0, 340.0, 274.0, PAPER, 0.0, 0.0);
                 u.fill(Fin::Brush, 138.0, 50.0, 214.0, 42.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
-                u.text(Face::Big, 172.0, 82.0, "OPTIONS", Al::L, GOLD);
+                u.text(Face::Big, 172.0, 82.0, say("OPTIONS"), Al::L, GOLD);
                 let o = &self.opts;
-                let on = |b: bool| if b { "ON".to_string() } else { "OFF".to_string() };
-                let vals = [LEVELS[o.level].to_string(), String::new(), String::new(), String::new(), String::new(), on(o.flash), ["AUTO", "FAST", "GOOD", "BEST"][o.quality.min(3)].to_string(), String::new(), String::new()];
+                let on = |b: bool| say(if b { "ON" } else { "OFF" });
+                let vals = [say(LEVELS[o.level.min(2)]), "", "", "", "", on(o.flash), say(["AUTO", "FAST", "GOOD", "BEST"][o.quality.min(3)]), "", ""];
                 for (i, t) in OPTIONS.iter().enumerate() {
                     let y = 113.0 + i as f32 * 24.0;
                     if i == s {
                         u.fill(Fin::Brush, 158.0, y - 18.0, 324.0, 26.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
                     }
                     let k = if i == s { WHITE } else { ink(INK).bare() };
-                    u.text(Face::Head, 176.0, y, t, Al::L, k);
+                    u.text(Face::Head, 176.0, y, say(t), Al::L, k);
                     if let Some(v) = match i {
                         1 => Some(o.music),
                         2 => Some(o.sfx),
@@ -192,21 +192,21 @@ impl App {
                             u.grad(358.0 + j as f32 * 10.0, y - 11.0, 8.0, 11.0, if i == s { PAPER } else { INK }, if i == s { PAPER } else { INK }, if lit { 1.0 } else { 0.16 }, 0.25);
                         }
                     } else {
-                        u.text(Face::Head, 460.0, y, &vals[i], Al::R, k);
+                        u.text(Face::Head, 460.0, y, vals[i], Al::R, k);
                     }
                 }
             }
             Menu::Keys(s, tab, _, wait) => {
                 panel(&mut u, 120.0, 8.0, 400.0, 344.0, PAPER, 0.0, 0.0);
                 u.fill(Fin::Brush, 108.0, 12.0, 232.0, 42.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
-                u.text(Face::Big, 142.0, 44.0, "CONTROLS", Al::L, GOLD);
+                u.text(Face::Big, 142.0, 44.0, say("CONTROLS"), Al::L, GOLD);
                 // Whose hands: four tabs, turned with left and right.
                 for (i, t) in SEATS.iter().enumerate() {
                     let x = 134.0 + i as f32 * 94.0;
                     if i == tab {
                         u.fill(Fin::Brush, x - 4.0, 59.0, 96.0, 20.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
                     }
-                    u.text(Face::Small, x + 44.0, 73.0, t, Al::C, if i == tab { WHITE } else { ink(INK).bare().alpha(0.6) });
+                    u.text(Face::Small, x + 44.0, 73.0, say(t), Al::C, if i == tab { WHITE } else { ink(INK).bare().alpha(0.6) });
                 }
                 let none = vec![];
                 let page = self.keys.get(tab).unwrap_or(&none);
@@ -216,11 +216,11 @@ impl App {
                         u.fill(Fin::Brush, 128.0, y - 16.0, 384.0, 23.0, al4(BLOOD, 1.0), al4(BLOOD, 1.0), 0.0, 0.0);
                     }
                     let k = if i == s { WHITE } else { ink(INK).bare() };
-                    u.text(Face::Head, 146.0, y, t, Al::L, k);
+                    u.text(Face::Head, 146.0, y, say(t), Al::L, k);
                     let v = if wait && i == s {
-                        if (self.clock as u32 / 14) % 2 == 0 { if tab == 3 { "PRESS A BUTTON" } else { "PRESS A KEY" } } else { "" }
+                        if (self.clock as u32 / 14) % 2 == 0 { say(if tab == 3 { "PRESS A BUTTON" } else { "PRESS A KEY" }) } else { "" }
                     } else {
-                        page.get(i).map(|t| if t.is_empty() { "NOTHING" } else { t.as_str() }).unwrap_or("")
+                        page.get(i).map(|t| if t.is_empty() { say("NOTHING") } else { t.as_str() }).unwrap_or("")
                     };
                     u.text(Face::Head, 496.0, y, v, Al::R, if i == s { GOLD } else { k });
                 }

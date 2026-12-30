@@ -7,6 +7,7 @@ use crate::app::*;
 use crate::hud::*;
 use crate::render::*;
 use crate::env;
+use crate::house::{self, say};
 use crate::screens::{bare, caption, Screen, BLANK, OK};
 use crate::studio::{Framing, Mood};
 use crate::text::*;
@@ -24,7 +25,7 @@ fn slam(t: f32, from: f32, len: f32) -> f32 {
 pub const SCREEN: Screen = Screen { name: "cover", tick, draw: |a, v, out| { a.d_cover(out); bare(v) }, ..BLANK };
 
 pub fn enter(a: &mut App, to: Go) {
-    a.picture("select");
+    a.picture(house::scene("select"));
     if a.camp.issue == 0 {
         a.opts.issue += 1;
         a.camp.issue = a.opts.issue;
@@ -34,7 +35,7 @@ pub fn enter(a: &mut App, to: Go) {
     a.leaves = 0;
     a.printed.clear();
     a.scr = Scr::Cover { to };
-    a.music("story");
+    a.music(house::song("story"));
     a.sfx("thunder");
 }
 fn tick(a: &mut App, _: [u16; 2], any: u16) {
@@ -121,9 +122,9 @@ impl App {
                 u.rect(x - g, y - g, 62.0 + 2.0 * g, 58.0 + 2.0 * g, c, 1.0);
             }
             u.rect(x, y, 62.0, 16.0, BLOOD, 1.0);
-            u.text(Face::Small, x + 31.0, y + 11.6, "HAYMAKER", Al::C, WHITE.bare());
+            u.text(Face::Small, x + 31.0, y + 11.6, say("HAYMAKER"), Al::C, WHITE.bare());
             u.scaled(Face::Big, x + 31.0, y + 38.5, &format!("{}", self.camp.issue.max(1)), Al::C, WHITE.bare(), 0.84);
-            u.text(Face::Small, x + 31.0, y + 53.0, "ONE COIN", Al::C, GOLD.bare());
+            u.text(Face::Small, x + 31.0, y + 53.0, say("ONE COIN"), Al::C, GOLD.bare());
         }
         out.push(Page::Flat(u.q));
     }

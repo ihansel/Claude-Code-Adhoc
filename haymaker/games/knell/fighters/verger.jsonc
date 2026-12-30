@@ -1,0 +1,38 @@
+// All leg and hat, at the far end of the street, winding. She has one good shot
+// in her at a time and tells you when it is coming: a door, a sidestep, or one
+// of her friends will do. Walk up to her and she kicks you off again.
+{
+  "name": "VERGER", "title": "THE COMPANY OF THE BELL", "tag": "KEEPS A SEAT FOR YOU", "order": 12, "voice": 1.2, "wields": "arbalest",
+  "look": {
+    "build": {"height":2.0,"bust":0.3,"shoulders":0.88,"chest":0.74,"arms":0.78,"forearms":0.9,"hands":1.2,"waist":0.58,"hips":0.8,"thighs":0.74,"calves":0.74,"feet":1.06,"neck":0.9,"head":0.92,"jaw":0.9,"nose":1.5,"chin":1.2,"gaunt":1.0,"muscle":0.6,"leg_len":1.26,"arm_len":1.1},
+    "top":"longsleeve","over":"cloak","sleeve":1.0,"legs":"tights","shoes":"boots","hands":"gloves","hair":"long","hat":":hat ball -0.012 0.075 0 0.112 0.080 0.102; hat disc 0.010 0.072 0 0.009 0.225 10 12; accent ring -0.010 0.088 0 0.108 0.013 4 4; accent rod -0.03 0.105 0.105 -0.17 0.215 0.130 0.014 0.026; accent rod -0.17 0.215 0.130 -0.36 0.170 0.130 0.026 0.006","face":["mask","hooknose"],"blacks":"brim","gear":["belt","highcollar","bandolier"],
+    "palette": {"over":"#8a1420","over2":"#efe2bc","top":"#1d1b24","top2":"#1d1b24","legs":"#efe2bc","legs2":"#cbbd94","hat":"#1d1b24 .3","hair":"#1d1b24 .5","skin":"#dcb494 .1","lip":"#8a1420","shoe":"#1d1b24 .5","sole":"#120e12","glove":"#1d1b24","belt":"#5a3420","leather":"#5a3420","accent":"#c78a2e .5","metal":"#2f8f7c .6"}
+  },
+  "kin": [
+    {"hat":":hat ball -0.012 0.075 0 0.112 0.080 0.102; hat disc 0.010 0.072 0 0.009 0.225 -8 -6; metal ring -0.010 0.086 0 0.108 0.011 -4 0; leather rod 0.075 -0.030 0 0.250 -0.085 0 0.056 0.010; leather ball 0.040 -0.050 0 0.066 0.070 0.080; metal ring 0.096 0.016 0.042 0.022 0.007 90 0; metal ring 0.096 0.016 -0.042 0.022 0.007 90 0; glow ball 0.092 0.016 0.042 0.010 0.017 0.017; glow ball 0.092 0.016 -0.042 0.010 0.017 0.017","hair":"bald","face":["wisps","heavylids"],"size":1.03,"build":{"shoulders":1.05},"palette":{"hat":"#3a3644","eye":"#efe2bc","beard":"#efe2bc","skin":"#7a4c36 .3"},"bearing":{"+ch":[0,14,0],"+hd":[0,-10,0]}}
+  ],
+  "tints": {"ash": {"over":"#3a3644","legs":"#8a1420","legs2":"#6a1018","hat":"#8a1420 .3"}},
+  "stats": {"hp":40,"walk":1.5,"run":3.7,"weight":0.85,"power":1.0,"score":450},
+  "moves": {
+    "loose": {"clip":"loose","windup":28,"spent":16,"tell":true,"cues":[{"at":1,"sfx":"ratchet"},{"at":4,"sfx":"snap"}],"shot":{"at":4,"item":"quarrel","vx":11.0,"y":92}},
+    "volley": {"clip":"loose","windup":30,"spent":30,"tell":true,"cues":[{"at":1,"sfx":"ratchet"},{"at":4,"sfx":"snap"}],"shot":{"at":4,"item":"quarrel","vx":10.0,"y":92,"count":3}},
+    "kick":  {"clip":"roundhouse","windup":16,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"hits":[{"at":5,"to":11,"joint":"foot_r","r":18,"dmg":8,"push":5.6,"lift":3.6,"stop":8,"react":"launch","sfx":"hit_mid"}]}
+  },
+  "anims": {"takes":"reed","poses":{
+      // Side on, the thing at her hip, the other hand on the winding of it.
+      "stance": {"hip":[-0.10,0.90,0],"pel":[78,0,0],"ch":[88,-8,0],"hd":[30,4,0],"hr":[0.16,-0.42,0.42],"er":[-1,-0.4,0.4],"hl":[0.56,-0.26,0.06],"el":[0,-1,-0.5],"wp":[24,0],"fr":[-0.40,0,0.16],"fl":[0.36,0,-0.12],"tr":[0,76],"tl":[0,8],"gr":1,"gl":0.7,"face":[0,0,0.7]},
+      "guard": {"p":"stance","hip":[-0.08,0.88,0],"ch":[80,0,0],"wp":[40,0]}},
+    "clips":{
+    "idle": {"loop":true,"keys":[
+      {"p":"stance","d":18},{"p":"stance","hl":[0.50,-0.14,0.08],"+wp":[4,0],"d":9},{"p":"stance","hl":[0.38,-0.34,0.12],"+hip":[0,-0.02,0],"d":9},{"p":"stance","hl":[0.50,-0.14,0.08],"+wp":[4,0],"d":9},{"p":"stance","hl":[0.38,-0.34,0.12],"+hip":[0,-0.02,0],"d":9},{"p":"stance","+hd":[8,-6,0],"d":20}]},
+    "walk": {"like":"strut","as":"stance","stride":1.36},
+    "run": {"like":"run","as":"stance","stride":2.3,"add":{"+ch":[-10,14,0]}},
+    "loose": {"wind":[-0.6,0],"keys":[
+      {"p":"stance","hip":[-0.12,0.86,0],"pel":[84,-2,0],"ch":[96,-10,0],"hd":[24,6,-6],"hr":[0.34,0.02,0.34],"er":[-0.6,-0.6,1],"hl":[0.84,-0.02,0.10],"el":[0,-1,-0.5],"wp":[2,0],"fr":[-0.48,0,0.17],"fl":[0.42,0,-0.12],"gl":1,"face":[0,0,1],"d":3},
+      {"hip":[-0.20,0.86,0],"ch":[100,-18,0],"hr":[0.22,0.10,0.36],"hl":[0.72,0.08,0.10],"wp":[14,0],"d":4},
+      {"hip":[-0.14,0.86,0],"ch":[96,-10,0],"hr":[0.32,0.02,0.34],"wp":[4,0],"d":12},{"p":"stance","d":8}]},
+    "stroll": {"like":"strut","as":"stand","stride":1.3,"set":{"hr":[0.10,-0.60,0.44],"wp":[60,0],"gr":1}},
+    "relax": {"loop":true,"keys":[{"p":"stand","hr":[0.24,-0.20,0.40],"er":[-0.8,-0.9,0.6],"wp":[112,0],"gr":1,"d":36},{"p":"stand","+hip":[0,-0.012,0],"hr":[0.24,-0.24,0.40],"er":[-0.8,-0.9,0.6],"wp":[110,0],"gr":1,"d":36}]}
+  }},
+  "brain": {"last":["THIS PEW IS RESERVED.","OH, THEY'VE ALL GONE HOME."],"nerve":0.35,"ring":190,"far":210,"evade":0.35,"tactics":[{"move":"loose","min":90,"max":380,"weight":4,"cool":150},{"move":"kick","max":62,"weight":3,"cool":70}]}
+}

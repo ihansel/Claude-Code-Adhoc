@@ -1,0 +1,33 @@
+// Digs them, fills them, and carries one of the doors about. There is no way
+// through him from the front until it breaks: go round, go over, take hold.
+{
+  "name": "SEXTON", "title": "THE COMPANY OF THE BELL", "tag": "HE HAS MEASURED YOU ALREADY", "order": 11, "voice": 0.72, "wields": "slab",
+  "look": {
+    "build": {"height":1.92,"shoulders":1.66,"chest":1.5,"arms":1.6,"forearms":1.9,"hands":1.7,"waist":1.5,"belly":1.0,"hips":1.2,"thighs":1.3,"calves":1.2,"feet":1.3,"neck":1.7,"head":0.86,"jaw":1.4,"muscle":1.0,"leg_len":0.82},
+    "top":"longsleeve","over":"none","sleeve":1.0,"legs":"baggy","shoes":"boots","hands":"gauntlets","hair":"bald","hat":":hat disc 0 0.000 0 0.135 0.132; hat ball 0 0.130 0 0.130 0.045 0.130; metal ring 0 0.130 0 0.128 0.012; metal ring 0 -0.130 0 0.134 0.015; ink box 0.085 0.028 0 0.052 0.014 0.102; metal box 0.126 -0.030 0 0.012 0.108 0.014; metal box 0.092 0.058 0 0.044 0.012 0.100; ink ball 0.112 -0.050 0.065 0.012 0.010 0.010; ink ball 0.112 -0.080 0.065 0.012 0.010 0.010; ink ball 0.112 -0.050 -0.065 0.012 0.010 0.010; ink ball 0.112 -0.080 -0.065 0.012 0.010 0.010","face":[],"blacks":"plain","gear":["apron","belt","padr","padl","spikes","chain","toecaps"],
+    "palette": {"top":"#3a3644","top2":"#2a2630","legs":"#2c2a34","legs2":"#1d1b24","hat":"#2f8f7c .6","lip":"#2f8f7c","metal":"#2f8f7c .6","over":"#8a1420","over2":"#efe2bc","accent":"#8a1420","skin":"#c08a66 .2","shoe":"#241d20 .4","sole":"#120e12","leather":"#5a3420 .2","glove":"#5a3420","belt":"#5a3420","glow":"#ff8a1e .4 1"}
+  },
+  "kin": [
+    {"hat":":hat disc 0 0.000 0 0.135 0.132; hat ball 0 0.130 0 0.130 0.045 0.130; metal ring 0 0.130 0 0.128 0.012; metal ring 0 -0.130 0 0.134 0.015; ink box 0.085 0.028 0 0.052 0.014 0.102; metal box 0.126 -0.030 0 0.012 0.108 0.014; metal box 0.092 0.058 0 0.044 0.012 0.100; ink ball 0.112 -0.050 0.065 0.012 0.010 0.010; ink ball 0.112 -0.080 0.065 0.012 0.010 0.010; ink ball 0.112 -0.050 -0.065 0.012 0.010 0.010; ink ball 0.112 -0.080 -0.065 0.012 0.010 0.010; metal disc 0 0.065 0 0.008 0.215 -6 0; accent box -0.01 0.200 0 0.090 0.055 0.012","face":["walrus","bulbnose"],"size":0.98,"build":{"belly":1.25,"shoulders":0.94},"palette":{"hat":"#5a3420","beard":"#efe2bc","top":"#6a2024","skin":"#d49a78 .2"},"bearing":{"+ch":[0,-6,0],"+hd":[0,8,0]}}
+  ],
+  "tints": {"ash": {"top":"#6a6a78","legs":"#3a3644","hat":"#c78a2e .6","metal":"#c78a2e .6","lip":"#c78a2e","over":"#1d1b24"}},
+  "stats": {"hp":76,"walk":1.0,"run":2.5,"depth":0.7,"weight":1.8,"guard":40,"power":1.0,"score":600},
+  "moves": {
+    "bash":  {"clip":"shield_bash","windup":18,"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":3,"to":12,"vx":3.8}],"hits":[{"at":5,"to":14,"joint":"hand_r","r":24,"dmg":10,"push":5.6,"lift":3.4,"stop":10,"react":"launch","sfx":"block","fx":"block"}]},
+    "bury":  {"clip":"overhead","windup":28,"spent":30,"tell":true,"trail":"item","cues":[{"at":8,"sfx":"whoosh"},{"at":12,"sfx":"quake","fx":"dust"}],"hits":[{"at":9,"to":15,"joint":"item","r":26,"dmg":4,"push":2,"lift":3.6,"stop":12,"react":"slam","sfx":"hit_heavy","fx":"bang","shake":6,"heavy":true}]},
+    "maul":  {"clip":"clobber","windup":17,"trail":"hand_r","cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":8,"joint":"hand_r","r":20,"dmg":9,"stun":24,"push":3.0,"stop":8,"sfx":"hit_heavy"}]}
+  },
+  "anims": {"takes":"ox","poses":{
+      "stance": {"hip":[-0.02,0.66,0],"pel":[54,18,0],"ch":[52,30,0],"hd":[30,-8,0],"hr":[0.70,-0.34,0.22],"hl":[0.58,-0.58,-0.08],"er":[-0.2,-0.8,1],"el":[0,-1,-0.8],"wp":[90,0],"fr":[-0.54,0,0.20],"fl":[0.34,0,-0.20],"tr":[30,40],"tl":[0,12],"gr":1,"gl":1,"face":[0,0,1]},
+      "guard": {"p":"stance","hip":[-0.04,0.72,0],"ch":[52,18,0],"hr":[0.62,-0.34,0.26]}},
+    "clips":{
+    "idle": {"loop":true,"keys":[
+      {"p":"stance","d":24,"n":2,"e":"io"},{"p":"stance","+hip":[0.03,-0.03,0.01],"+ch":[2,5,2],"+hr":[0.03,-0.03,0],"+hl":[0.03,-0.03,0],"d":24,"n":2,"e":"io"},
+      {"p":"stance","+hip":[-0.03,0.01,0],"+ch":[-2,-2,-2],"+hr":[-0.03,0.03,0],"+hl":[-0.03,0.03,0],"d":24,"n":2,"e":"io"},{"p":"stance","+hip":[-0.06,0.08,0],"hd":[34,-22,-6],"+hr":[0,-0.05,0],"+hl":[0,-0.05,0],"d":26,"n":2,"e":"io"}]},
+    "walk": {"like":"stomp","as":"stance","stride":0.84,"sway":{"+ch":[0,0,6],"+hip":[0,0,0.03]},"dip":{"+hr":[0.02,-0.06,0],"+hl":[0.02,-0.06,0]}},
+    "run": {"like":"run_heavy","as":"stance","stride":1.5,"add":{"+ch":[0,10,0]}},
+    "stroll": {"like":"stomp","as":"stance","stride":0.84},
+    "relax": {"loop":true,"keys":[{"p":"stance","hip":[-0.08,0.86,0],"ch":[54,22,4],"hd":[36,-10,0],"hr":[0.56,-0.46,0.22],"hl":[0.58,-0.42,-0.04],"d":36},{"p":"stance","hip":[-0.08,0.845,0.01],"ch":[54,27,4],"hd":[36,-14,0],"hr":[0.56,-0.48,0.22],"hl":[0.58,-0.44,-0.04],"d":36}]}
+  }},
+  "brain": {"last":["I'LL WAIT. EVERYBODY COMES IN THE END.","SIX FOOT. SAME AS THE REST."],"nerve":0.7,"ring":80,"tactics":[{"move":"bash","min":10,"max":96,"weight":3,"cool":90},{"move":"bury","min":14,"max":76,"weight":1.6,"cool":150},{"move":"maul","max":52,"weight":2,"cool":70}]}
+}

@@ -1,0 +1,11 @@
+// The tune of the title, the other way up.
+{
+  "title":"TWENTY TO NINE","bpm":78,"echo":[3,0.45],"room":[2.4,0.88],"gain":1.0,
+  "tracks":{"choir":{"inst":"choir","chord":true,"oct":4,"gain":0.6},"organ":{"inst":"organ","chord":true,"oct":3,"gain":0.3},"bass":{"inst":"sub","oct":2,"gain":0.9},"lute":{"inst":"pluck","oct":4,"gain":0.7,"pan":-0.2},"pipe":{"inst":"flute","gain":0.66},"horn":{"inst":"brass","gain":0.4},"drum":{"drum":"tomlo","gain":0.6},"shake":{"drum":"shaker","gain":0.6}},
+  "parts":{
+    "a":{"chords":"D G D A","choir":"x---------------","bass":"0 - - - - - 7 - 0 - - - - - 5 -","lute":"c0 . c2 c3 . c4 c3 . c2 . c3 c4 . c3 c2 ."},
+    "b":{"chords":"D G D A Bm G Em A","choir":"x---------------","organ":"x---------------","bass":"0! - - - - - 7 - 0 - - - 7 - 5 -","lute":"c0 . c2 c3 . c4 c3 . c2 . c3 c4 . c3 c2 .","drum":"x.....x.x.......","shake":"..x...x...x...x.",
+      "pipe":["D5 - - - F#5 - E5 - F#5 - - - A5 - - -","B5 - - - A5 - G5 - D5 - - - - - - -","F#5 - - - E5 - D5 - A5 - - - F#5 - - -","~E5 - - - - - - - . . . . C#5 - E5 -","F#5 - - - B5 - A5 - F#5 - - - D5 - - -","G5 - - - B5 - - - D6 - - - B5 - - -","G5 - - - F#5 - E5 - B5 - - - G5 - - -","~A5 - - - - - - - - - - - . . . ."]}
+  },
+  "order":["a","b","b"],"loop":1
+}

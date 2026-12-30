@@ -1,0 +1,6 @@
+{
+  "title":"EARLY DARK","bpm":56,"echo":[3,0.5],"room":[3.0,0.9],"gain":1.0,
+  "tracks":{"choir":{"inst":"choir","chord":true,"oct":3,"gain":0.8},"bass":{"inst":"sub","oct":2,"gain":0.9},"bell":{"inst":"bell","oct":3,"gain":1.0}},
+  "parts":{"a":{"chords":"Dm Bb Eb Dm Dm","choir":"x---------------","bass":"0 - - - - - - - - - - - - - . .","bell":"0! - - - - - - - . . . . . . . ."}},
+  "order":["a"],"loop":9
+}

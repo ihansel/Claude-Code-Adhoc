@@ -633,6 +633,7 @@ impl Hud {
                     40..=59 => "TIDAL",
                     _ => "TIDEBREAKER",
                 };
+                let word = w.data.story.word(word);
                 let hot = clamp(n as f32 / 40.0, 0.0, 1.0);
                 let c2 = ink(if hot < 0.35 { PAPER } else if hot < 0.8 { [1.0, 0.77, 0.19] } else { [0.95, 0.20, 0.14] });
                 // Up out of the way, under the bars, and small.

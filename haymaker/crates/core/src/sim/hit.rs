@@ -548,7 +548,7 @@ impl World {
             self.slow = self.slow.max(b.slow);
             self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2 + 1.5, dir, fx: "dent".into(), power: 1.0, dmg: 0.0, team: 0 });
             self.events.push(Ev::Ring { x: v.x, y: 0.0, z: v.z, r: 84.0 });
-            if !kit.def.wields.is_empty() {
+            if v.team != 0 && !kit.def.wields.is_empty() {
                 let id = self.id();
                 let uses = self.data.items.get(&kit.def.wields).map(|d| d.uses).unwrap_or(6);
                 self.things.push(Thing { id, item: kit.def.wields, x: v.x, y: 60.0, z: v.z + 0.5, vx: dir * 2.6, vy: 7.2, uses, team: 9, ..Thing::default() });

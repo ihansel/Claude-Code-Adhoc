@@ -5,6 +5,8 @@
 use super::typed::instead;
 use super::*;
 use haymaker_forge::look::*;
+use haymaker_forge::look::mat;
+use haymaker_forge::sets::sm;
 use haymaker_forge::{props, rig, sets};
 use std::collections::BTreeSet;
 use std::fmt::Arguments;
@@ -54,8 +56,28 @@ impl Check<'_> {
         self.bad.push(if at.is_empty() { format!("{file}: {what}") } else { format!("{file}: {at}: {what}") });
     }
     /// Looks one name up. An empty one means nothing and is always fine.
+    /// Whatever is sculpted in the files themselves, part by part: a part that
+    /// cannot be read would not be missed until somebody saw the hole.
+    pub fn sculpt(&mut self, file: &str, at: &str, v: &Value) {
+        let look = |c: &mut Self, l: Option<&str>| {
+            if let Some(p) = l {
+                c.say(file, format_args!("{at}"), format!("no such part, or not enough numbers: \"{p}\""));
+            }
+        };
+        match v {
+            Value::String(s) if s.starts_with(':') => {
+                let s = s[1..].trim_start_matches("chest ").trim_start_matches("hips ");
+                look(self, props::unread(s.split(';'), &mat::NAMES));
+            }
+            Value::Array(l) if at.ends_with("parts") => look(self, props::unread(l.iter().filter_map(|p| p.as_str()), &sm::NAMES)),
+            Value::Array(l) => l.iter().enumerate().for_each(|(n, v)| self.sculpt(file, &format!("{at}[{n}]"), v)),
+            Value::Object(m) => m.iter().for_each(|(k, v)| self.sculpt(file, &if at.is_empty() { k.clone() } else { format!("{at}.{k}") }, v)),
+            _ => {}
+        }
+    }
     fn name<'n>(&mut self, file: &str, at: Arguments, kind: &str, name: &str, all: impl Iterator<Item = &'n str> + Clone) {
-        if !name.is_empty() && !all.clone().any(|a| a == name) && !self.gone.contains(name) {
+        // One that begins with a colon is no name but the thing itself: `sculpt` reads those.
+        if !name.is_empty() && !name.starts_with(':') && !all.clone().any(|a| a == name) && !self.gone.contains(name) {
             self.say(file, at, format!("no {kind} called \"{name}\"{}", instead(name, all)));
         }
     }
@@ -86,7 +108,7 @@ impl Check<'_> {
         }
     }
     fn model(&mut self, file: &str, at: Arguments, m: &str) {
-        if !m.is_empty() && props::named(m).is_none() {
+        if !m.is_empty() && !m.starts_with(':') && props::named(m).is_none() {
             self.say(file, at, format!("nothing is sculpted under the name \"{m}\""));
         }
     }

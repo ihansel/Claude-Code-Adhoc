@@ -143,6 +143,9 @@ impl GameData {
         };
         let mut c = Check { g: &g, gone, file: &place, bad };
         c.everything();
+        for (&name, v) in &raw {
+            c.sculpt(name, "", v);
+        }
         // Four of them may have it from one, and it is still one mistake.
         let mut seen = BTreeSet::new();
         let bad: Vec<String> = c.bad.into_iter().filter(|b| seen.insert(b.clone())).collect();

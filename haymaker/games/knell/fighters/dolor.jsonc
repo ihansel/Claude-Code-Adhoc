@@ -1,0 +1,65 @@
+// The Bell-Knight. Every blow he lands on the ground is a stroke of the bell,
+// and on every stroke the page turns white and red and nobody breathes. At half
+// his health the helm comes off, and after that he uses the clapper.
+{
+  "name": "LORD DOLOR", "title": "THE BELL-KNIGHT", "order": 13, "voice": 0.6,
+  "look": {
+    "build": {"height":2.42,"shoulders":1.86,"chest":1.5,"waist":1.0,"hips":1.1,"arms":1.42,"forearms":1.8,"hands":1.6,"thighs":1.16,"calves":1.16,"feet":1.3,"neck":1.4,"jaw":1.2,"nose":1.5,"chin":1.4,"muscle":1.1,"head":0.92,"brow":1.5,"gaunt":1.0,"eyes":0.9,"brows":0.6,"leg_len":0.96},
+    "top":"longsleeve","over":"cloak","sleeve":0.6,"legs":"baggy","shoes":"boots","hands":"gauntlets","hair":"long","hat":":metal rod 0 0.120 0 0 0.170 0 0.112 0.094; metal rod 0 -0.030 0 0 0.120 0 0.142 0.112; metal disc 0 -0.095 0 0.022 0.160; metal disc 0 -0.125 0 0.018 0.182; metal disc 0 -0.150 0 0.014 0.204; accent ring 0 -0.160 0 0.200 0.019; accent ring 0 -0.070 0 0.148 0.010; accent ring 0 0.105 0 0.118 0.009; ink box 0.100 0.014 0 0.052 0.030 0.092; glow ball 0.142 0.016 0.044 0.014 0.010 0.024; glow ball 0.142 0.016 -0.044 0.014 0.010 0.024; accent box 0.148 0.010 0 0.012 0.060 0.012; accent ring 0 0.285 0 0.036 0.014 0 90; accent rod 0 0.235 0 0 0.262 0 0.034 0.022","face":["wisps","scar","heavylids"],"blacks":"lamplit","gear":["belt","clasp","padr","padl","spikes","chain","kneepads","toecaps","highcollar"],
+    "hurt":[["scuffs"],["cracked","torn"],["nosebleed","cuts","panting"]],
+    "palette": {"hat":"#2f8f7c .7","metal":"#2f8f7c .7","over":"#1d1b24 .2","over2":"#c4202a .2","accent":"#c78a2e .8","top":"#2c2a34","top2":"#1d1b24","legs":"#3a1a20","legs2":"#2a1216","shoe":"#120e12 .6","sole":"#0a080a","glove":"#1d1b24","glow":"#ff3a1c .5 1","leather":"#c78a2e .5","hair":"#f4efe2 .2","beard":"#f4efe2","skin":"#b9b0a4 .1","lip":"#5a3a3a","belt":"#8a1420 .4","ink":"#120e12"}
+  },
+  "beaten": {"hat":"none"},
+  "stats": {"hp":640,"walk":1.15,"run":3.1,"depth":0.8,"weight":4.0,"poise":70,"power":0.94,"grab":false,"score":20000},
+  "wields": "hammer",
+  "moves": {
+    // Up, and everybody has time to see how far up. Down. The page is the bell's while it rings.
+    "toll":  {"clip":"toll","windup":30,"spent":44,"tell":true,"trail":"item","cues":[{"at":9,"sfx":"whoosh"},{"at":13,"sfx":"toll","say":"DOOONG","loud":2.0,"fx":"quake","hold":5,"raise":"page:toll"},{"at":36,"raise":"page:"}],
+              "glide":[{"at":8,"to":13,"vx":3.4}],"hits":[{"at":12,"to":17,"joint":"item","r":34,"z":34,"dmg":8,"push":3,"lift":7.4,"stop":15,"react":"launch","sfx":"hit_metal","fx":"bang","heavy":true,"shake":12},
+              {"at":18,"to":21,"joint":"around","r":170,"z":70,"dmg":4,"stun":34,"push":2.0,"stop":2,"react":"low","sfx":"hit_mid","heavy":true}]},
+    // The same in the second half, when the page it goes back to is another one.
+    "toll2": {"clip":"toll","windup":28,"spent":44,"tell":true,"trail":"item","cues":[{"at":9,"sfx":"whoosh"},{"at":13,"sfx":"toll","say":"DOOONG","loud":2.0,"fx":"quake","hold":5,"raise":"page:toll"},{"at":36,"raise":"page:dusk"}],
+              "glide":[{"at":8,"to":13,"vx":3.4}],"hits":[{"at":12,"to":17,"joint":"item","r":34,"z":34,"dmg":8,"push":3,"lift":7.4,"stop":15,"react":"launch","sfx":"hit_metal","fx":"bang","heavy":true,"shake":12},
+              {"at":18,"to":21,"joint":"around","r":170,"z":70,"dmg":4,"stun":34,"push":2.0,"stop":2,"react":"low","sfx":"hit_mid","heavy":true}]},
+    // He lifts the clapper at the window, and something out there lifts its head.
+    "great": {"name":"THE GREAT BELL","clip":"dare","windup":14,"tell":true,"armor":[0,36],"cues":[{"at":4,"sfx":"creak"},{"at":16,"sfx":"chain","say":"COME IN!","raise":"ship:call"},{"at":30,"sfx":"toll_far"}]},
+    "sweep": {"clip":"swath","windup":24,"trail":"item","cues":[{"at":6,"sfx":"whoosh"}],"glide":[{"at":6,"to":12,"vx":2.6}],"hits":[{"at":8,"to":15,"joint":"item","r":26,"z":26,"dmg":2,"push":7.0,"lift":4.4,"stop":14,"react":"launch","sfx":"hit_metal","fx":"bang","shake":8,"heavy":true}]},
+    "gut":   {"clip":"knee","windup":16,"hits":[{"at":4,"to":11,"joint":"knee_r","r":28,"dmg":10,"push":5,"lift":3.4,"stop":10,"react":"launch","sfx":"hit_heavy"}]},
+    "peal":  {"clip":"whirl","windup":28,"spent":64,"tell":true,"trail":"item","armor":[0,30],"glide":[{"at":4,"to":30,"vx":3.8,"home":1.2}],"cues":[{"at":5,"sfx":"whoosh"},{"at":8,"sfx":"bell"},{"at":14,"sfx":"whoosh"},{"at":17,"sfx":"bell"},{"at":23,"sfx":"whoosh"},{"at":26,"sfx":"bell"}],"hits":[{"at":5,"to":28,"joint":"around","r":124,"z":28,"dmg":15,"push":7,"lift":5,"stop":12,"react":"launch","sfx":"hit_metal","fx":"bang","heavy":true,"shake":8}]},
+    // Half way: he takes it off, and breaks the bell on his own knee for what is inside.
+    "unhelm": {"clip":"power_up","windup":10,"glide":[{"at":0,"to":7,"vx":-4.2}],"armor":[0,60],"tell":true,"cues":[{"at":9,"wield":"clapper","sfx":"lamp_smash","fx":"burst"},{"at":11,"sfx":"toll","say":"ENOUGH","loud":1.8,"hold":14,"raise":"page:dusk"},{"at":14,"raise":"hoist"}],"hits":[{"at":11,"to":18,"joint":"around","r":130,"z":60,"dmg":8,"push":8,"lift":4.4,"stop":9,"react":"launch","heavy":true}]},
+    "clap":  {"clip":"swing","windup":19,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":3,"to":10,"vx":4.4}],"hits":[{"at":6,"to":13,"joint":"item","r":24,"z":22,"dmg":3,"push":5.4,"lift":4.0,"stop":12,"react":"launch","sfx":"hit_metal","fx":"bang","shake":6}]},
+    "rush":  {"clip":"dash_shoulder","windup":26,"tell":true,"armor":[0,30],"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":1,"to":26,"vx":6.6}],"hits":[{"at":4,"to":26,"joint":"chest","r":38,"z":20,"dmg":14,"push":7,"lift":4.6,"stop":12,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":7,"heavy":true}]}
+  },
+  "anims": {"takes":"lord","poses":{
+      // The bell stands on its mouth in front of him like a tombstone and he has both hands on the end of it.
+      "stance": {"hip":[-0.06,0.96,0],"pel":[44,0,0],"ch":[44,2,0],"hd":[34,2,0],"hr":[0.56,-0.30,0.18],"er":[-0.3,-0.9,0.8],"hl":[0.52,-0.10,-0.02],"el":[0,-0.8,-1],"wp":[-90,0],"rod":[1,-0.36,-0.62,0],"fr":[-0.26,0,0.20],"fl":[0.26,0,-0.18],"tr":[0,56],"tl":[0,22],"gr":1,"gl":1,"face":[0,0,0.8]},
+      "stand":  {"p":"stance"},
+      "guard":  {"hip":[-0.06,0.90,0],"pel":[52,4,0],"ch":[60,10,0],"hd":[34,2,0],"hr":[-0.14,-0.40,0.56],"er":[-1,-0.2,0.6],"hl":[0.44,-0.24,0.10],"el":[0,-1,-0.6],"wp":[34,0],"rod":[1,0.72,0,0],"fr":[-0.42,0,0.20],"fl":[0.36,0,-0.18],"tr":[8,40],"tl":[0,14],"gr":1,"gl":1,"face":[0,0,1]}},
+    "clips":{
+    "getup": {"like":"getup_lord"},
+    "idle": {"loop":true,"keys":[
+      {"p":"stance","d":34,"n":2,"e":"io"},{"p":"stance","+hip":[0,-0.014,0.01],"+ch":[1,5,1],"d":34,"n":2,"e":"io"},{"p":"stance","hd":[56,-6,4],"d":30,"n":2,"e":"io"},{"p":"stance","+hip":[0,-0.012,0],"+ch":[0,4,0],"hd":[24,4,-4],"d":32,"n":2,"e":"io"}]},
+    "relax": {"like":"idle"},
+    // It drags. One hears him before one sees him.
+    "walk": {"like":"stomp","as":"guard","stride":1.02,"set":{"hr":[-0.40,-0.50,0.44],"er":[-1,0,0.5],"wp":[-160,0],"rod":[0,0,-0.10,0],"hl":[0.36,-0.60,-0.30]},"sway":{"+ch":[-5,0,5],"+hip":[0,0,0.03]},"late":{"+hd":[0,0,3]},"dip":{"+hd":[0,3,0]}},
+    "run": {"like":"run_heavy","as":"guard","stride":1.8,"set":{"hr":[-0.44,-0.40,0.44],"wp":[-168,0],"rod":[0,0,-0.10,0]},"add":{"+ch":[0,8,0]}},
+    "toll": {"wind":[0,1],"keys":[
+      {"p":"guard","hip":[-0.12,1.02,0],"sq":1.07,"pel":[56,-14,0],"ch":[70,-34,0],"hd":[38,-10,0],"hr":[-0.12,0.96,0.34],"er":[-0.5,0.1,1],"wp":[128,0],"rod":[1,-0.40,0,0],"fr":[-0.32,0,0.20],"fl":[0.30,0.16,-0.18],"face":[0.8,0,1],"d":9,"n":1,"e":"out"},
+      {"p":"crouch","hip":[0.16,0.60,0],"sq":0.93,"pel":[40,24,0],"ch":[34,52,0],"hd":[30,8,0],"hr":[0.74,-0.44,0.26],"er":[-0.1,-0.2,1],"wp":[-10,0],"rod":[1,-0.40,0,0],"fr":[-0.66,0,0.20],"tr":[68,30],"fl":[0.58,0,-0.18],"face":[1,0,1],"d":4},
+      {"hr":[0.72,-0.50,0.26],"d":20},{"p":"guard","hip":[0.02,0.80,0],"d":10},{"p":"guard","d":5}]},
+    "swath": {"wind":[2,0],"keys":[
+      {"p":"guard","hip":[-0.16,0.84,0],"pel":[78,4,0],"ch":[118,10,4],"hd":[52,0,0],"hr":[-0.54,-0.10,0.42],"er":[-1,0.3,0.5],"wp":[-172,0],"rod":[1,-0.45,0,0],"d":7},
+      {"p":"guard","hip":[0.24,0.76,0],"pel":[4,14,0],"ch":[-20,22,0],"hd":[22,0,0],"hr":[0.92,-0.16,0.30],"er":[-0.3,-0.4,1],"wp":[0,0],"rod":[1,-0.40,0,0],"fr":[-0.60,0,0.18],"tr":[60,20],"fl":[0.56,0,-0.18],"face":[1,0,1],"d":4},
+      {"hr":[0.76,-0.10,-0.20],"ch":[-52,24,0],"d":13},{"p":"guard","d":9}]},
+    "dare": {"keys":[
+      {"p":"stance","d":4},{"p":"stance","+hr":[0,0.16,0],"+hl":[0,0.16,0],"+ch":[0,-8,0],"face":[0.4,0,1],"d":12},{"p":"stance","+ch":[0,6,0],"+hip":[0,-0.03,0],"face":[0.8,0,1],"d":4},{"p":"stance","d":16}]},
+    "jeer": {"like":"dare"}
+  }},
+  "brain": {"nerve":0.9,"ring":130,"boss":true,"runs":true,
+    "tactics":[{"move":"toll","min":50,"max":190,"weight":3,"cool":150,"above":0.5},{"move":"sweep","min":20,"max":140,"weight":3,"cool":90,"above":0.5},{"move":"gut","max":60,"weight":2.2,"cool":60},{"move":"peal","min":60,"max":300,"weight":1.6,"cool":200,"above":0.5},
+      {"move":"clap","min":10,"max":130,"weight":3,"cool":60,"below":0.5},{"move":"rush","min":90,"max":360,"weight":2.4,"cool":130,"below":0.5},{"move":"toll2","min":40,"max":150,"weight":1.6,"cool":190,"below":0.5},{"move":"great","min":90,"max":420,"weight":6,"cool":520,"below":0.5}],
+    "once":[[0.5,"unhelm"]],
+    "barks":[[0.8,"IT WAS ALWAYS GOING TO GET DARK."],[0.45,"I WAS SAVING YOU THE SIGHT OF ME."],[0.15,"ONE MORE. ONE MORE STROKE."]],
+    "calls":[[0.68,"toller",2],[0.3,"toller",2]]}
+}

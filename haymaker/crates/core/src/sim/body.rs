@@ -94,6 +94,11 @@ impl World {
         }
         a.jolt *= 0.7;
         a.inv = a.inv.saturating_sub(1);
+        if a.team == 0 && a.st != St::Stun {
+            // A hero's shield is as good as new after eight seconds of peace; a foe's is not.
+            let full = self.kits[a.kit].def.stats.guard;
+            a.guard = (a.guard + full / 480.0).min(full);
+        }
         a.chain_t = a.chain_t.saturating_sub(1);
         if a.combo_t > 0 {
             // With nobody left to hit, the count has been read soon enough.

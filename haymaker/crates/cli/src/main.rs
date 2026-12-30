@@ -36,31 +36,44 @@ pub fn parallel<T: Sync, R: Send>(jobs: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
     v.into_iter().map(|x| x.1).collect()
 }
 
-fn read() -> Files {
-    let dir = std::path::Path::new("data");
-    let mut files = Files(Default::default());
-    fn walk(d: &std::path::Path, root: &std::path::Path, out: &mut Files) {
-        for e in std::fs::read_dir(d).unwrap() {
-            let p = e.unwrap().path();
+/// Which game is on the bench: `--game <id>`, or HAYMAKER_GAME, or the one this was built with.
+static GAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+fn game() -> &'static str {
+    GAME.get().map_or(data::GAME, |s| s)
+}
+
+/// Every file of a folder and what is in it.
+fn folder(root: &std::path::Path) -> Vec<(String, String)> {
+    fn walk(d: &std::path::Path, root: &std::path::Path, out: &mut Vec<(String, String)>) {
+        for p in std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()) {
             if p.is_dir() {
                 walk(&p, root, out)
-            } else {
-                out.0.insert(p.strip_prefix(root).unwrap().to_string_lossy().into(), std::fs::read_to_string(&p).unwrap());
+            } else if p.extension().is_some_and(|e| e == "jsonc" || e == "json") {
+                out.push((p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), std::fs::read_to_string(&p).unwrap()));
             }
         }
     }
-    walk(dir, dir, &mut files);
-    files
+    let mut v = vec![];
+    walk(root, root, &mut v);
+    v
+}
+
+/// The game as it lies on the disk, over the library all of them share.
+fn read() -> Files {
+    let home = std::path::Path::new("games").join(game());
+    if !home.is_dir() {
+        let there: Vec<String> = std::fs::read_dir("games").into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into()).collect();
+        quit(&format!("there is no folder {}; there are: {}", home.display(), there.join(", ")));
+    }
+    Files::layered([folder("kit".as_ref()), folder(&home)]).unwrap_or_else(|e| quit(&format!("data error: {e}")))
+}
+fn quit(why: &str) -> ! {
+    eprintln!("{why}");
+    std::process::exit(1)
 }
 
 fn load() -> GameData {
-    match GameData::load(&read()) {
-        Ok(g) => g,
-        Err(e) => {
-            eprintln!("data error: {e}");
-            std::process::exit(1)
-        }
-    }
+    GameData::load(&read()).unwrap_or_else(|e| quit(&format!("data error: {e}")))
 }
 
 /// One bot, one night: which fight it fell in, the ticks it took, and what did it.
@@ -643,7 +656,7 @@ fn feet(id: &str, g: &GameData) -> Vec<(String, f32, f32, u32)> {
     out
 }
 
-/// Writes changes copied out of the Workshop into data/. All of them or none.
+/// Writes changes copied out of the Workshop into the game's folder. All of them or none.
 fn apply(from: &str) -> Result<String, String> {
     let text = if from == "-" { std::io::read_to_string(std::io::stdin()) } else { std::fs::read_to_string(from) }.map_err(|e| format!("{from}: {e}"))?;
     let edits: std::collections::BTreeMap<String, Option<String>> = serde_json::from_str(&text).map_err(|e| format!("that is not a set of Workshop changes: {e}"))?;
@@ -663,21 +676,52 @@ fn apply(from: &str) -> Result<String, String> {
         Kit::build(k, f, &g.anims)?;
     }
     let mut out = String::new();
+    let kit: std::collections::BTreeMap<String, String> = folder("kit".as_ref()).into_iter().collect();
     for (k, t) in &edits {
-        let p = std::path::Path::new("data").join(k);
-        match t {
+        let p = std::path::Path::new("games").join(game()).join(k);
+        // The shared library stays as it is. What this game wants different is all that is written.
+        let less = match kit.get(k) {
+            Some(below) => {
+                let (a, b) = (data::parse_jsonc(below)?, t.as_ref().map_or(Ok(Default::default()), |t| data::parse_jsonc(t))?);
+                data::difference(&a, &b).map(|d| data::tidy(&d))
+            }
+            None => t.clone(),
+        };
+        match &less {
             Some(t) => {
                 std::fs::create_dir_all(p.parent().unwrap()).and_then(|_| std::fs::write(&p, t)).map_err(|e| format!("{k}: {e}"))?;
-                out += &format!("wrote   data/{k}\n");
+                out += &format!("wrote   {}\n", p.display());
             }
             None if p.exists() => {
                 std::fs::remove_file(&p).map_err(|e| format!("{k}: {e}"))?;
-                out += &format!("removed data/{k}\n");
+                out += &format!("removed {}\n", p.display());
             }
             None => {}
         }
     }
     Ok(out + "Run ./build.sh to bake them in.")
+}
+
+/// The page of a game: its id, which keeps what it saves in the browser apart
+/// from other games', and its name on the tab and over the loading bar.
+fn titled(page: &str, id: &str, title: &str, sub: &str) -> String {
+    if page.contains(&format!("data-game=\"{id}\"")) {
+        return page.into();
+    }
+    let safe = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;");
+    let mut page = page.to_string();
+    for (from, to, new) in [
+        ("data-game=\"", "\"", id.to_string()),
+        ("<title>", "</title>", safe(title)),
+        ("<meta name=\"claude:search\" content=\"", "\"", safe(&format!("{title}. {sub} A side-scrolling beat-em-up for one or two players, on the Haymaker engine."))),
+        ("<p class=\"mark\">", "</p>", safe(title)),
+        ("<p id=\"note\">", "</p>", "Loading".into()),
+    ] {
+        let a = page.find(from).unwrap_or_else(|| quit(&format!("web/index.html has no {from}"))) + from.len();
+        let b = a + page[a..].find(to).unwrap();
+        page.replace_range(a..b, &new);
+    }
+    page
 }
 
 fn wav(path: &str, l: &[f32], r: &[f32]) {
@@ -707,7 +751,11 @@ fn wav(path: &str, l: &[f32], r: &[f32]) {
 }
 
 fn main() {
-    let a: Vec<String> = std::env::args().collect();
+    let mut a: Vec<String> = std::env::args().collect();
+    let named = a.iter().position(|s| s == "--game").map(|i| (a.remove(i), if i < a.len() { a.remove(i) } else { quit("--game what?") }).1);
+    if let Some(g) = named.or(std::env::var("HAYMAKER_GAME").ok()).filter(|g| !g.is_empty()) {
+        GAME.set(g).unwrap();
+    }
     if a.get(1).is_some_and(|s| s == "apply") {
         match apply(a.get(2).map(|s| s.as_str()).unwrap_or("-")) {
             Ok(s) => println!("{s}"),
@@ -766,6 +814,10 @@ fn main() {
             for f in std::fs::read_dir("web").unwrap().flatten().filter(|f| f.path().is_file()) {
                 std::fs::copy(f.path(), d.join(f.file_name())).unwrap();
             }
+            // The page was written for the game that came with the engine; any other puts its own name on it.
+            let page = std::fs::read_to_string("web/index.html").expect("page");
+            let page = titled(&page, game(), &g.story.title, &g.story.subtitle);
+            std::fs::write(d.join("index.html"), page).unwrap();
             println!("{} holds the game: engine {:.2} MB", d.display(), std::fs::metadata(&a[3]).unwrap().len() as f32 / 1e6);
         }
         "songs" => {

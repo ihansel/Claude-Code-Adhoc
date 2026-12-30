@@ -19,33 +19,8 @@ pub struct GameData {
     pub songs: BTreeMap<String, Value>,
 }
 
-pub(crate) fn overlay(a: &mut Value, b: &Value) {
-    match (a, b) {
-        (Value::Object(x), Value::Object(y)) => {
-            for (k, v) in y {
-                match x.get_mut(k) {
-                    Some(w) => overlay(w, v),
-                    None => {
-                        x.insert(k.clone(), v.clone());
-                    }
-                }
-            }
-        }
-        (a, b) => *a = b.clone(),
-    }
-}
-
 pub(crate) fn typed<T: for<'a> Deserialize<'a>>(file: &str, v: Value) -> Result<T, String> {
     serde_json::from_value(v).map_err(|e| format!("{file}: {e}"))
-}
-
-/// The raw files, as shipped or as edited live.
-#[derive(Clone, Debug)]
-pub struct Files(pub BTreeMap<String, String>);
-impl Default for Files {
-    fn default() -> Self {
-        Files(FILES.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect())
-    }
 }
 
 impl GameData {

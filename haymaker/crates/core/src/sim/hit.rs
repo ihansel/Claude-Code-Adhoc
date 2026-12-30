@@ -31,11 +31,14 @@ const SWEEP_METER: f32 = 4.0;
 impl World {
     // ---- strikes -----------------------------------------------------------------------
 
-    /// Where a hit reaches: x range in facing direction, and height range.
     /// Where the striking limb ends this instant, on stage, or the business
     /// end of what is in the hand. None for blows that go all the way round.
     pub(crate) fn knuckle(&self, a: &Actor, h: &Hit) -> Option<[f32; 2]> {
-        let j = self.kits[a.kit].clips[a.clip].at(a.ct);
+        self.knuckle_at(a, h, a.ct)
+    }
+    /// The same at another tick of the clip, with what is in the hand by then.
+    pub(crate) fn knuckle_at(&self, a: &Actor, h: &Hit, ct: f32) -> Option<[f32; 2]> {
+        let j = self.kits[a.kit].clips[a.clip].at(ct);
         let p = match h.joint {
             Joint::HandR => j.hand_r,
             Joint::HandL => j.hand_l,
@@ -50,11 +53,11 @@ impl World {
                 // seven tenths, a swordfish comes out of your back.
                 let [c, s, out] = j.along();
                 let l = if h.joint == Joint::Butt {
-                    out - self.butt(a)
+                    out - self.item(a, ct).map_or(0.0, |i| i.butt)
                 } else if j.rod != [0; 3] {
-                    self.item_reach(a) * 0.90 + out
+                    self.long(a, ct) * 0.90 + out
                 } else {
-                    self.item_reach(a) * if a.item.is_none() { 0.7 + 0.27 * clamp((c - 0.8) * 8.0, 0.0, 1.0) } else { 0.7 }
+                    self.long(a, ct) * if a.item.is_none() { 0.7 + 0.27 * clamp((c - 0.8) * 8.0, 0.0, 1.0) } else { 0.7 }
                 };
                 return Some([a.x + a.face * (j.hand_r[0] as f32 + c * l), a.y + j.hand_r[1] as f32 + s * l]);
             }
@@ -87,6 +90,7 @@ impl World {
         v.x += dir * clamp((want - v.x) * dir, -6.0, most);
     }
 
+    /// Where a hit reaches: x range in facing direction, and height range.
     pub fn reach(&self, a: &Actor, h: &Hit) -> ([f32; 2], [f32; 2]) {
         let kit = &self.kits[a.kit];
         let c = &kit.clips[a.clip];
@@ -104,33 +108,33 @@ impl World {
             Joint::Around => return ([-h.r * long, h.r * long], [a.y, a.y + kit.tall]),
             Joint::Item | Joint::Butt => {
                 let [c, s, out] = j.along();
-                let l = if h.joint == Joint::Butt { out - self.butt(a) } else { self.item_reach(a) + out };
+                let l = if h.joint == Joint::Butt { out - self.item(a, a.ct).map_or(0.0, |i| i.butt) } else { self.long(a, a.ct) + out };
                 return self.span(a, j.hand_r[0] as f32 + c * l, j.hand_r[1] as f32 + s * l * 0.6, h.r * long);
             }
         };
         self.span(a, p[0] as f32, p[1] as f32, h.r * long)
     }
-    pub(crate) fn item_reach(&self, a: &Actor) -> f32 {
-        self.data.items.get(self.tool(a)).map(|i| i.reach).unwrap_or(24.0)
+    fn item(&self, a: &Actor, ct: f32) -> Option<&ItemDef> {
+        self.data.items.get(self.tool_at(a, ct))
     }
-    /// How far the other end of it is behind the hand.
-    pub(crate) fn butt(&self, a: &Actor) -> f32 {
-        self.data.items.get(self.tool(a)).map(|i| i.butt).unwrap_or(0.0)
+    fn long(&self, a: &Actor, ct: f32) -> f32 {
+        self.item(a, ct).map_or(24.0, |i| i.reach)
     }
     /// What is in the hand: what they picked up, what this move brings with it,
     /// or what they always carry.
-    pub fn tool<'a>(&'a self, a: &'a Actor) -> &'a str {
-        let k = &self.kits[a.kit];
-        let with = k.moves.get(a.mv).filter(|m| a.st == St::Attack && m.shot.as_ref().is_none_or(|s| a.ct < s.at as f32)).map_or("", |m| &m.with);
-        match &a.item {
-            Some(h) => &h.item,
-            None if !with.is_empty() => with,
-            None => self.wields(a),
+    pub fn tool(&self, a: &Actor) -> Name {
+        self.tool_at(a, a.ct)
+    }
+    fn tool_at(&self, a: &Actor, ct: f32) -> Name {
+        let with = self.kits[a.kit].moves.get(a.mv).filter(|m| a.st == St::Attack && m.shot.as_ref().is_none_or(|s| ct < s.at as f32)).map(|m| m.with);
+        match a.item {
+            Some(h) => h.item,
+            None => with.filter(|w| !w.is_empty()).unwrap_or(self.wields(a)),
         }
     }
     /// What they always carry, or have since taken up instead.
-    pub fn wields<'a>(&'a self, a: &'a Actor) -> &'a str {
-        if a.wield.is_empty() { &self.kits[a.kit].def.wields } else { &a.wield }
+    pub fn wields(&self, a: &Actor) -> Name {
+        if a.wield.is_empty() { self.kits[a.kit].def.wields } else { a.wield }
     }
     pub(crate) fn span(&self, a: &Actor, x: f32, y: f32, r: f32) -> ([f32; 2], [f32; 2]) {
         // From the body out to the limb, so nobody hides inside a punch.
@@ -178,7 +182,7 @@ impl World {
                     }
                     if v.untouchable() {
                         // Dodged through it with nothing to spare?
-                        if v.st == St::Dodge && v.t < 10 && !v.perfect {
+                        if v.st == St::Dodge && v.t < SLIPS && !v.perfect {
                             self.perfect_dodge(k, ax);
                         }
                         continue;

@@ -2,6 +2,20 @@
 
 use super::*;
 
+/// The stretch of a clip that one tick covers.
+#[derive(Clone, Copy)]
+struct Stretch {
+    from: f32,
+    to: f32,
+    /// It is the first of a move: whatever happens at tick 0 happens now.
+    first: bool,
+}
+impl Stretch {
+    fn meets(self, at: u32) -> bool {
+        self.from < at as f32 && self.to >= at as f32 || at == 0 && self.first
+    }
+}
+
 impl World {
     pub(crate) fn keep_in(&self, a: &mut Actor) {
         if a.st == St::Enter || a.mind.age == GONE {
@@ -69,7 +83,7 @@ impl World {
             self.next_strike(a, inp, kit);
             return;
         }
-        if a.charge >= 1000 && !b.charge.is_empty() && a.item.is_none() {
+        if a.charge >= LOOSED && !b.charge.is_empty() && a.item.is_none() {
             a.charge = 0;
             self.start(a, &b.charge);
             return;
@@ -222,15 +236,15 @@ impl World {
         let b = &kit.def.binds;
         let (dx, dz) = inp.axis();
         if let Some(h) = &a.item {
-            let style = self.data.items.get(&h.item).map(|i| i.style.clone()).unwrap_or_default();
+            let stabs = self.data.items.get(h.item).is_some_and(|i| i.style == "stab");
             let n = if dz < 0.0 && !b.toss.is_empty() {
                 &b.toss
-            } else if style == "stab" && !b.stab.is_empty() {
+            } else if stabs && !b.stab.is_empty() {
                 &b.stab
             } else {
                 &b.swing
             };
-            self.start(a, &n.clone());
+            self.start(a, n);
             return;
         }
         // Someone right behind gets the back attack.
@@ -261,8 +275,7 @@ impl World {
     /// Lets go of a line, and has it home at once.
     pub(crate) fn recall(&mut self, a: &Actor) {
         for t in &mut self.things {
-            let own = t.team == a.team && t.owner == a.id && !t.item.is_empty();
-            t.gone |= own && self.data.items.get(&t.item).is_some_and(|d| d.reels);
+            t.gone |= t.team == a.team && t.owner == a.id && self.data.items.get(t.item).is_some_and(|d| d.reels);
         }
     }
 
@@ -298,9 +311,7 @@ impl World {
             self.things[n].gone = true;
             return;
         };
-        let mut b = a.clone();
-        b.ct = at;
-        let foot = mv.hits.first().and_then(|h| self.knuckle(&b, h)).map_or(40.0, |p| (p[0] - a.x) * a.face);
+        let foot = mv.hits.first().and_then(|h| self.knuckle_at(a, h, at)).map_or(40.0, |p| (p[0] - a.x) * a.face);
         let v = &self.actors[k];
         a.face = if v.x >= a.x { 1.0 } else { -1.0 };
         let left = (v.x - a.x) * a.face - v.bulwark(a.face) - foot - 4.0;
@@ -344,84 +355,123 @@ impl World {
         };
         a.ct = t1;
         let clip = &kit.clips[a.clip];
-        let over = |at: u32| t0 < at as f32 && t1 >= at as f32 || at == 0 && a.t == 1;
+        let now = Stretch { from: t0, to: t1, first: a.t == 1 };
         if a.t <= windup {
-            a.vx *= 0.7;
-            a.vz *= 0.7;
-            a.brace = a.t as f32 / windup as f32;
-            if a.mind.rush > 0.0 {
-                // At a run under the warning, but not after anybody: the last
-                // of it is in a straight line, and whoever steps aside is safe.
-                let left = (windup + 1 - a.t).max(1) as f32;
-                let v = (a.mind.rush / left).min(9.5);
-                a.mind.rush -= v;
-                a.vx = a.face * v;
-                if let Some(o) = self.find(a.mind.target).map(|i| &self.actors[i]).filter(|_| left > 6.0) {
-                    a.vz = clamp((o.z - a.z) / (left - 5.0), -3.6, 3.6);
-                }
-            }
-            if a.t == 4 && a.team == 1 && !mv.tell {
-                // A spark on the fist that is coming.
-                let mut b = a.clone();
-                b.ct = cocked;
-                let [x, y] = mv.hits.first().and_then(|h| self.knuckle(&b, h)).unwrap_or([a.x, a.y + kit.tall * 0.8]);
-                // Above the head: the fist is behind somebody as often as not.
-                self.events.push(Ev::Warn { x: x * 0.4 + a.x * 0.6, y: y.max(a.y + kit.tall + 6.0), z: a.z });
-            }
-            return;
+            return self.wind_up(a, mv, kit, windup);
         }
         a.brace = 0.0;
-        for (n, c) in mv.cues.iter().enumerate() {
-            if over(c.at) {
-                self.sfx(&c.sfx, a.x);
-                if !c.say.is_empty() {
-                    self.events.push(Ev::Say { by: a.id, n, text: c.say.clone(), loud: if c.loud > 0.0 { c.loud } else { 1.0 } });
-                }
-                if let Some(s) = c.shot {
-                    self.events.push(Ev::Shot(a.id, s));
-                }
-                if c.turn {
-                    a.face = -a.face;
-                }
-                if !c.raise.is_empty() {
-                    self.raise_by(&c.raise, a.id);
-                }
-                if !c.wield.is_empty() {
-                    // Whatever hung from the old one does not come along.
-                    let old = if a.wield.is_empty() { &self.kits[a.kit].def.wields } else { &a.wield };
-                    if let Some(h) = self.data.items.get(old).and_then(|d| d.hangs.as_ref()) {
-                        self.events.push(Ev::Break { x: a.x + c.burn[0] * a.face, y: 14.0, z: a.z + 2.0, item: (&h.item).into() });
-                    }
-                    a.wield = c.wield.clone();
-                }
-                if c.burn[2] > 0.0 {
-                    let x = a.x + c.burn[0] * a.face;
-                    self.fires.push(Fire { x, z: a.z, r: c.burn[1], ttl: c.burn[2] as u32, team: a.team });
-                    self.events.push(Ev::Burst { x, y: 8.0, z: a.z, r: c.burn[1] });
-                }
-                if c.hold > 0 {
-                    self.hush = self.hush.max(c.hold);
-                    self.super_by = a.id;
-                }
-                match c.fx.as_str() {
-                    "" => {}
-                    "dust" => self.events.push(Ev::Dust { x: a.x, z: a.z, big: true }),
-                    "quake" => {
-                        self.events.push(Ev::Ring { x: a.x + a.face * 34.0, y: 0.0, z: a.z, r: 90.0 });
-                        self.events.push(Ev::Shake(7.0));
-                    }
-                    "burst" => self.events.push(Ev::Burst { x: a.x, y: 60.0, z: a.z, r: 60.0 }),
-                    _ => {}
-                }
+        for (n, c) in mv.cues.iter().enumerate().filter(|(_, c)| now.meets(c.at)) {
+            self.on_cue(a, n, c);
+        }
+        let ct = a.ct as u32;
+        let gliding = self.glide(a, mv, now);
+        let airborne = a.y > 0.0;
+        let gliding = self.close_in(a, mv, sp, gliding);
+        if !gliding && !airborne {
+            a.vx *= 0.72;
+            a.vz *= 0.7;
+        }
+        if airborne && self.soar(a, mv) {
+            return;
+        }
+        if let Some(s) = mv.shot.as_ref().filter(|s| now.meets(s.at)) {
+            self.shoot(a, s, kit);
+        }
+        if let Some(th) = &mv.throw {
+            self.carry_throw(a, th, t0, t1);
+        } else if let Some(i) = self.find(a.victim).filter(|i| self.actors[*i].st == St::Held && self.actors[*i].by == a.id && self.actors[*i].stop == 0) {
+            self.lend(i, |w, v| w.pin(a, v));
+        }
+        let end = ct >= clip.total;
+        if a.team == 0 && mv.throw.is_none() && self.cancels(a, inp, kit, ct, airborne) {
+            return;
+        }
+        if end && a.team == 0 && a.y <= 0.0 && mv.shot.is_some() && self.things.iter().any(|t| t.owner == a.id && t.team == 0 && !t.gone && self.data.items.get(&t.item).is_some_and(|d| d.reels)) {
+            a.t = 1;
+            return self.set_clip(a, "haul");
+        }
+        if end {
+            self.recover(a, mv, kit);
+        }
+    }
+
+    /// Before the blow: the first pose, held, and that is all the warning there is.
+    fn wind_up(&mut self, a: &mut Actor, mv: &Move, kit: &Kit, windup: u32) {
+        a.vx *= 0.7;
+        a.vz *= 0.7;
+        a.brace = a.t as f32 / windup as f32;
+        if a.mind.rush > 0.0 {
+            // At a run under the warning, but not after anybody: the last
+            // of it is in a straight line, and whoever steps aside is safe.
+            let left = (windup + 1 - a.t).max(1) as f32;
+            let v = (a.mind.rush / left).min(9.5);
+            a.mind.rush -= v;
+            a.vx = a.face * v;
+            if let Some(o) = self.find(a.mind.target).map(|i| &self.actors[i]).filter(|_| left > 6.0) {
+                a.vz = clamp((o.z - a.z) / (left - 5.0), -3.6, 3.6);
             }
         }
+        if a.t == 4 && a.team == 1 && !mv.tell {
+            // A spark on the fist that is coming.
+            let [x, y] = mv.hits.first().and_then(|h| self.knuckle_at(a, h, kit.cocked[a.mv])).unwrap_or([a.x, a.y + kit.tall * 0.8]);
+            // Above the head: the fist is behind somebody as often as not.
+            self.events.push(Ev::Warn { x: x * 0.4 + a.x * 0.6, y: y.max(a.y + kit.tall + 6.0), z: a.z });
+        }
+    }
+
+    /// Everything a move does besides hitting, at its tick.
+    fn on_cue(&mut self, a: &mut Actor, n: usize, c: &Cue) {
+        self.sfx(c.sfx, a.x);
+        if !c.say.is_empty() {
+            self.events.push(Ev::Say { by: a.id, n, text: c.say.clone(), loud: if c.loud > 0.0 { c.loud } else { 1.0 } });
+        }
+        if let Some(s) = c.shot {
+            self.events.push(Ev::Shot(a.id, s));
+        }
+        if c.turn {
+            a.face = -a.face;
+        }
+        if !c.raise.is_empty() {
+            self.raise_by(&c.raise, a.id);
+        }
+        if !c.wield.is_empty() {
+            // Whatever hung from the old one does not come along.
+            let old = if a.wield.is_empty() { &self.kits[a.kit].def.wields } else { &a.wield };
+            if let Some(h) = self.data.items.get(old).and_then(|d| d.hangs.as_ref()) {
+                self.events.push(Ev::Break { x: a.x + c.burn[0] * a.face, y: 14.0, z: a.z + 2.0, item: (&h.item).into() });
+            }
+            a.wield = c.wield;
+        }
+        if c.burn[2] > 0.0 {
+            let x = a.x + c.burn[0] * a.face;
+            self.fires.push(Fire { x, z: a.z, r: c.burn[1], ttl: c.burn[2] as u32, team: a.team });
+            self.events.push(Ev::Burst { x, y: 8.0, z: a.z, r: c.burn[1] });
+        }
+        if c.hold > 0 {
+            self.hush = self.hush.max(c.hold);
+            self.super_by = a.id;
+        }
+        match c.fx.as_str() {
+            "" => {}
+            "dust" => self.events.push(Ev::Dust { x: a.x, z: a.z, big: true }),
+            "quake" => {
+                self.events.push(Ev::Ring { x: a.x + a.face * 34.0, y: 0.0, z: a.z, r: 90.0 });
+                self.events.push(Ev::Shake(7.0));
+            }
+            "burst" => self.events.push(Ev::Burst { x: a.x, y: 60.0, z: a.z, r: 60.0 }),
+            _ => {}
+        }
+    }
+
+    /// The steps that are part of the move. Whether it is taking one just now.
+    fn glide(&mut self, a: &mut Actor, mv: &Move, now: Stretch) -> bool {
         let ct = a.ct as u32;
         let mut gliding = false;
         for g in &mv.glide {
             if ct >= g.at && ct < g.to {
                 gliding = true;
                 a.vx = g.vx * a.face;
-                if g.vy != 0.0 && over(g.at.max(1)) {
+                if g.vy != 0.0 && now.meets(g.at.max(1)) {
                     a.vy = g.vy;
                     a.y = a.y.max(0.1);
                 }
@@ -433,11 +483,18 @@ impl World {
                 }
             }
         }
-        let airborne = a.y > 0.0;
+        gliding
+    }
+
+    /// The steps that are not: a blow goes to meet whoever it is meant for, as
+    /// far as one would forgive it. Whether it is on its way just now.
+    fn close_in(&mut self, a: &mut Actor, mv: &Move, sp: f32, mut gliding: bool) -> bool {
+        let (ct, airborne) = (a.ct as u32, a.y > 0.0);
         if !airborne && mv.throw.is_none() && mv.cost_meter == 0.0 {
             // Whoever has been sent back by the last blow is followed by the next:
             // a chain that has begun does not fall short of them.
-            let (far, fast) = if a.team == 0 && a.chain > 0 { (92.0, 17.0) } else if a.team == 0 { (60.0, 9.0) } else { (34.0, 6.0) };
+            let l = &self.data.tuning.lunge;
+            let [far, fast] = if a.team == 0 && a.chain > 0 { l.chain } else if a.team == 0 { l.hero } else { l.foe };
             if a.linked && mv.hits.len() == 1 && matches!(mv.hits[0].joint, Joint::Item | Joint::Butt) {
                 a.vx *= 0.35;
             } else if let Some(h) = mv.hits.first().filter(|h| !matches!(h.joint, Joint::Around | Joint::Item | Joint::Butt)) {
@@ -445,9 +502,7 @@ impl World {
                     // The blow has landed: the weight stops here and goes on in him.
                     a.vx *= 0.35;
                 } else if let Some(d) = self.ahead(a, 140.0) {
-                    let mut b = a.clone();
-                    b.ct = h.at as f32 + 1.0;
-                    let want = self.knuckle(&b, h).map(|t| (t[0] - a.x) * a.face).unwrap_or(d) + 6.0;
+                    let want = self.knuckle_at(a, h, h.at as f32 + 1.0).map(|t| (t[0] - a.x) * a.face).unwrap_or(d) + 6.0;
                     let ticks = ((h.at as f32 - a.ct) / sp).max(1.0);
                     if ct <= h.at && d > want && d - want < far {
                         a.vx = a.face * (a.vx * a.face).max(((d - want) / ticks).min(fast));
@@ -462,9 +517,7 @@ impl World {
         if !airborne && a.team == 0 && mv.throw.is_none() && mv.cost_meter == 0.0 && !gliding && !a.linked {
             if let Some(h) = mv.hits.first().filter(|h| matches!(h.joint, Joint::Item | Joint::Butt) && ct <= h.at) {
                 if let Some(d) = self.ahead(a, 200.0) {
-                    let mut b = a.clone();
-                    b.ct = h.at as f32 + 1.0;
-                    let want = self.knuckle(&b, h).map_or(d, |t| (t[0] - a.x) * a.face) + h.r * 0.5;
+                    let want = self.knuckle_at(a, h, h.at as f32 + 1.0).map_or(d, |t| (t[0] - a.x) * a.face) + h.r * 0.5;
                     if d > want && d - want < 56.0 {
                         a.vx = a.face * ((d - want) / ((h.at as f32 - a.ct) / sp).max(1.0)).min(7.0);
                         gliding = true;
@@ -495,114 +548,104 @@ impl World {
                 }
             }
         }
-        if !gliding && !airborne {
-            a.vx *= 0.72;
-            a.vz *= 0.7;
-        }
-        if airborne {
-            // A hit in the air holds you up for a moment.
-            let g = self.data.tuning.gravity * if a.linked && a.vy < 1.0 { 0.55 } else { 1.0 };
-            let k = self.data.tuning.air_speed;
-            a.vy -= g * k;
-            a.y += a.vy * k;
-            if a.y <= 0.0 && a.vy < 0.0 {
-                a.y = 0.0;
-                a.vy = 0.0;
-                self.sfx("land", a.x);
-                self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
-                if mv.air {
-                    self.go(a, St::Land, "land");
-                    return;
-                }
-                if mv.land > 0 {
-                    // Feet down: whoever was holding their breath lets it go.
-                    a.ct = a.ct.max(mv.land as f32);
-                    self.hush = 0;
-                }
-            } else if mv.land > 0 {
-                a.ct = a.ct.min(mv.land as f32 - 0.5);
+        gliding
+    }
+
+    /// The part of a move that is spent off the ground. Whether landing ended it.
+    fn soar(&mut self, a: &mut Actor, mv: &Move) -> bool {
+        // A hit in the air holds you up for a moment.
+        let g = self.data.tuning.gravity * if a.linked && a.vy < 1.0 { 0.55 } else { 1.0 };
+        let k = self.data.tuning.air_speed;
+        a.vy -= g * k;
+        a.y += a.vy * k;
+        if a.y <= 0.0 && a.vy < 0.0 {
+            a.y = 0.0;
+            a.vy = 0.0;
+            self.sfx("land", a.x);
+            self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+            if mv.air {
+                self.go(a, St::Land, "land");
+                return true;
             }
-        }
-        if let Some(s) = &mv.shot {
-            if over(s.at) {
-                self.shoot(a, s, kit);
+            if mv.land > 0 {
+                // Feet down: whoever was holding their breath lets it go.
+                a.ct = a.ct.max(mv.land as f32);
+                self.hush = 0;
             }
+        } else if mv.land > 0 {
+            a.ct = a.ct.min(mv.land as f32 - 0.5);
         }
-        if let Some(th) = &mv.throw {
-            self.carry_throw(a, th, t0, t1);
-        } else if let Some(i) = self.find(a.victim).filter(|i| self.actors[*i].st == St::Held && self.actors[*i].by == a.id && self.actors[*i].stop == 0) {
-            let mut v = std::mem::take(&mut self.actors[i]);
-            self.pin(a, &mut v);
-            self.actors[i] = v;
-        }
-        let end = ct >= clip.total;
+        false
+    }
+
+    /// What a hero may do before the move is over: the next of the chain once
+    /// it has landed, a jump, or one of the buttons that nearly always work.
+    fn cancels(&mut self, a: &mut Actor, inp: Input, kit: &Kit, ct: u32, airborne: bool) -> bool {
+        let mv = &kit.moves[a.mv];
         let last_hit = mv.hits.iter().map(|h| h.to).max().unwrap_or(0);
-        if a.team == 0 && mv.throw.is_none() {
-            let can = if mv.cancel > 0 { mv.cancel } else { last_hit + 2 };
-            if a.linked && ct >= can {
-                let chain = &kit.def.binds.chain;
-                let is_chain = a.item.is_none() && chain.get(a.chain).is_some_and(|n| kit.move_ix.get(n) == Some(&a.mv));
-                if a.buf[B_HIT] > 0 && is_chain && a.chain + 1 < chain.len() && !airborne {
-                    a.buf[B_HIT] = 0;
-                    a.chain += 1;
-                    a.chain_t = 2;
-                    let (dx, _) = inp.axis();
-                    if dx != 0.0 {
-                        a.face = dx;
-                    }
-                    self.next_strike(a, inp, kit);
-                    return;
-                }
-                if a.buf[B_HIT] > 0 && a.item.is_some() && !airborne {
-                    a.buf[B_HIT] = 0;
-                    self.next_strike(a, inp, kit);
-                    return;
-                }
-                if a.buf[B_HIT] > 0 && airborne && a.air_hits < 3 {
-                    a.air_hits = a.air_hits.min(1);
-                    self.hero_air(a, inp, kit);
-                    if a.t == 0 {
-                        return;
-                    }
-                }
-                if a.buf[B_JUMP] > 0 && !airborne {
-                    // Jump-cancel out of anything that landed: launchers want following.
-                    a.buf[B_JUMP] = 0;
-                    let (dx, _) = inp.axis();
-                    a.vx = dx * kit.def.stats.walk * 1.3 * self.data.tuning.pace;
-                    self.go(a, St::Squat, "land");
-                    return;
-                }
-            }
-            let special = mv.cost_hp > 0.0 || mv.cost_meter > 0.0;
-            if !airborne && !special && ((a.linked && ct > mv.hits.first().map(|h| h.at).unwrap_or(0) + 1) || (last_hit > 0 && ct > last_hit + 3)) && self.common_cancels(a, inp, kit) {
-                return;
-            }
-        }
-        if end && a.team == 0 && a.y <= 0.0 && mv.shot.is_some() && self.things.iter().any(|t| t.owner == a.id && t.team == 0 && !t.gone && self.data.items.get(&t.item).is_some_and(|d| d.reels)) {
-            a.t = 1;
-            return self.set_clip(a, "haul");
-        }
-        if end {
-            if a.linked && a.team == 0 && kit.def.binds.chain.get(a.chain).is_some_and(|n| kit.move_ix.get(n) == Some(&a.mv)) && a.chain + 1 < kit.def.binds.chain.len() {
+        let can = if mv.cancel > 0 { mv.cancel } else { last_hit + 2 };
+        if a.linked && ct >= can {
+            let chain = &kit.def.binds.chain;
+            let is_chain = a.item.is_none() && chain.get(a.chain).is_some_and(|n| kit.move_ix.get(n) == Some(&a.mv));
+            if a.buf[B_HIT] > 0 && is_chain && a.chain + 1 < chain.len() && !airborne {
+                a.buf[B_HIT] = 0;
                 a.chain += 1;
-                a.chain_t = self.data.tuning.chain_window;
-            } else {
-                a.chain = 0;
+                a.chain_t = 2;
+                let (dx, _) = inp.axis();
+                if dx != 0.0 {
+                    a.face = dx;
+                }
+                self.next_strike(a, inp, kit);
+                return true;
             }
-            if a.y > 0.0 {
-                self.go(a, St::Air, "jump_down");
-            } else if self.find(a.victim).is_some_and(|i| self.actors[i].st == St::Held && self.actors[i].by == a.id && self.actors[i].alive()) {
-                self.go(a, St::Hold, "clinch");
-            } else if mv.spent > 0 && !a.linked {
-                // All of that for nothing: now it is somebody else's turn.
-                self.go(a, St::Stun, "stun");
-                a.touch = mv.spent;
-                a.vx = 0.0;
-                self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
-            } else {
-                self.idle(a);
+            if a.buf[B_HIT] > 0 && a.item.is_some() && !airborne {
+                a.buf[B_HIT] = 0;
+                self.next_strike(a, inp, kit);
+                return true;
             }
+            if a.buf[B_HIT] > 0 && airborne && a.air_hits < 3 {
+                a.air_hits = a.air_hits.min(1);
+                self.hero_air(a, inp, kit);
+                if a.t == 0 {
+                    return true;
+                }
+            }
+            if a.buf[B_JUMP] > 0 && !airborne {
+                // Jump-cancel out of anything that landed: launchers want following.
+                a.buf[B_JUMP] = 0;
+                let (dx, _) = inp.axis();
+                a.vx = dx * kit.def.stats.walk * 1.3 * self.data.tuning.pace;
+                self.go(a, St::Squat, "land");
+                return true;
+            }
+        }
+        let special = mv.cost_hp > 0.0 || mv.cost_meter > 0.0;
+        if !airborne && !special && ((a.linked && ct > mv.hits.first().map(|h| h.at).unwrap_or(0) + 1) || (last_hit > 0 && ct > last_hit + 3)) && self.common_cancels(a, inp, kit) {
+            return true;
+        }
+        false
+    }
+
+    /// The move is over, and what comes of it.
+    fn recover(&mut self, a: &mut Actor, mv: &Move, kit: &Kit) {
+        if a.linked && a.team == 0 && kit.def.binds.chain.get(a.chain).is_some_and(|n| kit.move_ix.get(n) == Some(&a.mv)) && a.chain + 1 < kit.def.binds.chain.len() {
+            a.chain += 1;
+            a.chain_t = self.data.tuning.chain_window;
+        } else {
+            a.chain = 0;
+        }
+        if a.y > 0.0 {
+            self.go(a, St::Air, "jump_down");
+        } else if self.find(a.victim).is_some_and(|i| self.actors[i].st == St::Held && self.actors[i].by == a.id && self.actors[i].alive()) {
+            self.go(a, St::Hold, "clinch");
+        } else if mv.spent > 0 && !a.linked {
+            // All of that for nothing: now it is somebody else's turn.
+            self.go(a, St::Stun, "stun");
+            a.touch = mv.spent;
+            a.vx = 0.0;
+            self.events.push(Ev::Dust { x: a.x, z: a.z, big: false });
+        } else {
+            self.idle(a);
         }
     }
 }

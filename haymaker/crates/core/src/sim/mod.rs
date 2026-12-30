@@ -9,6 +9,7 @@ mod things;
 
 use crate::data::*;
 use crate::kit::*;
+pub use things::LOOSE;
 use haymaker_forge::exact;
 use haymaker_forge::math::{clamp, Rng};
 use std::collections::BTreeSet;
@@ -293,7 +294,7 @@ pub struct Thing {
     pub uses: u32,
     pub hp: f32,
     pub holds: Name,
-    /// 0/1 while in flight as somebody's missile, 9 when harmless.
+    /// 0/1 while in flight as somebody's missile, [`LOOSE`] when harmless.
     pub team: u8,
     pub owner: u32,
     /// Whoever hangs on the line; `BACK` when it is on its way home.
@@ -546,6 +547,8 @@ const CHARGED: u32 = 34;
 /// the blow may still come out.
 pub(crate) const LOOSED: u32 = 1000;
 const LOOSE_FOR: u32 = 10;
+/// Whoever lets a blow go by within this many ticks of beginning to dodge has slipped it.
+pub(crate) const SLIPS: u32 = 10;
 /// Attack and special count as pressed together within this many ticks.
 const TOGETHER: u32 = 4;
 
@@ -585,8 +588,4 @@ pub(crate) fn front(z: f32, far: f32) -> bool {
 pub fn lofted(v: &Actor, k: &Kit) -> (f32, f32) {
     let (mid, half) = (v.y + k.tall * 0.5, k.tall * (0.26 + 0.24 * exact::cos(v.spin.to_radians()).abs()));
     (mid - half, mid + half)
-}
-
-pub(crate) fn t_name(d: &ItemDef) -> String {
-    d.name.clone()
 }

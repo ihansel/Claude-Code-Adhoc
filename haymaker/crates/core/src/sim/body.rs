@@ -245,7 +245,7 @@ impl World {
             // For a moment nothing happens. Then they look down.
             a.vx *= 0.80;
             a.vz = 0.0;
-            a.y = 3.0 * (a.t as f32 * 0.5).sin();
+            a.y = 3.0 * exact::sin(a.t as f32 * 0.5);
             a.ct += 1.6;
             self.drift(a);
             return false;

@@ -3,6 +3,7 @@
 use crate::data::*;
 use crate::kit::Kit;
 use crate::sim::*;
+use haymaker_forge::exact;
 use haymaker_forge::math::{clamp, Rng};
 use std::rc::Rc;
 
@@ -1080,7 +1081,7 @@ impl Hazard {
     /// The stretch of street the lamp lights, if any.
     pub fn lit(&self, tick: f32) -> Option<[f32; 2]> {
         let a = self.turn(tick);
-        let at = |a: f32| self.x + NEAR * a.clamp(-1.5, 1.5).tan();
+        let at = |a: f32| self.x + NEAR * exact::tan(a.clamp(-1.5, 1.5));
         (a.abs() < 1.25).then(|| [at(a - FAN), at(a + FAN)])
     }
 }

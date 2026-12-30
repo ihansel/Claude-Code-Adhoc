@@ -6,6 +6,7 @@
 
 use crate::data::*;
 use crate::sim::*;
+use haymaker_forge::exact;
 use haymaker_forge::math::{clamp, smoothstep};
 
 /// How fast it falls: units a tick, every tick.
@@ -41,7 +42,7 @@ impl Hoist {
     /// Where the load hangs on its swing, at a tick: how far to the right of the
     /// middle, from -1 to 1.
     pub fn way(&self, t: f32) -> f32 {
-        if self.beat > 0 { (t / self.beat as f32 * std::f32::consts::TAU + self.x * 0.01).sin() } else { 0.0 }
+        if self.beat > 0 { exact::sin(t / self.beat as f32 * std::f32::consts::TAU + self.x * 0.01) } else { 0.0 }
     }
 }
 

@@ -9,6 +9,7 @@ pub mod clip;
 pub mod cloth;
 pub mod color;
 pub mod gallows;
+pub mod exact;
 pub mod hull;
 pub mod letter;
 pub mod limp;

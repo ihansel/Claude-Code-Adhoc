@@ -306,7 +306,7 @@ impl Joints {
     pub fn along(&self) -> [f32; 3] {
         if self.rod == [0; 3] {
             let an = (self.item as f32).to_radians();
-            return [an.cos(), an.sin(), 0.0];
+            return [crate::exact::cos(an), crate::exact::sin(an), 0.0];
         }
         [self.rod[0] as f32 / 1000.0, self.rod[1] as f32 / 1000.0, self.rod[2] as f32]
     }

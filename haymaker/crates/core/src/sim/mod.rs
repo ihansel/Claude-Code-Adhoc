@@ -9,6 +9,7 @@ mod things;
 
 use crate::data::*;
 use crate::kit::*;
+use haymaker_forge::exact;
 use haymaker_forge::math::{clamp, Rng};
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -582,7 +583,7 @@ pub(crate) fn front(z: f32, far: f32) -> bool {
 
 /// The height a tumbling body takes up: it turns about its middle.
 pub fn lofted(v: &Actor, k: &Kit) -> (f32, f32) {
-    let (mid, half) = (v.y + k.tall * 0.5, k.tall * (0.26 + 0.24 * v.spin.to_radians().cos().abs()));
+    let (mid, half) = (v.y + k.tall * 0.5, k.tall * (0.26 + 0.24 * exact::cos(v.spin.to_radians()).abs()));
     (mid - half, mid + half)
 }
 

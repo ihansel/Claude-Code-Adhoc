@@ -93,5 +93,5 @@
     "swing": {"clip":"swing","windup":15,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":12,"joint":"item","r":12,"dmg":3,"stun":24,"push":3,"stop":8}]}
   },
   "binds": {"swing":"swing"},
-  "brain": {"last":["LADS? ...LADS?","WHERE'S EVERYBODY GONE?"],"nerve":0.45,"ring":92,"tactics":[{"move":"jab","max":48,"weight":3,"cool":60},{"move":"hook","max":54,"weight":2,"cool":90},{"move":"boot","min":24,"max":60,"weight":1.4,"cool":90}]}
+  "brain": {"last":["LADS? ...LADS?","WHERE'S EVERYBODY GONE?"],"nerve":0.45,"ring":112,"tactics":[{"move":"jab","max":48,"weight":3,"cool":60},{"move":"hook","max":54,"weight":2,"cool":90},{"move":"boot","min":24,"max":60,"weight":1.4,"cool":90}]}
 }

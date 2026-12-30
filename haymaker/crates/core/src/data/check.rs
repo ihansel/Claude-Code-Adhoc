@@ -251,6 +251,14 @@ impl Check<'_> {
         for (n, t) in b.tactics.iter().enumerate() {
             self.name(file, format_args!("brain.tactics[{n}].move"), "move", &t.mv, keys(&f.moves));
         }
+        for (k, m) in [("opener", &b.opener), ("answer", &b.answer)] {
+            if !m.is_empty() {
+                self.name(file, format_args!("brain.{k}"), "move", m, keys(&f.moves));
+            }
+        }
+        if b.floors.windows(2).any(|w| w[1] >= w[0]) {
+            self.say(file, format_args!("brain.floors"), "go from the top down".into());
+        }
         for (n, o) in b.once.iter().enumerate() {
             self.name(file, format_args!("brain.once[{n}]"), "move", &o.1, keys(&f.moves));
         }

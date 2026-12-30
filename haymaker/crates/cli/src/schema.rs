@@ -12,7 +12,8 @@ use serde_json::{json, Map, Value};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-const SOURCES: [&str; 13] = [
+const SOURCES: [&str; 14] = [
+    include_str!("../../core/src/data/hazard.rs"),
     include_str!("../../core/src/data/tuning.rs"),
     include_str!("../../core/src/data/moves.rs"),
     include_str!("../../core/src/data/fighter.rs"),
@@ -64,7 +65,7 @@ fn defaults() -> BTreeMap<&'static str, Value> {
     macro_rules! of {
         ($($t:ident)*) => { [$((stringify!($t), serde_json::to_value($t::default()).unwrap_or_default())),*].into() };
     }
-    of![Tuning Spite Duet Stats Hit Glide Cue Beam Throw Shot Move Binds Tactic Brain Exit Ring Strike Fighter ItemDef Hung
+    of![Tuning Mob Block Lunge Flight Meter Spite Duet HazardKind Stats Hit Glide Cue Beam Throw Shot Move Binds Tactic Brain Exit Ring Strike Fighter ItemDef Hung
         Spawn Encounter Tie PropAt Lesson Hazard Lamp Mood Bonus Brake Sluice Sling Hoist House Reef Stage
         Cast Line Node Vista Panel Pick Story Rank Perk Show Night Place Folk Twist
         Look Kin Stature Build Piece Song Track Band Inst Patch Layer Syl]
@@ -243,6 +244,7 @@ pub fn schemas() -> Vec<(&'static str, Value)> {
         shape::<Fighter>("fighter", "fighters/*.jsonc"),
         shape::<Stage>("stage", "stages/*.jsonc and scenes/*.jsonc"),
         shape::<Named<ItemDef>>("items", "items.jsonc"),
+        shape::<Named<HazardKind>>("hazards", "hazards.jsonc"),
         shape::<Named<Perk>>("perks", "perks.jsonc"),
         shape::<Story>("story", "story.jsonc"),
         shape::<Night>("night", "night.jsonc"),

@@ -79,10 +79,7 @@ impl World {
                 if self.run.queue.is_empty() {
                     let left = self.live_foes();
                     if self.run.wave < e.waves.len() {
-                        // Whoever lies on the floor is nobody to fight: the next
-                        // ones do not wait for them to get up.
-                        let up = self.actors.iter().filter(|a| a.team == 1 && a.alive() && !matches!(a.st, St::Down | St::Fly | St::GetUp | St::Thrown)).count();
-                        if left.min(up + (left > 2) as usize * left) <= if self.run.wave == 0 { 99 } else if e.overlap == 0 { 0 } else { (e.overlap + self.data.tuning.crowding) as usize } {
+                        if self.wanted(&e) {
                             for (i, s) in e.waves[self.run.wave].iter().enumerate() {
                                 self.run.queue.push(((s.delay + i as u32 * 14) * 2 / 3, s.clone()));
                             }

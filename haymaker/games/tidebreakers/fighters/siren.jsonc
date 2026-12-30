@@ -72,5 +72,5 @@
       {"p":"stance","+hip":[-0.05,-0.02,0.01],"+pel":[-6,-8,0],"ch":[52,-22,-6],"hd":[34,16,0],"fr":[0.62,0.52,0.10],"tr":[70,10],"hr":[-0.80,0.12,0.40],"hl":[0.70,0.46,-0.40],"d":15},
       {"p":"stance","+hip":[-0.06,-0.03,0.01],"+pel":[-6,-9,0],"ch":[52,-24,-6],"hd":[34,18,0],"fr":[0.70,0.60,0.10],"tr":[78,10],"hr":[-0.82,0.16,0.40],"hl":[0.72,0.50,-0.40],"face":[0.3,0,0.6],"d":24},
       {"p":"stance","+hip":[0.01,-0.03,0],"+ch":[0,5,2],"fr":[0.12,0.36,0.14],"d":16}]}}},
-  "brain": {"last":["SO MUCH FOR BACKUP.","SOLO, THEN."],"nerve":0.6,"ring":125,"evade":0.9,"runs":true,"tactics":[{"move":"high","min":16,"max":64,"weight":3,"cool":70},{"move":"sweep","min":10,"max":60,"weight":1.4,"cool":80},{"move":"spin","min":30,"max":80,"weight":1.5,"cool":100},{"move":"fly","min":80,"max":190,"weight":2.6,"cool":120}]}
+  "brain": {"last":["SO MUCH FOR BACKUP.","SOLO, THEN."],"nerve":0.6,"ring":122,"evade":0.9,"runs":true,"tactics":[{"move":"high","min":16,"max":64,"weight":3,"cool":70},{"move":"sweep","min":10,"max":60,"weight":1.4,"cool":80},{"move":"spin","min":30,"max":80,"weight":1.5,"cool":100},{"move":"fly","min":80,"max":190,"weight":2.6,"cool":120}]}
 }

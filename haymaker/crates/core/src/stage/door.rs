@@ -139,7 +139,7 @@ impl World {
         }
         let d = a.mind.gx - a.x;
         a.face = if d >= 0.0 { 1.0 } else { -1.0 };
-        let run = a.team == 1 && kit.def.brain.runs;
+        let run = a.team == 1 && (kit.def.brain.runs || !a.boss && self.thin());
         self.set_clip(a, if run { "run" } else { "walk" });
         // Somebody in the doorway: round him, not through him.
         let block = self.actors.iter().find(|o| a.team == 1 && o.id != 0 && o.id != a.id && o.team == 1 && !o.gone && o.st != St::Fly && (o.x - a.x) * a.face > -10.0 && (o.x - a.x) * a.face < 74.0 && (o.z - a.z).abs() < 30.0).map(|o| (o.z, o.st == St::Enter));

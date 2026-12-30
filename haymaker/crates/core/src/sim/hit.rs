@@ -67,10 +67,8 @@ impl World {
     }
     /// Times a tumbling body's turn so that it comes down flat on its back.
     pub(crate) fn lay(&self, v: &mut Actor, way: f32, least: f32) {
-        let (t, k) = (&self.data.tuning, &self.kits[v.kit]);
-        let fall = t.gravity * (1.0 + v.jug as f32 * t.juggle_weight) * (0.85 + 0.15 * k.def.stats.weight) * t.air_speed;
-        let drop = (v.y + k.tall * 0.36).max(0.0) / t.air_speed;
-        let ticks = ((v.vy + (v.vy * v.vy + 2.0 * fall * drop).sqrt()) / fall).max(6.0);
+        self.lid(v);
+        let ticks = self.aloft(v.y + self.kits[v.kit].tall * 0.36, v.vy, self.weigh(v)).max(6.0);
         let mut turn = ((-90.0 - v.spin) * way).rem_euclid(360.0);
         if turn < least {
             turn += 360.0;
@@ -253,13 +251,10 @@ impl World {
     /// Where a body will lie that is in the air now: over the ground, up and
     /// down once more, and how long till it first touches.
     pub(crate) fn landing(&self, a: &Actor) -> (f32, f32, f32) {
-        let t = &self.data.tuning;
-        let g = t.gravity * (1.0 + a.jug as f32 * t.juggle_weight) * (0.85 + 0.15 * self.kits[a.kit].def.stats.weight);
-        let k = t.air_speed;
-        let fall = |y: f32, v: f32| (v + (v * v + 2.0 * g * y.max(0.0)).sqrt()) / (g * k);
-        let n = fall(a.y, a.vy);
+        let g = self.weigh(a);
+        let n = self.aloft(a.y, a.vy, g);
         let v = if a.cruise * a.vx > 0.0 { a.cruise } else { a.vx };
-        let skid = if a.bounced { v * 4.0 } else { v * 0.55 * (2.0 * (0.4 * (a.vy * a.vy + 2.0 * g * a.y.max(0.0)).sqrt()).min(3.6) / (g * k) + 4.0) };
+        let skid = if a.bounced { v * 4.0 } else { v * 0.55 * (self.aloft(0.0, (0.4 * (a.vy * a.vy + 2.0 * g * a.y.max(0.0)).sqrt()).min(3.6), g) + 4.0) };
         (a.x + v * n + skid, a.z + a.vz * n, n)
     }
 
@@ -388,9 +383,11 @@ impl World {
                 // Three of a chain are enough for any door.
                 let cost = h.dmg.max(9.0) * heavy;
                 if self.lend(k, |w, v| w.shield(v, cost, dir, at)) {
+                    let held = self.actors[k].stop;
                     let a = &mut self.actors[i];
-                    a.stop = 6;
-                    a.vx = -dir * 0.8;
+                    a.stop = held;
+                    // Like hitting a wall: the arm stops, and a little of it comes back.
+                    a.vx = -dir * 2.6;
                     self.credit_block(i);
                     return true;
                 }
@@ -528,11 +525,8 @@ impl World {
             // Seen and heard: this is getting somewhere.
             self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2 + 1.5, dir, fx: "dent".into(), power: 1.0, dmg: 0.0, team: 0 });
             self.events.push(Ev::Shake(3.0));
-            v.vx += dir * 2.2;
         }
-        v.stop = 5;
-        v.jolt = 4.0;
-        v.vx = dir * 1.7;
+        self.jar(v, cost, dir);
         self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2 + 1.0, dir, fx: "block".into(), power: clamp(cost / 24.0, 0.2, 1.0), dmg: 0.0, team: 0 });
         self.sfx("block", at.0);
         if v.guard <= 0.0 {
@@ -544,15 +538,23 @@ impl World {
             v.touch = 100;
             v.clip = kit.clip("stun");
             v.ct = 0.0;
-            v.vx = dir * 2.4;
+            let data = self.data.clone();
+            let b = &data.tuning.block;
+            // What is left of the way after so much friction is a sixth of it.
+            v.vx = dir * b.fling * 0.16;
+            v.mind.rock = 0;
             v.mind.slot = false;
+            v.stop = b.shatter;
+            self.slow = self.slow.max(b.slow);
+            self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2 + 1.5, dir, fx: "dent".into(), power: 1.0, dmg: 0.0, team: 0 });
+            self.events.push(Ev::Ring { x: v.x, y: 0.0, z: v.z, r: 84.0 });
             if !kit.def.wields.is_empty() {
                 let id = self.id();
                 let uses = self.data.items.get(&kit.def.wields).map(|d| d.uses).unwrap_or(6);
-                self.things.push(Thing { id, item: kit.def.wields, x: v.x, y: 60.0, z: v.z + 0.5, vx: dir * 2.0, vy: 5.4, uses, team: 9, ..Thing::default() });
+                self.things.push(Thing { id, item: kit.def.wields, x: v.x, y: 60.0, z: v.z + 0.5, vx: dir * 2.6, vy: 7.2, uses, team: 9, ..Thing::default() });
             }
             self.events.push(Ev::Text { x: v.x, y: kit.tall + 12.0, z: v.z, text: "WIDE OPEN".into(), kind: 2 });
-            self.events.push(Ev::Shake(5.0));
+            self.events.push(Ev::Shake(9.0));
             self.sfx("guard_break", v.x);
         }
         true
@@ -579,6 +581,7 @@ impl World {
         let b = Blow { h, dmg, dir, by, team, at };
         // Nobody goes down before the count is over.
         let b = if self.spared(v) { Blow { dmg: dmg.min((v.hp - 1.0).max(0.0)), ..b } } else { b };
+        let b = Blow { dmg: self.bottoms(v, b.dmg), ..b };
         self.hurt(v, &b);
         let dead = v.hp <= 0.0;
         if dead && first {
@@ -764,10 +767,11 @@ impl World {
                 // A broken guard is a real opening.
                 v.st = St::Stun;
                 v.t = 0;
-                v.touch = 95;
+                v.touch = if v.mind.owed { 36 } else { 95 };
                 v.clip = kit.clip("stun");
                 v.ct = 0.0;
                 v.vx = dir * 1.6;
+                v.mind.owed |= !kit.def.brain.answer.is_empty();
                 self.events.push(Ev::Text { x: v.x, y: kit.tall + 12.0, z: v.z, text: "GUARD BREAK".into(), kind: 2 });
                 self.sfx("guard_break", v.x);
                 return true;
@@ -815,6 +819,7 @@ impl World {
             v.vy = lift * self.heft(v).min(1.15) / (1.0 + (v.jug as f32 - 1.0) * 0.06) + if dead && !airborne { 0.8 } else { 0.0 };
             v.vx = dir * push.max(if airborne { 1.0 } else { 1.6 });
         }
+        self.drops_out(v);
         if !was {
             v.spin = 0.0;
         }

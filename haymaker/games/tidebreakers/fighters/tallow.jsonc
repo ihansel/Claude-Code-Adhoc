@@ -8,7 +8,7 @@
     "hurt":[["scuffs"],["cuts"],["nosebleed","panting"]],
     "palette": {"top":"#14151d .3","top2":"#23252f","over":"#d6ccb0 .4","over2":"#2f8f86 .5","leather":"#3a3138 .3","belt":"#6d6452 .2","legs":"#17181f","legs2":"#17181f","shoe":"#15161d .6","sole":"#0c0c12","glove":"#33425a","accent":"#2a2d38 .4","hair":"#23262b .5","beard":"#c9c6b8","skin":"#a9a58f .1","lip":"#5a4a48","hat":"#33425a .5","metal":"#8a8f9c .7","eye":"#f3ecd8 .4","glow":"#ffc42e .2 1","ink":"#15121a .5","wood":"#6d4a33"}
   },
-  "stats": {"hp":430,"walk":1.35,"run":2.9,"depth":0.8,"weight":2.6,"poise":50,"power":1.0,"grab":false,"score":14000},
+  "stats": {"hp":385,"walk":1.35,"run":2.9,"depth":0.8,"weight":2.6,"poise":50,"power":1.0,"grab":false,"score":14000},
   "wields": "gallows", "color": "#ffb02a",
   "moves": {
     // The whole thing, lamp and all, over his head and down in front of him.
@@ -17,6 +17,9 @@
     // Once round, level, at the height of a chest: under it, over it, or in close.
     "reap": {"name":"ONCE ROUND THE POINT","clip":"reap","windup":18,"trail":"item","cues":[{"at":9,"sfx":"whoosh"},{"at":16,"sfx":"whoosh"}],"glide":[{"at":9,"to":20,"vx":2.4}],
       "hits":[{"at":9,"to":24,"joint":"item","r":16,"dmg":10,"push":5.6,"lift":3.6,"stop":11,"react":"launch","sfx":"hit_wood","shake":5}]},
+    // The same, when they have come too close too often: it does not stop for anybody.
+    "off":  {"name":"STAND OFF","clip":"reap","windup":14,"tell":true,"armor":[0,26],"trail":"item","cues":[{"at":9,"sfx":"whoosh"},{"at":16,"sfx":"whoosh"}],
+      "hits":[{"at":9,"to":24,"joint":"item","r":16,"dmg":8,"push":6.4,"lift":3.6,"stop":10,"react":"launch","sfx":"hit_wood","shake":5}]},
     // The foot of the post, out of the dark, at the end of eight long steps.
     "jab":  {"name":"WHO GOES THERE","clip":"jab","windup":17,"trail":"item","cues":[{"at":4,"sfx":"creak"},{"at":7,"sfx":"whoosh"}],"glide":[{"at":7,"to":15,"vx":6.4,"home":1.2}],
       "hits":[{"at":9,"to":16,"joint":"butt","r":14,"dmg":9,"push":5.2,"lift":2.6,"stop":12,"react":"launch","sfx":"hit_wood","shake":4}]},
@@ -189,7 +192,7 @@
         {"o":[0,-0.30,0],"ch":[56,26,0],"hd":[60,0,0],"hr":[0.24,0.60,0.24],"d":50,"n":1,"e":"io"},
         {"o":[0,-0.66,0],"ch":[58,40,0],"hd":[62,-10,0],"hr":[0.20,0.86,0.20],"face":[0,0.4,0],"d":46,"n":1,"e":"io"},
         {"o":[0,-0.94,0],"hd":[62,-20,0],"hr":[0.18,0.98,0.18],"face":[0,1,0],"d":40,"n":1,"e":"in"}]}}},
-  "brain": {"nerve":1.0,"ring":130,"far":118,"boss":true,"fair":true,"tactics":[
+  "brain": {"nerve":1.0,"ring":130,"far":118,"boss":true,"fair":true,"floors":[0.75,0.5,0.25],"answer":"off","juggles":2,"tactics":[
       {"move":"drop","min":70,"max":205,"weight":2.4,"cool":40,"dark":false,"above":0.5},{"move":"reap","min":0,"max":150,"weight":1.8,"cool":44,"above":0.5},{"move":"hook","min":70,"max":170,"weight":1.6,"cool":60},
       {"move":"jab","min":90,"max":300,"weight":4,"cool":46,"dark":true},{"move":"drop","min":70,"max":205,"weight":1.6,"cool":46,"dark":true},
       {"move":"shut","min":0,"max":480,"weight":2.6,"cool":34,"dark":false,"above":0.5,"trick":true},

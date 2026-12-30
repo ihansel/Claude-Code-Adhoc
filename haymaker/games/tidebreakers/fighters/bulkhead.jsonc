@@ -73,5 +73,5 @@
       {"p":"stance","+hip":[0.0,-0.01,0.05],"+ch":[-8,1,9],"hl":[1.0,-0.62,-0.36],"+hd":[-4,0,-6],"d":12},
       {"p":"stance","+hip":[0.02,-0.04,-0.02],"+ch":[4,7,-4],"hl":[0.90,-0.90,-0.34],"d":5},
       {"p":"stance","+hip":[0,-0.01,0],"hd":[40,-30,6],"d":26}]}}},
-  "brain": {"last":["HELLO? ...LO? ...LO?","IS THIS THING ON?"],"nerve":0.5,"ring":115,"tactics":[{"move":"club","max":70,"weight":3,"cool":90},{"move":"snatch","min":20,"max":80,"weight":2,"cool":150},{"move":"charge","min":90,"max":230,"weight":2.4,"cool":150}]}
+  "brain": {"last":["HELLO? ...LO? ...LO?","IS THIS THING ON?"],"nerve":0.5,"ring":122,"tactics":[{"move":"club","max":70,"weight":3,"cool":90},{"move":"snatch","min":20,"max":80,"weight":2,"cool":150},{"move":"charge","min":90,"max":230,"weight":2.4,"cool":150}]}
 }

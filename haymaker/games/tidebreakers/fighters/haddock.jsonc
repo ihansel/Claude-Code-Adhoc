@@ -8,7 +8,7 @@
   },
   // Knock the fish off him and there is only a man under it, and he has gone the colour of a boiled lobster.
   "beaten": {"hat":"none","blacks":"shards","face":["walrus","scar","ruddy"],"palette":{"skin":"#d4684a .3","beard":"#ffb03a"}},
-  "stats": {"hp":380,"walk":1.15,"run":3.0,"depth":0.72,"weight":3.2,"poise":56,"power":1.0,"grab":false,"score":5000},
+  "stats": {"hp":545,"walk":1.15,"run":3.0,"depth":0.72,"weight":3.2,"poise":56,"power":1.0,"grab":false,"score":5000},
   "wields": "swordfish",
   "moves": {
     "fish":   {"clip":"swing","windup":20,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":14,"joint":"item","r":14,"z":20,"dmg":2,"push":5.4,"lift":4,"stop":11,"react":"launch","shake":5,"fx":"ice","sfx":"hit_fish"}]},
@@ -50,6 +50,8 @@
       {"p":"stance","+hip":[0,0.0,0],"ch":[66,-10,6],"hd":[94,-2,16],"face":[0.2,0.5,0.4],"d":12},
       {"p":"stance","+hip":[0,-0.01,0],"ch":[66,-4,0],"hd":[34,4,0],"face":[0,0,0.9],"d":16}]}}},
   "brain": {"nerve":0.8,"ring":120,"boss":true,
+    // The fish first, at arm's length and announced; and nobody takes a quarter of him without being told about it.
+    "opener":"skewer","floors":[0.72,0.44,0.18],"answer":"roar","juggles":2,
     "tactics":[{"move":"fish","min":10,"max":128,"weight":3,"cool":70},{"move":"skewer","min":110,"max":260,"weight":2.4,"cool":100},{"move":"chop","min":20,"max":120,"weight":1.6,"cool":110,"below":0.7},{"move":"belly","min":80,"max":300,"weight":2.8,"cool":110,"below":0.72},{"move":"roar","max":70,"weight":1.4,"cool":160,"below":0.6}],
     "barks":[[0.66,"FRESH! TODAY!"],[0.33,"NOBODY HAGGLES WITH MOE!"]],
     "calls":[[0.6,"grit",2],[0.3,"grit",2]]}

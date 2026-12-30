@@ -32,7 +32,7 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | `stats` | `hp walk run depth jump power weight poise guard grab score`. `poise` is how much they shrug off before flinching. `guard` is a shield: it takes that much from the front, then breaks and drops what they `wields` |
 | `binds` | Which move answers which input |
 | `moves` | See below |
-| `brain` | How they fight when nobody is holding the pad. `flees` makes them run off after that many frames, and `sack` lists the items that spill out when somebody stops them |
+| `brain` | How they fight when nobody is holding the pad. `flees` makes them run off after that many frames, and `sack` lists the items that spill out when somebody stops them. `ring` is how near they wait for a turn. For a boss: `opener`, `floors`, `answer`, `juggles`. All of it in [EXTEND-ai.md](EXTEND-ai.md) |
 | `tin` `crest` | The big tin they come in, or are shut up in (`bigtin`). How many metres hair or hat stands up over an ordinary head: portraits step back to have it in |
 | `tread` | The sound of the near foot coming down, if it is not an ordinary foot |
 | `wields` | An item that never leaves their hand. Give the poses a `rod` (see ANIMATION.md) and it is held in both |
@@ -526,9 +526,18 @@ straight, so stepping aside works.
 more of them goes in, at once and at a run (`haymaker crowd` prints how much of a fight is quiet), and `shove` how much further
 than its `push` a blow sends an enemy who stays on their feet: the next link of a chain goes after them.
 `stature` is how large people are drawn against the street, without changing a single rule: under 1 there is more room between them.
-`crowding` is how many more than an encounter's `overlap` may still be standing when its next wave comes (an `overlap` of 0 stays 0). `meet` is how far short of its place a fight begins: the first wave comes down the street to meet the heroes instead of waiting at the end of an empty walk. It never reaches further than `give`, and a boss, a fight with a scene `before` it and a `whole` one keep to their place. `jog` is how many ticks a hero walks down an empty street before breaking into a run unasked (0: never). `recoil` is how hard bystanders spring back when somebody next to them is sent flying, which opens the ring round whoever threw the blow.
+`crowding` is how many more than an encounter's `overlap` may still be standing when its next wave comes (an `overlap` of 0 stays 0: then the next wave waits for the last of this one, or for a lone survivor with less than `mob.early` of their health). `meet` is how far short of its place a fight begins: the first wave comes down the street to meet the heroes instead of waiting at the end of an empty walk. It never reaches further than `give`, and a boss, a fight with a scene `before` it and a `whole` one keep to their place. `jog` is how many ticks a hero walks down an empty street before breaking into a run unasked (0: never). `recoil` is how hard bystanders spring back when somebody next to them is sent flying, which opens the ring round whoever threw the blow.
 `floored` is how long a hero lies on the floor, in ticks, and `rise` how much faster than drawn they get up. `haymaker lull` prints how much
 of a fight lies in long pauses, and what everybody is doing in them. It also prints how many of them stand at arm's length of a hero on the floor, and how soon after getting up somebody has a go at that hero again. The hero's own `weight` counts for the shove, between .9 and 1.3.
+
+`lid` is how high the feet of a flying body may go, so that it stays under the health bars, and `drop` how much faster it
+comes down than it went up. `block` is what a blow on a raised shield does: both stand still for `hold` ticks and the
+shield goes back `slide` units in `ticks`, up to `heavy` times that; the blow that breaks it stops everything for `shatter`,
+sends the bearer back `fling` and slows the world for `slow`. `mob` is how a gang stands about: `elbow` is the air between two
+who wait, `rear` how much further back behind one who is about to strike, `gasp` how far they fall back when somebody is sent
+flying, `pinch` the least room between hero and edge for anybody to go there, `wing` how far a crowd may spill off the page.
+Two of them nearer than `close` keep `lane` between them in depth (0 turns it off), nobody goes nearer than `reach` to hit
+somebody, `sole` is the longest the last one waits between blows.
 
 `prowl` is how far those who wait their turn pace up and down, and `ease` from how far off they do it with
 their hands down: whoever has them up is coming. `duet` is what happens when two heroes strike the same body

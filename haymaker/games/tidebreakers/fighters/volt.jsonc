@@ -8,7 +8,7 @@
     "palette": {"over":"#234a80 .3","over2":"#d8a93a .4","top":"#e9e1cf","legs":"#1b1c28 .2","legs2":"#5fe9ff","shoe":"#17151d .7","glove":"#e9e1cf","hat":"#234a80 .3","ink":"#121118 .5","metal":"#c9ccd6 .9","leather":"#343859 .4","hair":"#dfe2ea .4","beard":"#dfe2ea","skin":"#74dbea .3","glow":"#5fe9ff .5 1","belt":"#e9e1cf .4","accent":"#5fe9ff","sole":"#121014"}
   },
   "beaten": {"hat":"none"},
-  "stats": {"hp":460,"walk":1.7,"run":4.6,"depth":1.1,"weight":1.8,"poise":44,"grab":false,"score":7000},
+  "stats": {"hp":430,"walk":1.7,"run":4.6,"depth":1.1,"weight":1.8,"poise":44,"grab":false,"score":7000},
   "wields": "baton",
   "moves": {
     "tap":   {"clip":"swing","windup":13,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":4,"to":9,"vx":2.4}],"hits":[{"at":6,"to":13,"joint":"item","r":12,"dmg":2,"stun":26,"push":3,"stop":8,"react":"high","fx":"zap","sfx":"zap"}]},
@@ -56,7 +56,7 @@
       {"p":"stance","+hip":[0.01,-0.03,0],"+ch":[2,10,0],"+hd":[0,-6,0],"hr":[0.40,0.10,0.50],"hl":[0.80,0.06,-0.40],"wp":[60,0],"+tr":[-14,0],"+tl":[-14,0],"d":8},
       {"p":"stance","+hip":[0,0.02,0],"+ch":[0,-6,-4],"+hd":[0,-14,-4],"hr":[-0.08,0.92,0.56],"hl":[0.60,0.70,-0.50],"wp":[124,0],"d":14},
       {"p":"stance","+hip":[0,0.02,0],"+ch":[0,-7,-4],"+hd":[0,-16,-6],"hr":[-0.08,0.94,0.56],"hl":[0.62,0.74,-0.50],"wp":[126,0],"face":[0,0.8,0],"d":26}]}}},
-  "brain": {"nerve":0.9,"ring":150,"boss":true,"evade":0.7,"runs":true,
+  "brain": {"nerve":0.9,"ring":150,"boss":true,"floors":[0.66,0.33],"answer":"storm","juggles":2,"evade":0.7,"runs":true,
     "tactics":[{"move":"tap","min":10,"max":86,"weight":3,"cool":56},{"move":"kick","min":10,"max":66,"weight":2,"cool":60},{"move":"lunge","min":90,"max":270,"weight":3,"cool":84},{"move":"spark","min":140,"max":420,"weight":2,"cool":110},{"move":"cord","min":70,"max":400,"weight":2.6,"cool":300,"below":0.9},{"move":"storm","max":90,"weight":2.4,"cool":150,"below":0.6}],
     "barks":[[0.66,"TICKETS, PLEASE."],[0.33,"END OF THE LINE!"]],
     "calls":[[0.5,"siren",2]]}

@@ -10,12 +10,12 @@ use serde::de::{self, DeserializeOwned, DeserializeSeed, IntoDeserializer, Visit
 use std::cell::RefCell;
 
 #[derive(Clone, Debug)]
-pub(crate) enum Step {
+pub enum Step {
     Key(String),
     Nth(usize),
 }
 /// `moves.jab.hits[0].react`
-pub(crate) fn way(p: &[Step]) -> String {
+pub fn way(p: &[Step]) -> String {
     let mut s = String::new();
     for x in p {
         match x {
@@ -107,7 +107,7 @@ impl<'a> de::MapAccess<'a> for Entries<'a> {
 
 /// Reads one thing out of JSON. What does not fit is handed to `bad`, with the
 /// way to it, and stays as it would be if nobody had written it.
-pub(crate) fn typed<T: DeserializeOwned + Default>(v: &Value, mut bad: impl FnMut(&[Step], String)) -> T {
+pub fn typed<T: DeserializeOwned + Default>(v: &Value, mut bad: impl FnMut(&[Step], String)) -> T {
     let mut cut: Option<Value> = None;
     loop {
         let way = RefCell::new(vec![]);

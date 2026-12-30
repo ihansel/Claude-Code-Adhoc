@@ -1,0 +1,48 @@
+// Somebody to play. Every field left out has a default: see docs/DATA.md.
+{
+  "name": "HERO", "title": "THE NEW ONE", "bio": "Write two lines about them here.",
+  "hero": true, "order": 1, "color": "#ff8a4a",
+  "power": 3, "speed": 3, "reach": 3,
+  // What they look like is sculpted from this when the game starts.
+  "look": {
+    "build": {"height":1.84,"shoulders":1.3,"arms":1.2,"hands":1.3},
+    "top":"tee","over":"vest","legs":"jeans","shoes":"boots","hands":"wraps","hair":"short","blacks":"half","gear":["belt"],
+    "palette": {"skin":"#c98a5e .2","over":"#2f5d8a .2","over2":"#1c3a5a","top":"#e9e1cf","legs":"#3c4458","hair":"#1d171b .6","glove":"#e9e1cf","shoe":"#4a2f26 .4","belt":"#3a2620 .4","metal":"#f2b531 .9"}
+  },
+  // "p2" is what the second player wears if both pick the same.
+  "tints": {"p2": {"over":"#8a2f3c .2","over2":"#5a1c28"}},
+  "stats": {"hp":120,"walk":1.8,"run":4.2},
+  // Which button does what. The chain is HIT, HIT, HIT, HIT.
+  "binds": {
+    "chain": ["jab","cross","hook","haymaker"], "finish_lift":"upper","finish_push":"haymaker","charge":"haymaker","back":"backfist",
+    "dash":"dash","air":"air_kick","air_down":"air_punch","air_neutral":"air_knee",
+    "special":"whirl","special_dir":"rush","special_air":"dive","superm":"super",
+    "pummel":"knee","throw_fwd":"throw","throw_back":"suplex","swing":"swing","stab":"stab","toss":"toss"
+  },
+  // "clip" is an animation out of kit/anims.jsonc, or one of your own under "anims" here.
+  // A hit lands between ticks "at" and "to" (60 a second), at a joint, within a radius "r".
+  "moves": {
+    "jab":      {"clip":"jab","cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":7,"joint":"hand_l","dmg":5,"push":1.2,"stop":4}],"cancel":7},
+    "cross":    {"clip":"cross","trail":"hand_r","cues":[{"at":2,"sfx":"whoosh_s"}],"glide":[{"at":2,"to":6,"vx":1.6}],"hits":[{"at":3,"to":8,"dmg":6,"stun":20,"push":1.6,"stop":5,"sfx":"hit_mid"}],"cancel":8},
+    "hook":     {"clip":"hook","trail":"hand_l","cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":3,"to":7,"vx":1.6}],"hits":[{"at":4,"to":10,"joint":"hand_l","r":18,"dmg":8,"stun":24,"push":1.4,"stop":6,"react":"low","sfx":"hit_mid"}],"cancel":10},
+    "haymaker": {"name":"HAYMAKER","clip":"haymaker","trail":"hand_r","speed":1.25,"cues":[{"at":8,"sfx":"whoosh"}],"glide":[{"at":8,"to":14,"vx":3.4}],"hits":[{"at":9,"to":15,"r":20,"dmg":16,"push":7,"lift":4.4,"stop":12,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":5,"bowl":true}]},
+    "upper":    {"name":"UPPERCUT","clip":"uppercut","trail":"hand_r","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":13,"r":20,"dmg":12,"push":0.9,"lift":8,"stop":11,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":4}]},
+    "backfist": {"name":"BACKFIST","clip":"backfist","trail":"hand_l","hits":[{"at":5,"to":12,"joint":"around","r":44,"dmg":9,"push":3.4,"lift":3.6,"stop":8,"react":"launch","sfx":"hit_mid"}]},
+    "dash":     {"name":"RUNNING PUNCH","clip":"dash_punch","trail":"hand_r","cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":0,"to":16,"vx":4.8}],"hits":[{"at":5,"to":17,"r":18,"dmg":13,"push":6,"lift":4,"stop":10,"react":"launch","sfx":"hit_heavy","fx":"bang","bowl":true}]},
+    "air_kick": {"name":"JUMP KICK","clip":"air_kick","air":true,"trail":"foot_r","cues":[{"at":2,"sfx":"whoosh"}],"hits":[{"at":3,"to":26,"joint":"foot_r","r":18,"dmg":9,"push":4.4,"lift":3.8,"stop":8,"react":"launch","sfx":"hit_mid"}]},
+    "air_knee": {"name":"RISING KNEE","clip":"air_knee","air":true,"hits":[{"at":3,"to":22,"joint":"knee_r","r":22,"dmg":7,"push":0.6,"stun":26,"lift":4.6,"stop":7,"sfx":"hit_mid"}]},
+    "air_punch":{"name":"HAMMER","clip":"air_punch","air":true,"trail":"hand_r","hits":[{"at":4,"to":26,"r":22,"dmg":11,"push":1.6,"stop":10,"react":"slam","sfx":"hit_heavy","fx":"bang"}]},
+    "whirl":    {"name":"ROUND THE HOUSES","clip":"whirl","trail":"hand_r","cost_hp":9,"invuln":[0,24],"cues":[{"at":4,"sfx":"whoosh"},{"at":14,"sfx":"whoosh"}],"hits":[{"at":5,"to":13,"joint":"around","r":56,"dmg":6,"stun":20,"push":0.4,"stop":4,"sfx":"hit_mid"},{"at":22,"to":30,"joint":"around","r":60,"dmg":10,"push":6,"lift":4.4,"stop":9,"react":"launch","sfx":"hit_heavy","fx":"bang"}]},
+    "rush":     {"name":"SHOULDER","clip":"dash_shoulder","cost_hp":8,"armor":[0,20],"cues":[{"at":4,"sfx":"whoosh"}],"glide":[{"at":2,"to":18,"vx":6}],"hits":[{"at":4,"to":20,"joint":"chest","r":30,"dmg":15,"push":7,"lift":4.2,"stop":11,"react":"launch","sfx":"hit_heavy","fx":"bang","bowl":true}]},
+    "dive":     {"name":"DIVE KICK","clip":"dive_kick","air":true,"trail":"foot_r","cost_hp":6,"cues":[{"at":3,"sfx":"whoosh"}],"glide":[{"at":3,"to":5,"vx":3.6,"vy":-5}],"hits":[{"at":4,"to":44,"joint":"foot_r","r":22,"dmg":12,"push":2.6,"lift":5.4,"stop":9,"react":"launch","sfx":"hit_heavy","fx":"bang"}]},
+    // A move that costs 100 of the meter is a super: the page holds its breath first.
+    "super":    {"name":"THE BIG ONE","clip":"pound","ink":true,"cost_meter":100,"windup":34,"invuln":[0,120],"cues":[{"at":1,"fx":"quake","sfx":"quake"}],"hits":[{"at":8,"to":16,"joint":"around","r":230,"z":120,"dmg":46,"push":7,"lift":6,"stop":18,"react":"launch","sfx":"hit_heavy","fx":"super","shake":10}]},
+    "knee":     {"clip":"clinch_knee","hits":[{"at":5,"to":11,"joint":"knee_r","r":24,"dmg":7,"stun":20,"push":0,"stop":8,"react":"low","sfx":"hit_mid"}]},
+    // A throw: where the body is at each tick (ahead, up, turned), and when it is let go.
+    "throw":    {"name":"THROW","clip":"throw_fwd","invuln":[0,18],"cues":[{"at":9,"sfx":"whoosh"}],"throw":{"grip":["back","belt"],"track":[[0,26,0,0],[7,16,6,-6],[10,34,34,20],[12,52,40,70]],"release":12,"dmg":15,"vx":6.6,"vy":3.4}},
+    "suplex":   {"name":"SUPLEX","clip":"suplex","invuln":[0,40],"cues":[{"at":8,"sfx":"whoosh"}],"throw":{"grip":["waist","belt"],"track":[[0,26,0,0],[8,24,4,8],[13,16,62,70],[17,-22,66,140],[21,-56,-20,190]],"release":21,"dmg":24,"vx":-1.8,"vy":-3,"quake":60}},
+    "swing":    {"clip":"swing","trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":5,"to":9,"vx":1.8}],"hits":[{"at":6,"to":13,"joint":"item","r":14,"z":17,"dmg":5,"stun":26,"push":3.4,"stop":9}],"cancel":14},
+    "stab":     {"clip":"stab","cues":[{"at":5,"sfx":"whoosh_s"}],"glide":[{"at":5,"to":9,"vx":2.4}],"hits":[{"at":6,"to":12,"joint":"item","r":14,"dmg":4,"stun":24,"push":2,"stop":8}],"cancel":12},
+    "toss":     {"clip":"toss","shot":{"at":9,"item":"held","vx":8.5,"vy":0.8}}
+  }
+}

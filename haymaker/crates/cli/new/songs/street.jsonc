@@ -1,0 +1,13 @@
+// Eight bars, over and over. Instruments are in kit/band.jsonc, the notation in docs/DATA.md.
+// Tracks with "stem":"battle" join in while there is a fight. The engine also asks for songs
+// called title, select, story, over, clear and dawn; where there is none it is quiet.
+{
+  "title":"FIRST STREET","bpm":112,"swing":0.12,"echo":[3,0.4],"room":[1.2,0.78],"gain":1.0,
+  "tracks":{
+    "kick":{"drum":"kick","gain":0.9},"hat":{"drum":"hat","gain":0.9,"pan":-0.2},"snare":{"drum":"snare","gain":0.8,"stem":"battle"},
+    "bass":{"inst":"slap","oct":2,"gain":1.0},"keys":{"inst":"epiano","chord":true,"oct":4,"gain":0.8},"brass":{"inst":"brass","chord":true,"oct":4,"gain":0.5,"stem":"battle"}
+  },
+  "parts":{"a":{"chords":"Dm9 G9 Dm9 G9 Bbmaj9 C6 Dm9 A7","kick":"X..x..x...x.....","hat":"x.xxx.xxx.xxx.xx","snare":"....X.......X...",
+    "bass":["0! . . 0 . . 12! . . 10 . 7 . 5 3 .","0! . . 0 . . 12! . . 10 . 12 . 7 . 5"],"keys":"x-----..x-..x-.. ..x---..x---....","brass":"X.....x.........|................"}},
+  "order":["a"],"loop":0
+}

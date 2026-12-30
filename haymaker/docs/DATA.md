@@ -1,8 +1,15 @@
 # The data files
 
+A game's files are in `games/<id>/` and lie over those in `kit/`: a file both have is merged key by
+key, a list is replaced whole, and `null` takes away what is there. How to start a game of your own
+is in [EXTEND-games.md](EXTEND-games.md).
+
 Everything is JSON with `//` comments. A field you leave out takes its default. A field the
-engine does not know is refused, with the file and line, so a typo cannot hide. In the
-Workshop the game keeps running on the last version that made sense.
+engine does not know is refused, and so is a name that stands for nothing: a move, clip, sound, item,
+fighter, stage, scene, song. All mistakes are listed at once, each with its file and the place in it:
+`fighters/rook.jsonc: moves.jab.hits[0].reactt: unknown field; did you mean "react"?` In the
+Workshop the game keeps running on the last version that made sense. `haymaker schema <folder>`
+writes the shape of every file as JSON Schema, with what each field means and its default.
 
 Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. Times are ticks,
 60 a second. Speeds are units a tick.
@@ -500,6 +507,9 @@ in steps of `step`, one fight to a step.
 The story's panels: a stage file with a `cast` of posed figures, a slow `pan`, a lighthouse
 `beam`, and a `lens` (`[zoom, right, up]`, in metres) that frames the picture.
 
+The engine asks for four by name: `title`, `select` (where heroes are picked), `ferry` (game over) and
+`dawn` (credits). `title` stands in for any of the others that is not there.
+
 `beacon` is a great lamp that cuts its light out of the page: `[along, height, seconds a turn, degrees wide]`. Whatever its
 beam is on is printed in colour, and the rest in ink. The wall piece `beacon` is the tower to go with it, `out` when it is
 dark. A wall piece with `go` moves along by itself, that many units a tick. In `sky`, beside `moon`, `moon_y` and `moon_r` say how high
@@ -632,8 +642,8 @@ Tracks with `"stem":"battle"` join when a fight starts.
   and seventh. `-` holds, `!` leans in, `?` is a ghost note, `~` slides.
 - Tunes: note names, `E5 . . D5`.
 
-The engine asks for these songs by name: `title select story over clear dawn`. Everything
-else is named by your stages.
+The engine asks for these songs by name: `title select story over clear dawn`; one that is not there
+is silence. Everything else is named by your stages.
 
 ## `anims.jsonc`
 

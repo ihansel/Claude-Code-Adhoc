@@ -25,8 +25,6 @@ pub struct GameData {
     pub sfx: Value,
     pub band: Value,
     pub songs: BTreeMap<String, Value>,
-    /// What the engine calls things in English, and what this game calls them.
-    pub words: BTreeMap<String, String>,
 }
 
 impl GameData {
@@ -83,10 +81,9 @@ impl GameData {
                     "perks" => g.perks = read!(),
                     "night" => g.night = read!(),
                     "story" => g.story = read!(),
-                    "words" => g.words = read!(),
                     "sounds" => g.sfx = v.clone(),
                     "band" => g.band = v.clone(),
-                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "items", "hazards", "perks", "night", "story", "words", "sounds", "band"]))),
+                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "items", "hazards", "perks", "night", "story", "sounds", "band"]))),
                 },
                 Some(("fighters", id)) => {
                     // The one it starts from, and the one that starts from, and so on: the last is laid down first.
@@ -157,9 +154,10 @@ impl GameData {
         if name.is_empty() || self.items.contains_key(name) { Ok(()) } else { Err(format!("\"{name}\" is no item")) }
     }
 
-    /// What the engine says in its own English, in this game's words.
-    pub fn say<'a>(&'a self, s: &'a str) -> &'a str {
-        self.words.get(s).map_or(s, |w| w)
+    /// One of the pictures the engine asks for by name; where a game has not
+    /// got it, the one behind its title.
+    pub fn scene(&self, name: &str) -> Stage {
+        self.scenes.get(name).or(self.scenes.get("title")).cloned().unwrap_or_default()
     }
 }
 

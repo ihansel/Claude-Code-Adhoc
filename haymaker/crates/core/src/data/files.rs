@@ -77,6 +77,10 @@ impl Default for Files {
     }
 }
 impl Files {
+    /// Another game than the one built in, over the kit that is.
+    pub fn over_kit(own: impl IntoIterator<Item = (String, String)>) -> Result<Files, String> {
+        Files::layered([LAYERS[0].iter().map(|(a, b)| (a.to_string(), b.to_string())).collect::<Vec<_>>(), own.into_iter().collect()])
+    }
     /// One game out of several folders, the later over the earlier. A file only
     /// one of them has is taken as it stands, comments and all; one that both
     /// have is merged key by key. A file that says only `null` takes away the one below it.

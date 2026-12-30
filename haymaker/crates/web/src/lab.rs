@@ -467,7 +467,8 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             done
         }
         "sound" => {
-            a.snd.hear(text(v, "name"), text(v, "who"));
+            let lead = a.lead();
+            a.snd.hear(text(v, "name"), text(v, "who"), &lead);
             done
         }
         "song" => {

@@ -1,0 +1,18 @@
+// The road through the game. A node says what happens and which one is "next".
+// Kinds: panels (comic pages), stage, choice, perk (pick a trick), credits.
+{
+  "title": "{TITLE}", "subtitle": "ONE STREET. ONE FIGHT.",
+  "start": "s1",
+  "nodes": [
+    {"kind":"stage","id":"s1","stage":"street","next":"credits"},
+    {"kind":"credits","id":"credits","next":""}
+  ],
+  // Conversations, for an encounter's "before" and "after". "lead" is whoever plays.
+  "scenes": {
+    "hello": [
+      {"who":"boss","side":"right","text":"This is my street.","mood":"smug"},
+      {"who":"lead","side":"left","text":"It was.","mood":"angry"}]
+  },
+  // The marks for a fight, the best first. The last is for everybody.
+  "ranks": [{"mark":"S","taken":0.5,"falls":0},{"mark":"A","taken":1.5,"falls":1},{"mark":"B","falls":2},{"mark":"C"}]
+}

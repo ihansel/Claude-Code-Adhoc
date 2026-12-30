@@ -36,6 +36,10 @@ impl Name {
         words.insert(w);
         Name(w)
     }
+    /// A word that is written in the code, for constants.
+    pub const fn word(s: &'static str) -> Name {
+        Name(s)
+    }
     pub fn as_str(&self) -> &'static str {
         self.0
     }

@@ -26,9 +26,9 @@ impl World {
 
     /// Everybody to their places.
     pub(crate) fn muster(&mut self) {
-        self.ringed.clear();
+        self.ringed.who.clear();
         let Some((i, r)) = self.ring_of() else {
-            self.rung = 0;
+            self.ringed.blows = 0;
             return;
         };
         let (x, z, face) = (self.actors[i].x, self.actors[i].z, self.actors[i].face);
@@ -41,7 +41,7 @@ impl World {
             let step = r.step.min(((room - r.first) / line.len().max(1) as f32).max(12.0));
             for (n, (_, k)) in line.iter().enumerate() {
                 let o = &mut self.actors[*k];
-                self.ringed.push(o.id);
+                self.ringed.who.push(o.id);
                 if o.stop > 0 {
                     continue;
                 }
@@ -64,7 +64,7 @@ impl World {
 
     /// Whether somebody is being kept on their feet for the last blow of it.
     pub(crate) fn spared(&self, v: &Actor) -> bool {
-        self.ringed.contains(&v.id) && self.ring_of().is_some()
+        self.ringed.who.contains(&v.id) && self.ring_of().is_some()
     }
 
     /// Every blow that is thrown is felt by all of them, found or not.
@@ -72,17 +72,17 @@ impl World {
         let a = &self.actors[i];
         let hits = &self.kits[a.kit].moves[a.mv].hits;
         let n = hits.iter().filter(|h| h.joint != Joint::Around && a.ct >= h.at as f32).count();
-        if n <= self.rung {
+        if n <= self.ringed.blows {
             return;
         }
-        self.rung = n;
+        self.ringed.blows = n;
         let h = &hits[n - 1];
         let (x, by, dmg, stop) = (a.x, a.id, h.dmg * r.share, h.stop);
         for k in 0..self.actors.len() {
             let o = &self.actors[k];
             // Whoever has just had all of it needs no more.
             let had = o.by == by && o.t <= 1 && o.st == St::Hit;
-            if had || !takes_part(o) || !self.ringed.contains(&o.id) {
+            if had || !takes_part(o) || !self.ringed.who.contains(&o.id) {
                 continue;
             }
             let clip = self.kits[o.kit].clip(REELS[(n + o.id as usize) % REELS.len()]);

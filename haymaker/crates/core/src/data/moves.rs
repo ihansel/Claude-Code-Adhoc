@@ -88,28 +88,32 @@ pub struct Hit {
     /// Leaves alone whoever is off their feet already.
     pub spares: bool,
 }
+impl Hit {
+    /// A plain jab: whatever a hit in the data does not say.
+    pub const PLAIN: Hit = Hit {
+        at: 0,
+        to: 0,
+        joint: Joint::HandR,
+        r: 14.0,
+        dmg: 6.0,
+        stun: 18,
+        push: 1.8,
+        lift: 0.0,
+        stop: 6,
+        react: React::High,
+        z: 0.0,
+        fx: Name::word("spark"),
+        sfx: Name::word("hit_light"),
+        shake: 0.0,
+        otg: false,
+        heavy: false,
+        bowl: false,
+        spares: false,
+    };
+}
 impl Default for Hit {
     fn default() -> Self {
-        Hit {
-            at: 0,
-            to: 0,
-            joint: Joint::HandR,
-            r: 14.0,
-            dmg: 6.0,
-            stun: 18,
-            push: 1.8,
-            lift: 0.0,
-            stop: 6,
-            react: React::High,
-            z: 0.0,
-            fx: "spark".into(),
-            sfx: "hit_light".into(),
-            shake: 0.0,
-            otg: false,
-            heavy: false,
-            bowl: false,
-            spares: false,
-        }
+        Hit::PLAIN
     }
 }
 

@@ -377,6 +377,38 @@ pub enum Ev {
     Pickup(usize, String),
 }
 
+/// Those who have a place in the super that is running: see [`crate::ring`].
+#[derive(Clone, Debug, Default)]
+pub struct Ringed {
+    pub who: Vec<u32>,
+    /// How many blows of it have been thrown.
+    pub blows: usize,
+}
+
+/// What a fight remembers of its own last moments, so as not to repeat itself.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Lately {
+    /// The tick two heroes last struck as one.
+    pub duet: u64,
+    pub sweep: Sweep,
+    /// Which of [`ENDS`] somebody last went down by, and how many have gone
+    /// down since one of them was knocked into the page.
+    pub end: u8,
+    pub since: u32,
+}
+/// How many one hero has sent flying in one go, and the tick of the last.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sweep {
+    pub by: u32,
+    pub n: u32,
+    pub at: u64,
+}
+
+/// A whole fight, and nothing but the fight: no clock, no handle, no hidden
+/// state anywhere else. A clone is therefore a save, and assigning it back a
+/// load. What was loaded from files is shared between the two, and so is the
+/// stage until somebody writes to it, so that one costs about a microsecond.
+/// Take the events out first, or they are heard twice.
 #[derive(Clone)]
 pub struct World {
     pub data: Rc<GameData>,
@@ -394,23 +426,15 @@ pub struct World {
     /// World ticks to hold everyone but `super_by` still.
     pub hush: u32,
     pub super_by: u32,
-    /// Who has a place in the super that is running: see [`crate::ring`].
-    pub ringed: Vec<u32>,
-    /// How many blows of it have been thrown.
-    pub rung: usize,
+    pub ringed: Ringed,
     /// The tick somebody last began a swing at a hero.
     pub swung: u64,
-    /// The tick two heroes last struck as one.
-    pub duets: u64,
     /// Until this tick the ring stands further off: they have just seen what
     /// happens to people who stand near.
     pub awe: u64,
-    /// How many the same hero has sent flying in one go, who, and when last.
-    pub haul: (u32, u32, u64),
-    /// The last way somebody went down, and how many have since one of them
-    /// was knocked into the page.
-    pub last_end: u8,
-    pub since: u32,
+    pub lately: Lately,
+    /// Ticks of slow motion asked for. Whoever draws the fight counts it down:
+    /// the fight itself only ever writes to it.
     pub slow: u32,
     pub paused: bool,
     /// Nobody swings first: for practice.
@@ -452,6 +476,19 @@ impl World {
         self.actors.iter().position(|a| a.id == id)
     }
 
+    /// Takes somebody out of the list while `f` is busy with them, so that it can
+    /// have the whole world as well. Until they are back an empty place stands
+    /// in for them: number 0, nobody's team mate, no health. So whoever goes
+    /// through the list in the meantime skips `id == 0`, and does not take
+    /// anybody out or put anybody in before this one; at the end is fine.
+    pub fn lend<R>(&mut self, i: usize, f: impl FnOnce(&mut World, &mut Actor) -> R) -> R {
+        let mut a = std::mem::take(&mut self.actors[i]);
+        let r = f(self, &mut a);
+        debug_assert!(self.actors[i].id == 0, "somebody has taken the place of number {}", a.id);
+        self.actors[i] = a;
+        r
+    }
+
     /// Advances one sixtieth of a second.
     pub fn step(&mut self, inputs: &[Input]) {
         if self.paused {
@@ -465,42 +502,21 @@ impl World {
                 e.was = e.x;
             }
         }
-        for i in 0..self.actors.len() {
-            if let Some(p) = self.actors[i].player {
-                let inp = inputs.get(p).copied().unwrap_or_default();
-                let b = self.data.tuning.buffer;
-                let a = &mut self.actors[i];
-                for (k, bit) in [btn::HIT, btn::JUMP, btn::SPECIAL, btn::DODGE, btn::SUPER].iter().enumerate() {
-                    a.buf[k] = if inp.pressed & bit != 0 { b } else { a.buf[k].saturating_sub(1) };
-                }
-                // Attack and special together is the super, on pads without a fifth button.
-                if a.buf[B_HIT] > b.saturating_sub(4) && a.buf[B_SPECIAL] > b.saturating_sub(4) && a.meter >= 100.0 {
-                    a.buf[B_SUPER] = b;
-                }
-                if inp.held & btn::HIT != 0 {
-                    a.charge += 1;
-                } else if a.charge > 0 && a.charge < 900 {
-                    a.charge = if a.charge > 34 { 1000 } else { 0 };
-                } else if a.charge >= 1000 {
-                    a.charge = if a.charge > 1010 { 0 } else { a.charge + 1 };
-                }
-            }
+        let of = |a: &Actor| a.player.and_then(|p| inputs.get(p).copied()).unwrap_or_default();
+        for a in self.actors.iter_mut().filter(|a| a.player.is_some()) {
+            a.listen(of(a), self.data.tuning.buffer);
         }
         if self.hush > 0 {
             self.hush -= 1;
             // Only whoever called for silence moves in it.
             if let Some(i) = self.find(self.super_by).filter(|&i| self.actors[i].st == St::Attack) {
-                let mut a = std::mem::take(&mut self.actors[i]);
-                self.step_actor(&mut a, Input::default());
-                self.actors[i] = a;
+                self.lend(i, |w, a| w.step_actor(a, Input::default()));
             }
             return;
         }
         for i in 0..self.actors.len() {
-            let inp = self.actors[i].player.and_then(|p| inputs.get(p).copied()).unwrap_or_default();
-            let mut a = std::mem::take(&mut self.actors[i]);
-            self.step_actor(&mut a, inp);
-            self.actors[i] = a;
+            let inp = of(&self.actors[i]);
+            self.lend(i, |w, a| w.step_actor(a, inp));
         }
         self.strikes();
         if self.events.iter().any(|e| matches!(e, Ev::Last { .. })) {
@@ -523,7 +539,36 @@ impl World {
     }
 }
 
+/// Ticks the attack button has to be held to be let go of as a charged blow.
+const CHARGED: u32 = 34;
+/// What `charge` counts from once it has been let go of, and for how many ticks
+/// the blow may still come out.
+pub(crate) const LOOSED: u32 = 1000;
+const LOOSE_FOR: u32 = 10;
+/// Attack and special count as pressed together within this many ticks.
+const TOGETHER: u32 = 4;
+
 impl Actor {
+    /// Remembers what a player has pressed for as long as it may still count.
+    fn listen(&mut self, inp: Input, buffer: u32) {
+        for (k, bit) in [btn::HIT, btn::JUMP, btn::SPECIAL, btn::DODGE, btn::SUPER].iter().enumerate() {
+            self.buf[k] = if inp.pressed & bit != 0 { buffer } else { self.buf[k].saturating_sub(1) };
+        }
+        // Attack and special together is the super, on pads without a fifth button.
+        let fresh = buffer.saturating_sub(TOGETHER);
+        if self.buf[B_HIT] > fresh && self.buf[B_SPECIAL] > fresh && self.meter >= 100.0 {
+            self.buf[B_SUPER] = buffer;
+        }
+        self.charge = if inp.held & btn::HIT != 0 {
+            self.charge + 1
+        } else if (1..LOOSED - 100).contains(&self.charge) {
+            if self.charge > CHARGED { LOOSED } else { 0 }
+        } else if self.charge >= LOOSED {
+            if self.charge > LOOSED + LOOSE_FOR { 0 } else { self.charge + 1 }
+        } else {
+            self.charge
+        };
+    }
     /// How far a raised shield stands in front of a blow going `dir`.
     pub fn bulwark(&self, dir: f32) -> f32 {
         if self.guard > 0.0 && self.face * dir < 0.0 && matches!(self.st, St::Idle | St::Walk | St::Run | St::Land) { 20.0 } else { 0.0 }

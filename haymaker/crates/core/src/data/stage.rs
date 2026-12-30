@@ -75,10 +75,21 @@ pub struct Tie {
     /// What is written over the last one, and what they say.
     pub alone: String,
     pub last: String,
+    /// What is called out: before the line comes; over whoever jumped it, whoever
+    /// it caught, and whoever ran into it by themselves; when one of the two takes
+    /// the other along, standing or in the middle of a run; and when their heads
+    /// meet.
+    pub jump: String,
+    pub cleared: String,
+    pub caught: String,
+    pub tripped: String,
+    pub yanked: String,
+    pub short: String,
+    pub clash: String,
 }
 impl Default for Tie {
     fn default() -> Self {
-        Tie { name: String::new(), title: String::new(), len: 170.0, color: "#ff5a2a".into(), dmg: 14.0, every: 520, speed: 5.2, call: "NOW!".into(), bleed: 0.02, alone: "ONE BREATH LEFT".into(), last: "...".into() }
+        Tie { name: String::new(), title: String::new(), len: 170.0, color: "#ff5a2a".into(), dmg: 14.0, every: 520, speed: 5.2, call: "NOW!".into(), bleed: 0.02, alone: "ONE BREATH LEFT".into(), last: "...".into(), jump: "JUMP!".into(), cleared: "CLEARED IT!".into(), caught: "CLOTHESLINED!".into(), tripped: "TRIPPED!".into(), yanked: "YANKED!".into(), short: "END OF THE LINE!".into(), clash: "CLANG!".into() }
     }
 }
 
@@ -353,10 +364,12 @@ pub struct Reef {
     pub names: Vec<String>,
     /// The sculpt of the bow.
     pub hull: String,
+    /// What is said when it was a boss they ran down.
+    pub word: String,
 }
 impl Default for Reef {
     fn default() -> Self {
-        Reef { berths: vec![], w: 124.0, tell: 96, stay: 62, dmg: 24.0, boss: 0.18, names: vec!["HOPE".into()], hull: "bow".into() }
+        Reef { berths: vec![], w: 124.0, tell: 96, stay: 62, dmg: 24.0, boss: 0.18, names: vec!["HOPE".into()], hull: "bow".into(), word: "SHIPWRECKED!".into() }
     }
 }
 

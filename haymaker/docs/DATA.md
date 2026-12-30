@@ -293,7 +293,7 @@ changing a wave: more than about one tick in six with three bodies in one heap i
 | `lamps` | Real lights: they light the fighters. `mode`: `steady buzz flame ember pulse` |
 | `props` | Things to break. `holds` is what falls out |
 | `lessons` | What to press, painted on the road for whoever is new: `say` with its middle at `x` and its foot at `z`, and in front of it the key they have for `deed` (`hit jump special dodge super`; `grab` and `run` have none), on whatever they are playing on. The letters fly off the road as soon as somebody near them does it |
-| `hazards` | Trouble that hits both sides, on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it. `glare`: a great lamp at `x` that comes round every `every` ticks and blinds the gang, not the heroes, for `on`; it prints whoever it passes as solid ink on bare paper. `belt`: a moving floor that carries everybody and everything on it at `speed` units a tick, less than 0 to the left. `press`: a mouth that comes down on whoever is under it; heroes and bosses are hurt and thrown clear, one of the gang goes out at the other side (the way `speed` points) as the item in `makes`, with 1000 points for whoever put them there. Stand one at the end of a belt. The gang step off in time, so they have to be sent. `when` keeps any of them asleep until a cue of that name has been raised. An enemy knocked into any of them takes 1.6 times `dmg`, and whoever sent them gets points and meter. A boss takes a third |
+| `hazards` | Trouble that hits both sides (the kinds are entries in `hazards.jsonc`; `EXTEND-place.md` says how to add one), on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it. `glare`: a great lamp at `x` that comes round every `every` ticks and blinds the gang, not the heroes, for `on`; it prints whoever it passes as solid ink on bare paper. `belt`: a moving floor that carries everybody and everything on it at `speed` units a tick, less than 0 to the left. `press`: a mouth that comes down on whoever is under it; heroes and bosses are hurt and thrown clear, one of the gang goes out at the other side (the way `speed` points) as the item in `makes`, with 1000 points for whoever put them there. Stand one at the end of a belt. The gang step off in time, so they have to be sent. `when` keeps any of them asleep until a cue of that name has been raised. An enemy knocked into any of them takes 1.6 times `dmg`, and whoever sent them gets points and meter. A boss takes a third |
 | `encounters` | The fights |
 | `brink` | Where the floor ends, `[left, right]`. An enemy knocked past it is gone. Heroes and bosses hold on |
 | `lift` | `[metres a second, how tall one piece is]` for a shaft that goes by: see below |
@@ -339,6 +339,7 @@ A stage's `reef` is where ships come in:
 | `tell` `stay` | Ticks between the horn and the wall, and how long she lies there |
 | `dmg` `boss` | What it costs a hero; and a boss, as a share of all their health |
 | `names` | What is painted on the bows, in turn |
+| `word` | What is said when it was a boss they ran down |
 
 `ship:call` brings one to whoever is to be run down, `ship:self` to whoever called her, `ship:2` to that berth. The horn answers, she
 grows on the horizon, the lane is drawn on the street, and it goes solid just before she is in it. When she comes through the
@@ -413,6 +414,7 @@ A `tie` ties the first two to come in to each other, whoever they are, and makes
 | `len`, `color` | How far apart they can get, and what the line looks like |
 | `every`, `speed`, `call` | How often they take a side of the road each and run the length of it with the line between them (0 for never), how fast, and what one shouts to the other first. Jump it |
 | `dmg` | What that does. Running into it at any other time, when it is tight, does two fifths of it; being dragged off your feet by the other one, more |
+| `jump`, `cleared`, `caught`, `tripped`, `yanked`, `short`, `clash` | What is called out: before the line comes; over whoever jumped it, whoever it caught, and whoever ran into it; over the one who is pulled along, standing or running; and when their heads meet. Each has a default |
 | `bleed`, `alone`, `last` | The share of their health whoever is left loses every second, down to a twentieth; what is written over them, and what they say |
 
 Send one of them flying and the line takes the other along. Stop one in the middle of a run and the other finds the end of it.

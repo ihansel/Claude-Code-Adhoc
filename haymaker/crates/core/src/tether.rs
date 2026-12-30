@@ -245,7 +245,7 @@ impl World {
             Haul::Brace => {
                 if t.t == 14 {
                     let (x, z) = (t.x + t.dir * 60.0, self.depth() * 0.5);
-                    self.events.push(Ev::Text { x, y: 150.0, z, text: "JUMP!".into(), kind: 2 });
+                    self.events.push(Ev::Text { x, y: 150.0, z, text: t.def.jump.clone(), kind: 2 });
                 }
                 if t.t >= BRACE {
                     step(t, Haul::Run);
@@ -324,8 +324,8 @@ impl World {
         let (x, y, z) = (v.x, v.y, v.z);
         self.actors[o] = v;
         self.sfx("snap", x);
-        let text = if run { "END OF THE LINE!" } else { "YANKED!" };
-        self.events.push(Ev::Text { x, y: y + 160.0, z, text: text.into(), kind: 2 });
+        let text = if run { &t.def.short } else { &t.def.yanked };
+        self.events.push(Ev::Text { x, y: y + 160.0, z, text: text.clone(), kind: 2 });
         if let Some(k) = self.find(by).filter(|&k| self.actors[k].team == 0) {
             self.actors[k].score += 500;
         }
@@ -346,7 +346,7 @@ impl World {
         }
         self.credit(by, t.def.dmg * 2.0, false);
         self.events.push(Ev::Hit { x, y, z, dir: 1.0, fx: "bang".into(), power: 1.0, dmg: t.def.dmg * 2.0, team: 0 });
-        self.events.push(Ev::Text { x, y: y + 50.0, z, text: "CLANG!".into(), kind: 2 });
+        self.events.push(Ev::Text { x, y: y + 50.0, z, text: t.def.clash.clone(), kind: 2 });
         self.events.push(Ev::Shake(9.0));
         self.sfx("bell", x);
         self.sfx("hit_metal", x);
@@ -368,7 +368,7 @@ impl World {
             let k = ((v.x - ax) * (bx - ax) + (v.z - az) * (bz - az)) / l;
             let (dx, dz) = (v.x - ax - (bx - ax) * k, v.z - az - (bz - az) * k);
             if (0.12..0.88).contains(&k) && dx.abs() < 14.0 && dz.abs() < 6.0 {
-                self.floor_it(i, v.vx.signum(), t.def.dmg * 0.4, by, "TRIPPED!");
+                self.floor_it(i, v.vx.signum(), t.def.dmg * 0.4, by, &t.def.tripped);
                 t.hum = 0;
             }
         }
@@ -391,13 +391,13 @@ impl World {
                 if v.team == 0 {
                     let (x, y, z) = (v.x, v.y + 130.0, v.z);
                     self.actors[i].meter = (self.actors[i].meter + 12.0).min(100.0);
-                    self.events.push(Ev::Text { x, y, z, text: "CLEARED IT!".into(), kind: 1 });
+                    self.events.push(Ev::Text { x, y, z, text: t.def.cleared.clone(), kind: 1 });
                     self.sfx("perfect", x);
                 }
             } else if v.hittable() && !matches!(v.st, St::Down | St::Fly) {
                 t.caught.push(id);
                 t.hum = 0;
-                self.floor_it(i, t.dir, t.def.dmg, by, "CLOTHESLINED!");
+                self.floor_it(i, t.dir, t.def.dmg, by, &t.def.caught);
             }
         }
         for k in 0..self.props.len() {

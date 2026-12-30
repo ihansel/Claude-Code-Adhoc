@@ -247,7 +247,7 @@ impl World {
             v.fried = 40;
             let tall = self.kits[v.kit].tall;
             if v.boss {
-                self.events.push(Ev::Text { x: v.x, y: (tall + 12.0).min(150.0), z: v.z + 4.0, text: "SHIPWRECKED!".into(), kind: 2 });
+                self.events.push(Ev::Text { x: v.x, y: (tall + 12.0).min(150.0), z: v.z + 4.0, text: r.word.clone(), kind: 2 });
                 self.events.push(Ev::Flash(0.9));
                 self.slow = self.slow.max(34);
                 if v.hp > 0.0 {

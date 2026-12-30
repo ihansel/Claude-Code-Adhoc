@@ -529,7 +529,7 @@ impl World {
             v.ct = 0.0;
             v.vx = dir * 2.4;
             v.mind.slot = false;
-            if !kit.def.wields.is_empty() {
+            if v.team != 0 && !kit.def.wields.is_empty() {
                 let id = self.id();
                 let uses = self.data.items.get(&kit.def.wields).map(|d| d.uses).unwrap_or(6);
                 self.things.push(Thing { id, item: kit.def.wields.clone(), x: v.x, y: 60.0, z: v.z + 0.5, vx: dir * 2.0, vy: 5.4, uses, team: 9, ..Thing::default() });

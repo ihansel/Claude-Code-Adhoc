@@ -6,7 +6,8 @@ function makeGL(canvas, mem) {
   const gl = canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', preserveDrawingBuffer: !!self.HAYMAKER_KEEP });
   if (!gl) throw new Error('This browser has no WebGL2.');
   // Without float targets the picture still works, with flatter highlights.
-  const hdr = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  const wide = () => !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  const hdr = wide();
   const progs = [null], locs = [], texs = [null], targets = [null], meshes = [null], geos = [null];
   // One view of the engine's memory each, made again only when it grows.
   let f32 = new Float32Array(0), u8 = new Uint8Array(0);
@@ -14,10 +15,14 @@ function makeGL(canvas, mem) {
   const B = () => (u8.length && u8.buffer === mem().buffer ? u8 : u8 = new Uint8Array(mem().buffer));
   const td = new TextDecoder();
   const str = (p, n) => td.decode(new Uint8Array(mem().buffer, p, n));
-  const quad = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, quad);
-  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
-  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  let quad;
+  const start = () => {
+    quad = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  };
+  start();
   const FMT = [
     [gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE],
     [gl.RGBA32F, gl.RGBA, gl.FLOAT],
@@ -26,7 +31,7 @@ function makeGL(canvas, mem) {
     [gl.R8, gl.RED, gl.UNSIGNED_BYTE],
   ];
   const most = Math.min(4, hdr ? (gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES) || [0])[0] || 0 : 4);
-  let state = [-1, -1, -1, -1, -1], prog = 0, vao = null, stat = { calls: 0, tris: 0 };
+  let state = [-1, -1, -1, -1, -1], vao = null, stat = { calls: 0, tris: 0 };
   const shader = (type, src) => {
     const s = gl.createShader(type);
     gl.shaderSource(s, src); gl.compileShader(s);
@@ -55,6 +60,13 @@ function makeGL(canvas, mem) {
   const gauge = makeGauge(gl);
   return {
     stat, gauge,
+    // A lost card has come back with nothing on it, and with every extension
+    // to be asked for again. The engine forgets its numbers at the same time.
+    reset() {
+      for (const l of [progs, texs, targets, meshes, geos]) l.length = 1;
+      locs.length = 0; vao = null; state = [-1, -1, -1, -1, -1];
+      wide(); start(); gauge.reset();
+    },
     gl_mark: gauge.mark,
     gl_program(v, vl, f, fl) {
       const p = gl.createProgram(), vs = str(v, vl), fs = str(f, fl);
@@ -63,19 +75,20 @@ function makeGL(canvas, mem) {
       gl.linkProgram(p);
       progs.push({ p, a, b, vs, fs, ok: false }); return progs.length - 1;
     },
+    gl_program_free(p) { const o = progs[p]; if (!o) return; gl.deleteShader(o.a); gl.deleteShader(o.b); gl.deleteProgram(o.p); progs[p] = null; },
     gl_use(p) {
       const o = progs[p];
       if (!o.ok) {
         if (!gl.getProgramParameter(o.p, gl.LINK_STATUS)) { complain(o.a, o.vs); complain(o.b, o.fs); throw new Error('link: ' + gl.getProgramInfoLog(o.p)); }
         o.ok = true;
       }
-      if (p !== prog) { gl.useProgram(o.p); prog = p; }
+      gl.useProgram(o.p);
     },
     gl_loc(p, n, l) { const u = gl.getUniformLocation(progs[p].p, str(n, l)); if (!u) return -1; locs.push(u); return locs.length - 1; },
     gl_f(l, n, p) { const u = locs[l], d = F(), at = p >> 2; if (n === 1) gl.uniform1fv(u, d, at, 1); else if (n === 4) gl.uniform4fv(u, d, at, 4); else if (n === 3) gl.uniform3fv(u, d, at, 3); else gl.uniform2fv(u, d, at, 2); },
-    gl_i(l, v) { if (l >= 0) gl.uniform1i(locs[l], v); },
-    gl_v4(l, p, n) { if (l >= 0) gl.uniform4fv(locs[l], F(), p >> 2, n * 4); },
-    gl_m4(l, p) { if (l >= 0) gl.uniformMatrix4fv(locs[l], false, F(), p >> 2, 16); },
+    gl_i(l, v) { gl.uniform1i(locs[l], v); },
+    gl_v4(l, p, n) { gl.uniform4fv(locs[l], F(), p >> 2, n * 4); },
+    gl_m4(l, p) { gl.uniformMatrix4fv(locs[l], false, F(), p >> 2, 16); },
     gl_tex: newTex,
     gl_put(t, x, y, layer, w, h, p) {
       const o = texs[t], f = FMT[o.fmt][1], ty = FMT[o.fmt][2], fl = o.fmt === 1, px = fl ? F() : B(), at = fl ? p >> 2 : p;
@@ -114,11 +127,13 @@ function makeGL(canvas, mem) {
       targets[t] = null;
     },
     gl_target_tex(t, i) { return i ? targets[t].dep : targets[t].tex; },
-    // what: 1 clears colour, 2 clears depth, 4 enters by the second door
+    // what: 1 clears colour, 2 clears depth, 4 enters by the second door,
+    // 8 says that all of it is about to be painted over
     gl_into(t, what, r, g, b, a) {
       const o = targets[t];
       gl.bindFramebuffer(gl.FRAMEBUFFER, o ? what & 4 ? o.over : o.ms || o.fb : null);
       gl.viewport(0, 0, o ? o.w : canvas.width, o ? o.h : canvas.height);
+      if (what & 8) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.COLOR_ATTACHMENT0]);
       if (what & 3) {
         if (what & 2) { gl.depthMask(true); state[2] = 1; }
         gl.clearColor(r, g, b, a);
@@ -134,11 +149,14 @@ function makeGL(canvas, mem) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, a ? a.fb : null);
     },
     // Settle a many-sampled picture into its texture.
-    gl_resolve(t, depth) {
-      const o = targets[t]; if (!o.ms) return;
+    // `h`: how much of it, from the foot. Depth nobody is going to read is
+    // dropped, which on a phone saves carrying it out to memory.
+    gl_resolve(t, depth, h) {
+      const o = targets[t];
+      if (!o.ms) { if (!depth) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [gl.DEPTH_ATTACHMENT]); return; }
       gl.bindFramebuffer(gl.READ_FRAMEBUFFER, o.ms); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, o.fb);
-      gl.blitFramebuffer(0, 0, o.w, o.h, 0, 0, o.w, o.h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-      if (depth) gl.blitFramebuffer(0, 0, o.w, o.h, 0, 0, o.w, o.h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
+      gl.blitFramebuffer(0, 0, o.w, h, 0, 0, o.w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      if (depth) gl.blitFramebuffer(0, 0, o.w, h, 0, 0, o.w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
       gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
       gl.bindFramebuffer(gl.FRAMEBUFFER, o.fb);
     },

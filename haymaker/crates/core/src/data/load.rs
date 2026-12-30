@@ -5,6 +5,7 @@ use super::*;
 #[derive(Clone, Debug, Default)]
 pub struct GameData {
     pub tuning: Tuning,
+    pub style: Style,
     pub anims: Library,
     pub fighters: BTreeMap<String, Fighter>,
     pub items: BTreeMap<String, ItemDef>,
@@ -59,6 +60,8 @@ impl GameData {
                 g.anims = Library::parse(&v);
             } else if name.starts_with("tuning") {
                 g.tuning = typed(name, v)?;
+            } else if name.starts_with("style") {
+                g.style = typed(name, v)?;
             } else if name.starts_with("items") {
                 g.items = typed(name, v)?;
             } else if name.starts_with("perks") {

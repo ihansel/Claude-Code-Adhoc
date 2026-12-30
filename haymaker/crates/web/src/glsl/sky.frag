@@ -18,6 +18,9 @@ void main() {
   float w = fbm(cp * 1.5 + uT * .012), cl = fbm(cp + vec2(w * .9, w * .5)), lo = fbm(cp + vec2(w * .9, w * .5) + vec2(.05, .09));
   float cover = storm ? .30 : .50, k = smoothstep(cover, cover + .32, cl), under = clamp((lo - cl) * 5. + .5, 0., 1.);
   vec3 cc = storm ? mix(uS1 * .55, uS3 * 1.1, clamp((cl - cover) * 1.3 + under * .35 + (1. - y) * .1, 0., 1.)) : mix(uS1 * 1.1, uS3 * 1.15, clamp(y * .7 + under * .4, 0., 1.));
+#ifdef PLAIN
+  // On a page of ink nobody sees this: there the moon is a hole in the wash,
+  // and it is cut out below.
   if (!storm) {
     vec2 q = (p + vec2(uCam * .4, 0.)) * .42, i = floor(q); float h = hash(i);
     if (h > .985 - uStars * .02) { float d = length(fract(q) - .5 - (vec2(hash(i + 3.), hash(i + 8.)) - .5) * .6); c += vec3(.75, .85, 1.) * smoothstep(.20 * hash(i + 5.) + .05, .0, d) * (.6 + .5 * sin(uT * 2. + h * 900.)) * (1. - y) * (1. - k) * 2.; }
@@ -28,6 +31,7 @@ void main() {
       c = mix(c, mc * 1.5, m); cc += vec3(.35, .40, .55) * exp(-r * .022) * .8;
     }
   }
+#endif
   c = mix(c, cc, k * (storm ? .94 : .72));
   c += uFlash * vec3(.55, .65, .95) * (.30 + 1.3 * k * smoothstep(0., 1., fbm(cp * 2. + 4.)));
   if (uSea == 1 && p.y > hz) {
@@ -48,6 +52,9 @@ void main() {
     c += vec3(1., .88, .58) * b * uBeam.w * 1.3;
     beam = step(df, .062 + (noise(vec2(r * .02, a * 90.)) - .5) * .006) * step(r, 1400.);
   }
+#ifdef PLAIN
+  oC = vec4(c, 0.); return;
+#endif
   float dry = noise(p * vec2(.05, .55)) - .5, warm = smoothstep(.10, .30, (uS3.r - uS3.b) / max(uS3.r, .01)) * step(.62, y + dry * .16);
   float t = .15 + .08 * floor(clamp(y + dry * .20, 0., .99) * 3.) + warm * .22;
   t += step(.5, k + dry * .35) * (storm ? .10 : -.07) + step(.5, k) * step(.62, under + dry * .3) * .09;

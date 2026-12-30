@@ -14,6 +14,6 @@ void main() {
   a *= step(vD - .30, d);
   if (a <= .003) discard;
   vec3 c = mix(lin(vC.rgb), vec3(.92, .86, .72), smoothstep(-w, w, y - .62 - .30 * s) * step(x, .55));
-  c = mix(c, vec3(.006, .005, .009), max(smoothstep(-w, w, y - .965), smoothstep(.05, .03, g) * .9));
+  c = mix(c, INK, max(smoothstep(-w, w, y - .965), smoothstep(.05, .03, g) * .9));
   oC = vec4(c * a, a);
 }

@@ -6,8 +6,7 @@ uniform vec3 uEye, uKey, uKeyDir, uSky, uGround, uRim, uRimDir, uHaze, uWash;   
 uniform vec4 uFog;      // start, reach, most, floor mist
 uniform float uT, uFlash;
 uniform int uN;
-uniform vec4 uL[16];    // where, reach
-uniform vec4 uC[16];    // colour, how directional downwards (cone)
+uniform vec4 uLamps[32];   // for each: where, reach; then colour, how directional downwards (cone)
 vec3 ramp(float row, float mat, float s) {
   s = clamp(s, 0., 5.);
   int x = int(mat + .5) * 8, y = int(row + .5), a = int(s), b = min(a + 1, 5);
@@ -58,6 +57,6 @@ vec3 bump(vec3 n, vec3 w, float h) {
 
 // The page. Scenery only decides a VALUE; grade.frag lays the washes.
 uniform vec3 uSpot;
-const float T[4] = float[4](0., .27, .46, .86);     // ink, dark wash, wash, paper
+const float T[4] = float[4](VALUES);     // ink, dark wash, wash, paper
 float tv(float v) { return T[int(clamp(v, 0., 3.) + .5)]; }
 vec3 value(float t, float warm) { return pow(max(t, 0.), 2.2) * mix(vec3(1.), vec3(1.28, .97, .55), warm); }

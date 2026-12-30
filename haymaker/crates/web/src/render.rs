@@ -7,9 +7,10 @@
 
 use crate::gl::*;
 use crate::leaf::{Pane, CELL, FAR, SLOTS};
-use haymaker_core::data::Mood;
+use haymaker_core::data::{Mood, Style};
 use haymaker_forge::color::hex;
 use haymaker_forge::math::*;
+use haymaker_forge::skin::Mat;
 
 /// The page is laid out on this grid whatever the real resolution.
 pub const W: f32 = 640.0;
@@ -20,9 +21,10 @@ pub const M: f32 = 1.0 / haymaker_forge::clip::PPM;
 pub const DEPTH: f32 = 0.030;
 /// Where the walls stand.
 pub const WALL_Z: f32 = -0.32;
-/// Bones per row of the bone texture, three texels each.
-const BONES: usize = haymaker_forge::skin::MAX;
-const ROWS: usize = 192;
+/// Bones to a row of the bone texture, three texels each, and how many rows.
+/// The shader finds a bone with a shift and a mask: see `body.vert`.
+const BONES: usize = 128;
+const ROWS: usize = 128;
 pub const PALS: usize = 256;
 pub const LAMPS: usize = 24;
 
@@ -181,51 +183,88 @@ impl Body {
         Body { geo, wear: Geo::default(), hurt: 0, bulk: 0.0, pal, row, at, scale: 1.0, side: 1.0, head: [0.0; 4], mood: [0.0; 4], gaze: [0.0; 4], dusk: 0.0, frieze: 0.0, halo: 0.0, cast: [1.0, 0.0, 1.0, 1.0], tint: [0.0; 4], glow: [0.0; 4], fade: 1.0, smear: [0.0; 2], ink: 1.0, shadow: true, lead: 0.0, ours: false }
     }
 }
-/// Bone rows for one frame.
+/// Everybody's bones for one frame, end to end: a crate has one, a person
+/// sixty, and what is not there is not sent.
 #[derive(Default)]
 pub struct Bones {
-    px: Vec<[f32; 4]>,
+    all: Vec<Mat>,
+    /// For each pose, where its bones begin now, and as they were a tick ago.
+    rows: Vec<[usize; 2]>,
+    /// How many poses there are.
     pub n: usize,
 }
 impl Bones {
     pub fn clear(&mut self) {
+        self.all.clear();
+        self.rows.clear();
         self.n = 0;
     }
-    pub fn push(&mut self, now: &[haymaker_forge::skin::Mat], was: &[haymaker_forge::skin::Mat]) -> usize {
-        if self.n >= ROWS / 2 {
-            return ROWS / 2 - 1;
+    pub fn push(&mut self, now: &[Mat], was: &[Mat]) -> usize {
+        // Whoever has not moved is told once.
+        let still = now == was;
+        if self.all.len() + now.len() + if still { 0 } else { was.len() } > BONES * ROWS {
+            return self.n.saturating_sub(1);
         }
-        let w = BONES * 3;
-        self.px.resize(((self.n + 1) * 2 * w).max(self.px.len()), [0.0; 4]);
-        for (k, m) in [now, was].into_iter().enumerate() {
-            let at = (self.n * 2 + k) * w;
-            for (i, b) in m.iter().take(BONES).enumerate() {
-                self.px[at + i * 3..at + i * 3 + 3].copy_from_slice(b);
-            }
+        let at = self.all.len();
+        self.all.extend_from_slice(now);
+        let old = if still { at } else { self.all.len() };
+        if !still {
+            self.all.extend_from_slice(was);
         }
+        self.rows.push([at, old]);
         self.n += 1;
         self.n - 1
     }
-    /// Where one bone of a row is now.
-    pub fn mat(&self, row: usize, bone: usize) -> [[f32; 4]; 3] {
-        let at = row * 2 * BONES * 3 + bone * 3;
-        self.px.get(at..at + 3).map_or([[0.0; 4]; 3], |m| [m[0], m[1], m[2]])
+    fn pose(&self, row: usize) -> [&[Mat]; 2] {
+        let Some([now, was]) = self.rows.get(row).copied() else { return [&[]; 2] };
+        if now == was {
+            let end = self.rows.get(row + 1).map_or(self.all.len(), |r| r[0]);
+            return [&self.all[now..end]; 2];
+        }
+        [&self.all[now..was], &self.all[was..was * 2 - now]]
+    }
+    /// Where one bone of a pose is now.
+    pub fn mat(&self, row: usize, bone: usize) -> Mat {
+        self.pose(row)[0].get(bone).copied().unwrap_or_default()
     }
     /// The same pose, for another camera.
     pub fn copy(&mut self, from: &Bones, row: usize) -> usize {
-        let w = BONES * 3 * 2;
-        if self.n >= ROWS / 2 || (row + 1) * w > from.px.len() {
-            return 0;
-        }
-        self.px.resize(((self.n + 1) * w).max(self.px.len()), [0.0; 4]);
-        self.px[self.n * w..(self.n + 1) * w].copy_from_slice(&from.px[row * w..(row + 1) * w]);
-        self.n += 1;
-        self.n - 1
+        let [now, was] = from.pose(row);
+        self.push(now, was)
     }
     /// A rigid thing: one bone.
     pub fn rigid(&mut self, r: &M3, at: V3, k: f32) -> usize {
         let m = [[r.x.x * k, r.y.x * k, r.z.x * k, at.x], [r.x.y * k, r.y.y * k, r.z.y * k, at.y], [r.x.z * k, r.y.z * k, r.z.z * k, at.z]];
         self.push(&[m], &[m])
+    }
+    /// How far at most any part of a body can have come since a tick ago, for
+    /// one that fills this box before it is posed, in metres.
+    fn moved(&self, row: usize, mid: V3, half: V3) -> f32 {
+        let [now, was] = self.pose(row);
+        if std::ptr::eq(now, was) {
+            return 0.0;
+        }
+        let r2 = half.dot(half);
+        let far = |(a, b): (&Mat, &Mat)| {
+            let (mut turn, mut go) = (0.0, 0.0);
+            for (a, b) in a.iter().zip(b) {
+                let d: [f32; 4] = std::array::from_fn(|i| a[i] - b[i]);
+                turn += d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+                go += (d[0] * mid.x + d[1] * mid.y + d[2] * mid.z + d[3]).powi(2);
+            }
+            go.sqrt() + (turn * r2).sqrt()
+        };
+        now.iter().zip(was).map(far).fold(0.0, f32::max)
+    }
+    /// Sends them all, in whole rows.
+    fn send(&self, to: Tex) {
+        let whole = self.all.len() / BONES * BONES;
+        if whole > 0 {
+            to.put_f(0, BONES * 3, whole / BONES, self.all[..whole].as_flattened());
+        }
+        if whole < self.all.len() {
+            to.put_f(whole / BONES, (self.all.len() - whole) * 3, 1, self.all[whole..].as_flattened());
+        }
     }
 }
 
@@ -435,6 +474,30 @@ pub struct Placed {
     /// Goes by behind the deck, and lays no shadow on it.
     pub passes: bool,
 }
+impl Placed {
+    /// Whether any of it can be on the page. `mirror` asks for the page of wet
+    /// ground, where up is down.
+    fn seen(&self, vp: &[f32; 16], mirror: bool) -> bool {
+        // As `set.vert` puts it there, and how far the wind may carry it.
+        let ([c, s], [hc, hs, x0, y0]) = (self.spin, self.hang);
+        let half = self.geo.half + v3(1.0, 1.0, 1.0) * (0.25 / self.scale);
+        let mut out = [true; 4];
+        for i in 0..8 {
+            let on = |bit: i32, h: f32| if i & bit != 0 { h } else { -h };
+            let p = self.geo.mid + v3(on(1, half.x), on(2, half.y), on(4, half.z));
+            let p = v3(p.x * c + p.z * s, p.y, p.z * c - p.x * s) * self.scale + self.at;
+            let (x, y) = (p.x - x0, p.y - y0);
+            let (x, y) = (x * hc - y * hs + x0, x * hs + y * hc + y0);
+            let y = if mirror { -y } else { y };
+            let f = |r: usize| vp[r] * x + vp[4 + r] * y + vp[8 + r] * p.z + vp[12 + r];
+            let (x, y, w) = (f(0), f(1), f(3));
+            for (o, past) in out.iter_mut().zip([x < -w, x > w, y < -w, y > w]) {
+                *o &= past;
+            }
+        }
+        !out.contains(&true)
+    }
+}
 pub const UPRIGHT: [f32; 4] = [1.0, 0.0, 0.0, 0.0];
 /// A distant layer: slides by `par` of the camera's travel, its foot on
 /// `foot` (page pixels).
@@ -619,7 +682,9 @@ impl Lit {
     }
 }
 
-pub struct Gfx {
+/// Every program there is. They are built from the same text with the numbers
+/// of a `Style` written into it.
+struct Programs {
     p_sky: Program,
     p_body: Program,
     p_body_d: Program,
@@ -637,6 +702,10 @@ pub struct Gfx {
     p_ui: Program,
     /// A sheet of paper, and a picture cut from the album.
     p_leaf: [Program; 2],
+}
+pub struct Gfx {
+    look: Style,
+    p: Programs,
     ui: Stream,
     pub font: Tex,
     film: Target,
@@ -663,7 +732,6 @@ pub struct Gfx {
     pub out: [f32; 2],
     /// Render scale, 1 for every canvas pixel.
     pub scale: f32,
-    pub samples: i32,
     pub fade: ([f32; 3], f32),
 }
 
@@ -690,30 +758,60 @@ fn ortho(dir: V3, at: V3, ex: f32, ey: f32, ez: f32, px: f32) -> [f32; 16] {
 
 const SHADOW: usize = 2048;
 
-impl Gfx {
-    pub fn new() -> Gfx {
+impl Programs {
+    fn new(look: &Style) -> Programs {
+        let l = &defines(look);
         let full = include_str!("glsl/full.vert");
-        let body = include_str!("glsl/body.vert");
+        let who = include_str!("glsl/who.glsl");
+        let body = concat!(include_str!("glsl/who.glsl"), include_str!("glsl/body.vert"));
         let set = include_str!("glsl/set.vert");
         let depth = include_str!("glsl/depth.frag");
         let light = include_str!("glsl/light.glsl");
         let pat = include_str!("glsl/pattern.glsl");
+        Programs {
+            p_sky: Program::new(l, &["BACKDROP"], &[], full, include_str!("glsl/sky.frag")),
+            p_body: Program::new(l, &["FACES"], &[who, light, pat], body, include_str!("glsl/body.frag")),
+            p_body_d: Program::new(l, &["DEPTH"], &[], body, depth),
+            p_body_i: Program::new(l, &[], &[who, light], body, include_str!("glsl/ink.frag")),
+            p_set: Program::new(l, &[], &[light, pat], set, include_str!("glsl/set.frag")),
+            p_set_d: Program::new(l, &["DEPTH"], &[], set, depth),
+            p_set_i: Program::new(l, &[], &[light], set, include_str!("glsl/setink.frag")),
+            p_floor: Program::new(l, &[], &[light], include_str!("glsl/floor.vert"), include_str!("glsl/floor.frag")),
+            p_prim: Program::new(l, &[], &[], include_str!("glsl/prim.vert"), include_str!("glsl/prim.frag")),
+            p_ribbon: Program::new(l, &[], &[], include_str!("glsl/ribbon.vert"), include_str!("glsl/ribbon.frag")),
+            p_down: Program::new(l, &[], &[], full, include_str!("glsl/down.frag")),
+            p_up: Program::new(l, &[], &[], full, include_str!("glsl/up.frag")),
+            p_grade: [Program::new(l, &[], &[], full, include_str!("glsl/grade.frag")), Program::new(l, &["CUE"], &[], full, include_str!("glsl/grade.frag"))],
+            p_leaf: [Program::new(l, &[], &[], full, include_str!("glsl/leaf.frag")), Program::new(l, &["CUT"], &[], full, include_str!("glsl/leaf.frag"))],
+            p_ui: Program::new(l, &[], &[], include_str!("glsl/ui.vert"), include_str!("glsl/ui.frag")),
+        }
+    }
+    fn all(&self) -> impl Iterator<Item = &Program> {
+        let one = [&self.p_sky, &self.p_body, &self.p_body_d, &self.p_body_i, &self.p_set, &self.p_set_d, &self.p_set_i, &self.p_floor, &self.p_prim, &self.p_ribbon, &self.p_down, &self.p_up, &self.p_ui];
+        one.into_iter().chain(&self.p_grade).chain(&self.p_leaf)
+    }
+}
+/// The numbers of a look, as the shaders are told them.
+fn defines(s: &Style) -> String {
+    let row = |v: &[f32]| v.iter().map(|v| format!("{v:?}")).collect::<Vec<_>>().join(", ");
+    let mut d = format!("#define INK vec3({})\n#define FLATS vec2({})\n#define VALUES {}\n", row(&s.ink), row(&s.flats), row(&s.values));
+    for (k, v) in [("BLACK", s.black), ("GATHER", s.gather), ("MOTTLE", s.mottle), ("TOOTH", s.tooth), ("QUIET", s.quiet), ("GLOW_FROM", s.glow[0]), ("GLOW", s.glow[1])] {
+        d += &format!("#define {k} float({v:?})\n");
+    }
+    if s.frame[1] > 0.0 {
+        d += &format!("#define FRAME vec2({})\n", row(&s.frame));
+    }
+    if !s.comic {
+        d += "#define PLAIN\n";
+    }
+    d
+}
+
+impl Gfx {
+    pub fn new(look: &Style) -> Gfx {
         Gfx {
-            p_sky: Program::new(&["BACKDROP"], &[], full, include_str!("glsl/sky.frag")),
-            p_body: Program::new(&[], &[light, pat], body, include_str!("glsl/body.frag")),
-            p_body_d: Program::new(&["DEPTH"], &[], body, depth),
-            p_body_i: Program::new(&[], &[light], body, include_str!("glsl/ink.frag")),
-            p_set: Program::new(&[], &[light, pat], set, include_str!("glsl/set.frag")),
-            p_set_d: Program::new(&["DEPTH"], &[], set, depth),
-            p_set_i: Program::new(&[], &[light], set, include_str!("glsl/setink.frag")),
-            p_floor: Program::new(&[], &[light], include_str!("glsl/floor.vert"), include_str!("glsl/floor.frag")),
-            p_prim: Program::new(&[], &[], include_str!("glsl/prim.vert"), include_str!("glsl/prim.frag")),
-            p_ribbon: Program::new(&[], &[], include_str!("glsl/ribbon.vert"), include_str!("glsl/ribbon.frag")),
-            p_down: Program::new(&[], &[], full, include_str!("glsl/down.frag")),
-            p_up: Program::new(&[], &[], full, include_str!("glsl/up.frag")),
-            p_grade: [Program::new(&[], &[], full, include_str!("glsl/grade.frag")), Program::new(&["CUE"], &[], full, include_str!("glsl/grade.frag"))],
-            p_leaf: [Program::new(&[], &[], full, include_str!("glsl/leaf.frag")), Program::new(&["CUT"], &[], full, include_str!("glsl/leaf.frag"))],
-            p_ui: Program::new(&[], &[], include_str!("glsl/ui.vert"), include_str!("glsl/ui.frag")),
+            look: look.clone(),
+            p: Programs::new(look),
             ui: Stream::new(&[4, 4, 4, 4, 4], true),
             font: Tex::default(),
             leaf: Target::default(),
@@ -735,7 +833,6 @@ impl Gfx {
             pals: Tex::new(256, PALS, Fmt::Rgba8, false, false),
             out: [W, H],
             scale: 1.0,
-            samples: 4,
             fade: ([0.0; 3], 0.0),
         }
     }
@@ -743,8 +840,18 @@ impl Gfx {
     /// Waits for every program to be ready. While the curtain is still down
     /// nobody minds; in the middle of a fight it is a stumble.
     pub fn ready(&self) {
-        let one = [&self.p_sky, &self.p_body, &self.p_body_d, &self.p_body_i, &self.p_set, &self.p_set_d, &self.p_set_i, &self.p_floor, &self.p_prim, &self.p_ribbon, &self.p_down, &self.p_up, &self.p_ui];
-        one.into_iter().chain(&self.p_grade).chain(&self.p_leaf).for_each(|p| p.on());
+        self.p.all().for_each(|p| p.on());
+    }
+
+    /// Another look, from the next frame on.
+    pub fn restyle(&mut self, look: &Style) {
+        if self.look != *look {
+            self.p.all().for_each(|p| p.free());
+            self.p = Programs::new(look);
+            self.look = look.clone();
+            // Another number of samples wants other targets.
+            self.size = [0; 2];
+        }
     }
 
     fn fit(&mut self) {
@@ -765,7 +872,7 @@ impl Gfx {
         Gfx::sized(&mut self.album, c[0] * 2, c[1] * SLOTS.div_ceil(2));
         let k = crate::studio::share(self.out[0] / W);
         self.stock((crate::studio::STRIP * k).ceil() as usize, 512);
-        self.scene = Target::new(s[0], s[1], Some(Fmt::Half), self.samples, Depth::Plain, true);
+        self.scene = Target::new(s[0], s[1], Some(Fmt::Half), self.look.samples, Depth::Plain, true);
         self.mirror = Target::new(s[0] / 2, s[1] / 2, Some(Fmt::Half), 0, Depth::Plain, true);
         self.bloom = (2..=5).map(|i| Target::new((s[0] >> i).max(2), (s[1] >> i).max(2), Some(Fmt::Half), 0, Depth::None, true)).collect();
     }
@@ -804,7 +911,7 @@ impl Gfx {
     fn lamps(p: &Program, all: &[Light], at: V3, span: f32, most: usize) {
         // The strongest few, kept in order as they are found.
         let most = most.min(16);
-        let (mut a, mut c, mut rank, mut n) = ([[0.0f32; 4]; 16], [[0.0f32; 4]; 16], [0.0f32; 16], 0);
+        let (mut a, mut rank, mut n) = ([[[0.0f32; 4]; 2]; 16], [0.0f32; 16], 0);
         for l in all {
             let d = l.at - at;
             let d = v3((d.x.abs() - span).max(0.0), d.y, d.z).len();
@@ -822,42 +929,56 @@ impl Gfx {
             n = (n + 1).min(most);
             rank[i..n].rotate_right(1);
             a[i..n].rotate_right(1);
-            c[i..n].rotate_right(1);
             rank[i] = k;
-            a[i] = [l.at.x, l.at.y, l.at.z, l.r];
-            c[i] = [l.c[0], l.c[1], l.c[2], l.cone];
+            a[i] = [[l.at.x, l.at.y, l.at.z, l.r], [l.c[0], l.c[1], l.c[2], l.cone]];
         }
         p.i("uN", n as i32);
-        p.v4("uL[0]", &a[..n]);
-        p.v4("uC[0]", &c[..n]);
+        p.v4("uLamps[0]", a[..n].as_flattened());
     }
 
-    fn place(&self, p: &Program, b: &Body) {
-        p.f4("uAt", [b.at.x, b.at.y, b.at.z, b.scale]);
-        p.f4("uHead", b.head);
-        p.f("uSide", b.side);
-        p.f("uRow", b.row as f32);
-        p.f2("uSmear", b.smear);
-        p.f4("uMood", b.mood);
-        p.f("uBulk", b.bulk);
-    }
-
-    /// Draws a body nearer and smaller by the same share, so that only what is
-    /// in front of what changes. Its shade still falls where it stands.
-    fn lead(&self, p: &Program, b: &Body, l: &Lit) {
-        let k = 1.0 - b.lead / (l.eye - b.at).len().max(1.0);
-        let at = l.eye + (b.at - l.eye) * k;
-        p.f4("uAt", [at.x, at.y, at.z, b.scale * k]);
-        // From there back to the real place, then into the light.
-        let (s, o) = (1.0 / k, b.at - at * (1.0 / k));
-        let mut m = l.shadow;
-        for r in 0..4 {
-            m[12 + r] += l.shadow[r] * o.x + l.shadow[4 + r] * o.y + l.shadow[8 + r] * o.z;
-            for c in 0..3 {
-                m[c * 4 + r] *= s;
+    /// All there is to say about one body, in one order. `lead` draws it nearer
+    /// and smaller by the same share, so that only what is in front of what
+    /// changes; its shade still falls where it stands, for which this gives the
+    /// way into the light from there.
+    fn who(p: &Program, bones: &Bones, b: &Body, pool: f32, lead: Option<&Lit>) -> Option<[f32; 16]> {
+        let mut at = [b.at.x, b.at.y, b.at.z, b.scale];
+        let mut shade = None;
+        if let Some(l) = lead.filter(|_| b.lead > 0.0) {
+            let k = 1.0 - b.lead / (l.eye - b.at).len().max(1.0);
+            let to = l.eye + (b.at - l.eye) * k;
+            at = [to.x, to.y, to.z, b.scale * k];
+            // From there back to the real place, then into the light.
+            let (s, o) = (1.0 / k, b.at - to * (1.0 / k));
+            let mut m = l.shadow;
+            for r in 0..4 {
+                m[12 + r] += l.shadow[r] * o.x + l.shadow[4 + r] * o.y + l.shadow[8 + r] * o.z;
+                for c in 0..3 {
+                    m[c * 4 + r] *= s;
+                }
             }
+            shade = Some(m);
         }
-        p.m("uShadowM", &m);
+        let [now, was] = bones.rows.get(b.row).copied().unwrap_or_default();
+        // Nothing is dragged out behind a limb that is slower than this: see
+        // `body.vert`, which then need not pose them a second time.
+        let smear = if b.smear[0] > 0.0 && bones.moved(b.row, b.geo.mid, b.geo.half) > 0.044 { b.smear[0] } else { 0.0 };
+        p.v4("uB[0]", &[
+            at,
+            b.head,
+            b.mood,
+            b.gaze,
+            b.cast,
+            b.tint,
+            b.glow,
+            [b.side, b.side, b.fade, b.bulk],
+            [smear, b.smear[1], pool, b.pal],
+            [b.dusk, b.frieze, b.ours as u32 as f32, b.hurt as f32],
+            [now as f32, was as f32, 0.0, 0.0],
+        ]);
+        shade
+    }
+    fn piece(p: &Program, s: &Placed, ink: f32) {
+        p.v4("uP[0]", &[[s.at.x, s.at.y, s.at.z, s.scale], s.hang, [s.spin[0], s.spin[1], ink, 0.0]]);
     }
 
     pub fn scene(&mut self, v: &View) {
@@ -876,9 +997,7 @@ impl Gfx {
         let mid = v3(v.cam.at.x, 1.4, 1.2);
         let shadow = ortho(kd, mid, half + 1.4, 4.4, 14.0, SHADOW as f32);
         let l = Lit { shadow, vp, eye: v.cam.eye(), aspect, px: 2.0 / (h * FOCAL * v.cam.zoom), unit: 2.0 / (H * FOCAL * v.cam.zoom) };
-        if v.bones.n > 0 {
-            self.bones.put_f(BONES * 3, v.bones.n * 2, &v.bones.px);
-        }
+        v.bones.send(self.bones);
         let reach = half + 1.0;
         let mut sets: Vec<&Placed> = v.sets.iter().filter(|s| s.x[1] > v.cam.at.x - reach && s.x[0] < v.cam.at.x + reach).collect();
         sets.sort_by(|a, b| b.at.z.total_cmp(&a.at.z));
@@ -887,29 +1006,26 @@ impl Gfx {
         // Shadows.
         self.shadow.begin(None, true);
         solid(Cull::Back, 1.5);
-        let p = &self.p_body_d;
+        let p = &self.p.p_body_d;
         p.on();
         p.m("uVP", &shadow);
         p.tex("uBones", 1, self.bones);
         p.f("uFlip", 1.0);
-        p.f("uInk", 0.0);
+        p.f4("uPen", [0.0; 4]);
         for b in v.bodies.iter().filter(|b| b.shadow && b.fade > 0.4) {
             solid(if b.side < 0.0 { Cull::Front } else { Cull::Back }, 1.5);
-            self.place(p, b);
+            Gfx::who(p, &v.bones, b, -1e3, None);
             b.level(2);
         }
         solid(Cull::Back, 1.5);
-        let p = &self.p_set_d;
+        let p = &self.p.p_set_d;
         p.on();
         p.m("uVP", &shadow);
         p.f("uFlip", 1.0);
         p.f("uT", v.t);
         p.f("uWind", t.wind);
-        p.f("uInk", 0.0);
         for s in sets.iter().filter(|s| !s.front && !s.passes) {
-            p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
-            p.f2("uSpin", s.spin);
-            p.f4("uHang", s.hang);
+            Gfx::piece(p, s, 0.0);
             s.geo.level(1);
         }
 
@@ -919,7 +1035,8 @@ impl Gfx {
         if shiny {
             self.mirror.begin(Some([0.05, 0.05, 0.05, 0.0]), true);
             self.sets(v, &l, &sets, true);
-            self.bodies(v, &l, true);
+            self.bodies(v, &v.bones, &l, true);
+            self.mirror.resolve(false);
         }
 
         // The world.
@@ -928,7 +1045,7 @@ impl Gfx {
         blend(Blend::Off);
         // From the front of the stage to the back, so that nothing is painted
         // that somebody then stands in front of.
-        self.bodies(v, &l, false);
+        self.bodies(v, &v.bones, &l, false);
         if v.plate.is_none() {
             mark(Part::Ground);
             if let Some((g, level)) = &v.flood {
@@ -947,7 +1064,7 @@ impl Gfx {
         self.scene.over();
         blend(Blend::Over);
         if !v.ribbons.is_empty() {
-            let p = &self.p_ribbon;
+            let p = &self.p.p_ribbon;
             p.on();
             p.m("uVP", &l.vp);
             p.f("uT", v.t);
@@ -971,7 +1088,7 @@ impl Gfx {
             }
         }
         if !self.prims.data.is_empty() {
-            let p = &self.p_prim;
+            let p = &self.p.p_prim;
             p.on();
             p.m("uVP", &l.vp);
             p.f2("uRes", [w, h]);
@@ -990,7 +1107,7 @@ impl Gfx {
         let t = &v.tone;
         // Distant layers have a horizon of their own.
         for f in &v.far {
-            let p = &self.p_set;
+            let p = &self.p.p_set;
             self.light(p, v, l);
             let k = 2.0 / 14.0;
             let x = -(v.cam.at.x * f.par + v.drift * f.par * 1.8);
@@ -1000,7 +1117,6 @@ impl Gfx {
             p.f("uCheap", 1.0);
             p.f("uWind", 0.0);
             p.f("uWet", 0.0);
-            p.f("uInk", 0.0);
             p.i("uN", 0);
             p.f3("uCut", [0.0; 3]);
             p.v4("uLamp[0]", &[[1.0; 4]; 4]);
@@ -1008,14 +1124,12 @@ impl Gfx {
             for i in 0..3 {
                 let m = [k / l.aspect, 0.0, 0.0, 0.0, 0.0, k, 0.0, 0.0, 0.0, 0.0, -0.004, 0.0, 0.0, foot, 0.98, 1.0];
                 p.m("uVP", &m);
-                p.f2("uSpin", [1.0, 0.0]);
-                p.f4("uHang", UPRIGHT);
-                p.f4("uAt", [x + f.span * i as f32 - 7.0 * l.aspect + 7.0, 0.0, 0.0, 1.0]);
+                p.v4("uP[0]", &[[x + f.span * i as f32 - 7.0 * l.aspect + 7.0, 0.0, 0.0, 1.0], UPRIGHT, [1.0, 0.0, 0.0, 0.0]]);
                 f.geo.draw();
             }
         }
         // The sky fills what is left.
-        let p = &self.p_sky;
+        let p = &self.p.p_sky;
         p.on();
         for (n, c) in ["uS0", "uS1", "uS2", "uS3"].into_iter().zip(t.sky) {
             p.f3(n, c);
@@ -1037,43 +1151,37 @@ impl Gfx {
     }
 
     fn sets(&self, v: &View, l: &Lit, sets: &[&Placed], mirror: bool) {
-        let p = &self.p_set;
+        let p = &self.p.p_set;
         self.light(p, v, l);
         p.f("uFlip", if mirror { -1.0 } else { 1.0 });
         p.f("uCheap", mirror as i32 as f32);
         p.f3("uBars", [self.size[0] as f32 * 0.43, self.size[1] as f32 * 0.815, if mirror { 0.0 } else { v.slab[3] }]);
         p.f("uWet", v.tone.wet);
         p.f("uWind", v.tone.wind);
-        p.f("uInk", 0.0);
         p.v4("uLamp[0]", &v.lamp);
         p.f3("uCut", [0.0; 3]);
         solid(if mirror { Cull::Front } else { Cull::Back }, 0.0);
         for s in sets {
-            if mirror && s.front {
+            if mirror && s.front || !s.seen(&l.vp, mirror) {
                 continue;
             }
             if !mirror {
                 let k = self.size[0] as f32 / W;
                 p.f3("uCut", if s.front { [v.cut[0] * k, self.size[1] as f32 - v.cut[1] * k, v.cut[2] * k] } else { [0.0; 3] });
             }
-            p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
-            p.f2("uSpin", s.spin);
-            p.f4("uHang", s.hang);
+            Gfx::piece(p, s, 0.0);
             Gfx::lamps(p, &v.lights, v3((s.x[0] + s.x[1]) * 0.5, 1.5, s.at.z), (s.x[1] - s.x[0]) * 0.5, if mirror { 6 } else { 12 });
             s.geo.level(mirror as u32);
         }
-        if mirror {
+        if mirror || !self.look.comic || self.look.wall_line <= 0.0 {
             return;
         }
         solid(Cull::Front, 0.0);
-        let p = &self.p_set_i;
+        let p = &self.p.p_set_i;
         self.light(p, v, l);
         p.f("uWind", v.tone.wind);
-        for s in sets.iter().filter(|s| !s.front) {
-            p.f("uInk", 0.0105 * (l.eye.z - s.at.z) / 16.0);
-            p.f4("uAt", [s.at.x, s.at.y, s.at.z, s.scale]);
-            p.f2("uSpin", s.spin);
-            p.f4("uHang", s.hang);
+        for s in sets.iter().filter(|s| !s.front && s.seen(&l.vp, false)) {
+            Gfx::piece(p, s, 0.0105 * self.look.wall_line * (l.eye.z - s.at.z) / 16.0);
             s.geo.level(1);
         }
     }
@@ -1083,7 +1191,7 @@ impl Gfx {
             return;
         }
         solid(Cull::None, 0.0);
-        let p = &self.p_floor;
+        let p = &self.p.p_floor;
         self.light(p, v, l);
         p.tex("uMirror", 3, self.mirror.tex);
         p.f2("uRes", [self.size[0] as f32, self.size[1] as f32]);
@@ -1116,78 +1224,43 @@ impl Gfx {
         self.floor.draw();
     }
 
-    fn bodies(&self, v: &View, l: &Lit, mirror: bool) {
+    fn bodies(&self, v: &View, bones: &Bones, l: &Lit, mirror: bool) {
         if !mirror {
             mark(Part::People);
         }
-        let p = &self.p_body;
+        let p = &self.p.p_body;
         self.light(p, v, l);
         p.tex("uBones", 1, self.bones);
-        p.f("uLine", 0.0);
         p.f("uFlip", if mirror { -1.0 } else { 1.0 });
-        p.f("uInk", 0.0);
+        p.f4("uPen", [0.0; 4]);
         p.f("uWet", v.tone.wet * v.tone.rain.min(1.0));
         let flip = |b: &Body| (b.side < 0.0) != mirror;
         for b in &v.bodies {
             solid(if flip(b) { Cull::Front } else { Cull::Back }, 0.0);
-            self.place(p, b);
-            let ahead = b.lead > 0.0 && !mirror;
-            if ahead {
-                self.lead(p, b, l);
-            }
-            p.f("uPool", if mirror { -1e3 } else { v.pool(b, l.eye) });
-            p.f("uPalRow", b.pal);
-            p.f("uFront", b.side);
-            p.f("uFade", b.fade);
-            p.f("uDusk", b.dusk);
-            p.f("uFrieze", b.frieze);
-            p.f("uOurs", b.ours as u32 as f32);
-            p.f4("uGaze", b.gaze);
-            p.f4("uCast", b.cast);
-            p.f("uHurt", b.hurt as f32);
-            p.f4("uTint", b.tint);
-            p.f4("uGlow", b.glow);
+            let (pool, lead) = if mirror { (-1e3, None) } else { (v.pool(b, l.eye), Some(l)) };
+            let shade = Gfx::who(p, bones, b, pool, lead);
+            p.m("uShadowM", shade.as_ref().unwrap_or(&l.shadow));
             Gfx::lamps(p, &v.lights, b.at + v3(0.0, 1.0, 0.0), 0.3, if mirror { 3 } else { 8 });
             b.level(if mirror { 2 } else { l.level(b) });
-            if ahead {
-                p.m("uShadowM", &l.shadow);
-            }
         }
-        if mirror {
+        if mirror || !self.look.comic || self.look.line <= 0.0 {
             return;
         }
         mark(Part::Lines);
-        let p = &self.p_body_i;
+        let [inner, light, outer] = self.look.strokes;
+        let p = &self.p.p_body_i;
         self.light(p, v, l);
         p.tex("uBones", 1, self.bones);
         for b in v.bodies.iter().filter(|b| b.ink > 0.0) {
             solid(if flip(b) { Cull::Back } else { Cull::Front }, 0.0);
-            self.place(p, b);
-            if b.lead > 0.0 {
-                self.lead(p, b, l);
+            Gfx::who(p, bones, b, v.pool(b, l.eye), Some(l));
+            let w = 0.0105 * self.look.line * b.ink * (l.eye - b.at).len().max(1.0) * 0.945 / 16.0 / b.scale / v.cam.zoom;
+            // Thin inside the figure, heavy around it. Then the light behind
+            // them, a line between two lines.
+            for (k, (wide, behind)) in [(inner, 0.0), (light + 1.15 * b.halo, 0.40), (outer + 1.45 * b.halo, 0.46)].into_iter().enumerate() {
+                p.f4("uPen", [w * wide, behind, k as f32, b.halo]);
+                b.level(l.level(b) + (k > 0) as u32);
             }
-            let w = 0.0105 * b.ink * (l.eye - b.at).len().max(1.0) * 0.945 / 16.0 / b.scale / v.cam.zoom;
-            p.f("uPool", v.pool(b, l.eye));
-            p.f("uPalRow", b.pal);
-            p.f("uFront", b.side);
-            p.f("uFade", b.fade);
-            p.f4("uTint", b.tint);
-            p.f4("uGlow", b.glow);
-            // Thin inside the figure, heavy around it.
-            p.f("uInk", w * 0.62);
-            p.f("uBehind", 0.0);
-            p.f("uLine", 0.0);
-            b.level(l.level(b));
-            // Then the light behind them, a line between two lines.
-            p.f("uHalo", b.halo);
-            p.f("uInk", w * (1.15 + 1.15 * b.halo));
-            p.f("uBehind", 0.40);
-            p.f("uLine", 1.0);
-            b.level(l.level(b) + 1);
-            p.f("uInk", w * (1.75 + 1.45 * b.halo));
-            p.f("uBehind", 0.46);
-            p.f("uLine", 2.0);
-            b.level(l.level(b) + 1);
         }
     }
 
@@ -1197,11 +1270,11 @@ impl Gfx {
         let mut from = self.scene;
         for i in 0..self.bloom.len() {
             let to = self.bloom[i];
-            to.begin(None, false);
-            self.p_down.on();
-            self.p_down.tex("uTex", 0, from.tex);
-            self.p_down.f2("uStep", [1.0 / from.w, 1.0 / from.h]);
-            self.p_down.f("uKnee", if i == 0 { 1.15 } else { 0.0 });
+            to.fresh();
+            self.p.p_down.on();
+            self.p.p_down.tex("uTex", 0, from.tex);
+            self.p.p_down.f2("uStep", [1.0 / from.w, 1.0 / from.h]);
+            self.p.p_down.i("uKnee", (i == 0) as i32);
             self.quad();
             from = to;
         }
@@ -1209,10 +1282,10 @@ impl Gfx {
         for i in (1..self.bloom.len()).rev() {
             let (from, to) = (self.bloom[i], self.bloom[i - 1]);
             to.begin(None, false);
-            self.p_up.on();
-            self.p_up.tex("uTex", 0, from.tex);
-            self.p_up.f2("uStep", [1.0 / from.w, 1.0 / from.h]);
-            self.p_up.f("uGain", 0.7);
+            self.p.p_up.on();
+            self.p.p_up.tex("uTex", 0, from.tex);
+            self.p.p_up.f2("uStep", [1.0 / from.w, 1.0 / from.h]);
+            self.p.p_up.f("uGain", 0.7);
             self.quad();
         }
         blend(Blend::Off);
@@ -1221,9 +1294,9 @@ impl Gfx {
         if paper {
             self.leaf.begin(None, false);
         } else {
-            canvas();
+            canvas(self.out);
         }
-        let p = &self.p_grade[(v.stark[0] > 0.0 || v.gloom[1] > 0.0 || v.turn < 1.0 || v.sweep[2] > 0.0 || v.ray.how != [0.0; 4] || paper) as usize];
+        let p = &self.p.p_grade[(v.stark[0] > 0.0 || v.gloom[1] > 0.0 || v.turn < 1.0 || v.sweep[2] > 0.0 || v.ray.how != [0.0; 4] || paper) as usize];
         p.on();
         let (at, skew) = v.print.map(|q| q.pane.cut()).unwrap_or_default();
         p.f4("uPane", at);
@@ -1316,7 +1389,7 @@ impl Gfx {
     fn stock(&mut self, w: usize, h: usize) {
         if self.film.w as usize != w || (self.film.h as usize) < h {
             self.film.free();
-            self.film = Target::new(w, h.div_ceil(128) * 128, Some(Fmt::Half), self.samples, Depth::Plain, true);
+            self.film = Target::new(w, h.div_ceil(128) * 128, Some(Fmt::Half), self.look.samples, Depth::Plain, true);
         }
     }
     /// Films the studio's takes, each in its own window.
@@ -1325,7 +1398,7 @@ impl Gfx {
             return;
         }
         self.stock(s.wide() as usize, s.high.max(0) as usize);
-        self.bones.put_f(BONES * 3, s.bones.n * 2, &s.bones.px);
+        s.bones.send(self.bones);
         // Few takes get a bigger share of the shadow sheet each.
         let g = if s.takes.len() < 2 { 1 } else if s.takes.len() < 5 { 2 } else { 4usize };
         let (tile, gk) = (SHADOW / g, 1.0 / g as f32);
@@ -1340,15 +1413,15 @@ impl Gfx {
             let (tx, ty) = (i % g, i / g % g);
             solid(Cull::Back, 1.5);
             view(tx * tile, ty * tile, tile, tile);
-            let p = &self.p_body_d;
+            let p = &self.p.p_body_d;
             p.on();
             p.m("uVP", &m);
             p.tex("uBones", 1, self.bones);
             p.f("uFlip", 1.0);
-            p.f("uInk", 0.0);
+            p.f4("uPen", [0.0; 4]);
             for b in &t.v.bodies {
                 solid(if b.side < 0.0 { Cull::Front } else { Cull::Back }, 1.5);
-                self.place(p, b);
+                Gfx::who(p, &s.bones, b, -1e3, None);
                 b.level(1);
             }
             // The same, seen from the whole sheet.
@@ -1362,20 +1435,20 @@ impl Gfx {
         self.film.begin(Some([0.0; 4]), true);
         for (t, l) in s.takes.iter().zip(&lit) {
             view(t.win[0] as usize, t.win[1] as usize, t.win[2] as usize, t.win[3] as usize);
-            self.bodies(&t.v, l, false);
+            self.bodies(&t.v, &s.bones, l, false);
         }
-        self.film.resolve(false);
+        self.film.resolve_foot(false, s.high.max(0) as usize);
     }
 
     /// The page, over everything, on the canvas itself.
     pub fn page(&mut self, pages: &[Page], t: f32) {
         mark(Part::Page);
-        canvas_over();
+        canvas_over(self.out);
         blend(Blend::Over);
         for g in pages {
             match g {
                 Page::Flat(q) if !q.is_empty() => {
-                    let p = &self.p_ui;
+                    let p = &self.p.p_ui;
                     p.on();
                     p.f2("uRes", [W, H]);
                     p.f2("uOut", self.out);
@@ -1398,7 +1471,7 @@ impl Gfx {
                     self.ui.draw();
                 }
                 Page::Fx(q) if !q.is_empty() => {
-                    let p = &self.p_prim;
+                    let p = &self.p.p_prim;
                     p.on();
                     p.f3("uLens", [W, H, 1.0]);
                     p.f("uT", t);
@@ -1419,7 +1492,7 @@ impl Gfx {
                     let (w, h) = ((CELL[0] / W * self.out[0]) as usize, (CELL[1] / H * self.out[1]) as usize);
                     let (x, y) = ((self.out[0] as usize - w) / 2, (self.out[1] as usize - h) / 2);
                     self.album.snap([x, y, w, h], [slot % 2 * c[0], slot / 2 * c[1], c[0], c[1]]);
-                    canvas_over();
+                    canvas_over(self.out);
                 }
                 Page::Cuts(all) => {
                     let [w, h] = self.cell().map(|v| v as f32);
@@ -1427,7 +1500,7 @@ impl Gfx {
                     for (pane, slot, big, k, mid) in all {
                         let fit = big * k;
                         let (at, skew) = pane.grown(*big).cut();
-                        let p = &self.p_leaf[1];
+                        let p = &self.p.p_leaf[1];
                         p.on();
                         p.tex("uLeaf", 0, self.album.tex);
                         p.f2("uPx", [1.0 / self.out[0], 1.0 / self.out[1]]);
@@ -1449,7 +1522,7 @@ impl Gfx {
         if t.w < 1.0 {
             return;
         }
-        let p = &self.p_leaf[0];
+        let p = &self.p.p_leaf[0];
         p.on();
         p.tex("uLeaf", 0, t.tex);
         p.f2("uPx", [1.0 / self.out[0], 1.0 / self.out[1]]);

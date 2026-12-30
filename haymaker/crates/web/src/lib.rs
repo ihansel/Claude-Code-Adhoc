@@ -22,6 +22,7 @@ pub mod ray;
 pub mod render;
 pub mod screens;
 pub mod snd;
+mod stats;
 pub mod studio;
 pub mod text;
 pub mod view;
@@ -63,6 +64,19 @@ pub unsafe extern "C" fn boot(o: *mut u8, on: usize) -> i32 {
 pub extern "C" fn away() {
     if let Some(a) = app() {
         a.away();
+    }
+}
+/// There is a new graphics card, or the old one has come to: see `App::restored`.
+#[no_mangle]
+pub extern "C" fn restored() {
+    if let Some(a) = app() {
+        a.restored();
+    }
+}
+#[no_mangle]
+pub extern "C" fn refit() {
+    if let Some(a) = app() {
+        a.refit();
     }
 }
 /// Raises the curtain.

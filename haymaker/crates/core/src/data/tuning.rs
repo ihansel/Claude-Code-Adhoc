@@ -1,0 +1,192 @@
+//! How it all feels: the numbers behind every fight.
+
+use super::*;
+
+/// Global feel. The first place to look when the game should hit harder.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Tuning {
+    /// How fast everybody gets about.
+    pub pace: f32,
+    /// How fast heroes swing, and how fast the gang does.
+    pub tempo: f32,
+    pub enemy_tempo: f32,
+    /// How fast time runs for anything off the ground. Arcs keep their shape.
+    pub air_speed: f32,
+    pub gravity: f32,
+    /// Multiplies every hit's freeze.
+    pub hitstop: f32,
+    pub shake: f32,
+    pub knockback: f32,
+    pub hero_damage: f32,
+    pub enemy_damage: f32,
+    pub enemy_hp: f32,
+    /// Ticks an early button press is remembered.
+    pub buffer: u32,
+    /// Ticks after a combo hit in which the next press continues the chain.
+    pub chain_window: u32,
+    pub combo_timeout: u32,
+    /// How much heavier a body gets with every juggle hit.
+    pub juggle_weight: f32,
+    pub wall_bounce: f32,
+    pub parry_window: u32,
+    pub dodge_invuln: u32,
+    /// Enemies allowed to attack one hero at once.
+    pub attackers: u32,
+    /// 0 patient .. 1 relentless.
+    pub aggression: f32,
+    /// Share of dealt damage that wins back spent (green) health.
+    pub regain: f32,
+    pub depth_range: f32,
+    /// How far those who wait their turn pace up and down while they do. 0 has them stand.
+    pub prowl: f32,
+    /// Ticks without a blow from any of them after which one more may go, and goes. 0: no hurry.
+    pub press: u32,
+    /// Least number of ticks between two blows from a gang.
+    pub beat: u32,
+    /// How many more than an encounter's `overlap` may still be standing when its
+    /// next wave comes; not where it says 0.
+    pub crowding: u32,
+    /// How far short of its place a fight begins: the first ones come and meet
+    /// whoever is on the way. No more than `give`, and never for a boss.
+    pub meet: f32,
+    /// Ticks of walking down a street with nobody in it before a hero runs by
+    /// themselves; 0 never.
+    pub jog: u32,
+    /// How long a hero lies on the floor, in ticks, and how much faster than
+    /// drawn they get up.
+    pub floored: u32,
+    pub rise: f32,
+    /// How far somebody whose turn it is may storm in under the warning of a blow. 0: they walk.
+    pub rush: f32,
+    /// From how far off whoever is not called yet stands easy, hands down. 0: nobody does.
+    pub ease: f32,
+    /// The room two fighters leave between them until somebody swings.
+    pub room: f32,
+    /// How far off a struck body is kept.
+    pub arm: f32,
+    /// How large people are drawn, 1 being as they were sculpted. Smaller, the
+    /// same distances leave more street between them.
+    pub stature: f32,
+    /// How much further than its `push` a blow sends an enemy who stays on their feet.
+    pub shove: f32,
+    /// How hard bystanders spring back from somebody sent flying next to them.
+    pub recoil: f32,
+    /// How far a fight may spill past its place, on either side.
+    pub give: f32,
+    pub slowmo_ko: u32,
+    /// The share of their speed a runner keeps with every tick of braking.
+    pub skid: f32,
+    /// How far limbs go their own way when a body is sent flying: 0 keeps to
+    /// the drawn pose, 1 is a rag doll with opinions.
+    pub limp: f32,
+    /// How far those who wait their turn stand in the dark, 0 to 1.
+    pub lurk: f32,
+    /// How far they are drawn in ink and the shadow colour of the page alone.
+    pub frieze: f32,
+    /// How long inset panels stay on the page, against the usual. 0: none.
+    pub insets: f32,
+    /// How loud people grunt and shout, against the usual. 0: not at all.
+    pub voices: f32,
+    pub duet: Duet,
+    pub spite: Spite,
+}
+
+/// Blows on somebody who is beaten and has not come down yet.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Spite {
+    /// The one that ends it. 0: nobody counts.
+    pub blows: u32,
+    /// Points for the first, twice that for the second, and so on.
+    pub pay: u32,
+    /// Points and super meter for the last.
+    pub last: u32,
+    pub meter: f32,
+    pub push: f32,
+    /// Key into items: what falls out of them.
+    pub drop: String,
+    pub call: String,
+}
+impl Default for Spite {
+    fn default() -> Self {
+        Spite { blows: 4, pay: 100, last: 1000, meter: 15.0, push: 11.0, drop: "purse".into(), call: "OVERKILL!".into() }
+    }
+}
+
+/// Two heroes striking the same body at almost the same time.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Duet {
+    /// How many ticks may lie between the two blows. 0: there is no such thing.
+    pub window: u32,
+    /// The least time from one of these to the next, in ticks.
+    pub every: u32,
+    /// What it does, against what the second blow would have done.
+    pub dmg: f32,
+    pub push: f32,
+    pub lift: f32,
+    /// Super meter it is worth to each of them.
+    pub meter: f32,
+    pub call: String,
+    /// The same, when they stood on either side of him.
+    pub vice: String,
+}
+impl Default for Duet {
+    fn default() -> Self {
+        Duet { window: 14, every: 150, dmg: 1.7, push: 6.4, lift: 4.6, meter: 8.0, call: "TOGETHER!".into(), vice: "SANDWICH!".into() }
+    }
+}
+impl Default for Tuning {
+    fn default() -> Self {
+        Tuning {
+            duet: Duet::default(),
+            spite: Spite::default(),
+            pace: 1.0,
+            tempo: 1.0,
+            enemy_tempo: 1.0,
+            air_speed: 1.0,
+            gravity: 0.34,
+            hitstop: 1.0,
+            shake: 1.0,
+            knockback: 1.0,
+            hero_damage: 1.0,
+            enemy_damage: 1.0,
+            enemy_hp: 1.0,
+            buffer: 12,
+            chain_window: 26,
+            combo_timeout: 130,
+            juggle_weight: 0.11,
+            wall_bounce: 0.62,
+            parry_window: 11,
+            dodge_invuln: 18,
+            attackers: 2,
+            aggression: 0.5,
+            regain: 0.45,
+            depth_range: 15.0,
+            prowl: 15.0,
+            press: 45,
+            beat: 26,
+            rush: 0.0,
+            ease: 128.0,
+            room: 68.0,
+            arm: 62.0,
+            stature: 0.9,
+            crowding: 1,
+            meet: 210.0,
+            jog: 16,
+            floored: 10,
+            rise: 1.6,
+            shove: 2.2,
+            recoil: 14.0,
+            give: 230.0,
+            slowmo_ko: 40,
+            skid: 0.84,
+            limp: 1.0,
+            lurk: 1.0,
+            frieze: 0.0,
+            insets: 1.0,
+            voices: 1.0,
+        }
+    }
+}

@@ -9,6 +9,8 @@ use crate::rig::*;
 use crate::sdf::*;
 use crate::skin::{finger, zone};
 
+#[path = "armour.rs"]
+mod armour;
 #[path = "drowned.rs"]
 mod drowned;
 #[path = "trade.rs"]
@@ -156,12 +158,17 @@ pub fn chains(l: &Look) -> Vec<ChainSpec> {
             add(ChainKind::Coat, Anchor::Pelvis, v3(x * wx, 0.055, z * wz), v3(tx * out, -1.0, tz * out), 6, 0.170 * b.leg_len * 5.0 / 6.0, 0.12, 0.040);
         }
     }
+    if l.over == "tabard" {
+        for (at, dir) in armour::skirts(&l.build) {
+            add(ChainKind::Apron, Anchor::Pelvis, at, dir, 5, 0.088 * l.build.leg_len, 0.10, 0.040);
+        }
+    }
     if l.over == "bell" {
         for (at, dir, segs, len, stiff) in trade::bell(&l.build) {
             add(ChainKind::Coat, Anchor::Pelvis, at, dir, segs, len, stiff, 0.040);
         }
     }
-    if l.over == "cloak" {
+    if l.over == "cloak" || l.has("cape") && !matches!(l.over.as_str(), "coat" | "robe" | "oilskin" | "gown" | "bell") {
         // From one point of the shoulders round the back to the other. It hangs
         // wider than whoever wears it, which is what it is for.
         let w = 0.186 * l.build.shoulders.max(0.8);
@@ -268,6 +275,7 @@ pub fn sculpt(l: &Look, k: &Skel, chain: &[(ChainSpec, Vec<V3>)]) -> Vec<Part> {
     t.arms();
     t.tops();
     t.outer();
+    t.armour();
     t.gear();
     t.trade();
     t.oilskin();
@@ -485,16 +493,6 @@ impl Tailor<'_> {
                 self.put(cuff(mat::LEATHER, 0.44, 0.52, 0.018));
                 self.put(cuff(mat::LEATHER, 0.72, 0.80, 0.018));
             }
-            // On the far arm, and turned enough to the page to be read as one. Painted
-            // on both sides, since whoever hides behind it is seen from there.
-            if l.has("shield") && sd < 0.0 {
-                let to = v3(0.62, 0.0, 0.78);
-                let n = (to - lo * (to.dot(lo) * 0.8)).norm();
-                let turn = M3::along(n, v3(0.0, 1.0, 0.0));
-                for (i, (m, up, thick, r)) in [(mat::METAL, 0.080, 0.018, 0.335), (mat::ACCENT, 0.080, 0.030, 0.285), (mat::OVER2, 0.090, 0.032, 0.150), (mat::METAL, 0.130, 0.030, 0.075)].into_iter().enumerate() {
-                    self.put(Part::new(m).add(Prim::new(Shape::Cyl(thick * s, r * s, 0.010 * s), turn, fo(0.62, 0.0, 0.0) + n * (up * s), 0.0)).zone(z).group(200 + i as u8).cell(0.012 * s));
-                }
-            }
             if l.has("armband") && sd > 0.0 {
                 self.put(Part::new(mat::ACCENT).shell(&upper, 0.007 * s).slab(a.a, up, lu * 0.46, lu * 0.62).zone(z).group(g + 21).cell(0.009 * s));
             }
@@ -543,6 +541,7 @@ impl Tailor<'_> {
                 "tee" => sleeve(mat::TOP, 0.30, 0.012, pat.unwrap_or(Bump::Folds(0.6, 15.0)), 0.004),
                 "longsleeve" => sleeve(mat::TOP, if l.hands == "gauntlets" { 0.64 } else { 0.98 }, if l.has("tight") { 0.0050 } else { 0.009 } + 0.016 * (ar - 1.0).max(0.0), pat.unwrap_or(folds(if l.has("tight") { 0.2 } else { 0.6 })), if l.has("tight") { 0.002 } else { 0.006 }),
                 "hoodie" => sleeve(mat::TOP, 0.98, 0.018, pat.unwrap_or(folds(0.8)), 0.009),
+                "mail" => sleeve(mat::TOP, if l.hands == "gauntlets" { 0.64 } else { 0.90 }, 0.0115, Self::mail_print(), 0.004),
                 "shirt" => sleeve(mat::TOP, 0.74, 0.014, pat.unwrap_or(folds(0.8)), 0.007),
                 _ => vec![],
             };
@@ -784,6 +783,7 @@ impl Tailor<'_> {
                     self.put(Part::new(if l.has("stripes") { mat::TOP2 } else { mat::TOP }).add(Prim::new(Shape::Torus(0.064 * s * self.b.neck.max(0.8), 0.010 * s), M3::rot_z(-0.30), nc + self.v(0.006, 0.012, 0.0), 0.0)).zone(zone::CHEST).group(42).cell(0.007 * s));
                 }
             }
+            "mail" => self.mail(),
             _ => {}
         }
     }
@@ -1529,7 +1529,7 @@ impl Tailor<'_> {
         p.origin = o;
         let br = b.brow * if fem { 0.45 } else { 1.0 };
         let gn = b.gaunt * if fem { 0.6 } else { 1.0 };
-        let masked = l.has("mask") || l.has("kerchief") || l.has("gasmask") || matches!(l.hat.as_str(), "diver" | "welder");
+        let masked = l.has("mask") || l.has("kerchief") || l.has("gasmask") || matches!(l.hat.as_str(), "diver" | "welder" | "greathelm");
         // The crown grows from the ears up, the chin forwards and down.
         let (cr, ch) = (b.crown, b.chin - 1.0);
         p.prims.extend([
@@ -1642,7 +1642,7 @@ impl Tailor<'_> {
         }
 
         // ---- hair ---------------------------------------------------------------
-        let covered = matches!(l.hat.as_str(), "beanie" | "captain" | "hood" | "souwester" | "helmet" | "cap" | "bucket" | "diver" | "welder" | "topper" | "bicorne" | "fishhead" | "drowned") || l.hat.starts_with(':');
+        let covered = matches!(l.hat.as_str(), "beanie" | "captain" | "hood" | "souwester" | "helmet" | "cap" | "bucket" | "diver" | "welder" | "topper" | "bicorne" | "fishhead" | "drowned" | "greathelm" | "nasal" | "kettle" | "sallet") || l.has("coif") || l.hat.starts_with(':');
         let cap = |g: f32| Prim { grow: g * s, ..e(h(-0.016, 0.040, 0.0), r(0.095, 0.099, 0.084), 0.0) };
         let line = |p: Part, x: f32, y: f32| {
             let n = v3(0.80, -0.60, 0.0);
@@ -2456,7 +2456,10 @@ impl Tailor<'_> {
                 add.push(fang);
             }
             "drowned" => self.drowned(),
-            _ => {}
+            _ => self.helm(),
+        }
+        if l.has("coif") {
+            self.coif();
         }
         if l.has("starfish") {
             // Pinned over the ear that shows.

@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 #[derive(Clone, Debug, Default)]
 pub struct GameData {
     pub tuning: Tuning,
+    pub style: Style,
     pub anims: Library,
     pub fighters: BTreeMap<String, Fighter>,
     pub items: Items,
@@ -81,6 +82,7 @@ impl GameData {
                 None => match base {
                     "anims" => g.anims = Library::parse(v),
                     "tuning" => g.tuning = read!(),
+                    "style" => g.style = read!(),
                     "items" => g.items = read!(),
                     "hazards" => g.hazards = kinds(read!()),
                     "perks" => g.perks = read!(),
@@ -89,7 +91,7 @@ impl GameData {
                     "shell" => g.shell = read!(),
                     "sounds" => g.sfx = v.clone(),
                     "band" => g.band = v.clone(),
-                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "items", "hazards", "perks", "night", "story", "shell", "sounds", "band", "shapes"]))),
+                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "style", "items", "hazards", "perks", "night", "story", "shell", "sounds", "band", "shapes"]))),
                 },
                 Some(("fighters", id)) => {
                     // The one it starts from, and the one that starts from, and so on: the last is laid down first.

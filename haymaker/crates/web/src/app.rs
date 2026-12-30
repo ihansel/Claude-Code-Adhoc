@@ -284,7 +284,7 @@ impl App {
         let data = Rc::new(GameData::load(&files).expect("shipped data"));
         let kits = Rc::new(build_kits(&data).expect("shipped fighters"));
         house::settle(&data.shell);
-        let mut gfx = Gfx::new();
+        let mut gfx = Gfx::new(&data.style);
         let (ty, font) = Type::new();
         gfx.font = font;
         let art = Art::new(gfx.pals);
@@ -372,6 +372,28 @@ impl App {
         if matches!(self.scr, Scr::Play(Mode::Story | Mode::Train)) && self.menu == Menu::None && self.wipe.is_none() && self.dlg.is_none() && self.pacing.is_none() && self.bots.is_empty() {
             self.menu = Menu::Pause(0);
         }
+    }
+    /// The graphics card has been taken away and given back, empty. Everything on
+    /// it is made again; the fight never knew. People are sculpted by the
+    /// helpers, as at the start, and `refit` follows once those on stage are back.
+    pub fn restored(&mut self) {
+        crate::gl::forget();
+        let (out, scale) = (self.gfx.out, self.gfx.scale);
+        self.gfx = Gfx::new(&self.data.style);
+        (self.gfx.out, self.gfx.scale) = (out, scale);
+        (self.ty, self.gfx.font) = Type::new();
+        self.art = Art::new(self.gfx.pals);
+        self.studio.clear();
+        self.set = StageArt::default();
+        // Its pictures were nowhere else.
+        self.album = Default::default();
+        self.night.clear();
+        self.away();
+    }
+    pub fn refit(&mut self) {
+        view::preload(&mut self.art, &self.world);
+        self.set = StageArt::load(&mut self.art, &self.world.run.def);
+        self.gfx.ready();
     }
     pub fn save(&self) {
         env::save("opts", &serde_json::to_string(&self.opts).unwrap_or_default());

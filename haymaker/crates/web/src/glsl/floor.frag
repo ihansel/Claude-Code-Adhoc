@@ -173,6 +173,24 @@ void main() {
     ring = r.z; n = normalize(n + vec3(r.x, 0., r.y) * .55);
     off = n.xz * mix(.10, .055, pool) + vec2(sin(p.y * 9. + uT * 2.2) * .0012 * pool, 0.);
   }
+#ifdef PLAIN
+  {
+    float k = shadowAt(vW, vec3(0., 1., 0.));
+    if (uCast > 0 && bl.y < .5) k *= 1. - thrown(p);
+    vec3 c = mix(mix(tone(s), paint, pk), vec3(bl.x) * vec3(.9, .8, .3), bl.y), light = uSky * .9 + uKey * max(n.y, 0.) * k;
+    for (int i = 0; i < uN; i++) {
+      vec3 L = uLamps[i * 2].xyz - vW; float d = length(L); L /= d;
+      float a = 1. - d / (uLamps[i * 2].w * 1.25); if (a <= 0.) continue;
+      light += uLamps[i * 2 + 1].rgb * a * a * mix(1., smoothstep(.45, .85, L.y), uLamps[i * 2 + 1].w);
+    }
+    // Wet, it shows what stands in it, the more the flatter it is looked at.
+    float wet = uKind == 3 || uLevel > 0. ? 1. : pool * uWet;
+    c = c * light * mix(1., .55, wet) + texture(uMirror, gl_FragCoord.xy / uRes + off * vec2(.5, -.3)).rgb * wet * mix(.25, .8, pow(1. - max(v.y, 0.), 3.));
+    c += ring * .25 * uSky;
+    oC = vec4(fog(c, vW), 0.);
+    return;
+  }
+#endif
   // ---- ink and wash ----
   float dry = noise(p * vec2(2.6, 40.)) * .6 + noise(p * vec2(7., 95.)) * .4 - .5;
   float sh = smoothstep(.38, .62, shadowFlat(vW + vec3(dry * .16, 0., dry * .03), vec3(0., 1., 0.)));
@@ -197,9 +215,9 @@ void main() {
   t = mix(t, bl.x, bl.y);
   float lamp = 0.;
   for (int i = 0; i < uN; i++) {
-    vec3 L = uL[i].xyz - vW; float d = length(L); L /= d;
-    float a = 1. - d / (uL[i].w * 1.25); if (a <= 0.) continue;
-    lamp += lum(uC[i].rgb) * a * a * mix(1., smoothstep(.45, .85, L.y), uC[i].w);
+    vec3 L = uLamps[i * 2].xyz - vW; float d = length(L); L /= d;
+    float a = 1. - d / (uLamps[i * 2].w * 1.25); if (a <= 0.) continue;
+    lamp += lum(uLamps[i * 2 + 1].rgb) * a * a * mix(1., smoothstep(.45, .85, L.y), uLamps[i * 2 + 1].w);
   }
   warm = smoothstep(.52, .55, lamp + dry * .14);
   t += warm * .04;

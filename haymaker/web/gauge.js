@@ -5,7 +5,7 @@
 const PARTS = ['Posing', 'Faces', 'Shadows', 'Wet ground', 'Street', 'Ground', 'People', 'Ink lines', 'Effects', 'Glow', 'Printing', 'Page'];
 
 function makeGauge(gl) {
-  const ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  let ext = gl.getExtension('EXT_disjoint_timer_query_webgl2');
   const now = () => performance.now();
   // 0 off, 1 clocks on the card, 2 stop and wait after every part (slow, but
   // any machine can do it, and only the shares matter), 3 the processor alone.
@@ -42,6 +42,7 @@ function makeGauge(gl) {
     }
   };
   g.on = (m) => { shut(); mode = m === 1 && !ext ? 3 : m; g.gpu.fill(0); part = -1; g.frames = 0; g.worst = 0; };
+  g.reset = () => { ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); open = spot = null; free.length = flying.length = 0; };
   // Wraps one whole frame: `run` ticks and draws.
   g.frame = (dt, run) => {
     if (!mode && !g.show) return run();
@@ -81,7 +82,8 @@ function makeGauge(gl) {
     box.children[0].textContent = `${(1000 / g.dt).toFixed(0)} frames a second`;
     trace.clearRect(0, 0, 240, 44); trace.fillStyle = '#5a4c54'; trace.fillRect(0, 44 - 16.7, 240, 1);
     past.forEach((d, i) => { trace.fillStyle = d > 20 ? '#ff5a46' : '#ffc23a'; const h = Math.min(43, d); trace.fillRect(i * 2, 44 - h, 1.5, h); });
-    box.children[2].textContent = `Rules ${g.sim.toFixed(2)} ms · Drawing orders ${g.draw.toFixed(2)} ms\n${g.calls} orders · ${(g.tris / 1000).toFixed(0)}k triangles · ${size}`;
+    const f = HM.cmd({ do: 'frame' }), kb = (n) => (n / 1024).toFixed(0) + ' kB';
+    box.children[2].textContent = `Rules ${g.sim.toFixed(2)} ms · Drawing orders ${g.draw.toFixed(2)} ms\n${f.draws} orders · ${(f.tris / 1000).toFixed(0)}k triangles · ${size}\n${f.programs} programs · ${f.uniforms} settings · ${f.passes.length} passes\nsent ${kb(f.buffer_bytes + f.texture_bytes + f.uniform_bytes)} · made room ${f.allocs} times`;
     const all = g.total();
     bars.innerHTML = all ? `<i>Graphics card ${all.toFixed(1)} ms</i>` + PARTS.map((n, i) => g.gpu[i] > 0.005 ? `<span><u style="width:${Math.min(100, g.gpu[i] / Math.max(all, 4) * 100)}%"></u>${n}<em>${g.gpu[i].toFixed(2)}</em></span>` : '').join('') : `<i>${ext ? 'Asking the graphics card' : 'This browser does not say what the graphics card does'}</i>`;
   };

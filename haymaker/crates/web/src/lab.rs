@@ -92,6 +92,7 @@ impl App {
         crate::house::settle(&g.shell);
         self.fx.looks = crate::house::now();
         self.kits = Rc::new(kits);
+        self.gfx.restyle(&g.style);
         self.data = Rc::new(g);
         self.world.kits = self.kits.clone();
         self.world.data = Rc::new(tuned(&self.data, self.opts.level));
@@ -222,7 +223,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         "stale" => {
             let all = a.art.stale(&a.data);
             let title: Vec<&String> = a.data.scenes.get(crate::house::scene("title")).into_iter().flat_map(|s| &s.cast).map(|c| &c.who).collect();
-            let (first, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(|k| title.contains(&k));
+            let (first, rest): (Vec<_>, Vec<_>) = all.into_iter().partition(|k| title.contains(&k) || a.world.actors.iter().any(|x| a.world.kits[x.kit].id == *k));
             let (mut first, mut rest) = (first, rest);
             rest.sort_by_key(|k| (!a.data.fighters[k].hero, a.data.fighters[k].order));
             if first.is_empty() {
@@ -267,6 +268,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "hash": w.hash().to_string(), "tinned": w.things.iter().filter(|t| t.item == "tin").count(),
             })
         }
+        "frame" => crate::stats::last(),
         // {"stage":id,"heroes":[..],"at":x}
         "stage" => {
             let hs: Vec<String> = v.get("heroes").and_then(|h| h.as_array()).into_iter().flatten().filter_map(|h| h.as_str().map(|s| s.to_string())).collect();

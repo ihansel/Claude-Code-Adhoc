@@ -140,7 +140,7 @@ void main() {
   // Off-register plates on a heavy hit.
   if (uKick > .001) { vec2 o = vec2(uKick * .004, 0.); g = vec3(texture(uScene, u + o).r, g.g, texture(uScene, u - o).b); }
   // People: their own colours, a touch flatter.
-  vec3 own = film((g + texture(uBloom, u).rgb * .30) * uExposure);
+  vec3 own = film((g + texture(uBloom, u).rgb * GLOW) * uExposure);
   own = pow(own, vec3(1. / 2.2));
   own = mix(own, own * own * (3. - 2. * own), uCon);
   // Scenery: value in, wash out.
@@ -153,7 +153,7 @@ void main() {
   float mott = fbm(q * vec2(.0045, .009)) - .5, tooth = noise(q * .55) * .5 + noise(q * 1.15 + 9.) * .5 - .5;
   // Blacks are spotted, not shaded: whatever is dark enough goes all the way,
   // with the drag of a dry brush along its edge.
-  float drag = noise(q * vec2(.012, .19)) - .5, spot = smoothstep(-.012, .012, t - .205 - drag * .11 - mott * .10);
+  float drag = noise(q * vec2(.012, .19)) - .5, spot = smoothstep(-.012, .012, t - BLACK - drag * .11 - mott * .10);
   float inky = max(t, .16) * spot, hush = 1.;
   if (uSlab.w > 0. && s.a < .5) {
     // Behind a fight there is one hard slab of light, thrown from above the
@@ -172,13 +172,16 @@ void main() {
     float bars = (noise(q * vec2(.008, .11)) - .5) * .05;
     inky *= 1. - .92 * uSlab.w * smoothstep(.006, -.006, u.x - .43 + bars * 1.6) * smoothstep(-.006, .006, u.y - .815 + bars * .5);
   }
-  vec3 c = washes(inky + mott * .16 * smoothstep(.1, .3, t), warm);
-  c *= 1. - rim * .22;
+  vec3 c = washes(inky + mott * MOTTLE * smoothstep(.1, .3, t), warm);
+  c *= 1. - rim * GATHER;
   // Where people stand the wall behind them has half its contrast, round a dark
   // tint of the page: they are cut out of it, whatever they wear.
   float quiet = smoothstep(.020, .036, s.a) * smoothstep(.12, .06, s.a);
-  c = mix(c, washes(.25, warm * .6), .55 * quiet * hush);
+  c = mix(c, washes(.25, warm * .6), QUIET * quiet * hush);
   c = mix(c, own, smoothstep(.04, 1., s.a));
+#ifdef PLAIN
+  c = own;
+#endif
 #ifdef CUE
   // Before the great lamp is lit nothing has a colour of its own.
   if (uCone.z > .5 && lamp < .5) c = mix(c, washes(val(own * own) * .8, 0.), s.a);
@@ -296,8 +299,10 @@ void main() {
   c = mix(vec3(l), c, uSat > 1. ? 1. : uSat);
   c = mix(c, washes(l, 0.), uGrey);
   // Paper: tooth bites the washes, and lets a little light through the black.
-  c *= 1. + tooth * .17 * smoothstep(.04, .30, l);
+  c *= 1. + tooth * TOOTH * smoothstep(.04, .30, l);
+#ifndef PLAIN
   c += P[3] * (.012 + .05 * smoothstep(.22, .42, tooth)) * (1. - smoothstep(.0, .12, l));
+#endif
   if (uDanger > 0.) { float e = max(abs(d.x) * 1.02, abs(d.y) * 1.0) + (noise(q * .02) - .5) * .05; c = mix(c, vec3(.72, .05, .07), smoothstep(.455, .46, e) * uDanger); }
   // The panel: paper gutter and a pen line that is not quite straight.
 #ifdef CUE
@@ -311,8 +316,10 @@ void main() {
     return;
   }
 #endif
+#ifdef FRAME
   vec2 e = min(vU, 1. - vU) / uPx / S; float b = min(e.x, e.y) + (noise(q * .013) - .5) * 1.6;
-  c = mix(c, P[0], smoothstep(14.8, 13.8, b)); c = mix(c, P[3] * (1. + tooth * .06), smoothstep(10.5, 9.5, b));
+  c = mix(c, P[0], smoothstep(FRAME.y + .5, FRAME.y - .5, b)); c = mix(c, P[3] * (1. + tooth * .06), smoothstep(FRAME.x + .5, FRAME.x - .5, b));
+#endif
   c += uWhite;
   c = mix(c * uTint, uFade, uFadeAmt);
   oC = vec4(c, 1.);

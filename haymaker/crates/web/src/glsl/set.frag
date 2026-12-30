@@ -21,6 +21,22 @@ void main() {
   float on = g > 0 ? uLamp[(g - 1) >> 2][(g - 1) & 3] : 1.;
   vec4 pt = uCheap > .5 ? vec4(0.) : pattern(vT.y, float(vT.z), vQ, n, px * .5);
   n = bump(n, vW, pt.x * 1.15);
+#ifdef PLAIN
+  if (uCut.z > 0.) { oC = vec4(ramp(row, mat, 1.5) * uGround, 0.); return; }
+  {
+    // Its own colours, the light that falls on it, and what glows.
+    float k = max(dot(n, uKeyDir), 0.) * shadowAt(vW, n0), up = n.y * .5 + .5;
+    vec3 c = ramp(row, mat, 3. + pt.y * .55), light = mix(uGround, uSky, up) * mix(.35, 1., open) * (1. + min(crease, 0.)) + uKey * k;
+    for (int i = 0; i < uN; i++) {
+      vec3 l = uLamps[i * 2].xyz - vW; float d = length(l); l /= max(d, .001);
+      float a = 1. - d / uLamps[i * 2].w; if (a <= 0.) continue;
+      light += uLamps[i * 2 + 1].rgb * a * a * mix(1., smoothstep(.35, .75, l.y), uLamps[i * 2 + 1].w) * clamp(dot(n, l) + .35, 0., 1.);
+    }
+    c = c * light + ramp(row, mat, 4.5) * pr.y * on * 2.;
+    oC = vec4(fog(c, vW) + uFlash * vec3(.35) * k, 0.);
+    return;
+  }
+#endif
   // ---- ink and wash: from here a wall is a value, not a surface ----
   float keep = 1. - uCheap;
   if (uCut.z > 0.) { oC = vec4(value(0., 0.), 0.); return; }   // whatever stands before the fight is solid ink
@@ -37,9 +53,9 @@ void main() {
   // Lamps are shapes cut into the black, and turn the wash warm.
   float lamp = 0.;
   for (int i = 0; i < uN; i++) {
-    vec3 l = uL[i].xyz - vW; float d = length(l); l /= max(d, .001);
-    float a = 1. - d / uL[i].w; if (a <= 0.) continue;
-    lamp += lum(uC[i].rgb) * a * a * mix(1., smoothstep(.35, .75, l.y), uC[i].w) * clamp(dot(n0, l) + .35, 0., 1.);
+    vec3 l = uLamps[i * 2].xyz - vW; float d = length(l); l /= max(d, .001);
+    float a = 1. - d / uLamps[i * 2].w; if (a <= 0.) continue;
+    lamp += lum(uLamps[i * 2 + 1].rgb) * a * a * mix(1., smoothstep(.35, .75, l.y), uLamps[i * 2 + 1].w) * clamp(dot(n0, l) + .35, 0., 1.);
   }
   float bite = smoothstep(.24, .27, lamp + dry * .16 + big * .10);
   // Three local values. Shadow drops everything to black but the palest things.

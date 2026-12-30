@@ -5,10 +5,12 @@ layout(location=2) in vec4 aM;
 layout(location=3) in vec4 aB;   // palette row, sway, lamp group, spare
 layout(location=5) in vec4 aQ;
 uniform mat4 uVP;
-uniform vec4 uAt;
-uniform vec2 uSpin;
-uniform vec4 uHang;      // stays upright while the deck leans: cosine, sine, about x, y
-uniform float uFlip, uT, uWind, uInk;
+uniform vec4 uP[3];      // one piece: `render::piece` fills it in
+#define uAt uP[0]
+#define uHang uP[1]      // stays upright while the deck leans: cosine, sine, about x, y
+#define uSpin uP[2].xy
+#define uInk uP[2].z
+uniform float uFlip, uT, uWind;
 out vec3 vW, vN, vQ;
 out vec3 vM;
 flat out ivec3 vT;

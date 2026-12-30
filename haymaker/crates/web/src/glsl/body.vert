@@ -8,24 +8,15 @@ layout(location=5) in vec4 aQ;
 layout(location=6) in vec4 aF;
 uniform mat4 uVP;
 uniform sampler2D uBones;
-uniform vec4 uAt;       // place, size
-uniform vec4 uHead;     // head centre at rest, face unit
-uniform float uSide, uRow, uFlip;
-uniform vec2 uSmear;    // strength, streak seed
-uniform vec4 uGaze;     // as the face reads it: only the first bit matters here
-uniform vec4 uMood;     // eyes shut, mouth open, anger, mirth
-uniform float uBulk;    // metres of flesh more than was sculpted, below the chin
-uniform float uInk;     // outline width in metres; zero for the body itself
-uniform float uHalo;    // how much paper is left around them
-uniform float uLine;    // 1: the light behind them, 2: the ink outside that
-uniform float uBehind;  // pushes the outline back, so that only the silhouette keeps it
+uniform float uFlip;
 uniform vec3 uKeyDir, uEye;
 out vec3 vW, vN, vQ, vH, vF;
 out vec3 vM;            // crease, openness, metres to the nearest seam
 out float vJ;           // how far the jaw has carried it, on the face map
 flat out ivec3 vT;      // material, pattern, size
 mat3x4 bone(float i, float r) {
-  int x = int(i + .5) * 3, y = int(r + .5);
+  // Bones lie end to end, 128 to a row, three texels each.
+  int k = int(r + .5) + int(i + .5), x = (k & 127) * 3, y = k >> 7;
   return mat3x4(texelFetch(uBones, ivec2(x, y), 0), texelFetch(uBones, ivec2(x + 1, y), 0), texelFetch(uBones, ivec2(x + 2, y), 0));
 }
 mat3x4 pose(float r) {
@@ -42,6 +33,7 @@ void main() {
   if (uHead.w > 0. && (vT.x == 24 || vT.x == 18)) {
     // The jaw drops.
     float k = smoothstep(-.0575, -.0635, vH.y) * smoothstep(-.03, .035, vH.x) * uMood.y;
+#ifdef FACES             // neither its shade nor its outline follows it
     if (vT.x == 18 && (int(uGaze.w + .5) >> 22 & 1) != 0) {
       // A moustache says what the mouth under it cannot: it parts and goes up
       // for a laugh or a roar, and hangs in pain.
@@ -52,6 +44,7 @@ void main() {
       }
       if (vH.y > -.125) k = 0.;
     }
+#endif
     p.y -= k * .026 * uHead.w; p.x -= k * .007 * uHead.w;
     float s = smoothstep(.012, .030, abs(vH.z)) * smoothstep(.02, .0, abs(vH.y + .058)) * step(.05, vH.x);
     p.y += s * uMood.z * -.004 * uHead.w;
@@ -67,13 +60,13 @@ void main() {
     // A woman's is lit as an egg, or nearly: one shadow with one edge.
     if ((int(uGaze.w + .5) & 1) != 0) ff = normalize(mix(ff, egg, .80));
   }
-  mat3x4 m = pose(uRow * 2.);
+  mat3x4 m = pose(uPose.x);
   vec3 q = vec4(p, 1.) * m;
   n = normalize(vec4(n, 0.) * m); nf = normalize(vec4(nf, 0.) * m); ff = normalize(vec4(ff, 0.) * m);
 #ifndef DEPTH
   if (uSmear.x > 0.) {
     // Whatever trails a fast limb is dragged out behind it.
-    vec3 d = q - vec4(p, 1.) * pose(uRow * 2. + 1.);
+    vec3 d = q - vec4(p, 1.) * pose(uPose.y);
     float l = length(d);
     if (l > .045) {
       float back = max(0., -dot(n, d / l));

@@ -2,18 +2,8 @@ uniform float uTone;
 in vec3 vW, vN, vQ, vH, vM, vF;
 in float vJ;            // how far the jaw has carried this point, on the face map
 flat in ivec3 vT;
-uniform vec4 uAt;
 uniform float uUnit;    // metres to a unit of the page, a metre away; 0 in a portrait
-uniform float uPalRow, uFade, uWet, uFront, uPx, uDusk, uFrieze;   // uFrieze: how far they are part of the crowd rather than of the fight; uFront: which way the body looks
-uniform vec4 uTint;     // hit flash or status: colour, amount
-uniform float uPool;    // under this height they are under water
-uniform vec4 uGlow;     // aura: colour, amount
-uniform vec4 uMood;     // eyes shut, mouth open, anger, and mirth (below zero: pain)
-uniform vec4 uHead;     // w: size of the head, 0 for a thing, below it for a thing that is a warning and stays lit
-uniform vec4 uGaze;     // look z, look y, stubble, features (bits)
-uniform float uOurs;    // one of the heroes, or something they hold
-uniform float uHurt;    // what a beating has left: a bit for each of look::MARKS
-uniform vec4 uCast;     // how wide the eyes open, their slant, weight of brow, width of mouth
+uniform float uWet, uPx;
 layout(location=0) out vec4 oC;
 
 const int SKIN = 1, LIP = 2, HAIR = 3, EYE = 4, PUPIL = 5, BEARD = 18, METAL = 16, GLOWM = 20, INKM = 22, FACE = 24;
@@ -874,7 +864,12 @@ void main() {
   }
   // Pigment.
   float wash = (noise3(vQ * 7. + 3.) - .5) * .12 * (1. - .7 * few);
-  float tone = mix(1.95, 3.15 + .75 * few, lit) + shift * .7 + wash + edge * .25;
+  float tone = mix(FLATS.x, FLATS.y + .75 * few, lit) + shift * .7 + wash + edge * .25;
+#ifdef PLAIN
+  // The same two ends with everything between them.
+  lit = smoothstep(-.35, .75, base) * mix(.45, 1., sh) * mix(.5, 1., open);
+  tone = mix(FLATS.x - .5, FLATS.y + .75, lit) + shift * .7;
+#endif
   vec3 alb = ramp(row, mat, tone);
   if (pt.z > 0.) {
     float mate = m == 6 ? 7. : m == 8 ? 9. : m == 10 ? 11. : mat;
@@ -898,9 +893,9 @@ void main() {
   // Lamps lay a second colour over the flats and cut into the black.
   vec3 lampc = vec3(0.);
   for (int i = 0; i < uN; i++) {
-    vec3 l = uL[i].xyz - vW; float d = length(l); l /= d;
-    float a = 1. - d / uL[i].w; if (a <= 0.) continue;
-    lampc += uC[i].rgb * mix(.10, .55, step(.42, a)) * step(.12, a) * smoothstep(.20, .26, dot(mix(f, n, .35), l));
+    vec3 l = uLamps[i * 2].xyz - vW; float d = length(l); l /= d;
+    float a = 1. - d / uLamps[i * 2].w; if (a <= 0.) continue;
+    lampc += uLamps[i * 2 + 1].rgb * mix(.10, .55, step(.42, a)) * step(.12, a) * smoothstep(.20, .26, dot(mix(f, n, .35), l));
   }
   float bite = smoothstep(.20, .34, lum(lampc));
   c = mix(c, c * .55 + alb * lampc * (lum(lightc) / max(lum(lampc), .05)) * .75, .65 * bite);
@@ -952,7 +947,10 @@ void main() {
   float bk = dot(normalize(vN), normalize(vec3(-uFront * .92, .22, .05))), ba = clamp(fwidth(bk), .01, .2);
   float back_ = smoothstep(.72 + .10 * few - ba, .72 + .10 * few + ba, bk) * (m == FACE || mane || hard ? 0. : 1.) * step(.35, open);
   vec3 far2 = ramp(row, mat, 1.7) * mix(vec3(1.), uRim / max(lum(uRim), .02), .45) * lum(lightc) * .85;
-  c = mix(c, vec3(.0060, .0052, .0090), black);
+#ifdef PLAIN
+  black = 0.;
+#endif
+  c = mix(c, INK, black);
   c = mix(c, far2, black * back_ * (1. - line) * (1. - seam));
   float nv = max(0., dot(f, v)), nv2 = nv * nv;
   float off = nv2 / max(fwidth(nv2), 1e-4);          // pixels in from the outline

@@ -1,0 +1,20 @@
+// The hand a whole game is drawn in; a game says in its own style.jsonc what it
+// wants otherwise. Each street's own inks, light and
+// weather are in its file under "mood". docs/EXTEND-look.md says what draws what.
+{
+  "comic": true,                    // ink and wash; false keeps everybody's own colours in soft light, with no blacks and no outlines
+  "ink": [0.0060, 0.0052, 0.0090],  // what everything black is drawn in, linear
+  "line": 1.0,                      // weight of the outline round people and things; 0 for none
+  "wall_line": 1.0,                 // and round scenery
+  "strokes": [0.62, 1.15, 1.75],    // the ink inside a figure, the light behind it, the ink outside that
+  "flats": [1.95, 3.15],            // how bright people are coloured, in shadow and in the light (0 to 5)
+  "values": [0.0, 0.27, 0.46, 0.86], // what scenery is painted in: ink, dark wash, wash, paper
+  "black": 0.205,                   // under this value a wall is spotted black
+  "gather": 0.22,                   // pigment along the edge of a wash
+  "mottle": 0.16,                   // blotches in the washes
+  "tooth": 0.17,                    // the paper showing through
+  "quiet": 0.55,                    // how much quieter a wall is behind people
+  "frame": [10.0, 14.3],            // the border of the page: its paper, and where the ink along it ends; 0 for none
+  "glow": [1.15, 0.30],             // how bright something must be to glow, and how much
+  "samples": 4                      // samples to a pixel along edges
+}

@@ -6,7 +6,7 @@ const HM = self.HM = { ready: null };
   const $ = (s) => document.querySelector(s);
   const canvas = $('#game'), stage = $('#stage'), bar = $('#bar'), note = $('#note');
   const td = new TextDecoder(), te = new TextEncoder();
-  let ex, reply = null, failed = false, edits = {};
+  let ex, reply = null, failed = false, edits = {}, lost = false;
   const mem = () => ex.memory;
   const S = (p, n) => td.decode(new Uint8Array(ex.memory.buffer, p, n));
   // Games on one address keep out of each other's drawers. The first one's has no name on it.
@@ -154,7 +154,7 @@ const HM = self.HM = { ready: null };
   const loop = (now) => {
     if (failed) return;
     requestAnimationFrame(loop);
-    if (document.hidden || HM.comic && HM.comic.open) { last = now; return; }
+    if (lost || document.hidden || HM.comic && HM.comic.open) { last = now; return; }
     const dt = last ? now - last : 16.7; last = now;
     try {
       const n = ex.players(), [a, b] = input.poll(n);
@@ -217,7 +217,19 @@ const HM = self.HM = { ready: null };
     addEventListener('gamepaddisconnected', () => { if (!failed) ex.away(); });
     if (matchMedia('(pointer: coarse)').matches) input.touch(true);
     addEventListener('touchstart', () => input.touch(true), { once: true, passive: true });
-    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fail(new Error('the graphics card dropped the picture. Reload to carry on.')); });
+    // Phones take the graphics card away from a page that was put aside, and
+    // give it back empty. The fight waits while everything on it is made again.
+    canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; note.textContent = 'The graphics card has dropped the picture'; show(0); $('#load').hidden = false; });
+    canvas.addEventListener('webglcontextrestored', async () => {
+      note.textContent = 'Drawing everybody again';
+      try {
+        gl.reset(); ex.restored();
+        const { first, rest } = HM.cmd({ do: 'stale' });
+        await HM.sculpt(first, (id, n) => show(n / first.length));
+        ex.refit(); lost = false; $('#load').hidden = true;
+        HM.sculpt(rest);
+      } catch (e) { fail(e); }
+    });
     if (!self.HAYMAKER_KEEP) requestAnimationFrame(loop);
     HM.ex = ex;
     HM.tuned = tuned || tune();

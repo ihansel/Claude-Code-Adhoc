@@ -3,7 +3,7 @@
 {
   "pace": 1.16, "tempo": 1.08, "enemy_tempo": 0.98, "air_speed": 1.08, "gravity": 0.38,
   "hitstop": 1.25, "shake": 1.15, "knockback": 0.92,
-  "hero_damage": 1.2, "enemy_damage": 0.62, "enemy_hp": 0.92,
+  "hero_damage": 1.2, "enemy_damage": 0.72, "enemy_hp": 0.92,
   "chain_window": 32, "buffer": 14, "juggle_weight": 0.15,
   "parry_window": 15, "dodge_invuln": 16,
   "attackers": 2, "press": 24, "beat": 24, "aggression": 0.46,

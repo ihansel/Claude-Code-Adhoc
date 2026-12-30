@@ -10,7 +10,7 @@
     "palette": {"hat":"#2f8f7c .7","metal":"#2f8f7c .7","over":"#1d1b24 .2","over2":"#c4202a .2","accent":"#c78a2e .8","top":"#2c2a34","top2":"#1d1b24","legs":"#3a1a20","legs2":"#2a1216","shoe":"#120e12 .6","sole":"#0a080a","glove":"#1d1b24","glow":"#ff3a1c .5 1","leather":"#c78a2e .5","hair":"#f4efe2 .2","beard":"#f4efe2","skin":"#b9b0a4 .1","lip":"#5a3a3a","belt":"#8a1420 .4","ink":"#120e12"}
   },
   "beaten": {"hat":"none"},
-  "stats": {"hp":470,"walk":1.15,"run":3.1,"depth":0.8,"weight":4.0,"poise":70,"power":0.84,"grab":false,"score":20000},
+  "stats": {"hp":470,"walk":1.15,"run":3.1,"depth":0.8,"weight":4.0,"poise":70,"power":0.94,"grab":false,"score":20000},
   "wields": "hammer",
   "moves": {
     // Up, and everybody has time to see how far up. Down. The page is the bell's while it rings.

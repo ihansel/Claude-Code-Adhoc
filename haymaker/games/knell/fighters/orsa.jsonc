@@ -11,7 +11,7 @@
   "power": 4, "speed": 2, "reach": 2,
   "look": {
     "build": {"height":1.86,"bust":0.7,"shoulders":1.36,"chest":1.16,"arms":1.36,"forearms":1.5,"hands":1.35,"waist":0.92,"hips":1.12,"thighs":1.24,"calves":1.12,"feet":1.2,"neck":1.25,"head":0.98,"jaw":1.18,"chin":1.15,"nose":1.05,"brow":1.1,"muscle":1.0,"brows":1.3,"mouth":1.1,"leg_len":0.95},
-    "top":"longsleeve","over":"plate","sleeve":1.0,"legs":"baggy","shoes":"boots","hands":"gauntlets","hair":"braid","face":["scar","sour","freckles"],"blacks":"slash","gear":["shield","apron","padr","padl","belt","clasp","kneepads","toecaps"],
+    "top":"mail","over":"plate","sleeve":1.0,"legs":"baggy","shoes":"boots","hands":"gauntlets","hair":"braid","face":["scar","sour","freckles"],"blacks":"slash","gear":["shield","greaves","apron","padr","padl","belt","clasp","kneepads","toecaps"],
     "hurt":[["scuffs"],["cuts","sweat"],["nosebleed","cracked","panting"]],
     "palette": {"metal":"#8fa6b8 .9","accent":"#2458c8 .3","over2":"#f0b93a .6","over":"#2458c8","top":"#4e5a6a .5","top2":"#3a4452","legs":"#3a4452","legs2":"#262e3a","hair":"#d8541e .5","skin":"#e2a47c .2","lip":"#8e3a30","shoe":"#3a2620 .4","sole":"#1a1418","belt":"#5a3420 .3","leather":"#2458c8","glove":"#5a3420","beard":"#a8461c"}
   },

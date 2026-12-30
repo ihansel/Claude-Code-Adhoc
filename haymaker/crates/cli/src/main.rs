@@ -750,6 +750,27 @@ fn wav(path: &str, l: &[f32], r: &[f32]) {
     std::fs::write(path, b).expect("write wav");
 }
 
+/// Finds every list of parts in a file, and says which of them nobody can read.
+fn unread(v: &serde_json::Value, say: &mut dyn FnMut(&str)) {
+    use haymaker_forge::{look::mat, props, sets::sm};
+    match v {
+        serde_json::Value::String(s) if s.starts_with(':') => {
+            let s = s[1..].trim_start_matches("chest ").trim_start_matches("hips ");
+            props::unread(s.split(';'), &mat::NAMES).into_iter().for_each(say);
+        }
+        serde_json::Value::Array(l) => l.iter().for_each(|v| unread(v, say)),
+        serde_json::Value::Object(m) => {
+            for (k, v) in m {
+                match v.as_array() {
+                    Some(l) if k == "parts" => props::unread(l.iter().filter_map(|p| p.as_str()), &sm::NAMES).into_iter().for_each(&mut *say),
+                    _ => unread(v, say),
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
 fn main() {
     let mut a: Vec<String> = std::env::args().collect();
     let named = a.iter().position(|s| s == "--game").map(|i| (a.remove(i), if i < a.len() { a.remove(i) } else { quit("--game what?") }).1);
@@ -769,6 +790,17 @@ fn main() {
     let g = load();
     match a.get(1).map(|s| s.as_str()).unwrap_or("check") {
         "check" => {
+            // What is sculpted in the files themselves, a part at a time.
+            let mut odd = vec![];
+            for (what, v) in [("fighter", serde_json::json!(g.fighters)), ("item", serde_json::json!(g.items)), ("stage", serde_json::json!(g.stages)), ("scene", serde_json::json!(g.scenes))] {
+                for (id, v) in v.as_object().into_iter().flatten() {
+                    unread(v, &mut |p| odd.push(format!("{what} {id}: no such part, or not enough numbers: \"{p}\"")));
+                }
+            }
+            if !odd.is_empty() {
+                eprintln!("{}", odd.join("\n"));
+                std::process::exit(1)
+            }
             // Every fighter compiled and sculpted, as the game does it at load.
             let ids: Vec<String> = g.fighters.keys().cloned().collect();
             let t0 = std::time::Instant::now();

@@ -463,6 +463,15 @@ pub fn written(p: &str, slots: &[&str], o: V3, s: f32) -> Option<Part> {
         "box" => Prim::new(Shape::Box(b, b.x.min(b.y).min(b.z).min(0.012)), turn, a, 0.0),
         "disc" => Prim::new(Shape::Cyl(b.x, b.y, 0.006), turn, a, 0.0),
         "ring" => Prim::new(Shape::Torus(b.x, b.y), turn, a, 0.0),
-        _ => Prim::new(Shape::Ellipsoid(b), turn, a, 0.0),
+        "ball" => Prim::new(Shape::Ellipsoid(b), turn, a, 0.0),
+        _ => return None,
     }))
+}
+/// The first part of a list like that which would be left out: a slot or a
+/// shape nobody knows, or too few numbers to stand anywhere.
+pub fn unread<'a>(parts: impl Iterator<Item = &'a str>, slots: &[&str]) -> Option<&'a str> {
+    parts.map(|p| p.trim()).find(|p| {
+        let nums: Vec<_> = p.split_whitespace().skip(2).map(|n| n.parse::<f32>()).collect();
+        nums.len() < 5 || nums.iter().any(|n| n.is_err()) || written(p, slots, V3::ZERO, 1.0).is_none()
+    })
 }

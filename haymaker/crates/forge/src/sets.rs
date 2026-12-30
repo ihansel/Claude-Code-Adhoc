@@ -377,7 +377,7 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
                 b.wall(WALL, 0.0, 0.0, p.w / SET_PPM, p.num("tall", 0.0), 0.0, Bump::Brick(p.num("stone", 0.62), p.num("stone", 0.62) * 0.5));
             }
             for s in p.args.get("parts").and_then(|v| v.as_array()).into_iter().flatten().filter_map(|v| v.as_str()) {
-                b.parts.extend(crate::props::written(s, &sm::NAMES));
+                b.parts.extend(crate::props::written(s, &sm::NAMES, v(0.0, 0.0, 0.0), 1.0));
             }
         }
         _ => b.wall(WALL, 0.0, 0.0, p.w.max(60.0) / SET_PPM, 3.9, 0.0, Bump::Brick(0.30, 0.13)),

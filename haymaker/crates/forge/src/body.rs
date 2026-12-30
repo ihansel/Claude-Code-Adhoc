@@ -485,12 +485,13 @@ impl Tailor<'_> {
                 self.put(cuff(mat::LEATHER, 0.44, 0.52, 0.018));
                 self.put(cuff(mat::LEATHER, 0.72, 0.80, 0.018));
             }
-            // On the far arm, and turned enough to the page to be read as one.
+            // On the far arm, and turned enough to the page to be read as one. Painted
+            // on both sides, since whoever hides behind it is seen from there.
             if l.has("shield") && sd < 0.0 {
                 let to = v3(0.62, 0.0, 0.78);
                 let n = (to - lo * (to.dot(lo) * 0.8)).norm();
                 let turn = M3::along(n, v3(0.0, 1.0, 0.0));
-                for (i, (m, up, thick, r)) in [(mat::METAL, 0.075, 0.016, 0.335), (mat::ACCENT, 0.094, 0.014, 0.285), (mat::OVER2, 0.112, 0.012, 0.150), (mat::METAL, 0.130, 0.030, 0.075)].into_iter().enumerate() {
+                for (i, (m, up, thick, r)) in [(mat::METAL, 0.080, 0.018, 0.335), (mat::ACCENT, 0.080, 0.030, 0.285), (mat::OVER2, 0.090, 0.032, 0.150), (mat::METAL, 0.130, 0.030, 0.075)].into_iter().enumerate() {
                     self.put(Part::new(m).add(Prim::new(Shape::Cyl(thick * s, r * s, 0.010 * s), turn, fo(0.62, 0.0, 0.0) + n * (up * s), 0.0)).zone(z).group(200 + i as u8).cell(0.012 * s));
                 }
             }
@@ -1269,6 +1270,13 @@ impl Tailor<'_> {
         let (l, s, b) = (self.l, self.s, self.b);
         let y = self.waist();
         let up = v3(0.0, 1.0, 0.0);
+        // Armour of one's own: `:chest` or `:hips`, then parts in the words of props.rs.
+        for (i, w) in l.gear.iter().filter_map(|w| w.strip_prefix(':')?.split_once(' ')).flat_map(|(at, w)| w.split(';').map(move |p| (at, p))).enumerate() {
+            let (o, z) = if w.0 == "hips" { (self.k.pelvis, zone::HIPS) } else { (self.k.chest, zone::CHEST) };
+            if let Some(p) = crate::props::written(w.1, &mat::NAMES, o, s) {
+                self.put(p.zone(z).group(200 + i as u8 % 40).cell(0.0090 * s));
+            }
+        }
         if l.has("suspenders") {
             for sd in [1.0f32, -1.0] {
                 // Thin and finely cut: a thick strap shows every step of its side.
@@ -1634,7 +1642,7 @@ impl Tailor<'_> {
         }
 
         // ---- hair ---------------------------------------------------------------
-        let covered = matches!(l.hat.as_str(), "beanie" | "captain" | "hood" | "souwester" | "helmet" | "cap" | "bucket" | "diver" | "welder" | "topper" | "bicorne" | "fishhead" | "drowned");
+        let covered = matches!(l.hat.as_str(), "beanie" | "captain" | "hood" | "souwester" | "helmet" | "cap" | "bucket" | "diver" | "welder" | "topper" | "bicorne" | "fishhead" | "drowned") || l.hat.starts_with(':');
         let cap = |g: f32| Prim { grow: g * s, ..e(h(-0.016, 0.040, 0.0), r(0.095, 0.099, 0.084), 0.0) };
         let line = |p: Part, x: f32, y: f32| {
             let n = v3(0.80, -0.60, 0.0);
@@ -2167,6 +2175,8 @@ impl Tailor<'_> {
         let dome = |x: f32, y: f32, z: f32| e(h(-0.016, 0.044 + 0.030 * (cr - 1.0), 0.0), r(x, y + 0.070 * (cr - 1.0), z), 0.0);
         let hat = |m: u8| Part::new(m).group(115).cell(0.0070 * s);
         match l.hat.as_str() {
+            // One that is written out in the fighter's own file, in the words of props.rs.
+            w if w.starts_with(':') => add.extend(w[1..].split(';').enumerate().filter_map(|(i, p)| Some(crate::props::written(p, &mat::NAMES, o, s)?.group(150 + i as u8 % 40).cell(0.0070 * s)))),
             "beanie" => {
                 // Pulled down to the brows, and standing up behind where the wool
                 // has nothing in it.

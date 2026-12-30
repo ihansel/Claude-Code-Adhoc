@@ -75,10 +75,21 @@ pub struct Tie {
     /// What is written over the last one, and what they say.
     pub alone: String,
     pub last: String,
+    /// What is called out: before the line comes; over whoever jumped it, whoever
+    /// it caught, and whoever ran into it by themselves; when one of the two takes
+    /// the other along, standing or in the middle of a run; and when their heads
+    /// meet.
+    pub jump: String,
+    pub cleared: String,
+    pub caught: String,
+    pub tripped: String,
+    pub yanked: String,
+    pub short: String,
+    pub clash: String,
 }
 impl Default for Tie {
     fn default() -> Self {
-        Tie { name: String::new(), title: String::new(), len: 170.0, color: "#ff5a2a".into(), dmg: 14.0, every: 520, speed: 5.2, call: "NOW!".into(), bleed: 0.02, alone: "ONE BREATH LEFT".into(), last: "...".into() }
+        Tie { name: String::new(), title: String::new(), len: 170.0, color: "#ff5a2a".into(), dmg: 14.0, every: 520, speed: 5.2, call: "NOW!".into(), bleed: 0.02, alone: "ONE BREATH LEFT".into(), last: "...".into(), jump: "JUMP!".into(), cleared: "CLEARED IT!".into(), caught: "CLOTHESLINED!".into(), tripped: "TRIPPED!".into(), yanked: "YANKED!".into(), short: "END OF THE LINE!".into(), clash: "CLANG!".into() }
     }
 }
 
@@ -101,51 +112,6 @@ pub struct Lesson {
     pub say: String,
     pub x: f32,
     pub z: f32,
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default, deny_unknown_fields)]
-pub struct Hazard {
-    /// `shock`: a live patch of floor. `steam`: a vent, up to head height.
-    /// `wave`: over the sea wall and across the street. `wire`: dragged along
-    /// the train at ankle height while the fight is between `x` and `x + w`.
-    /// `glare`: the great lamp at `x`, going round once in two times `every`;
-    /// it hurts nobody, but the gang cannot see for `on` ticks after.
-    /// `belt`: a floor that carries everything on it along, at `speed`.
-    /// `press`: comes down on whoever is under it, and `makes` something of
-    /// the gang.
-    pub kind: String,
-    pub x: f32,
-    pub z: f32,
-    pub w: f32,
-    pub d: f32,
-    pub every: u32,
-    pub on: u32,
-    pub dmg: f32,
-    /// A press on a rail: how far along it hangs once the belt has been turned
-    /// round, from `x`. It goes to whichever end the belt feeds.
-    pub rail: f32,
-    /// A press that does not wait for its time when one of the gang lies under
-    /// it.
-    pub keen: bool,
-    /// Sleeps until this flag has been raised.
-    pub when: String,
-    /// A belt's speed, in units a tick, and which way it runs: less than 0 is to
-    /// the left. A press sends out what it makes on that side.
-    pub speed: f32,
-    /// The item a press makes of somebody.
-    pub makes: String,
-}
-impl Hazard {
-    pub const KINDS: [&'static str; 7] = ["shock", "steam", "wave", "wire", "glare", "belt", "press"];
-    /// Ticks of warning before it bites.
-    pub fn warning(&self) -> u32 {
-        match self.kind.as_str() {
-            "wave" => 66,
-            "wire" => 34,
-            _ => 44,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
@@ -398,10 +364,12 @@ pub struct Reef {
     pub names: Vec<String>,
     /// The sculpt of the bow.
     pub hull: String,
+    /// What is said when it was a boss they ran down.
+    pub word: String,
 }
 impl Default for Reef {
     fn default() -> Self {
-        Reef { berths: vec![], w: 124.0, tell: 96, stay: 62, dmg: 24.0, boss: 0.18, names: vec!["HOPE".into()], hull: "bow".into() }
+        Reef { berths: vec![], w: 124.0, tell: 96, stay: 62, dmg: 24.0, boss: 0.18, names: vec!["HOPE".into()], hull: "bow".into(), word: "SHIPWRECKED!".into() }
     }
 }
 
@@ -451,6 +419,8 @@ pub struct Stage {
     pub hoists: Vec<Hoist>,
     /// Somebody is watching, and not for free.
     pub house: Option<House>,
+    /// Whatever else is built into the place: devices of the game's own, by name.
+    pub devices: BTreeMap<String, Value>,
     /// No fight, only something to break and a clock.
     pub bonus: Option<Bonus>,
     /// Once it is won it is over: nobody takes a bow.

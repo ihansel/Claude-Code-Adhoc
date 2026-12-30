@@ -2,8 +2,8 @@
 use crate::view::glow;
 use crate::art::Art;
 use crate::render::{linear, mul, world, Body, Light, Prim, Sh, View, DEPTH, M, WALL_Z};
-use haymaker_core::data::Hazard;
-use haymaker_forge::color::{hex, Palette};
+use haymaker_core::data::{Does, Hazard, Sight};
+use haymaker_forge::color::{hex, Palette, Rgb};
 use haymaker_core::sim::{St, World};
 use haymaker_forge::math::*;
 
@@ -19,7 +19,7 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, t: f32, now: f32) {
     let told = works.order.filter(|_| works.due > 0);
     let blink = told.is_some() && (works.due / 5) % 2 == 0;
     for h in &w.run.def.hazards {
-        if h.kind == "belt" {
+        if h.does == Does::Carries {
             // Only so many fit on the page at once, and that is plenty.
             if n < 4 && (h.x * M - mid).abs() < 7.2 + h.w * 0.5 * M {
                 let (x, z, hw, hd) = (h.x * M, h.z * DEPTH, h.w * 0.5 * M, h.d * 0.5 * DEPTH);
@@ -31,9 +31,13 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, t: f32, now: f32) {
             }
             continue;
         }
+        let kind = w.kind(h);
+        if kind.sight == Sight::Unseen {
+            continue;
+        }
         let mut p = w.peril(h);
         let mut round = 0.0;
-        if h.kind == "press" {
+        if h.does == Does::Eats {
             (p.x, round) = w.hang(h, k);
         }
         if (p.x * M - mid).abs() > 7.2 {
@@ -41,19 +45,37 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, t: f32, now: f32) {
         }
         let at = world(p.x, 0.0, p.z);
         let half = (p.w * M, p.d * DEPTH);
-        match h.kind.as_str() {
-            "steam" => steam(v, at, half, p.warn, p.on, t),
-            "wave" => wave(v, at, half.0, p.warn, p.on, h.x, now),
-            "wire" => wire(v, at, w.depth() * DEPTH, p.on, t),
-            "press" => press(v, art, at, half, p.warn, p.on, h, round, told.is_some(), now),
-            _ => shock(v, at, half, p.warn, p.on, t),
+        match kind.sight {
+            Sight::Vent => steam(v, at, half, p.warn, p.on, t),
+            Sight::Breaker => wave(v, at, half.0, p.warn, p.on, h.x, now),
+            Sight::Line => wire(v, at, w.depth() * DEPTH, p.on, hex(&kind.color), t),
+            Sight::Jaws => press(v, art, at, half, p.warn, p.on, h, kind.warn as f32, round, told.is_some(), now),
+            Sight::Sparks => shock(v, at, half, p.warn, p.on, hex(&kind.color), t),
+            Sight::Unseen => {}
         }
+    }
+}
+
+/// How each device is drawn, over the street and whoever is in it, by name and in
+/// this order: `alpha` of the way from the last tick to this one, `t` in ticks of
+/// real time. The brakes and the ships are not here: one is drawn with what goes
+/// by, the other among the people.
+type Drawn = fn(&mut View, &World, &mut Art, f32, f32);
+const DEVICES: &[(&str, Drawn)] = &[
+    ("sluice", |v, w, _, alpha, t| flood(v, w, alpha, t)),
+    ("hoists", hoists),
+    ("sling", |v, w, _, alpha, t| sling(v, w, alpha, t)),
+    ("house", bottles),
+];
+pub fn devices(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
+    for (_, draw) in DEVICES.iter().filter(|d| w.fitted(d.0)) {
+        draw(v, w, art, alpha, t);
     }
 }
 
 /// The mouth at the end of the belt. It opens, thinks about it, and shuts.
 #[allow(clippy::too_many_arguments)]
-fn press(v: &mut View, art: &mut Art, at: V3, (hw, hd): (f32, f32), warn: f32, on: f32, h: &Hazard, round: f32, told: bool, now: f32) {
+fn press(v: &mut View, art: &mut Art, at: V3, (hw, hd): (f32, f32), warn: f32, on: f32, h: &Hazard, tell: f32, round: f32, told: bool, now: f32) {
     // On a rail it swims across the room, and comes about on the way.
     let side = if (h.speed < 0.0) != (round > 0.5) { -1.0 } else { 1.0 };
     let swim = (round * std::f32::consts::PI).sin();
@@ -81,7 +103,7 @@ fn press(v: &mut View, art: &mut Art, at: V3, (hw, hd): (f32, f32), warn: f32, o
     } else {
         // It draws itself up before it comes down.
         let up = 1.0 + 0.10 * (warn * 3.0).min(1.0);
-        let left = if warn > 0.0 { ((1.0 - warn) * h.warning() as f32 / 3.0).min(1.0) } else { 1.0 };
+        let left = if warn > 0.0 { ((1.0 - warn) * tell / 3.0).min(1.0) } else { 1.0 };
         up * (1.0 - (1.0 - left) * (1.0 - left))
     };
     let shake = if warn > 0.0 { 0.012 * (now * 2.7).sin() * warn } else if on >= 0.0 && on * held < 9.0 { 0.03 * (now * 3.9).sin() } else { 0.0 };
@@ -198,8 +220,7 @@ pub fn tinned(v: &mut View, w: &World, art: &mut Art, a: &haymaker_core::sim::Ac
 }
 
 /// A cable lying in water.
-fn shock(v: &mut View, at: V3, (hw, hd): (f32, f32), warn: f32, on: f32, t: f32) {
-    let cy = hex("#7fe9ff");
+fn shock(v: &mut View, at: V3, (hw, hd): (f32, f32), warn: f32, on: f32, cy: Rgb, t: f32) {
     let (on, soon) = (on >= 0.0, warn > 0.0);
     let a = if on { 0.55 } else if soon { 0.22 + 0.2 * (t * 0.5).sin() } else { 0.05 };
     v.fx.push(Prim { flat: true, ..glow(Sh::Halo, at, hw * 1.3, hd * 1.5, cy, a) });
@@ -335,11 +356,10 @@ pub fn sinking(y: f32) -> (f32, f32) {
 }
 
 /// A power line, down and dragging: over the roofs, on to the deck, spitting.
-fn wire(v: &mut View, at: V3, deep: f32, on: f32, t: f32) {
+fn wire(v: &mut View, at: V3, deep: f32, on: f32, cy: Rgb, t: f32) {
     if on < 0.0 {
         return;
     }
-    let cy = hex("#7fe9ff");
     let whip = |k: f32| v3((k * 7.0 - t * 0.55).sin() * 0.10 * k + k * k * 0.30, 0.045 + 0.05 * (k * 11.0 + t * 0.8).sin().abs(), at.z);
     let back = world(at.x / M, 0.0, 0.0).z;
     let n = 12;
@@ -415,7 +435,7 @@ pub fn brakes(v: &mut View, w: &World, t: f32) {
 }
 
 /// What the house throws, and where it is going to land.
-pub fn bottles(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
+fn bottles(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
     use haymaker_core::house::FLIGHT;
     if let Some((at, half, heat)) = w.follow_spot(alpha) {
         // The edge of the light gets impatient before they do.
@@ -453,7 +473,7 @@ pub fn bottles(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
 }
 
 /// What hangs over the street, what holds it there, and what is left of it.
-pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
+fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
     use haymaker_core::hoist::Load;
     const HOOK: f32 = 1.50;
     // Worth it just now, with somebody underneath and a hero near the winch.
@@ -552,7 +572,7 @@ pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
 }
 /// The ropes a deck hangs on. One of them comes apart strand by strand, and
 /// when it goes, what is left of it comes down across the deck like a whip.
-pub fn sling(v: &mut View, w: &World, alpha: f32, t: f32) {
+fn sling(v: &mut View, w: &World, alpha: f32, t: f32) {
     let (Some((side, k)), Some(b)) = (w.frayed(), Some(w.run.def.brink)) else { return };
     // The wheel at the head of the post, as `sets/tower.rs` has it.
     let x = if side > 0.0 { b[1] * M } else { b[0] * M };
@@ -623,7 +643,7 @@ fn taut(v: &mut View, a: V3, b: V3, slack: f32, t: f32) {
 
 /// The sea, come in by the back door: a skin of water at first, then a front
 /// with teeth, then a street that is a river with people standing in it.
-pub fn flood(v: &mut View, w: &World, alpha: f32, t: f32) {
+fn flood(v: &mut View, w: &World, alpha: f32, t: f32) {
     let Some(s) = &w.run.def.sluice else { return };
     let way = s.way();
     let front = w.front(alpha);

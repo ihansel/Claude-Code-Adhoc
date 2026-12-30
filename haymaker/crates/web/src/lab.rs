@@ -112,13 +112,13 @@ impl App {
             self.world.things = fresh.things;
         }
         if same {
-            self.world.run.def = def;
+            self.world.restage(def);
             return;
         }
         // Old drawings pile up while you try things; start from a clean sheet.
         self.art.reset();
-        let keep = std::mem::take(&mut self.world.run.def.encounters);
-        self.world.run.def = Stage { encounters: if def.encounters.len() == keep.len() { def.encounters.clone() } else { keep }, ..def };
+        let keep = self.world.run.def.encounters.clone();
+        self.world.restage(Stage { encounters: if def.encounters.len() == keep.len() { def.encounters.clone() } else { keep }, ..def });
         self.set = crate::art::StageArt::load(&mut self.art, &self.world.run.def);
     }
 }
@@ -376,7 +376,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         }
         // {"set":{field:value,...}}: another light on this street, until it is left.
         "mood" => {
-            let m = &mut a.world.run.def.mood;
+            let m = &mut Rc::make_mut(&mut a.world.run.def).mood;
             let mut old = serde_json::to_value(&*m).unwrap_or_default();
             if let (Some(o), Some(n)) = (old.as_object_mut(), v.get("set").and_then(|s| s.as_object())) {
                 o.extend(n.clone());

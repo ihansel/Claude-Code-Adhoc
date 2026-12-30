@@ -3,6 +3,7 @@
 use super::check::Check;
 use super::typed::{instead, typed, way};
 use super::*;
+use crate::device::{Device, DEVICES};
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, Default)]
@@ -11,6 +12,10 @@ pub struct GameData {
     pub anims: Library,
     pub fighters: BTreeMap<String, Fighter>,
     pub items: BTreeMap<String, ItemDef>,
+    /// The kinds of hazard, by name.
+    pub hazards: Vec<HazardKind>,
+    /// The devices a stage can have, in the order of their turns.
+    pub devices: Vec<Device>,
     pub stages: BTreeMap<String, Stage>,
     /// Pictures: stages nobody fights in.
     pub scenes: BTreeMap<String, Stage>,
@@ -31,8 +36,15 @@ impl GameData {
     pub fn load(files: &Files) -> Result<GameData, String> {
         GameData::read(files).map_err(|e| e.join("\n"))
     }
+    /// The same, with devices of the game's own after those of the engine.
+    pub fn with(files: &Files, more: &[Device]) -> Result<GameData, String> {
+        GameData::built(files, more).map_err(|e| e.join("\n"))
+    }
     /// The same, with the mistakes one by one.
     pub fn read(files: &Files) -> Result<GameData, Vec<String>> {
+        GameData::built(files, &[])
+    }
+    fn built(files: &Files, more: &[Device]) -> Result<GameData, Vec<String>> {
         let mut raw: BTreeMap<&str, Value> = BTreeMap::new();
         let mut bad = vec![];
         for (name, text) in &files.0 {
@@ -48,7 +60,7 @@ impl GameData {
             return Err(bad);
         }
 
-        let mut g = GameData::default();
+        let mut g = GameData { devices: [DEVICES, more].concat(), ..GameData::default() };
         let mut gone = BTreeSet::new();
         let mut cut = |bad: &mut Vec<String>, file: String, p: &[Step], e: String| {
             gone.extend(p.iter().rev().find_map(|s| if let Step::Key(k) = s { Some(k.clone()) } else { None }));
@@ -67,13 +79,14 @@ impl GameData {
                     "anims" => g.anims = Library::parse(v),
                     "tuning" => g.tuning = read!(),
                     "items" => g.items = read!(),
+                    "hazards" => g.hazards = kinds(read!()),
                     "perks" => g.perks = read!(),
                     "night" => g.night = read!(),
                     "story" => g.story = read!(),
                     "words" => g.words = read!(),
                     "sounds" => g.sfx = v.clone(),
                     "band" => g.band = v.clone(),
-                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "items", "perks", "night", "story", "words", "sounds", "band"]))),
+                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "items", "hazards", "perks", "night", "story", "words", "sounds", "band"]))),
                 },
                 Some(("fighters", id)) => {
                     // The one it starts from, and the one that starts from, and so on: the last is laid down first.
@@ -117,6 +130,10 @@ impl GameData {
             }
         }
 
+        for s in g.stages.values_mut() {
+            s.settle(&g.hazards);
+        }
+
         // What somebody has from their base is wrong in that file and not in theirs.
         let place = |file: &str, at: &str| {
             let mut f = file.to_string();
@@ -133,6 +150,11 @@ impl GameData {
         let mut seen = BTreeSet::new();
         let bad: Vec<String> = c.bad.into_iter().filter(|b| seen.insert(b.clone())).collect();
         if bad.is_empty() { Ok(g) } else { Err(bad) }
+    }
+
+    /// Whether there is such an item, for names in a file. No name is fine.
+    pub fn item(&self, name: &str) -> Result<(), String> {
+        if name.is_empty() || self.items.contains_key(name) { Ok(()) } else { Err(format!("\"{name}\" is no item")) }
     }
 
     /// What the engine says in its own English, in this game's words.

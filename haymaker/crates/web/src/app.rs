@@ -568,7 +568,7 @@ impl App {
                     Some((seed, n)) => self.last_page(seed, n),
                     None => {
                         self.picture("ferry");
-                        self.world.run.def.lamps.clear();
+                        Rc::make_mut(&mut self.world.run.def).lamps.clear();
                         false
                     }
                 };
@@ -651,7 +651,7 @@ impl App {
     fn trick(&mut self) {
         self.picture("select");
         self.world.actors.clear();
-        self.world.run.def.cast.clear();
+        Rc::make_mut(&mut self.world.run.def).cast.clear();
         self.offer(0);
         self.music("select");
     }

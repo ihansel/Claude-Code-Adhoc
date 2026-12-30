@@ -149,6 +149,12 @@ impl Check<'_> {
         for (k, d) in &g.items {
             self.thing("items.jsonc", k, d);
         }
+        for h in &g.hazards {
+            for (n, x) in h.heard.iter().enumerate() {
+                self.sound("hazards.jsonc", format_args!("{}.heard[{n}]", h.name), x);
+            }
+            self.sound("hazards.jsonc", format_args!("{}.sfx", h.name), &h.sfx);
+        }
         for (k, s) in &g.stages {
             self.stage(&format!("stages/{k}.jsonc"), s);
         }
@@ -361,6 +367,7 @@ impl Check<'_> {
     }
 
     fn stage(&mut self, file: &str, s: &Stage) {
+        let before = self.bad.len();
         let g = self.g;
         self.song(file, format_args!("music"), &s.music);
         self.song(file, format_args!("boss_music"), &s.boss_music);
@@ -441,13 +448,23 @@ impl Check<'_> {
             }
         }
         self.cast(file, format_args!("cast"), &s.cast);
+        for id in s.devices.keys() {
+            self.name(file, format_args!("devices.{id}"), "device", id, g.devices.iter().map(|d| d.name));
+        }
+        // A device says one thing at a time and not where: only once there is nothing better to say.
+        let fine = self.bad.len() == before;
+        for d in g.devices.iter().filter(|d| fine && (d.on)(s)) {
+            if let Err(e) = (d.check)(s, g) {
+                self.say(file, format_args!("{}", d.name), e);
+            }
+        }
     }
     fn hazards(&mut self, file: &str, at: Arguments, l: &[Hazard]) {
         for (n, h) in l.iter().enumerate() {
-            self.name(file, format_args!("{at}[{n}].kind"), "hazard", &h.kind, Hazard::KINDS.into_iter());
+            self.name(file, format_args!("{at}[{n}].kind"), "hazard", &h.kind, self.g.hazards.iter().map(|k| k.name.as_str()));
             self.item(file, format_args!("{at}[{n}].makes"), &h.makes);
-            if h.kind == "press" && h.makes.is_empty() {
-                self.say(file, format_args!("{at}[{n}]"), "a press needs an item it \"makes\"".into());
+            if h.makes.is_empty() && self.g.hazards.iter().any(|k| k.name == h.kind && k.does == Does::Eats) {
+                self.say(file, format_args!("{at}[{n}]"), "what eats people needs an item it \"makes\" of them".into());
             }
         }
     }

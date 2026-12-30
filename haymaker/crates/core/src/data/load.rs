@@ -7,7 +7,7 @@ pub struct GameData {
     pub tuning: Tuning,
     pub anims: Library,
     pub fighters: BTreeMap<String, Fighter>,
-    pub items: BTreeMap<String, ItemDef>,
+    pub items: Items,
     pub stages: BTreeMap<String, Stage>,
     /// Pictures: stages nobody fights in.
     pub scenes: BTreeMap<String, Stage>,

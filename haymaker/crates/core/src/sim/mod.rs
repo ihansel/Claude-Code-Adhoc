@@ -92,9 +92,9 @@ pub const GLASS: u8 = 4;
 /// Ticks from the blow to the page.
 pub const SPLAT: u32 = 16;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Held {
-    pub item: String,
+    pub item: Name,
     pub uses: u32,
 }
 
@@ -118,7 +118,7 @@ pub struct Mind {
     /// Ticks left of something done while waiting, and the clip of it.
     pub act: u32,
     pub play: usize,
-    pub sack: Vec<String>,
+    pub sack: Vec<Name>,
     pub barked: usize,
     pub called: usize,
     /// Ticks for which there has been nobody left but them.
@@ -127,7 +127,7 @@ pub struct Mind {
     /// How many of the moves they make once they have made.
     pub vowed: usize,
     /// The last trick they played.
-    pub trick: String,
+    pub trick: Name,
     /// Ticks until they give another order to the belts because they must.
     pub signal: u32,
     pub age: u32,
@@ -136,8 +136,8 @@ pub struct Mind {
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Mods {
-    pub stat: BTreeMap<String, f32>,
-    pub flags: BTreeSet<String>,
+    pub stat: BTreeMap<Name, f32>,
+    pub flags: BTreeSet<Name>,
 }
 impl Mods {
     pub fn get(&self, k: &str) -> f32 {
@@ -148,9 +148,9 @@ impl Mods {
     }
     pub fn add(&mut self, p: &Perk) {
         for (k, v) in &p.stat {
-            *self.stat.entry(k.clone()).or_insert(1.0) *= v;
+            *self.stat.entry(k.into()).or_insert(1.0) *= v;
         }
-        self.flags.extend(p.flags.iter().cloned());
+        self.flags.extend(p.flags.iter().map(Name::from));
     }
 }
 
@@ -167,7 +167,7 @@ pub const GONE: u32 = u32::MAX;
 pub struct Actor {
     pub id: u32,
     pub kit: usize,
-    pub tint: String,
+    pub tint: Name,
     /// Which of the gang: 0 is the look itself, 1 the first of its `kin`.
     pub kin: u8,
     pub team: u8,
@@ -242,7 +242,7 @@ pub struct Actor {
     pub perfect: bool,
     pub item: Option<Held>,
     /// What they fight with now, if it is no longer what they came with.
-    pub wield: String,
+    pub wield: Name,
     pub mind: Mind,
     pub mods: Mods,
     pub lives: i32,
@@ -278,10 +278,10 @@ impl Actor {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Thing {
     pub id: u32,
-    pub item: String,
+    pub item: Name,
     pub x: f32,
     pub y: f32,
     pub z: f32,
@@ -291,7 +291,7 @@ pub struct Thing {
     pub spin: f32,
     pub uses: u32,
     pub hp: f32,
-    pub holds: String,
+    pub holds: Name,
     /// 0/1 while in flight as somebody's missile, 9 when harmless.
     pub team: u8,
     pub owner: u32,
@@ -310,7 +310,7 @@ pub struct Thing {
     pub gone: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Fire {
     pub x: f32,
     pub z: f32,
@@ -328,12 +328,12 @@ pub enum Beat {
 
 #[derive(Clone, Debug)]
 pub enum Ev {
-    Hit { x: f32, y: f32, z: f32, dir: f32, fx: String, power: f32, dmg: f32, team: u8 },
+    Hit { x: f32, y: f32, z: f32, dir: f32, fx: Name, power: f32, dmg: f32, team: u8 },
     /// The blow that ends a fight: who threw it, who took it, and where.
     Last { by: u32, who: u32, x: f32, y: f32, z: f32, boss: bool },
-    Sfx(String, f32),
+    Sfx(Name, f32),
     Dust { x: f32, z: f32, big: bool },
-    Break { x: f32, y: f32, z: f32, item: String },
+    Break { x: f32, y: f32, z: f32, item: Name },
     Shake(f32),
     Slow(u32),
     Flash(f32),
@@ -377,6 +377,7 @@ pub enum Ev {
     Pickup(usize, String),
 }
 
+#[derive(Clone)]
 pub struct World {
     pub data: Rc<GameData>,
     pub kits: Rc<Vec<Kit>>,
@@ -428,9 +429,10 @@ impl World {
         self.next_id += 1;
         self.next_id
     }
-    pub fn sfx(&mut self, n: &str, x: f32) {
+    pub fn sfx(&mut self, n: impl Into<Name>, x: f32) {
+        let n = n.into();
         if !n.is_empty() {
-            self.events.push(Ev::Sfx(n.into(), x));
+            self.events.push(Ev::Sfx(n, x));
         }
     }
     pub fn depth(&self) -> f32 {

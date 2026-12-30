@@ -75,7 +75,7 @@ impl World {
         let clinch = toss || name == b.pummel;
         let style = if name == b.swing { "swing" } else if name == b.stab { "stab" } else { "" };
         let armed = !style.is_empty() || name == b.toss;
-        let held = self.data.items.iter().find(|(_, d)| armed && d.kind == "weapon" && (style.is_empty() || d.style == style)).map(|(k, d)| Held { item: k.clone(), uses: d.uses });
+        let held = self.data.items.iter().find(|(_, d)| armed && d.kind == "weapon" && (style.is_empty() || d.style == style)).map(|(k, d)| Held { item: k.into(), uses: d.uses });
         let mut a = std::mem::take(&mut self.actors[i]);
         let mut f = std::mem::take(&mut self.actors[j]);
         for x in [&mut a, &mut f] {
@@ -87,7 +87,7 @@ impl World {
         if mv.air {
             (a.y, a.vy, a.st) = (46.0, 3.0, St::Air);
         }
-        (f.x, f.z, f.face, f.by, f.tint) = (a.x + if mv.shot.as_ref().is_some_and(|s| s.item != "floor") { 170.0 } else if mv.shot.is_some() { 110.0 } else { 46.0 }, 59.0, -1.0, 0, String::new());
+        (f.x, f.z, f.face, f.by, f.tint) = (a.x + if mv.shot.as_ref().is_some_and(|s| s.item != "floor") { 170.0 } else if mv.shot.is_some() { 110.0 } else { 46.0 }, 59.0, -1.0, 0, Name::default());
         // Whoever fights with a long thing likes them at the end of it.
         if let (Some(h), None, false, false) = (mv.hits.first().filter(|h| matches!(h.joint, Joint::Item | Joint::Butt)), &mv.shot, clinch, armed) {
             (a.clip, a.ct) = (kits[a.kit].clip(&mv.clip), h.at as f32);
@@ -136,7 +136,7 @@ impl World {
         a.hp = a.max_hp * s.hp;
         a.green = a.max_hp * s.green;
         if !p.item.is_empty() {
-            a.item = Some(Held { item: p.item.clone(), uses: 99 });
+            a.item = Some(Held { item: (&p.item).into(), uses: 99 });
         }
         w.events.clear();
         w

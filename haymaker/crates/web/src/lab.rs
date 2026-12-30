@@ -112,13 +112,13 @@ impl App {
             self.world.things = fresh.things;
         }
         if same {
-            self.world.run.def = def;
+            self.world.run.def = def.into();
             return;
         }
         // Old drawings pile up while you try things; start from a clean sheet.
         self.art.reset();
         let keep = std::mem::take(&mut self.world.run.def.encounters);
-        self.world.run.def = Stage { encounters: if def.encounters.len() == keep.len() { def.encounters.clone() } else { keep }, ..def };
+        *self.world.run.def = Stage { encounters: if def.encounters.len() == keep.len() { def.encounters.clone() } else { keep }, ..def };
         self.set = crate::art::StageArt::load(&mut self.art, &self.world.run.def);
     }
 }
@@ -368,7 +368,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             let hp = d.hp;
             if prop {
                 let id = a.world.id();
-                a.world.props.push(haymaker_core::sim::Thing { id, item: it, x, z, hp, team: 9, ..Default::default() });
+                a.world.props.push(haymaker_core::sim::Thing { id, item: it.into(), x, z, hp, team: 9, ..Default::default() });
             } else {
                 a.world.drop_item(&it, 0, x, z);
             }

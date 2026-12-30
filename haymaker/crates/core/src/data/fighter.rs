@@ -51,7 +51,7 @@ pub struct Brain {
     /// Never fights: grabs loot, keeps away and is gone after this many ticks.
     pub flees: u32,
     /// What falls out of a runaway's sack, one thing for every blow.
-    pub sack: Vec<String>,
+    pub sack: Vec<Name>,
     /// Lines shouted at health thresholds: [share, text].
     pub barks: Vec<(f32, String)>,
     /// What they say on finding that everybody else in the gang is gone.
@@ -96,7 +96,7 @@ pub struct Exit {
     pub cues: Vec<(u32, String)>,
     pub sounds: Vec<(u32, String)>,
     /// The item that is left where they were.
-    pub leaves: String,
+    pub leaves: Name,
 }
 impl Default for Brain {
     fn default() -> Self {
@@ -186,7 +186,7 @@ pub struct Fighter {
     /// Pose and clip overrides, same format as anims.jsonc.
     pub anims: Value,
     /// Item always in hand (bosses).
-    pub wields: String,
+    pub wields: Name,
     /// The sculpt of the tin they come in, or are shut up in: `bigtin` if left
     /// out.
     pub tin: String,

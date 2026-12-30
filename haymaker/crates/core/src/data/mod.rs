@@ -13,6 +13,7 @@ pub(crate) fn one() -> f32 {
     1.0
 }
 
+mod name;
 mod tuning;
 mod moves;
 mod fighter;
@@ -20,6 +21,7 @@ mod item;
 mod stage;
 mod story;
 mod load;
+pub use name::*;
 pub use tuning::*;
 pub use moves::*;
 pub use fighter::*;

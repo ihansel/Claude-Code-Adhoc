@@ -532,7 +532,7 @@ impl World {
             if !kit.def.wields.is_empty() {
                 let id = self.id();
                 let uses = self.data.items.get(&kit.def.wields).map(|d| d.uses).unwrap_or(6);
-                self.things.push(Thing { id, item: kit.def.wields.clone(), x: v.x, y: 60.0, z: v.z + 0.5, vx: dir * 2.0, vy: 5.4, uses, team: 9, ..Thing::default() });
+                self.things.push(Thing { id, item: kit.def.wields, x: v.x, y: 60.0, z: v.z + 0.5, vx: dir * 2.0, vy: 5.4, uses, team: 9, ..Thing::default() });
             }
             self.events.push(Ev::Text { x: v.x, y: kit.tall + 12.0, z: v.z, text: "WIDE OPEN".into(), kind: 2 });
             self.events.push(Ev::Shake(5.0));
@@ -969,7 +969,7 @@ impl World {
             if d < r {
                 let k = if v.team == 0 { 0.5 } else { 1.0 };
                 let dir = if v.x >= x { 1.0 } else { -1.0 };
-                let h = Hit { react: React::Launch, lift: 6.8, push: 3.6, stop: 8, fx: "fire".into(), sfx: String::new(), ..Hit::default() };
+                let h = Hit { react: React::Launch, lift: 6.8, push: 3.6, stop: 8, fx: "fire".into(), sfx: "".into(), ..Hit::default() };
                 let mut v = std::mem::take(&mut self.actors[i]);
                 let at = (v.x, 50.0, v.z);
                 let who = if by != 0 { by } else { self.actors.iter().find(|a| a.team == 0 && a.id != 0).map(|a| a.id).unwrap_or(0) };

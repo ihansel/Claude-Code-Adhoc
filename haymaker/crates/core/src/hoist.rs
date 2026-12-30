@@ -243,7 +243,7 @@ impl World {
             .iter()
             .map(|h| {
                 let id = self.id();
-                self.props.push(Thing { id, item: h.item.clone(), x: h.winch[0], z: clamp(h.winch[1], 2.0, self.run.def.depth), hp: 1.0, team: 9, ..Thing::default() });
+                self.props.push(Thing { id, item: (&h.item).into(), x: h.winch[0], z: clamp(h.winch[1], 2.0, self.run.def.depth), hp: 1.0, team: 9, ..Thing::default() });
                 id
             })
             .collect();

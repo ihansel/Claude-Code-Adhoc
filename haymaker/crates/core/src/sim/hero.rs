@@ -390,7 +390,7 @@ impl World {
                     // Whatever hung from the old one does not come along.
                     let old = if a.wield.is_empty() { &self.kits[a.kit].def.wields } else { &a.wield };
                     if let Some(h) = self.data.items.get(old).and_then(|d| d.hangs.as_ref()) {
-                        self.events.push(Ev::Break { x: a.x + c.burn[0] * a.face, y: 14.0, z: a.z + 2.0, item: h.item.clone() });
+                        self.events.push(Ev::Break { x: a.x + c.burn[0] * a.face, y: 14.0, z: a.z + 2.0, item: (&h.item).into() });
                     }
                     a.wield = c.wield.clone();
                 }

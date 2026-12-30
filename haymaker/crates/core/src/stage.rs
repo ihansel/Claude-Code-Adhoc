@@ -17,7 +17,7 @@ pub enum Phase {
 
 #[derive(Clone, Debug, Default)]
 pub struct Run {
-    pub def: Stage,
+    pub def: Shared<Stage>,
     /// How often the wire has been announced.
     pub told: u32,
     pub enc: usize,
@@ -117,9 +117,9 @@ impl World {
             let kit = w.kit_of(&c.who);
             let id = w.id();
             let clip = w.kits[kit].clip(if c.clip.is_empty() { "relax" } else { &c.clip });
-            let item = (!c.item.is_empty()).then(|| Held { item: c.item.clone(), uses: 1 });
+            let item = (!c.item.is_empty()).then(|| Held { item: (&c.item).into(), uses: 1 });
             let kin = w.turn(kit);
-            w.actors.push(Actor { id, kit, kin, tint: c.tint.clone(), team: 2, x: c.x, y: c.y, z: c.z, face: if c.left { -1.0 } else { 1.0 }, st: St::Pose, clip, ct: c.hold.max(id as f32 * 7.0 * (c.hold <= 0.0) as i32 as f32), hp: 1.0, max_hp: 1.0, item, ..Actor::default() });
+            w.actors.push(Actor { id, kit, kin, tint: (&c.tint).into(), team: 2, x: c.x, y: c.y, z: c.z, face: if c.left { -1.0 } else { 1.0 }, st: St::Pose, clip, ct: c.hold.max(id as f32 * 7.0 * (c.hold <= 0.0) as i32 as f32), hp: 1.0, max_hp: 1.0, item, ..Actor::default() });
         }
         w
     }
@@ -152,7 +152,7 @@ impl World {
             props: vec![],
             fires: vec![],
             events: vec![],
-            run: Run { left: 0.0, right: VIEW_W, def, ..Run::default() },
+            run: Run { left: 0.0, right: VIEW_W, def: def.into(), ..Run::default() },
             next_id: 0,
             cam: 0.0,
             hush: 0,
@@ -179,9 +179,9 @@ impl World {
             let d = w.data.items.get(&p.item).cloned().unwrap_or_default();
             let id = w.id();
             if d.kind == "prop" {
-                w.props.push(Thing { id, item: p.item, x: p.x, z: p.z, hp: d.hp, holds: p.holds, team: 9, ..Thing::default() });
+                w.props.push(Thing { id, item: p.item.into(), x: p.x, z: p.z, hp: d.hp, holds: p.holds.into(), team: 9, ..Thing::default() });
             } else {
-                w.things.push(Thing { id, item: p.item, x: p.x, z: p.z, uses: d.uses, team: 9, age: 99, ..Thing::default() });
+                w.things.push(Thing { id, item: p.item.into(), x: p.x, z: p.z, uses: d.uses, team: 9, age: 99, ..Thing::default() });
             }
         }
         w.rig_up();
@@ -195,7 +195,7 @@ impl World {
         let mut a = Actor {
             id,
             kit,
-            tint: h.tint.clone(),
+            tint: (&h.tint).into(),
             team: 0,
             player: Some(i),
             x: self.cam - 30.0 - 34.0 * i as f32,
@@ -370,7 +370,7 @@ impl World {
             id,
             kit,
             kin,
-            tint: s.tint.clone(),
+            tint: (&s.tint).into(),
             team: 1,
             boss,
             z,
@@ -446,7 +446,7 @@ impl World {
         }
         if !s.item.is_empty() {
             let uses = self.data.items.get(&s.item).map(|d| d.uses).unwrap_or(5);
-            a.item = Some(Held { item: s.item.clone(), uses });
+            a.item = Some(Held { item: (&s.item).into(), uses });
         }
         if a.x > 0.0 {
             a.mind.side = if a.mind.side == ENTER_WALK { ENTER_WALK } else { a.mind.side };

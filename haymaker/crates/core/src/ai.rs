@@ -307,7 +307,7 @@ impl World {
                 a.vx = 0.0;
                 a.vz = 0.0;
                 if br.tactics.iter().any(|t| t.trick && t.mv == n) {
-                    a.mind.trick = n.clone();
+                    a.mind.trick = Name::of(&n);
                 }
                 self.start(a, &n);
                 return;

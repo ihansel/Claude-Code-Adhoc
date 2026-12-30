@@ -52,7 +52,7 @@ impl World {
     pub fn drop_item(&mut self, item: &str, uses: u32, x: f32, z: f32) -> u32 {
         let id = self.id();
         let uses = if uses == 0 { self.data.items.get(item).map(|d| d.uses).unwrap_or(1) } else { uses };
-        self.things.push(Thing { id, item: item.into(), x: clamp(x, self.cam + 20.0, self.cam + VIEW_W - 20.0), z: z + 0.5, y: 10.0, vy: 2.6, uses, team: 9, ..Thing::default() });
+        self.things.push(Thing { id, item: Name::of(item), x: clamp(x, self.cam + 20.0, self.cam + VIEW_W - 20.0), z: z + 0.5, y: 10.0, vy: 2.6, uses, team: 9, ..Thing::default() });
         id
     }
 

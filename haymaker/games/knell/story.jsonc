@@ -7,7 +7,7 @@
   "nodes": [
     {"kind":"panels","id":"intro","next":"s1","panels":[
       {"art":"field","cam":[330,96,0.92],"slope":0.03,"corner":"br","text":"In Harrow the sun used to go down when it was tired."},
-      {"art":"title","cam":[404,150,1.0],"slope":-0.03,"corner":"br","sfx":"toll_far","text":"Then Lord Dolor hung a bell in the keep, and rang it, and the sun jumped."},
+      {"art":"keep","cam":[352,130,1.5],"slope":-0.03,"corner":"br","sfx":"toll_far","text":"Then Lord Dolor hung a bell in the keep, and rang it, and the sun jumped."},
       {"art":"tyrant","cam":[330,100,1.7],"slope":0.02,"corner":"bl","sfx":"toll","text":"Each stroke took a little more of the day. He has rung it eleven times. Nobody knows what he wants with the dark."},
       {"turn":true,"art":"orsa","pane":[12,12,302,226],"skew":[0,-22,0,-6],"cam":[330,86,1.7],"corner":"bl","burst":10,"sfx":"gate","text":"His men broke the west gate for firewood. The gatekeeper's daughter kept the small door out of the middle of it."},
       {"art":"fenn","pane":[326,12,302,226],"skew":[-22,0,0,6],"cam":[330,96,1.7],"corner":"br","burst":10,"sfx":"reap","text":"The last reaper in the valley had barley standing green in October. He came about the light."},

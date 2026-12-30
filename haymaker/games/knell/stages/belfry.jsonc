@@ -12,7 +12,8 @@
     "pages":{"toll":["#d2101e","#f6f2e6","#f6f2e6","#fffdf4","#08060a"],"dusk":["#07050c","#3c3a62","#a8505a","#f4e2cc","#ffb01e"],"night":["#040308","#1d1a34","#5a2a4a","#e8d8d0","#ff2a1e"]},
     "rain":0.22,"wind":2.4,"wet":0.35,"light":"arch","saturation":1.04,"contrast":1.14
   },
-  "sky": {"kit":"night","stars":0.0},
+  // A moon too big for its sky is a white one, which is how one gets a day out of `night`.
+  "sky": {"kit":"night","stars":0.0,"moon":320,"moon_y":100,"moon_r":900},
   "far": [], "mid": [],
   "floor": {"kit":"flags","shadow":"pillars","color":"#9fb2ba","seed":19},
   "wall": [

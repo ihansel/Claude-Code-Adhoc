@@ -338,55 +338,10 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
     }
     let seed = stamp(&serde_json::to_string(&q).unwrap_or_default()) & 0xffff;
     let mut b = B { parts: vec![], g: 0, r: Rng::new(seed), w: p.w / SET_PPM };
-    match p.kit.as_str() {
-        "shop" => shop(&mut b, p),
-        "alley" => alley(&mut b, p),
-        "warehouse" => warehouse(&mut b, p),
-        "icehouse" => icehouse(&mut b, p),
-        "tramcab" => tramcab(&mut b, p),
-        "boxcar" => boxcar(&mut b, p),
-        "rail" => rail(&mut b),
-        "tunnel" => tunnel(&mut b, p),
-        "parapet" => parapet(&mut b, p),
-        "breach" => breach(&mut b),
-        "hut" => hut(&mut b, p),
-        "lighthouse" => lighthouse(&mut b, p),
-        "post" => post(&mut b),
-        "nets" => nets(&mut b),
-        "bollards" => bollards(&mut b),
-        "arch" => arch(&mut b),
-        "beacon" => beacon(&mut b, p.flag("out")),
-        "ferry" => ferry(&mut b, p),
-        "reef" => reef(&mut b),
-        "lifeboat" => lifeboat(&mut b),
-        "drape" => club::drape(&mut b, p),
-        "bandstand" => club::bandstand(&mut b, p),
-        "bar" => club::bar(&mut b, p),
-        "booth" => club::booth(&mut b, p),
-        "foyer" => club::foyer(&mut b, p),
-        "palm" => club::palm(&mut b),
-        "ropes" => club::ropes(&mut b),
-        "factory" | "cannery" => factory::factory(&mut b, p),
-        "chains" => factory::chains(&mut b),
-        "shaft" => tower::shaft(&mut b, p),
-        "hoist" => tower::hoist(&mut b, p),
-        "lamproom" => tower::lamproom(&mut b, p),
-        "lens" => tower::lens(&mut b, p),
-        "rampart" => castle::rampart(&mut b, p),
-        "gatehouse" => castle::gatehouse(&mut b, p),
-        "tower" => castle::tower(&mut b, p),
-        "hall" => castle::hall(&mut b, p),
-        "palisade" => castle::palisade(&mut b, p),
-        "cottage" => castle::cottage(&mut b, p),
-        "tree" => castle::tree(&mut b, p),
-        "brazier" => castle::brazier(&mut b),
-        "torch" => {
-            let x = b.w * 0.5;
-            castle::torch(&mut b, x, 1.6, 0.0)
-        }
-        "banner" => castle::banner(&mut b, p),
-        "stakes" => castle::stakes(&mut b),
-        _ => b.wall(WALL, 0.0, 0.0, p.w.max(60.0) / SET_PPM, 3.9, 0.0, Bump::Brick(0.30, 0.13)),
+    match KITS.iter().find(|k| k.0 == p.kit || k.0 == "factory" && p.kit == "cannery") {
+        Some(k) => k.1(&mut b, p),
+        // Whatever it was meant to be, a plain wall stands there meanwhile.
+        None => b.wall(WALL, 0.0, 0.0, p.w.max(60.0) / SET_PPM, 3.9, 0.0, Bump::Brick(0.30, 0.13)),
     }
     for q in &mut b.parts {
         q.finish();
@@ -396,8 +351,59 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
 /// Arguments that change nothing but colours and lettering: a piece is the same
 /// piece, to the last scratch, whatever they say.
 pub const COLOURS: [&str; 4] = ["color", "neon", "paint", "words"];
-/// Kits the Workshop can offer.
-pub const KITS: [&str; 44] = ["rampart", "gatehouse", "tower", "hall", "palisade", "cottage", "tree", "brazier", "torch", "banner", "stakes", "lifeboat", "factory", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "breach", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
+/// How a kit is built: it adds to the wall what the piece says it should have.
+type Kit = fn(&mut B, &Piece);
+/// Every kit there is. A new one is a function and a line here.
+const KITS: &[(&str, Kit)] = &[
+    ("shop", shop),
+    ("alley", alley),
+    ("warehouse", warehouse),
+    ("icehouse", icehouse),
+    ("tramcab", tramcab),
+    ("boxcar", boxcar),
+    ("rail", |b, _| rail(b)),
+    ("tunnel", tunnel),
+    ("parapet", parapet),
+    ("breach", |b, _| breach(b)),
+    ("hut", hut),
+    ("lighthouse", lighthouse),
+    ("post", |b, _| post(b)),
+    ("nets", |b, _| nets(b)),
+    ("bollards", |b, _| bollards(b)),
+    ("arch", |b, _| arch(b)),
+    ("beacon", |b, p| beacon(b, p.flag("out"))),
+    ("ferry", ferry),
+    ("reef", |b, _| reef(b)),
+    ("lifeboat", |b, _| lifeboat(b)),
+    ("drape", club::drape),
+    ("bandstand", club::bandstand),
+    ("bar", club::bar),
+    ("booth", club::booth),
+    ("foyer", club::foyer),
+    ("palm", |b, _| club::palm(b)),
+    ("ropes", |b, _| club::ropes(b)),
+    ("factory", factory::factory),
+    ("chains", |b, _| factory::chains(b)),
+    ("shaft", tower::shaft),
+    ("hoist", tower::hoist),
+    ("lamproom", tower::lamproom),
+    ("lens", tower::lens),
+    ("rampart", castle::rampart),
+    ("gatehouse", castle::gatehouse),
+    ("tower", castle::tower),
+    ("hall", castle::hall),
+    ("palisade", castle::palisade),
+    ("cottage", castle::cottage),
+    ("tree", castle::tree),
+    ("brazier", |b, _| castle::brazier(b)),
+    ("torch", |b, _| { let x = b.w * 0.5; castle::torch(b, x, 1.6, 0.0) }),
+    ("banner", castle::banner),
+    ("stakes", |b, _| castle::stakes(b)),
+];
+/// Their names, for the Workshop.
+pub fn kits() -> Vec<&'static str> {
+    KITS.iter().map(|k| k.0).collect()
+}
 
 fn shop(b: &mut B, p: &Piece) {
     let w = b.w;

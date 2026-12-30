@@ -8,7 +8,7 @@ use haymaker_forge::math::*;
 use haymaker_forge::mesh::{net, pack_n, Mesh, Vtx};
 use haymaker_forge::rig::*;
 use haymaker_forge::scenery::{self, Way};
-use haymaker_forge::sets::{Piece, KITS};
+use haymaker_forge::sets::{kits, Piece};
 use haymaker_forge::skin::{Bind, MAX};
 use haymaker_forge::thin::{thin, Limits};
 use haymaker_forge::{props, Model};
@@ -52,7 +52,7 @@ fn every_thing_and_every_kit_is_there() {
     for m in props::MODELS {
         sound(&scenery::mesh(&props::parts(m), Way { row: 0, px: props::fine(m), wall: false, thing: true }), m);
     }
-    for k in KITS.iter().chain(&["skyline", "rooftops", "harbor", "hills", "keep"]) {
+    for k in kits().into_iter().chain(["skyline", "rooftops", "harbor", "hills", "keep"]) {
         let p: Piece = serde_json::from_value(json!({"kit":k,"x":0,"w":300,"height":120})).unwrap();
         sound(&scenery::piece(&p, 0), k);
     }

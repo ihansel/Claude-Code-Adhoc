@@ -18,7 +18,7 @@ impl World {
         let mut a = Actor {
             id,
             kit,
-            tint: h.tint.clone(),
+            tint: (&h.tint).into(),
             team: 0,
             player: Some(i),
             x: self.cam - 30.0 - 34.0 * i as f32,
@@ -193,7 +193,7 @@ impl World {
             id,
             kit,
             kin,
-            tint: s.tint.clone(),
+            tint: (&s.tint).into(),
             team: 1,
             boss,
             z,
@@ -269,7 +269,7 @@ impl World {
         }
         if !s.item.is_empty() {
             let uses = self.data.items.get(&s.item).map(|d| d.uses).unwrap_or(5);
-            a.item = Some(Held { item: s.item.clone(), uses });
+            a.item = Some(Held { item: (&s.item).into(), uses });
         }
         if a.x > 0.0 {
             a.mind.side = if a.mind.side == ENTER_WALK { ENTER_WALK } else { a.mind.side };

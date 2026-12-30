@@ -11,7 +11,7 @@ pub struct GameData {
     pub tuning: Tuning,
     pub anims: Library,
     pub fighters: BTreeMap<String, Fighter>,
-    pub items: BTreeMap<String, ItemDef>,
+    pub items: Items,
     /// The kinds of hazard, by name.
     pub hazards: Vec<HazardKind>,
     /// The devices a stage can have, in the order of their turns.

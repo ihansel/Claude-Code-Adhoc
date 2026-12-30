@@ -2,6 +2,7 @@
 //! numbers, is `hazards.jsonc`; here is what the numbers mean.
 
 use super::*;
+use haymaker_forge::exact;
 
 /// How far over the top of a hazard somebody still falls into it who was knocked
 /// there, and how much less wide and more deep it is for them: it is their middle
@@ -175,7 +176,7 @@ impl World {
 impl HazardKind {
     /// What it does to whoever it touches.
     pub(crate) fn hit(&self) -> Hit {
-        Hit { react: React::Launch, lift: self.lift, push: self.push, stop: self.stop, fx: self.fx.clone(), sfx: self.sfx.clone(), ..Hit::default() }
+        Hit { react: React::Launch, lift: self.lift, push: self.push, stop: self.stop, fx: self.fx, sfx: self.sfx, ..Hit::default() }
     }
     /// What it costs a boss.
     pub(crate) fn toll(&self, h: &Hazard, v: &Actor) -> f32 {
@@ -197,7 +198,7 @@ impl Hazard {
     /// The stretch of street the lamp lights, if any.
     pub fn lit(&self, tick: f32) -> Option<[f32; 2]> {
         let a = self.turn(tick);
-        let at = |a: f32| self.x + NEAR * a.clamp(-1.5, 1.5).tan();
+        let at = |a: f32| self.x + NEAR * exact::tan(a.clamp(-1.5, 1.5));
         (a.abs() < 1.25).then(|| [at(a - FAN), at(a + FAN)])
     }
 }

@@ -14,6 +14,7 @@ pub(crate) fn one() -> f32 {
     1.0
 }
 
+mod name;
 mod tuning;
 mod moves;
 mod fighter;
@@ -25,6 +26,7 @@ mod files;
 mod typed;
 mod check;
 mod load;
+pub use name::*;
 pub use tuning::*;
 pub use moves::*;
 pub use fighter::*;

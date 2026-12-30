@@ -44,7 +44,7 @@ pub fn trail_color(f: &Fighter) -> Rgb {
 
 pub fn held(w: &World, a: &Actor) -> Option<String> {
     if let Some(h) = &a.item {
-        return Some(h.item.clone());
+        return Some(h.item.into());
     }
     if a.st == St::Attack {
         // Something this move alone brings with it, until it is thrown.
@@ -450,7 +450,7 @@ impl Crew {
                 let mid = k.chest.lerp(k.head, if fish { 0.80 } else { 1.18 });
                 let (low, over) = if fish { (0.20, 7.78) } else { (0.10, 6.28 + k.rh.x.y.atan2(k.rh.x.x)) };
                 let from = at + v3(mid.x * act.side, mid.y, mid.z);
-                self.shed.push(Shed { kit: a.kit, tint: a.tint.clone(), kin: a.kin, pose: act.p.now.clone(), side: act.side, mid, from, way: -act.side, low, over, t: 0.0 });
+                self.shed.push(Shed { kit: a.kit, tint: a.tint.into(), kin: a.kin, pose: act.p.now.clone(), side: act.side, mid, from, way: -act.side, low, over, t: 0.0 });
             }
             act.hp = a.hp;
             // A floor that moves does the walking for them, or undoes it.
@@ -1721,7 +1721,7 @@ fn noose(v: &mut View, crew: &Crew, w: &World, a: &Actor, t: f32) {
 /// What colour somebody's line is: their own, if it is what they always carry.
 fn cord(w: &World, a: &Actor, item: &str) -> Rgb {
     let f = &w.kits[a.kit].def;
-    let own = f.tints.get(&a.tint).and_then(|t| t.get("accent")).or(f.look.palette.get("accent")).filter(|_| f.hero && f.wields == item);
+    let own = f.tints.get(&*a.tint).and_then(|t| t.get("accent")).or(f.look.palette.get("accent")).filter(|_| f.hero && f.wields == item);
     hex(own.or(w.data.items.get(item).and_then(|d| d.palette.get("accent"))).map_or("#ccb075", |c| c.as_str()))
 }
 

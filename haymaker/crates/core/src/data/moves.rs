@@ -65,7 +65,7 @@ pub enum Joint {
 /// `wall` and `armor` the engine uses itself.
 pub const FX: [&str; 18] = ["spark", "bang", "super", "slash", "ice", "zap", "sing", "steam", "wet", "fire", "grab", "wall", "slam", "parry", "block", "dent", "armor", "wood"];
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Hit {
     pub at: u32,
@@ -80,8 +80,8 @@ pub struct Hit {
     pub react: React,
     /// Depth reach; 0 uses the global default.
     pub z: f32,
-    pub fx: String,
-    pub sfx: String,
+    pub fx: Name,
+    pub sfx: Name,
     pub shake: f32,
     /// Reaches bodies on the ground.
     pub otg: bool,
@@ -92,28 +92,32 @@ pub struct Hit {
     /// Leaves alone whoever is off their feet already.
     pub spares: bool,
 }
+impl Hit {
+    /// A plain jab: whatever a hit in the data does not say.
+    pub const PLAIN: Hit = Hit {
+        at: 0,
+        to: 0,
+        joint: Joint::HandR,
+        r: 14.0,
+        dmg: 6.0,
+        stun: 18,
+        push: 1.8,
+        lift: 0.0,
+        stop: 6,
+        react: React::High,
+        z: 0.0,
+        fx: Name::word("spark"),
+        sfx: Name::word("hit_light"),
+        shake: 0.0,
+        otg: false,
+        heavy: false,
+        bowl: false,
+        spares: false,
+    };
+}
 impl Default for Hit {
     fn default() -> Self {
-        Hit {
-            at: 0,
-            to: 0,
-            joint: Joint::HandR,
-            r: 14.0,
-            dmg: 6.0,
-            stun: 18,
-            push: 1.8,
-            lift: 0.0,
-            stop: 6,
-            react: React::High,
-            z: 0.0,
-            fx: "spark".into(),
-            sfx: "hit_light".into(),
-            shake: 0.0,
-            otg: false,
-            heavy: false,
-            bowl: false,
-            spares: false,
-        }
+        Hit::PLAIN
     }
 }
 
@@ -132,8 +136,8 @@ pub struct Glide {
 #[serde(default, deny_unknown_fields)]
 pub struct Cue {
     pub at: u32,
-    pub sfx: String,
-    pub fx: String,
+    pub sfx: Name,
+    pub fx: Name,
     /// A word drawn across the picture, and how loud it is (1 is a shout).
     pub say: String,
     pub loud: f32,
@@ -145,7 +149,7 @@ pub struct Cue {
     /// `dark`, `ship:call`.
     pub raise: String,
     /// From now on they fight with this item instead of what they `wield`.
-    pub wield: String,
+    pub wield: Name,
     /// Oil goes up in front of them: how far off, how wide, for how many ticks.
     pub burn: [f32; 3],
     /// A camera angle, kept until the next one or the end of the move:
@@ -206,7 +210,7 @@ pub struct Shot {
     pub at: u32,
     /// Key into items; `held` for what is in the hand, `floor` for whatever
     /// weapon lies at their feet.
-    pub item: String,
+    pub item: Name,
     pub vx: f32,
     pub vy: f32,
     pub y: f32,
@@ -253,10 +257,10 @@ pub struct Move {
     /// The page is black and white for as long as it lasts.
     pub ink: bool,
     /// What is heard as it begins, before any warning: a blade drawn.
-    pub sfx: String,
+    pub sfx: Name,
     /// Key into items: something in the right hand for this move alone, drawn
     /// from wherever they keep it. A `shot` in the same move takes it out of it.
-    pub with: String,
+    pub with: Name,
     /// Clip tick at which the feet are back on the ground. A leap waits just
     /// short of it and goes on from there the moment it lands. 0 for none.
     pub land: u32,

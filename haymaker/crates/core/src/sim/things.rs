@@ -2,6 +2,12 @@
 
 use super::*;
 
+/// The side of a thing that is nobody's: it lies there, or is on its way to.
+pub const LOOSE: u8 = 9;
+/// Fire on somebody's trousers, and for how many ticks a hero does not jump again.
+const BURN: Hit = Hit { react: React::Low, fx: Name::word("fire"), sfx: Name::word("burn"), ..Hit::PLAIN };
+const SINGED: u64 = 90;
+
 impl World {
     pub fn hurt_prop(&mut self, k: usize, dmg: f32, y: f32) {
         if self.data.items.get(&self.props[k].item).is_some_and(|d| d.half[0] > 0.0) {
@@ -23,15 +29,13 @@ impl World {
         let p = &mut self.props[k];
         p.hp -= if dmg > 10.0 { 2.0 } else { 1.0 };
         p.jolt = 8;
-        let (x, z, item) = (p.x, p.z, p.item.clone());
+        let (x, z, item, holds) = (p.x, p.z, p.item, p.holds);
         let broke = p.hp <= 0.0;
-        let holds = p.holds.clone();
         self.events.push(Ev::Hit { x, y, z: z + 1.0, dir: 0.0, fx: "wood".into(), power: 0.4, dmg: 0.0, team: 9 });
-        let def = self.data.items.get(&item).cloned().unwrap_or_default();
         self.sfx(if broke { "crate" } else { "knock" }, x);
         if broke {
             self.props[k].gone = true;
-            self.events.push(Ev::Break { x, y: 20.0, z, item: item.clone() });
+            self.events.push(Ev::Break { x, y: 20.0, z, item });
             self.events.push(Ev::Shake(3.0));
             if !holds.is_empty() {
                 let uses = self.data.items.get(&holds).map(|d| d.uses).unwrap_or(1);
@@ -41,8 +45,8 @@ impl World {
                     t.y = 16.0;
                 }
             }
-            if def.blast > 0.0 {
-                self.blast(x, z, def.blast, def.dmg, 0);
+            if let Some((r, dmg)) = self.data.items.get(item).filter(|d| d.blast > 0.0).map(|d| (d.blast, d.dmg)) {
+                self.blast(x, z, r, dmg, 0);
             }
         }
     }
@@ -52,7 +56,7 @@ impl World {
     pub fn drop_item(&mut self, item: &str, uses: u32, x: f32, z: f32) -> u32 {
         let id = self.id();
         let uses = if uses == 0 { self.data.items.get(item).map(|d| d.uses).unwrap_or(1) } else { uses };
-        self.things.push(Thing { id, item: item.into(), x: clamp(x, self.cam + 20.0, self.cam + VIEW_W - 20.0), z: z + 0.5, y: 10.0, vy: 2.6, uses, team: 9, ..Thing::default() });
+        self.things.push(Thing { id, item: Name::of(item), x: clamp(x, self.cam + 20.0, self.cam + VIEW_W - 20.0), z: z + 0.5, y: 10.0, vy: 2.6, uses, team: 9, ..Thing::default() });
         id
     }
 
@@ -64,16 +68,16 @@ impl World {
             t.team == 9 && t.y < 4.0 && self.data.items.get(&t.item).is_some_and(|d| d.kind == "weapon") && (t.x - a.x).abs() < 28.0 && (t.z - a.z).abs() < 14.0
         });
         let Some(i) = near else { return false };
-        let flick = &self.kits[a.kit].def.binds.flick;
+        let kits = self.kits.clone();
+        let flick = &kits[a.kit].def.binds.flick;
         if !flick.is_empty() {
             // No hand free: up off the floor with it, and `shoot` finds it
             // again. If nobody does, it falls back to where it lay.
-            let flick = flick.clone();
             let t = &mut self.things[i];
             (t.vy, t.vx, t.y, t.age) = (6.4, 0.0, 1.0, 0);
             t.x = a.x + a.face * 26.0;
             t.z = a.z + 1.0;
-            return self.start(a, &flick);
+            return self.start(a, flick);
         }
         let t = self.things.remove(i);
         a.item = Some(Held { item: t.item, uses: t.uses });
@@ -86,12 +90,13 @@ impl World {
 
     /// Food and money come up just by walking over them.
     pub(crate) fn scoop(&mut self, a: &mut Actor) {
+        let data = self.data.clone();
         for i in 0..self.things.len() {
             let t = &self.things[i];
             if t.team != 9 || t.gone || t.age < 16 || t.y > 20.0 || (t.x - a.x).abs() > 22.0 || (t.z - a.z).abs() > 13.0 {
                 continue;
             }
-            let Some(d) = self.data.items.get(&t.item).cloned() else { continue };
+            let Some(d) = data.items.get(t.item) else { continue };
             if d.kind != "food" && d.kind != "cash" {
                 continue;
             }
@@ -108,7 +113,7 @@ impl World {
             let text = if d.heal > 0.0 { format!("+{}", d.heal as i32) } else if d.meter > 0.0 { "STAR".into() } else { format!("{}", d.score) };
             self.events.push(Ev::Text { x, y: 40.0, z, text, kind: if d.heal > 0.0 { 3 } else { 0 } });
             if let Some(p) = a.player {
-                self.events.push(Ev::Pickup(p, t_name(&d)));
+                self.events.push(Ev::Pickup(p, d.name.clone()));
             }
         }
     }
@@ -124,7 +129,7 @@ impl World {
                 (t.vx, t.vy, t.vz) = (a.face * s.vx, s.vy, 0.0);
                 t.y = if s.y > 0.0 { s.y } else { t.y.max(40.0) };
                 a.stop = 4;
-                let own = self.data.items.get(&t.item).map(|d| d.fx.clone()).filter(|f| !f.is_empty());
+                let own = self.data.items.get(t.item).map(|d| d.fx).filter(|f| !f.is_empty());
                 self.events.push(Ev::Hit { x: a.x + a.face * 30.0, y: if s.y > 0.0 { s.y + 8.0 } else { 70.0 }, z: a.z + 1.0, dir: a.face, fx: own.unwrap_or("wood".into()), power: 0.4, dmg: 0.0, team: 9 });
                 self.sfx("knock", a.x);
             }
@@ -135,9 +140,9 @@ impl World {
             Some(h) if s.item == "held" || a.team == 0 => (h.item, h.uses),
             Some(h) => {
                 a.item = Some(h);
-                (s.item.clone(), 1)
+                (s.item, 1)
             }
-            None => (s.item.clone(), 1),
+            None => (s.item, 1),
         };
         let tgt = self.find(a.mind.target).map(|i| (self.actors[i].x, self.actors[i].z));
         for n in 0..s.count.max(1) {
@@ -170,7 +175,7 @@ impl World {
                     }
                 }
             }
-            self.things.push(Thing { id, item: item.clone(), x, y, z: a.z + 0.5, vx, vy, vz, uses, team: a.team, owner: a.id, over, ..Thing::default() });
+            self.things.push(Thing { id, item, x, y, z: a.z + 0.5, vx, vy, vz, uses, team: a.team, owner: a.id, over, ..Thing::default() });
         }
         self.sfx("whoosh", a.x);
     }
@@ -191,185 +196,14 @@ impl World {
     }
 
     pub(crate) fn step_things(&mut self) {
-        let g = self.data.tuning.gravity;
+        let data = self.data.clone();
         for i in 0..self.things.len() {
             let mut t = std::mem::take(&mut self.things[i]);
-            t.age += 1;
-            let d = self.data.items.get(&t.item).cloned().unwrap_or_default();
-            let live = t.team != 9;
-            let rolls = live && d.fuse > 0;
-            let mut spent = rolls && t.age >= d.fuse;
-            if live && d.reels && self.reel(&mut t) {
-                self.things[i] = t;
-                continue;
-            }
-            if t.y > 0.0 || t.vy > 0.0 || live {
-                t.x += t.vx;
-                if t.team == 9 {
-                    // What is to be picked up stays where somebody can stand.
-                    let (lo, hi) = self.run.rim();
-                    t.x = clamp(t.x, lo, hi);
-                }
-                t.z = clamp(t.z + t.vz, 0.0, self.depth());
-                t.vy -= g * if live { d.gravity } else { 1.0 };
-                t.y += t.vy;
-                t.spin += t.vx * 5.0 + d.spin * t.vx.signum();
-                if rolls && !spent {
-                    self.roll(&mut t);
-                }
-            }
-            if spent {
-                (t.y, t.vy) = (0.0, -1.0);
-            }
-            if live {
-                for k in 0..self.actors.len() {
-                    let v = &self.actors[k];
-                    if v.team == t.team || !v.alive() || matches!(v.st, St::Down | St::GetUp | St::Thrown | St::Pose | St::Enter) || v.st == St::Fly && d.uses > 1 && rolls {
-                        continue;
-                    }
-                    let kk = &self.kits[v.kit];
-                    if t.over > 0.0 && self.find(t.owner).is_some_and(|o| (v.x - self.actors[o].x).abs() < t.over) {
-                        continue;
-                    }
-                    if (v.x - t.x).abs() > kk.half + 9.0 || (v.z - t.z).abs() > 14.0 || t.y > v.y + kk.tall || t.y < v.y - 4.0 {
-                        continue;
-                    }
-                    if v.untouchable() {
-                        if v.st == St::Dodge && v.t < 10 && !v.perfect {
-                            self.perfect_dodge(k, f32::NAN);
-                        }
-                        continue;
-                    }
-                    if v.st == St::Parry && v.t <= self.data.tuning.parry_window {
-                        // Send it back where it came from.
-                        let v = &mut self.actors[k];
-                        t.team = v.team;
-                        t.owner = v.id;
-                        t.vx = -t.vx * 1.4;
-                        t.vz = 0.0;
-                        t.vy = t.vy.max(1.0);
-                        v.stop = 8;
-                        v.perfect = true;
-                        v.meter = (v.meter + 10.0).min(100.0);
-                        self.events.push(Ev::Hit { x: t.x, y: t.y, z: t.z, dir: t.vx.signum(), fx: "parry".into(), power: 0.7, dmg: 0.0, team: 0 });
-                        self.sfx("parry", t.x);
-                        break;
-                    }
-                    let owner = self.find(t.owner);
-                    let mul = owner.map(|o| if self.actors[o].team == 0 { self.actors[o].mods.get("weapon") * self.actors[o].mods.get("power") * self.data.tuning.hero_damage } else { self.data.tuning.enemy_damage }).unwrap_or(1.0);
-                    let h = Hit {
-                        react: if d.react == React::High { React::Low } else { d.react },
-                        lift: 4.6,
-                        push: 2.8,
-                        stop: 7,
-                        stun: 24,
-                        fx: d.fx.clone(),
-                        sfx: d.sfx.clone(),
-                        ..Hit::default()
-                    };
-                    let dmg = d.dmg * 1.2 * mul;
-                    let dir = if t.vx == 0.0 { 1.0 } else { t.vx.signum() };
-                    let mut v = std::mem::take(&mut self.actors[k]);
-                    let at = (t.x, t.y, t.z.max(v.z));
-                    let met = self.shield(&mut v, dmg, dir, at);
-                    if !met {
-                        self.wound(&mut v, &h, dmg, dir, t.owner, t.team, at);
-                    }
-                    let mut caught = d.reels && !met && v.alive() && v.st == St::Stun;
-                    if let (true, true, Some(o)) = (d.reels, v.alive(), owner.filter(|o| self.actors[*o].team == 0)) {
-                        let st = &self.kits[v.kit].def.stats;
-                        let ok = st.grab && !v.boss && st.weight <= d.pulls;
-                        let mut a = std::mem::take(&mut self.actors[o]);
-                        a.linked = true;
-                        a.victim = v.id;
-                        a.stop = 7;
-                        let on = self.kits[a.kit].moves[a.mv].shot.as_ref().map(|s| s.pull.clone()).filter(|_| a.st == St::Attack && a.y <= 0.0).unwrap_or_default();
-                        if ok && !met {
-                            // Out of the air too, if that is where they are.
-                            caught = true;
-                            (v.st, v.t, v.touch, v.ct, v.vx, v.spin, v.spin_v) = (St::Stun, 0, 40, 0.0, 0.0, 0.0, 0.0);
-                            v.clip = self.kits[v.kit].clip("hauled");
-                            v.stop = v.stop.max(8);
-                            self.events.push(Ev::Shake(4.0));
-                            self.sfx("snap", t.x);
-                        } else if self.start(&mut a, &on) {
-                            // Nobody shifts him. So be it.
-                            t.pull = true;
-                            t.gone = false;
-                            a.stop = 9;
-                            self.events.push(Ev::Shake(5.0));
-                            self.sfx("snap", t.x);
-                        }
-                        self.actors[o] = a;
-                    }
-                    let vid = v.id;
-                    self.actors[k] = v;
-                    if d.reels {
-                        t.hook = if caught || t.pull { vid } else { BACK };
-                        t.vx = 0.0;
-                        t.age = 0;
-                    } else if d.burns > 0 || d.blast > 0.0 {
-                        t.y = 0.0;
-                        t.vy = -1.0;
-                        spent = true;
-                    } else if rolls && t.uses > 1 {
-                        // Heavier than they are: on to the next.
-                        t.uses -= 1;
-                        t.vx *= 0.94;
-                        t.vy = 2.4;
-                        t.jolt = 8;
-                        t.hits += 1;
-                        let word = self.run.def.sluice.as_ref().map(|s| s.bowled.clone());
-                        if let Some(text) = word.filter(|_| t.hits == 2 && t.team != 1) {
-                            self.events.push(Ev::Text { x: t.x, y: 150.0, z: t.z, text, kind: 2 });
-                        }
-                    } else {
-                        t.vx *= -0.25;
-                        t.vy = 3.0;
-                        t.team = 9;
-                        t.uses = t.uses.saturating_sub(3);
-                        if t.uses == 0 {
-                            t.gone = true;
-                            self.events.push(Ev::Break { x: t.x, y: t.y, z: t.z, item: t.item.clone() });
-                        }
-                    }
-                    break;
-                }
-            }
-            if t.y <= 0.0 && t.vy <= 0.0 {
-                t.y = 0.0;
-                if rolls && !spent {
-                    t.vy = if t.vy < -2.0 { -t.vy * 0.3 } else { 0.0 };
-                } else if t.team != 9 && (d.burns > 0 || d.blast > 0.0) {
-                    if d.burns > 0 {
-                        self.fires.push(Fire { x: t.x, z: t.z, r: 34.0, ttl: d.burns, team: t.team });
-                        self.events.push(Ev::Burst { x: t.x, y: 8.0, z: t.z, r: 34.0 });
-                        self.sfx("glass", t.x);
-                        self.sfx("fire", t.x);
-                    }
-                    if d.blast > 0.0 {
-                        self.blast(t.x, t.z, d.blast, d.dmg, t.owner);
-                    }
-                    t.gone = true;
-                } else {
-                    if t.vy < -2.0 {
-                        t.vy = -t.vy * 0.35;
-                        t.vx *= 0.5;
-                        self.sfx("clink", t.x);
-                    } else {
-                        t.vy = 0.0;
-                        t.vx = 0.0;
-                        t.spin = 0.0;
-                    }
-                    t.team = 9;
-                    if d.kind == "shot" {
-                        t.gone = true;
-                    }
-                }
-            }
-            if t.x < self.cam - 120.0 || t.x > self.cam + VIEW_W + 120.0 {
-                t.gone = t.gone || t.team != 9 || t.x < self.cam - 120.0;
-            }
+            let d = match data.items.get(t.item) {
+                Some(d) => d,
+                None => &ItemDef::default(),
+            };
+            self.step_thing(&mut t, d);
             self.things[i] = t;
         }
         for p in &mut self.props {
@@ -377,14 +211,209 @@ impl World {
         }
     }
 
+    /// One thing for one tick: it moves, it meets somebody, it comes down.
+    fn step_thing(&mut self, t: &mut Thing, d: &ItemDef) {
+        t.age += 1;
+        let live = t.team != LOOSE;
+        let rolls = live && d.fuse > 0;
+        let mut spent = rolls && t.age >= d.fuse;
+        if live && d.reels && self.reel(t, d) {
+            return;
+        }
+        if t.y > 0.0 || t.vy > 0.0 || live {
+            t.x += t.vx;
+            if t.team == LOOSE {
+                // What is to be picked up stays where somebody can stand.
+                let (lo, hi) = self.run.rim();
+                t.x = clamp(t.x, lo, hi);
+            }
+            t.z = clamp(t.z + t.vz, 0.0, self.depth());
+            t.vy -= self.data.tuning.gravity * if live { d.gravity } else { 1.0 };
+            t.y += t.vy;
+            t.spin += t.vx * 5.0 + d.spin * t.vx.signum();
+            if rolls && !spent {
+                self.roll(t);
+            }
+        }
+        if spent {
+            (t.y, t.vy) = (0.0, -1.0);
+        }
+        if live {
+            if let Some(k) = self.meets(t, d) {
+                spent |= self.strike(t, d, k);
+            }
+        }
+        if t.y <= 0.0 && t.vy <= 0.0 {
+            t.y = 0.0;
+            if rolls && !spent {
+                t.vy = if t.vy < -2.0 { -t.vy * 0.3 } else { 0.0 };
+            } else {
+                self.comes_down(t, d);
+            }
+        }
+        if t.x < self.cam - 120.0 || t.x > self.cam + VIEW_W + 120.0 {
+            t.gone = t.gone || t.team != LOOSE || t.x < self.cam - 120.0;
+        }
+    }
+
+    /// Whom something in flight has reached, if they do not slip it.
+    fn meets(&mut self, t: &Thing, d: &ItemDef) -> Option<usize> {
+        for k in 0..self.actors.len() {
+            let v = &self.actors[k];
+            if v.team == t.team || !v.alive() || matches!(v.st, St::Down | St::GetUp | St::Thrown | St::Pose | St::Enter) || v.st == St::Fly && d.uses > 1 && d.fuse > 0 {
+                continue;
+            }
+            let kk = &self.kits[v.kit];
+            if t.over > 0.0 && self.find(t.owner).is_some_and(|o| (v.x - self.actors[o].x).abs() < t.over) {
+                continue;
+            }
+            if (v.x - t.x).abs() > kk.half + 9.0 || (v.z - t.z).abs() > 14.0 || t.y > v.y + kk.tall || t.y < v.y - 4.0 {
+                continue;
+            }
+            if !v.untouchable() {
+                return Some(k);
+            }
+            if v.st == St::Dodge && v.t < SLIPS && !v.perfect {
+                self.perfect_dodge(k, f32::NAN);
+            }
+        }
+        None
+    }
+
+    /// Something thrown meets somebody, and what becomes of it. Whether it goes
+    /// off, there and then.
+    fn strike(&mut self, t: &mut Thing, d: &ItemDef, k: usize) -> bool {
+        let data = self.data.clone();
+        let tune = &data.tuning;
+        let v = &mut self.actors[k];
+        if v.st == St::Parry && v.t <= tune.parry_window {
+            // Send it back where it came from.
+            t.team = v.team;
+            t.owner = v.id;
+            t.vx = -t.vx * 1.4;
+            t.vz = 0.0;
+            t.vy = t.vy.max(1.0);
+            v.stop = 8;
+            v.perfect = true;
+            v.meter = (v.meter + tune.meter.back).min(100.0);
+            self.events.push(Ev::Hit { x: t.x, y: t.y, z: t.z, dir: t.vx.signum(), fx: "parry".into(), power: 0.7, dmg: 0.0, team: 0 });
+            self.sfx("parry", t.x);
+            return false;
+        }
+        let owner = self.find(t.owner);
+        let mul = owner.map(|o| &self.actors[o]).map_or(1.0, |o| if o.team == 0 { o.mods.get("weapon") * o.mods.get("power") * tune.hero_damage } else { tune.enemy_damage });
+        let h = Hit { react: if d.react == React::High { React::Low } else { d.react }, lift: 4.6, push: 2.8, stop: 7, stun: 24, fx: d.fx, sfx: d.sfx, ..Hit::PLAIN };
+        let dmg = d.dmg * 1.2 * mul;
+        let dir = if t.vx == 0.0 { 1.0 } else { t.vx.signum() };
+        let hero = owner.filter(|o| self.actors[*o].team == 0);
+        let (vid, caught) = self.lend(k, |w, v| {
+            let at = (t.x, t.y, t.z.max(v.z));
+            let met = w.shield(v, dmg, dir, at);
+            if !met {
+                w.wound(v, &h, dmg, dir, t.owner, t.team, at);
+            }
+            let bites = d.reels && !met && v.alive() && v.st == St::Stun;
+            let caught = match hero {
+                Some(o) if d.reels && v.alive() => w.lend(o, |w, a| w.hooks(a, v, t, d, met)) || bites,
+                _ => bites,
+            };
+            (v.id, caught)
+        });
+        if d.reels {
+            t.hook = if caught || t.pull { vid } else { BACK };
+            t.vx = 0.0;
+            t.age = 0;
+        } else if d.burns > 0 || d.blast > 0.0 {
+            t.y = 0.0;
+            t.vy = -1.0;
+            return true;
+        } else if d.fuse > 0 && t.uses > 1 {
+            // Heavier than they are: on to the next.
+            t.uses -= 1;
+            t.vx *= 0.94;
+            t.vy = 2.4;
+            t.jolt = 8;
+            t.hits += 1;
+            if let Some(s) = self.run.def.sluice.as_ref().filter(|_| t.hits == 2 && t.team != 1) {
+                self.events.push(Ev::Text { x: t.x, y: 150.0, z: t.z, text: s.bowled.clone(), kind: 2 });
+            }
+        } else {
+            t.vx *= -0.25;
+            t.vy = 3.0;
+            t.team = LOOSE;
+            t.uses = t.uses.saturating_sub(3);
+            if t.uses == 0 {
+                t.gone = true;
+                self.events.push(Ev::Break { x: t.x, y: t.y, z: t.z, item: t.item });
+            }
+        }
+        false
+    }
+
+    /// A hero's hook is in somebody. Whether they come along; if they will not,
+    /// and there is a move for that, it is the hero who goes to them.
+    fn hooks(&mut self, a: &mut Actor, v: &mut Actor, t: &mut Thing, d: &ItemDef, met: bool) -> bool {
+        a.linked = true;
+        a.victim = v.id;
+        a.stop = 7;
+        let kits = self.kits.clone();
+        let st = &kits[v.kit].def.stats;
+        if st.grab && !v.boss && st.weight <= d.pulls && !met {
+            // Out of the air too, if that is where they are.
+            (v.st, v.t, v.touch, v.ct, v.vx, v.spin, v.spin_v) = (St::Stun, 0, 40, 0.0, 0.0, 0.0, 0.0);
+            v.clip = kits[v.kit].clip("hauled");
+            v.stop = v.stop.max(8);
+            self.events.push(Ev::Shake(4.0));
+            self.sfx("snap", t.x);
+            return true;
+        }
+        let on = kits[a.kit].moves[a.mv].shot.as_ref().filter(|_| a.st == St::Attack && a.y <= 0.0).map_or("", |s| &s.pull);
+        if self.start(a, on) {
+            // Nobody shifts him. So be it.
+            t.pull = true;
+            t.gone = false;
+            a.stop = 9;
+            self.events.push(Ev::Shake(5.0));
+            self.sfx("snap", t.x);
+        }
+        false
+    }
+
+    /// It has reached the floor: it burns, goes off, bounces or lies there.
+    fn comes_down(&mut self, t: &mut Thing, d: &ItemDef) {
+        if t.team != LOOSE && (d.burns > 0 || d.blast > 0.0) {
+            if d.burns > 0 {
+                self.fires.push(Fire { x: t.x, z: t.z, r: 34.0, ttl: d.burns, team: t.team });
+                self.events.push(Ev::Burst { x: t.x, y: 8.0, z: t.z, r: 34.0 });
+                self.sfx("glass", t.x);
+                self.sfx("fire", t.x);
+            }
+            if d.blast > 0.0 {
+                self.blast(t.x, t.z, d.blast, d.dmg, t.owner);
+            }
+            t.gone = true;
+            return;
+        }
+        if t.vy < -2.0 {
+            t.vy = -t.vy * 0.35;
+            t.vx *= 0.5;
+            self.sfx("clink", t.x);
+        } else {
+            t.vy = 0.0;
+            t.vx = 0.0;
+            t.spin = 0.0;
+        }
+        t.team = LOOSE;
+        t.gone |= d.kind == "shot";
+    }
+
     /// A hook on a line: out, home again, or with somebody on it. Returns
     /// whether it has already been moved.
-    pub(crate) fn reel(&mut self, t: &mut Thing) -> bool {
+    pub(crate) fn reel(&mut self, t: &mut Thing, d: &ItemDef) -> bool {
         let Some(o) = self.find(t.owner) else {
             t.gone = true;
             return true;
         };
-        let d = self.data.items.get(&t.item).cloned().unwrap_or_default();
         let hero = self.actors[o].team == 0;
         let (ox, oy, oz) = (self.actors[o].x + self.actors[o].face * 20.0, self.actors[o].y + 70.0, self.actors[o].z);
         // Hit whoever holds the line and it goes slack.
@@ -428,7 +457,7 @@ impl World {
         if t.hook == BACK {
             let (dx, dy) = (ox - t.x, oy - t.y);
             if t.load != 0 {
-                return self.tow(t, o, &d, slack);
+                return self.tow(t, o, d, slack);
             }
             t.x += clamp(dx * 0.25, -d.home, d.home);
             t.y += dy * 0.25;
@@ -536,38 +565,36 @@ impl World {
             return;
         }
         for fi in 0..self.fires.len() {
-            let f = self.fires[fi].clone();
+            let f = self.fires[fi];
             for i in 0..self.actors.len() {
                 let v = &self.actors[i];
                 if v.id == 0 || v.team == f.team || !v.hittable() || v.y > 14.0 || matches!(v.st, St::Fly | St::Down | St::Held) {
                     continue;
                 }
                 if (v.x - f.x).abs() < f.r && (v.z - f.z).abs() < f.r * 0.45 {
-                    let mut v = std::mem::take(&mut self.actors[i]);
-                    // Once it makes a hero jump, and clear of it. After that it
-                    // only hurts: nobody is held in a fire by the fire.
-                    if v.team == 0 {
-                        let out = if v.x >= f.x { 1.0 } else { -1.0 };
-                        if v.burnt > 0 && self.tick < v.burnt + 90 {
-                            v.hp = (v.hp - 2.0).max(1.0);
-                            v.flash = 3;
-                            self.events.push(Ev::Hit { x: v.x, y: 30.0, z: v.z + 1.0, dir: out, fx: "fire".into(), power: 0.1, dmg: 2.0, team: f.team });
-                        } else {
-                            v.burnt = self.tick.max(1);
-                            let h = Hit { react: React::Low, stun: 10, push: 5.0, stop: 3, fx: "fire".into(), sfx: "burn".into(), ..Hit::default() };
-                            let at = (v.x, 30.0, v.z + 1.0);
-                            self.wound(&mut v, &h, 5.0, out, 0, f.team, at);
-                        }
-                        self.actors[i] = v;
-                        continue;
-                    }
-                    let h = Hit { react: React::Low, stun: 14, push: 0.6, stop: 2, fx: "fire".into(), sfx: "burn".into(), ..Hit::default() };
-                    let at = (v.x, 30.0, v.z + 1.0);
-                    let who = self.actors.iter().find(|a| a.id != 0 && a.team == f.team).map(|a| a.id).unwrap_or(0);
-                    self.wound(&mut v, &h, 5.0, 0.0, who, f.team, at);
-                    self.actors[i] = v;
+                    self.lend(i, |w, v| w.scorch(v, &f));
                 }
             }
+        }
+    }
+
+    /// What a fire does to whoever stands in it, three times a second.
+    fn scorch(&mut self, v: &mut Actor, f: &Fire) {
+        let at = (v.x, 30.0, v.z + 1.0);
+        if v.team != 0 {
+            let who = self.actors.iter().find(|a| a.id != 0 && a.team == f.team).map_or(0, |a| a.id);
+            return self.wound(v, &Hit { stun: 14, push: 0.6, stop: 2, ..BURN }, 5.0, 0.0, who, f.team, at);
+        }
+        // Once it makes a hero jump, and clear of it. After that it only
+        // hurts: nobody is held in a fire by the fire.
+        let out = if v.x >= f.x { 1.0 } else { -1.0 };
+        if v.burnt > 0 && self.tick < v.burnt + SINGED {
+            v.hp = (v.hp - 2.0).max(1.0);
+            v.flash = 3;
+            self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2, dir: out, fx: BURN.fx, power: 0.1, dmg: 2.0, team: f.team });
+        } else {
+            v.burnt = self.tick.max(1);
+            self.wound(v, &Hit { stun: 10, push: 5.0, stop: 3, ..BURN }, 5.0, out, 0, f.team, at);
         }
     }
 

@@ -378,7 +378,7 @@ impl App {
                 }
                 a.kit = kit;
                 a.clip = clip;
-                a.tint.clear();
+                a.tint = Default::default();
                 a.face = 1.0;
                 a.x = cam + if u < 60.0 { -60.0 + u * 4.2 } else { 192.0 };
                 a.z = 84.0;

@@ -78,8 +78,8 @@ pub struct HazardKind {
     pub lift: f32,
     pub push: f32,
     pub stop: u32,
-    pub fx: String,
-    pub sfx: String,
+    pub fx: Name,
+    pub sfx: Name,
     /// What it costs a boss, times `dmg`, and at least this share of their health.
     pub boss: f32,
     pub least: f32,

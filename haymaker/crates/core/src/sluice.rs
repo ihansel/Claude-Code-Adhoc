@@ -177,7 +177,7 @@ impl World {
         let x = self.cam + if s.pull > 0.0 { -60.0 } else { VIEW_W + 60.0 };
         let id = self.id();
         self.run.gate.sent += 1;
-        self.things.push(Thing { id, item: s.keg.clone(), x, z: clamp(z, 10.0, deep - 10.0), vx: s.pull * 3.0, uses: 3, team: ADRIFT, ..Thing::default() });
+        self.things.push(Thing { id, item: (&s.keg).into(), x, z: clamp(z, 10.0, deep - 10.0), vx: s.pull * 3.0, uses: 3, team: ADRIFT, ..Thing::default() });
     }
     /// Whatever stands in it leans; whatever lies in it goes.
     fn wash(&mut self, s: &Sluice) {

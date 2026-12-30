@@ -28,6 +28,8 @@ pub struct Tuning {
     pub combo_timeout: u32,
     /// How much heavier a body gets with every juggle hit.
     pub juggle_weight: f32,
+    /// How much less every blow of a juggle does than the one before.
+    pub juggle_scale: f32,
     pub wall_bounce: f32,
     pub parry_window: u32,
     pub dodge_invuln: u32,
@@ -88,8 +90,69 @@ pub struct Tuning {
     pub insets: f32,
     /// How loud people grunt and shout, against the usual. 0: not at all.
     pub voices: f32,
+    pub lunge: Lunge,
+    pub flight: Flight,
+    pub meter: Meter,
     pub duet: Duet,
     pub spite: Spite,
+}
+
+/// How far a blow goes to meet whoever it is meant for, in units, and how fast
+/// at most, in units a tick.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Lunge {
+    /// The second blow of a chain and all after it: they go after whoever the
+    /// one before has sent back.
+    pub chain: [f32; 2],
+    /// A hero's first, and one of the gang's.
+    pub hero: [f32; 2],
+    pub foe: [f32; 2],
+}
+impl Default for Lunge {
+    fn default() -> Self {
+        Lunge { chain: [92.0, 17.0], hero: [60.0, 9.0], foe: [34.0, 6.0] }
+    }
+}
+
+/// How somebody goes through the air who has been sent there.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Flight {
+    /// Speed upwards, in units a tick, where the hit does not say: off the
+    /// ground, and for one more blow in the air.
+    pub lift: f32,
+    pub again: f32,
+    /// They leave the fist this many times as fast as the push says, and settle
+    /// to this share of it: like a shot, and then only so far.
+    pub burst: f32,
+    pub cruise: f32,
+}
+impl Default for Flight {
+    fn default() -> Self {
+        Flight { lift: 4.6, again: 2.7, burst: 1.82, cruise: 0.62 }
+    }
+}
+
+/// What fills the super meter, which is full at 100.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Meter {
+    /// For every blow that lands, and for every point of damage it does.
+    pub hit: f32,
+    pub dmg: f32,
+    /// For every point of damage taken.
+    pub hurt: f32,
+    /// For a blow turned aside, and for one slipped at the last moment.
+    pub parry: f32,
+    pub slip: f32,
+    /// For something thrown that is sent back.
+    pub back: f32,
+}
+impl Default for Meter {
+    fn default() -> Self {
+        Meter { hit: 0.8, dmg: 0.14, hurt: 0.35, parry: 14.0, slip: 8.0, back: 10.0 }
+    }
 }
 
 /// Blows on somebody who is beaten and has not come down yet.
@@ -140,6 +203,9 @@ impl Default for Duet {
 impl Default for Tuning {
     fn default() -> Self {
         Tuning {
+            lunge: Lunge::default(),
+            flight: Flight::default(),
+            meter: Meter::default(),
             duet: Duet::default(),
             spite: Spite::default(),
             pace: 1.0,
@@ -157,6 +223,7 @@ impl Default for Tuning {
             chain_window: 26,
             combo_timeout: 130,
             juggle_weight: 0.11,
+            juggle_scale: 0.10,
             wall_bounce: 0.62,
             parry_window: 11,
             dodge_invuln: 18,

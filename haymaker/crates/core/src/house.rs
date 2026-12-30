@@ -270,7 +270,7 @@ impl World {
             !hits
         });
         for [x, z] in down {
-            self.events.push(Ev::Break { x, y: 14.0, z, item: h.item.clone() });
+            self.events.push(Ev::Break { x, y: 14.0, z, item: (&h.item).into() });
             self.sfx("glass", x);
             for i in 0..self.actors.len() {
                 let v = &self.actors[i];

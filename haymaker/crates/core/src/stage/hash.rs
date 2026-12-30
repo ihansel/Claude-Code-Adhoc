@@ -3,7 +3,8 @@
 use super::*;
 
 impl World {
-    /// A fingerprint of the whole fight: equal inputs must give equal hashes.
+    /// A quick fingerprint of what can be seen of the fight. For every field there
+    /// is, see [`World::digest`].
     pub fn hash(&self) -> u64 {
         let mut h = 0xcbf2_9ce4_8422_2325u64 ^ self.tick;
         let mut put = |v: u32| h = (h ^ v as u64).wrapping_mul(0x100_0000_01b3);

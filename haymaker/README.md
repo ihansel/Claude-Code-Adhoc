@@ -100,6 +100,9 @@ in the Files tab, save the text, and run:
     $H brawl 10 0.6              # can a big fight be read? how often are three bodies one heap?
     $H reach                     # which presses land, from how far away?
     $H schema folder             # the shape of every data file, for your editor
+    $H bench                     # what a tick costs, a save, and going back eight frames
+    $H record fight.json lighthouse rook+juno   # write a fight down
+    $H replay fight.json         # play it again: is it the same to the bit?
     $H songs read                # look for notes that clash with their chord
     $H songs folder              # render the music to WAV
     cargo test --profile quick   # every move, every stage, every road through the story

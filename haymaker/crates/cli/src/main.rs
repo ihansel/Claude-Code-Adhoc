@@ -966,6 +966,34 @@ fn main() {
                 None => println!("{}", now.join("\n")),
             }
         }
+        "record" => {
+            // Has bots play a stage and writes the fight down: record <file> <stage> <hero[+hero]> [seed]
+            let (Some(f), Some(st), Some(who)) = (a.get(2), a.get(3).filter(|s| g.stages.contains_key(*s)), a.get(4)) else {
+                eprintln!("record <file> <stage> <hero[+hero]> [seed]");
+                std::process::exit(1)
+            };
+            let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+            let r = trace::record(&Rc::new(g), &kits, st, &who.split('+').collect::<Vec<_>>(), a.get(5).and_then(|s| s.parse().ok()).unwrap_or(1));
+            let text = serde_json::to_string(&r).unwrap() + "\n";
+            println!("{} ticks in {} bytes", r.ticks, text.len());
+            std::fs::write(f, text).unwrap();
+        }
+        "replay" => {
+            // Plays a fight that has been written down, and says whether it is still the same one: replay <file>
+            let r = a.get(2).ok_or("which file?".to_string()).and_then(|f| std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}")));
+            let r: replay::Replay = r.and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                std::process::exit(1)
+            });
+            let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+            match r.play(&Rc::new(g), &kits, |_| {}) {
+                Ok(w) => println!("{} ticks of {}, the same to the bit; ends {:?}, {}", r.ticks, r.stage, w.run.phase, w.heroes().map(|h| format!("{} with {:.0} health, {} lives and {} points", w.kits[h.kit].id, h.hp, h.lives, h.score)).collect::<Vec<_>>().join(", ")),
+                Err(t) => {
+                    println!("not the same fight any more by tick {t}, and still so {} ticks before", (t - 1) % replay::MARK + 1);
+                    std::process::exit(1)
+                }
+            }
+        }
         "bench" => {
             // What does a tick cost? One core, or the numbers are about the others.
             let g = Rc::new(g);
@@ -983,6 +1011,9 @@ fn main() {
                 all = trace::Cost { ticks: all.ticks + c.ticks, step: all.step + c.step, bot: all.bot + c.bot, worst: all.worst.max(c.worst), asks: all.asks + c.asks, bytes: all.bytes + c.bytes, quiet: all.quiet + c.quiet, crowd: all.crowd + c.crowd };
             }
             line("everything", &all);
+            // And what does it cost to go back? A frame has 16667 us.
+            let c = trace::back(&g, &kits, g.stages.keys().next().unwrap(), &[&heroes[0], &heroes[1]], 7);
+            println!("a copy of a world takes {:.2} us and {:.1} allocations, a digest {:.0} us; back 8 frames, on again and a copy of each {:.0} us, {:.0} at worst", c.save * 1e6, c.asks, c.digest * 1e6, c.eight * 1e6, c.worst * 1e6);
             println!("an actor is {} bytes, a thing {}, a move {}, a world {}", size_of::<Actor>(), size_of::<sim::Thing>(), size_of::<data::Move>(), size_of::<World>());
         }
         "play" => {

@@ -418,7 +418,7 @@ impl World {
         self.sfx("tinned", p.x);
         let id = self.id();
         let vz = self.rng.range(0.1, 0.7);
-        self.things.push(Thing { id, item: h.makes.clone(), x, y: 34.0, z: p.z, vx: out * self.rng.range(1.5, 2.4), vy: 4.6, vz, uses: 1, team: 9, ..Thing::default() });
+        self.things.push(Thing { id, item: (&h.makes).into(), x, y: 34.0, z: p.z, vx: out * self.rng.range(1.5, 2.4), vy: 4.6, vz, uses: 1, team: 9, ..Thing::default() });
         self.feed(v.by, 1000, 12.0);
         if self.foes().next().is_none() {
             self.slow = self.slow.max(self.data.tuning.slowmo_ko);
@@ -431,7 +431,7 @@ impl World {
         if !last {
             let dmg = k.toll(h, v);
             // Where they go from here is not up to the blow.
-            let hit = Hit { react: React::Launch, stop: 14, fx: k.fx.clone(), sfx: k.sfx.clone(), ..Hit::default() };
+            let hit = Hit { react: React::Launch, stop: 14, fx: k.fx, sfx: k.sfx, ..Hit::default() };
             v.poise = 0.0;
             let (by, at) = (v.by, (v.x, 52.0, v.z + 1.0));
             let n = self.events.len();
@@ -549,7 +549,7 @@ impl World {
             return;
         }
         let item = self.tin_of(a);
-        self.events.push(Ev::Break { x: a.x, y: 60.0, z: a.z + 1.0, item });
+        self.events.push(Ev::Break { x: a.x, y: 60.0, z: a.z + 1.0, item: item.into() });
         self.events.push(Ev::Shake(6.0));
         self.sfx("lid", a.x);
         (a.vx, a.y, a.t, a.ct) = (0.0, 0.0, 0, 0.0);

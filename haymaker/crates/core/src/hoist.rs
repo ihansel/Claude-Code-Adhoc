@@ -7,6 +7,7 @@
 use crate::data::*;
 use crate::device::Device;
 use crate::sim::*;
+use haymaker_forge::exact;
 use haymaker_forge::math::{clamp, smoothstep};
 
 pub const DEVICE: Device = Device {
@@ -58,7 +59,7 @@ impl Hoist {
     /// Where the load hangs on its swing, at a tick: how far to the right of the
     /// middle, from -1 to 1.
     pub fn way(&self, t: f32) -> f32 {
-        if self.beat > 0 { (t / self.beat as f32 * std::f32::consts::TAU + self.x * 0.01).sin() } else { 0.0 }
+        if self.beat > 0 { exact::sin(t / self.beat as f32 * std::f32::consts::TAU + self.x * 0.01) } else { 0.0 }
     }
 }
 
@@ -261,7 +262,7 @@ impl World {
             .iter()
             .map(|h| {
                 let id = self.id();
-                self.props.push(Thing { id, item: h.item.clone(), x: h.winch[0], z: clamp(h.winch[1], 2.0, self.run.def.depth), hp: 1.0, team: 9, ..Thing::default() });
+                self.props.push(Thing { id, item: (&h.item).into(), x: h.winch[0], z: clamp(h.winch[1], 2.0, self.run.def.depth), hp: 1.0, team: 9, ..Thing::default() });
                 id
             })
             .collect();

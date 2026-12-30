@@ -71,10 +71,11 @@ impl World {
         let now = self.tick as f32 - 1.0 + k;
         match r.load {
             Load::Up => {
-                let down = smoothstep(0.0, LOWER as f32, r.t as f32 - 1.0 + k);
+                let down = smoothstep(0.0, LOWER as f32, r.t as f32 - 1.0 + self.run.part(k));
                 Some((h.x + h.swing * h.way(now), h.high + 260.0 * (1.0 - down), h.way(now)))
             }
-            Load::Falls => Some((r.x, (r.y - r.vy * (1.0 - k)).max(0.0), h.way(now - r.t as f32) * (1.0 - r.t as f32 / 24.0).max(0.0))),
+            // On the hook it goes by the clock, and swings through anything.
+            Load::Falls => Some((r.x, (r.y - r.vy * (1.0 - self.run.part(k))).max(0.0), h.way(now - r.t as f32) * (1.0 - r.t as f32 / 24.0).max(0.0))),
             Load::Lies => None,
         }
     }

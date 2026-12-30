@@ -16,7 +16,7 @@ const SPECK: f32 = 0.13;
 const SEA_LINE: f32 = 1.30;
 
 pub fn draw(v: &mut View, w: &World, art: &mut Art, now: f32) {
-    let k = clamp(now + 1.0 - w.tick as f32, 0.0, 1.0);
+    let k = w.run.part(clamp(now + 1.0 - w.tick as f32, 0.0, 1.0));
     let (Some(l), Some(r), Some(s)) = (w.lane_at(k), w.run.def.reef.as_ref(), w.run.sea.ship.as_ref()) else { return };
     let (x, hw) = (l.x * M, l.w * M);
     let deep = w.depth() * DEPTH;

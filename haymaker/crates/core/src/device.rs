@@ -85,9 +85,11 @@ impl World {
         }
     }
     pub(crate) fn latch(&mut self) {
+        self.run.held = true;
         self.each(|d, w| (d.latch)(w));
     }
     pub(crate) fn devices(&mut self) {
+        self.run.held = false;
         self.each(|d, w| (d.step)(w));
     }
     pub(crate) fn heard(&mut self, f: &str, by: u32) {

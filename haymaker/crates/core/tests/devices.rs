@@ -220,3 +220,24 @@ fn a_new_device_is_one_table_row() {
     // And a stage without one never hears of it.
     assert!(world(load(), "fishmarket").run.shelf.get::<Ball>().is_none());
 }
+
+/// Between two ticks in which nothing moved there is nothing to see moving: a
+/// super stops the water, too.
+#[test]
+fn the_place_holds_its_breath() {
+    let mut w = world(GameData::load(&files(&[])).unwrap(), "undercroft");
+    w.raise("sluice");
+    while w.front(1.0).is_none() {
+        w.step(&[]);
+    }
+    w.step(&[]);
+    assert!(w.front(1.0) != w.front(0.0), "it is on its way");
+    let at = w.front(1.0);
+    w.hush = 5;
+    while w.hush > 0 {
+        w.step(&[]);
+        assert_eq!((w.front(0.0), w.front(0.5), w.front(1.0)), (at, at, at));
+    }
+    w.step(&[]);
+    assert_eq!(w.front(0.0), at, "and it goes on from where it was");
+}

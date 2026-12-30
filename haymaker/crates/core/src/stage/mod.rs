@@ -72,6 +72,8 @@ pub struct Run {
     /// What the loads over the street are doing, and the winch of each.
     pub rigs: Vec<crate::hoist::Rig>,
     pub winches: Vec<u32>,
+    /// Everybody held their breath this tick, and the place with them.
+    pub held: bool,
     /// What the devices of the game's own keep.
     pub shelf: Shelf,
     /// How often somebody has been told about them, and when.
@@ -86,6 +88,13 @@ pub struct Run {
     pub falls: [u32; 2],
 }
 impl Run {
+    /// How far a picture `k` of the way to the next tick shows the place to be. In
+    /// a tick in which nothing moved it is all the way there already: without that
+    /// a wave shakes by twelve units, sixty times a second, for as long as a super
+    /// goes on in front of it.
+    pub fn part(&self, k: f32) -> f32 {
+        if self.held { 1.0 } else { k }
+    }
     /// How far to either side there is something to stand on.
     pub fn rim(&self) -> (f32, f32) {
         if self.brink[1] > self.brink[0] { (self.brink[0] + 12.0, self.brink[1] - 12.0) } else { (-1e9, 1e9) }

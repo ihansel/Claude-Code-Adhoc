@@ -68,6 +68,7 @@ const DEVICES: &[(&str, Drawn)] = &[
     ("house", bottles),
 ];
 pub fn devices(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
+    let alpha = w.run.part(alpha);
     for (_, draw) in DEVICES.iter().filter(|d| w.fitted(d.0)) {
         draw(v, w, art, alpha, t);
     }

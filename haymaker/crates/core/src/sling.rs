@@ -45,7 +45,7 @@ impl World {
     /// How far over the deck is, in degrees, down on the right above 0.
     pub fn lean(&self, k: f32) -> f32 {
         let Some(s) = &self.run.def.sling else { return 0.0 };
-        let l = self.run.hung.lean;
+        let (l, k) = (self.run.hung.lean, self.run.part(k));
         (l[0] + (l[1] - l[0]) * k) * s.most
     }
     /// The rope that is parting or has parted: which side, and how far gone,

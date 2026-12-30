@@ -53,12 +53,12 @@ impl World {
     /// Where the front of the water is, if it is on its way.
     pub fn front(&self, k: f32) -> Option<f32> {
         let (s, g) = (self.run.def.sluice.as_ref()?, &self.run.gate);
-        let past = g.t as f32 - 1.0 + k - s.tell as f32;
+        let past = g.t as f32 - 1.0 + self.run.part(k) - s.tell as f32;
         (g.t > s.tell).then_some(g.from + s.way() * SPEED * past)
     }
     /// How near the front is to setting out, from 0 to 1.
     pub fn coming(&self, k: f32) -> f32 {
-        let t = self.run.gate.t as f32 - 1.0 + k;
+        let t = self.run.gate.t as f32 - 1.0 + self.run.part(k);
         self.run.def.sluice.as_ref().filter(|s| (1..=s.tell).contains(&self.run.gate.t)).map_or(0.0, |s| clamp(t / s.tell as f32, 0.0, 1.0))
     }
     /// How high the water stands at a place, from 0 to 1.
@@ -67,7 +67,7 @@ impl World {
         if g.t == 0 {
             return 0.0;
         }
-        let t = g.t as f32 - 1.0 + k;
+        let t = g.t as f32 - 1.0 + self.run.part(k);
         let Some(f) = self.front(k) else { return 0.0 };
         let left = 1.0 - smoothstep(0.0, DRAIN, t - (s.tell + s.run) as f32);
         smoothstep(0.0, RISE, (f - x) * s.way()) * left

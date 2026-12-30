@@ -95,7 +95,7 @@ impl World {
     /// How far a train is behind time, part of the way to the next tick.
     pub fn late(&self, k: f32) -> f32 {
         let l = self.run.train.late;
-        mix(l[0], l[1], k)
+        mix(l[0], l[1], self.run.part(k))
     }
     /// Ticks until the wheels lock, if the cord has been pulled.
     pub fn jolt_in(&self) -> Option<u32> {

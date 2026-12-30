@@ -3,8 +3,8 @@
   "name": "THE VIGIL", "line": "Sunset to midnight. They keep coming up the road.",
   "lost": "The gate stood open after that.", "won": "Nobody has kept it this long before.",
   "from": 15, "to": 360, "step": 15,
-  "purse": 4.0, "grow": 0.75, "crowd": [3, 5], "harder": 0.035,
-  "rest": 0.08, "supper": 0.45, "trick": 2, "odds": 0.4, "lives": 3, "spare": 0,
+  "purse": 5.0, "grow": 1.0, "crowd": [3, 6], "harder": 0.16,
+  "rest": 0.03, "supper": 0.35, "trick": 2, "odds": 0.4, "lives": 1, "spare": 0,
   "places": [
     {"stage":"causeway","at":[120,900,1580,2170]},
     {"stage":"causeway","at":[400,1240],"start":["page:eleventh"],"end":["page:"]},

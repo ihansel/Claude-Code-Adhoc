@@ -1,4 +1,4 @@
-//! Inside the Calder Light: the shaft and its winding stair, the platform the
+//! Inside a lighthouse: the shaft and its winding stair, the platform the
 //! oil used to come up on, the lamp room, and the lamp.
 
 use super::*;

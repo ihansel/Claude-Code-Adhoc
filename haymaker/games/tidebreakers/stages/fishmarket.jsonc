@@ -17,7 +17,7 @@
     {"kit":"shop","x":0,"w":250,"color":"#7a4238","sign":"NOODLES","neon":"#ff5a4a","awning":["#c8382e","#efe2c4"],"goods":"noodle","floors":2},
     {"kit":"alley","x":250,"w":110,"color":"#4a4a66","steam":true},
     {"kit":"shop","x":360,"w":290,"color":"#4f6470","sign":"EEL KING","neon":"#3fe0c8","awning":["#1f6d78","#e6e2d0"],"goods":"fish","floors":2,"vert":"EELS"},
-    {"kit":"shop","x":650,"w":210,"color":"#8a6a48","sign":"PAWN","neon":"#ffc23a","shutter":true,"floors":2},
+    {"kit":"shop","x":650,"w":210,"color":"#8a6a48","sign":"PAWN","neon":"#ffc23a","shutter":true,"words":"UNDERTOW","floors":2},
     {"kit":"warehouse","x":860,"w":330,"color":"#5a6a62","sign":"CALDER COLD STORE","number":"7"},
     {"kit":"shop","x":1190,"w":230,"color":"#6a3f58","sign":"ARCADE","neon":"#ff4fa0","goods":"arcade","floors":2,"vert":"PLAY"},
     {"kit":"alley","x":1420,"w":130,"color":"#474a62","steam":true},

@@ -17,6 +17,10 @@ struct Grid<'a> {
     lo: V3,
     n: [usize; 3],
     cells: Vec<Vec<u16>>,
+    /// A box round each part before anything was cut from it, and how much of the
+    /// way to that box is the least its distance can come to: an ellipsoid makes
+    /// itself out nearer than it is, the more so the flatter it is.
+    boxes: Vec<(V3, V3, f32)>,
 }
 const CELL: f32 = 0.6;
 const FAR: f32 = 0.62;
@@ -45,7 +49,20 @@ impl<'a> Grid<'a> {
                 }
             }
         }
-        Grid { parts, lo, n, cells }
+        let boxes = parts.iter().map(|q| {
+            let (mut a, mut b, mut k) = (v3(1e9, 1e9, 1e9), v3(-1e9, -1e9, -1e9), 1.0f32);
+            for p in &q.prims {
+                let e = p.aabb();
+                (a, b) = (low(a, e.0), high(b, e.1));
+                if let Shape::Ellipsoid(r) = p.shape {
+                    k = k.min(r.x.min(r.y).min(r.z) / r.x.max(r.y).max(r.z));
+                }
+            }
+            // Every melt takes a little more off the distance.
+            let g = q.prims.iter().map(|p| p.k * 0.26).sum::<f32>();
+            (a - v3(g, g, g), b + v3(g, g, g), k * k)
+        });
+        Grid { parts, lo, n, cells, boxes: boxes.collect() }
     }
     fn near(&self, p: V3, far: f32) -> f32 {
         let q = (p - self.lo) * (1.0 / CELL);
@@ -53,7 +70,11 @@ impl<'a> Grid<'a> {
         let c = (a(q.z, self.n[2]) * self.n[1] + a(q.y, self.n[1])) * self.n[0] + a(q.x, self.n[0]);
         let mut d = far;
         for i in &self.cells[c] {
-            d = d.min(self.parts[*i as usize].dist(p));
+            let (a, b, k) = self.boxes[*i as usize];
+            let e = v3((a.x - p.x).max(p.x - b.x).max(0.0), (a.y - p.y).max(p.y - b.y).max(0.0), (a.z - p.z).max(p.z - b.z).max(0.0));
+            if d <= 0.0 || e.dot(e) * k < d * d + 1e-6 {
+                d = d.min(self.parts[*i as usize].dist(p));
+            }
         }
         d
     }

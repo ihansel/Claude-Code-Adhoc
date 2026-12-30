@@ -23,7 +23,7 @@
     {"kit":"parapet","x":1736,"w":128,"color":"#5f6a80","seed":4,"first":1,"until":"breach:1"},{"kit":"breach","x":1736,"w":128,"color":"#5f6a80","seed":4,"when":"breach:1"},
     {"kit":"parapet","x":1864,"w":128,"color":"#5f6a80","seed":5,"first":2,"until":"breach:2"},{"kit":"breach","x":1864,"w":128,"color":"#5f6a80","seed":5,"when":"breach:2"},
     {"kit":"parapet","x":1992,"w":128,"color":"#5f6a80","seed":6,"first":0,"until":"breach:3"},{"kit":"breach","x":1992,"w":128,"color":"#5f6a80","seed":6,"when":"breach:3"},
-    {"kit":"lighthouse","x":1940,"w":860,"color":"#d9dce2","bare":true}
+    {"kit":"lighthouse","words":"CALDER LIGHT","x":1940,"w":860,"color":"#d9dce2","bare":true}
   ],
   "front": [{"kit":"bollards","x":380}],
   "lamps": [

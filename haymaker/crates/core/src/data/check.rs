@@ -20,7 +20,7 @@ pub const MOODS: [&str; 8] = ["calm", "angry", "hurt", "laugh", "smug", "shock",
 const GRIPS: [&str; 13] = ["collar", "nape", "neck", "chest", "back", "belt", "waist", "thigh", "ear", "ankle_r", "ankle_l", "wrist_r", "wrist_l"];
 const FLOORS: [&str; 6] = ["asphalt", "deck", "flags", "tiles", "water", "void"];
 const SKIES: [&str; 3] = ["night", "stormsky", "void"];
-const FAR: [&str; 4] = ["skyline", "harbor", "sea", "rooftops"];
+const FAR: [&str; 6] = ["skyline", "harbor", "sea", "rooftops", "hills", "keep"];
 const STATS: [&str; 8] = ["power", "hp", "speed", "meter", "regain", "throw", "weapon", "reach"];
 const FLAGS: [&str; 6] = ["shock_finish", "burn_air", "blast_throw", "slow_dodge", "echo_parry", "thorns"];
 const KINDS: [&str; 5] = ["weapon", "food", "cash", "prop", "shot"];
@@ -404,7 +404,9 @@ impl Check<'_> {
         self.song(file, format_args!("boss_music"), &s.boss_music);
         self.name(file, format_args!("floor.kit"), "floor", &s.floor.kit, FLOORS.into_iter());
         self.name(file, format_args!("sky.kit"), "sky", &s.sky.kit, SKIES.into_iter());
-        for (row, l, all) in [("far", &s.far, &FAR[..]), ("mid", &s.mid, &FAR[..]), ("wall", &s.wall, &sets::KITS[..]), ("front", &s.front, &sets::KITS[..])] {
+        let mut kits = sets::kits();
+        kits.push("cannery"); // what "factory" was called at first
+        for (row, l, all) in [("far", &s.far, &FAR[..]), ("mid", &s.mid, &FAR[..]), ("wall", &s.wall, &kits[..]), ("front", &s.front, &kits[..])] {
             for (n, p) in l.iter().enumerate() {
                 self.name(file, format_args!("{row}[{n}].kit"), "scenery", &p.kit, all.iter().copied());
             }

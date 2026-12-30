@@ -25,56 +25,63 @@ fn kin(a: &Part, b: &Part) -> bool {
     a.mat == b.mat && of(a.line_group) && of(b.line_group)
 }
 
-/// The parts, and the primitives within them, that can matter near one block.
+/// One part as seen from a block: which it is, how far its surface is from the
+/// middle of the block, and those of its primitives that can matter there.
+struct Seen {
+    i: usize,
+    off: f32,
+    pace: f32,
+    list: Near,
+}
+/// What can matter near one block. A distance changes no faster
+/// than one moves, so from a point `t` away from the middle nothing is nearer
+/// than its `off` less `t`: no question below asks a part that cannot
+/// better the answer it has. That is most of them.
 struct Around {
-    list: Vec<(u16, Vec<u16>)>,
+    c: V3,
+    list: Vec<Seen>,
 }
 impl Around {
     fn new(parts: &[Part], c: V3, r: f32) -> Around {
         let mut list = vec![];
         for (i, q) in parts.iter().enumerate() {
             if (c - q.bound.0).len() - q.bound.1 < r {
-                let mut v = vec![];
-                q.close(c, r, &mut v);
-                if !v.is_empty() {
-                    list.push((i as u16, v));
+                let mut near = Near::default();
+                q.close(c, r, &mut near);
+                if !near.list.is_empty() {
+                    let pace = near.list.iter().fold(1.0, |m: f32, l| m.max(l.pace));
+                    list.push(Seen { i, pace, off: q.dist_of(&near, c, f32::MAX), list: near });
                 }
             }
         }
-        Around { list }
+        Around { c, list }
+    }
+    /// The nearest of the parts `of` picks, if any is within `far`.
+    #[inline]
+    fn least(&self, parts: &[Part], p: V3, far: f32, of: impl Fn(usize, &Part) -> bool) -> f32 {
+        let t = (p - self.c).len();
+        let mut d = far;
+        for s in &self.list {
+            let q = &parts[s.i];
+            if s.off - t * s.pace < d && (p - q.bound.0).len() - q.bound.1 < d && of(s.i, q) {
+                d = d.min(q.dist_of(&s.list, p, d));
+            }
+        }
+        d
     }
     /// Distance to the nearest part, if any is within `far`. With `own`, what
     /// runs on from that part does not count. What hangs loose shuts out no
     /// light, nor is any shut out from it: it is somewhere else by the time it is
     /// looked at.
     fn near(&self, parts: &[Part], own: Option<usize>, loose: bool, p: V3, far: f32) -> f32 {
-        let mut d = far;
-        for (i, v) in &self.list {
-            let q = &parts[*i as usize];
-            if own.is_some_and(|o| o != *i as usize && kin(q, &parts[o])) || q.free != loose {
-                continue;
-            }
-            if (p - q.bound.0).len() - q.bound.1 < d {
-                d = d.min(q.dist_of(v, p));
-            }
-        }
-        d
+        self.least(parts, p, far, |i, q| q.free == loose && !own.is_some_and(|o| o != i && kin(q, &parts[o])))
     }
     /// How far to the nearest piece of something else.
     fn seam(&self, parts: &[Part], own: usize, p: V3, s: f32) -> i8 {
-        let far = 0.03 * s;
-        let mut d = far;
-        for (i, v) in &self.list {
-            let (q, o) = (&parts[*i as usize], &parts[own]);
-            // Nor does it draw a line round where it happens to hang.
-            if *i as usize == own || q.free != o.free || kin(q, o) || (q.mat == o.mat && q.line_group == o.line_group) {
-                continue;
-            }
-            if (p - q.bound.0).len() - q.bound.1 < d {
-                d = d.min(q.dist_of(v, p).max(0.0));
-            }
-        }
-        (d / far * 127.0) as i8
+        let (far, o) = (0.03 * s, &parts[own]);
+        // Nor does it draw a line round where it happens to hang.
+        let d = self.least(parts, p, far, |i, q| i != own && q.free == o.free && !kin(q, o) && (q.mat != o.mat || q.line_group != o.line_group));
+        (d.max(0.0) / far * 127.0) as i8
     }
     /// How heavy the outline is here. A limb takes over from the trunk's
     /// outline as it comes clear of it, like a brush being put down.
@@ -83,14 +90,12 @@ impl Around {
         // The trunk keeps its line right up to the limb that covers it.
         let limb = |g: u8| matches!(g, 2 | 3 | 32 | 33);
         let far = if limb(o.line_group) { 0.040 } else { 0.012 } * s;
-        let mut d = far;
-        for (i, v) in &self.list {
-            let q = &parts[*i as usize];
-            if *i as usize != own && limb(q.line_group) != limb(o.line_group) && kin(q, o) {
-                d = d.min(q.dist_of(v, p));
-            }
-        }
-        smoothstep(0.004 * s, far, d)
+        smoothstep(0.004 * s, far, self.least(parts, p, far, |i, q| i != own && limb(q.line_group) != limb(o.line_group) && kin(q, o)))
+    }
+    /// Is it inside any of the parts `of` picks, by as much as `of` says?
+    fn within(&self, parts: &[Part], p: V3, of: impl Fn(usize, &Part) -> Option<f32>) -> bool {
+        let t = (p - self.c).len();
+        self.list.iter().any(|s| s.off - t * s.pace < 0.0 && (p - parts[s.i].bound.0).len() < parts[s.i].bound.1 && of(s.i, &parts[s.i]).is_some_and(|deep| parts[s.i].dist_of(&s.list, p, 0.0) < deep))
     }
     /// Openness and crease for a point on the surface of part `own`.
     fn shade(&self, parts: &[Part], own: usize, p: V3, n: V3, s: f32) -> (u8, i8) {
@@ -102,8 +107,8 @@ impl Around {
         let h = 0.0105 * s;
         let dip = 1.0 - clamp(self.near(parts, Some(own), parts[own].free, p + n * h, h) / h, 0.0, 1.0);
         let h2 = 0.0080 * s;
-        let edge = match self.list.iter().find(|q| q.0 as usize == own) {
-            Some((_, v)) => 1.0 - clamp(-parts[own].dist_of(v, p - n * h2) / h2, 0.0, 1.0),
+        let edge = match self.list.iter().find(|q| q.i == own) {
+            Some(q) => 1.0 - clamp(-parts[own].dist_of(&q.list, p - n * h2, 0.0) / h2, 0.0, 1.0),
             None => 0.0,
         };
         let k = clamp(edge * 1.4 - dip * 1.9, -1.0, 1.0);
@@ -186,13 +191,10 @@ pub fn part_mesh(parts: &[Part], i: usize, bind: &Bind, detail: f32) -> Mesh {
         let a = Around::new(parts, l.centre, reach + 0.115 * s);
         for k in l.from..l.to {
             let p = pos[k];
-            hidden[k] = a.list.iter().any(|(j, v)| {
-                let (j, q) = (*j as usize, &parts[*j as usize]);
-                j != i && q.free == part.free && (q.line_group != part.line_group || q.mat != part.mat) && (p - q.bound.0).len() < q.bound.1 && q.dist_of(v, p) < if kin(q, part) { -0.020 * s } else { deep }
-            });
+            hidden[k] = a.within(parts, p, |j, q| (j != i && q.free == part.free && (q.line_group != part.line_group || q.mat != part.mat)).then(|| if kin(q, part) { -0.020 * s } else { deep }));
             // Under its own trunk a limb is not under anything: no line there,
             // and enough of it goes on inside that no pose can pull them apart.
-            let own = hidden[k] && a.list.iter().any(|(j, v)| kin(&parts[*j as usize], part) && *j as usize != i && parts[*j as usize].dist_of(v, p) < 0.0);
+            let own = hidden[k] && a.within(parts, p, |j, q| (j != i && kin(q, part)).then_some(0.0));
             seams[k] = if hidden[k] && !own { 0 } else { a.seam(parts, i, p, s) };
             heavy[k] = a.weight(parts, i, p, s);
             // Just under a strap or a hem the sky is shut out, but nobody sees
@@ -322,7 +324,7 @@ impl Model {
         }
         Model::wrap(mesh, bind, l)
     }
-    fn coarsen(mesh: &mut Mesh, s: f32) {
+    pub fn coarsen(mesh: &mut Mesh, s: f32) {
         if mesh.v.is_empty() {
             mesh.cuts = vec![0, 0];
             return;

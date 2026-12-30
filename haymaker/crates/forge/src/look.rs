@@ -51,7 +51,7 @@ pub const SHOES: &[&str] = &["boots", "ankle", "sneakers", "waders", "heels", "b
 pub const HANDS: &[&str] = &["bare", "wraps", "gloves", "fingerless", "gauntlets", "opera", "boxing", "rubbers"];
 pub const FACES: &[&str] = &["stubble", "moustache", "handlebar", "walrus", "goatee", "chops", "beard", "bigbeard", "seabeard", "mask", "kerchief", "gasmask", "shades", "goggles", "eyepatch", "scar", "lipstick", "warpaint", "stripesface", "plaster", "cigar", "wisps", "bulbnose", "hooknose", "brokennose", "broadnose", "roundcheeks", "bolt", "lens", "ruddy", "freckles", "mole", "fulllips", "heavylids", "stare", "smirk", "sour", "pebbles"];
 pub const GEAR: &[&str] = &["belt", "disc", "clasp", "studs", "title", "sash", "rope", "chain", "scarf", "suspenders", "bandolier", "satchel", "pouches", "pockets", "backpack", "tank", "apron", "padr", "padl", "epaulets", "armband", "bracers", "kneepads", "longwraps", "rings", "earrings", "badge", "tattoo", "blackwork", "stripe", "stripes", "plaid", "floral", "legcamo", "highcollar", "turtle", "tight", "panel", "long", "torn", "nofringe", "rows", "spikes", "fur", "knives", "loot", "candle", "anchor", "legplaid", "loadline", "bands", "toecaps", "horns", "headlamp", "jaws", "starfish", "mitt", "pins", "hull", "lifering", "peg", "cape", "shield", "roundshield", "greaves", "scabbard", "coif", "plume", "pale"];
-pub const PRINTS: &[&str] = &["none", "rook", "moon", "undertow", "bones", "loadline", "tide"];
+pub const PRINTS: &[&str] = &["none", "rook", "moon", "tide", "bones", "loadline", "undertow"];
 pub const BLACKS: &[&str] = &["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe", "", "lamplit", "slash", "salt"];
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
@@ -74,7 +74,7 @@ pub struct Look {
     pub shoes: String,
     /// bare, wraps, gloves, fingerless, gauntlets, opera, boxing
     pub hands: String,
-    /// bald, buzz, short, flattop, slick, spiky, mohawk, undercut, ponytail,
+    /// bald, buzz, short, flattop, slicked, spiky, mohawk, undercut, ponytail,
     /// topknot, bun, braid, twintails, bob, long, waves, mane, curly, afro, dreads,
     /// shock (on end; under a hat, what sticks out of it), quiff (a prow of
     /// grease over shaved sides), whip (a tail as long as its owner, taped in
@@ -130,7 +130,8 @@ pub struct Look {
     /// `over2` down a tabard)
     pub gear: Vec<String>,
     /// Printed on the back of what they wear over the rest, small on its
-    /// breast, and large on an apron, a bib or a hull: none, rook, moon, undertow,
+    /// breast, and large on an apron, a bib or a hull: none, rook, moon, tide
+    /// (a ring, a wave and an arrow that goes down),
     /// bones, loadline (a ship's)
     pub mark: String,
     /// What a beating does to them, in steps: a list of marks for each, from
@@ -236,7 +237,9 @@ impl Default for Look {
 impl Look {
     /// The number the shader knows the mark by.
     pub fn printed(&self) -> u8 {
-        PRINTS.iter().position(|m| *m == self.mark).unwrap_or(0) as u8
+        // The last of the names is an old one for the tide.
+        let n = PRINTS.iter().position(|m| *m == self.mark).unwrap_or(0);
+        if n == 6 { 3 } else { n as u8 }
     }
     /// The number the shader knows the blacks of the face by.
     pub fn laid(&self) -> i32 {

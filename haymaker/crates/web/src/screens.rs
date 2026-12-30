@@ -81,7 +81,7 @@ impl Beat {
 impl App {
     /// The title's list; a story to go on with stands first, if there is one.
     fn title_rows(&self) -> Vec<&'static str> {
-        TITLE.into_iter().filter(|r| match *r { CONTINUE => self.half_way().is_some(), READ => self.leaves > 1, _ => true }).collect()
+        TITLE.into_iter().filter(|r| match *r { CONTINUE => self.half_way().is_some(), READ => self.leaves > 1, LONG => !self.data.night.places.is_empty(), _ => true }).collect()
     }
     pub fn menu_screens(&mut self, press: [u16; 2], any: u16) {
         let mut blip = false;

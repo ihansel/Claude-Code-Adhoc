@@ -876,8 +876,15 @@
   HM.ready = () => {
     shipped = cmd({ do: 'files' }); files = { ...shipped };
     if (HM.saved) {
-      const r = cmd({ do: 'write', files: HM.saved });
-      if (r.err) { console.warn('saved edits no longer fit: ' + r.err); HM.setEdits({}); } else { for (const k in HM.saved) { if (HM.saved[k] == null) delete files[k]; else files[k] = HM.saved[k]; } HM.setEdits(HM.saved); cmd({ do: 'goto', node: 'title' }); redraw(r.stale); }
+      let r = cmd({ do: 'write', files: HM.saved });
+      if (r.err) {
+        // The game has moved on under them. What still fits stays, one file at a time; the rest is kept aside.
+        console.warn('saved edits no longer fit: ' + r.err);
+        const fits = {}, lost = {}, stale = new Set();
+        for (const k in HM.saved) { const q = cmd({ do: 'write', files: { ...fits, [k]: HM.saved[k] } }); if (q.err) lost[k] = HM.saved[k]; else { fits[k] = HM.saved[k]; q.stale.forEach((i) => stale.add(i)); r = { stale: [...stale] }; } }
+        HM.saved = fits; HM.lose(lost);
+      }
+      if (r.err) HM.setEdits({}); else { for (const k in HM.saved) { if (HM.saved[k] == null) delete files[k]; else files[k] = HM.saved[k]; } HM.setEdits(HM.saved); cmd({ do: 'goto', node: 'title' }); redraw(r.stale); }
     }
   };
   HM.shop = { S, Doc, ed, cut, go, show, toggle, commit, back, forth, get files() { return files; }, get busy() { return busy || queue.length > 0; }, start, rehearse };

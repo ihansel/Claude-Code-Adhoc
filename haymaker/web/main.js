@@ -63,6 +63,7 @@ const HM = self.HM = { ready: null };
   let edits = {};
   HM.edits = () => edits;
   HM.setEdits = (e) => { edits = e; store.set('edits', JSON.stringify(e)); };
+  HM.lose = (e) => store.set('edits.lost', JSON.stringify(e));
   const renderSong = (name) => post({ do: 'song', name, files: edits }).then((m) => ({ base: m.tracks[0], battle: m.tracks[1], back: m.r.back, once: m.r.once, title: m.r.title, levels: m.r.levels }));
   const audio = HM.audio = makeAudio(renderSong);
   const HANDS = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));

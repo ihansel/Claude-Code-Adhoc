@@ -475,7 +475,9 @@ impl World {
         self.actors.iter().filter(|a| a.team == 1 && !a.gone)
     }
     pub fn find(&self, id: u32) -> Option<usize> {
-        self.actors.iter().position(|a| a.id == id)
+        // 0 is nobody: neither the empty place somebody has been lent out of, nor
+        // the author of a blow that has none.
+        self.actors.iter().position(|a| a.id == id && id != 0)
     }
 
     /// Takes somebody out of the list while `f` is busy with them, so that it can

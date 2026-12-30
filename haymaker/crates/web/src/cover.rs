@@ -6,7 +6,8 @@
 use crate::app::*;
 use crate::hud::*;
 use crate::render::*;
-use crate::screens::caption;
+use crate::env;
+use crate::screens::{bare, caption, Screen, BLANK, OK};
 use crate::studio::{Framing, Mood};
 use crate::text::*;
 use haymaker_forge::color::{hex, lerp3, Rgb};
@@ -18,6 +19,34 @@ fn c4(c: Rgb, a: f32) -> [f32; 4] {
 /// 0 until `from`, 1 after `len` more ticks, and quick about it.
 fn slam(t: f32, from: f32, len: f32) -> f32 {
     ease(((t - from) / len).clamp(0.0, 1.0))
+}
+
+pub const SCREEN: Screen = Screen { name: "cover", tick, draw: |a, v, out| { a.d_cover(out); bare(v) }, ..BLANK };
+
+pub fn enter(a: &mut App, to: Go) {
+    a.picture("select");
+    if a.camp.issue == 0 {
+        a.opts.issue += 1;
+        a.camp.issue = a.opts.issue;
+        a.save();
+    }
+    env::page("new", &a.camp.issue.to_string());
+    a.leaves = 0;
+    a.printed.clear();
+    a.scr = Scr::Cover { to };
+    a.music("story");
+    a.sfx("thunder");
+}
+fn tick(a: &mut App, _: [u16; 2], any: u16) {
+    a.live(false);
+    if a.t == 8.0 || a.t == 26.0 {
+        a.snd.play("slam", 0.8, 0.0);
+    }
+    if any & OK != 0 && a.t > 30.0 || a.t > 210.0 {
+        if let Scr::Cover { to } = &a.scr {
+            a.go(to.clone());
+        }
+    }
 }
 impl App {
     pub fn d_cover(&mut self, out: &mut Vec<Page>) {

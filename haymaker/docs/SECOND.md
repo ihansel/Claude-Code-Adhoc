@@ -92,6 +92,8 @@ them. A set stands on y = 0 and its face looks towards +z.
 - Only the lowest 2.3 metres of a wall are in the picture under the bars. The first towers and
   banners here were four metres high and nobody ever saw their tops.
 - Things that stand clear of each other (a cart, a gibbet, a banner) read better than any detail on a wall.
+- Let parts meet rather than sink into each other. One whose ends are both inside its neighbours is taken for
+  hidden and left out, all of it.
 - One bay repeated is a script's work, not a hand's. A page of Python with one function for each thing
   wrote the lists; what it wrote is plain data, and is what is kept.
 

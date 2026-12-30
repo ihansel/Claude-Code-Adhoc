@@ -8,7 +8,7 @@ use crate::stage::Entry;
 use haymaker_forge::math::Rng;
 use serde::{Deserialize, Serialize};
 
-/// Everything about the mode that can be changed: `data/night.jsonc`.
+/// Everything about the mode that can be changed: a game's `night.jsonc`.
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Night {
@@ -286,36 +286,5 @@ impl Night {
         e.lives = a.lives.max(1) + if hour { self.spare } else { 0 };
         e.meter = a.meter;
         e.score = a.score;
-    }
-
-    /// Says what is wrong with the file, if anything is.
-    pub fn check(&self, g: &GameData) -> Result<(), String> {
-        let who = |w: &str| if g.fighters.contains_key(w) { Ok(()) } else { Err(format!("night: nobody called \"{w}\"")) };
-        let item = |i: &str| if i.is_empty() || g.items.contains_key(i) { Ok(()) } else { Err(format!("night: no item called \"{i}\"")) };
-        for p in &self.places {
-            if !g.stages.contains_key(&p.stage) {
-                return Err(format!("night: no stage called \"{}\"", p.stage));
-            }
-        }
-        for f in &self.gang {
-            who(&f.who)?;
-            f.items.iter().try_for_each(|i| item(i))?;
-            if let Some(t) = f.tints.iter().find(|t| !t.is_empty() && !g.fighters[&f.who].tints.contains_key(*t)) {
-                return Err(format!("night: {} has no tint called \"{t}\"", f.who));
-            }
-            if f.cost < 0.25 {
-                return Err(format!("night: {} is too cheap, and would never stop coming", f.who));
-            }
-        }
-        self.hours.iter().flatten().flat_map(|h| h.split('+')).try_for_each(|w| who(w.trim()))?;
-        self.finds.iter().try_for_each(|i| item(i))?;
-        for t in &self.twists {
-            t.only.iter().try_for_each(|w| who(w))?;
-            t.items.iter().chain(&t.props).try_for_each(|i| item(i))?;
-            if let Some(h) = t.hazards.iter().find(|h| !Hazard::KINDS.contains(&h.kind.as_str())) {
-                return Err(format!("night: no hazard called \"{}\"", h.kind));
-            }
-        }
-        Ok(())
     }
 }

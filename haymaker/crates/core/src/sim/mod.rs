@@ -497,13 +497,7 @@ impl World {
             return;
         }
         self.tick += 1;
-        {
-            let w = &mut self.run.works;
-            (w.was, w.slid) = (w.ran, w.slide);
-            if let Some(e) = &mut w.errand {
-                e.was = e.x;
-            }
-        }
+        self.latch();
         let of = |a: &Actor| a.player.and_then(|p| inputs.get(p).copied()).unwrap_or_default();
         for a in self.actors.iter_mut().filter(|a| a.player.is_some()) {
             a.listen(of(a), self.data.tuning.buffer);

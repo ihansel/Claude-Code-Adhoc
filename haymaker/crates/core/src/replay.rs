@@ -41,13 +41,13 @@ impl World {
         // Not the files, nor what is only for whoever looks on.
         let World { data: _, kits: _, events: _, slow: _, paused: _, tick, rng, actors, things, props, fires, run, next_id, cam, hush, super_by, ringed, swung, awe, lately, calm, still, tough } = self;
         // The stage itself is the same for both unless a workshop has been at it.
-        let Run { def: _, told, enc, turns, phase, wave, queue, left, right, t, time, over, waves_run, begun, clock, after, won, brink, raised, works, tether, sea, train, crowd, gate, hung, rigs, winches, hinted, hint, speak, past, falls } = run;
+        let Run { def: _, told, enc, turns, phase, wave, queue, left, right, t, time, over, waves_run, begun, clock, after, won, brink, raised, works, tether, sea, train, crowd, gate, hung, rigs, winches, shelf, hinted, hint, speak, past, falls } = run;
         let mut h = Fnv::default();
         let _ = write!(h, "{:?}", (tick, rng, next_id, cam, hush, super_by, ringed, swung, awe, lately, (calm, still, tough)));
         let _ = write!(h, "{actors:?}{things:?}{props:?}{fires:?}");
         let _ = write!(h, "{:?}", (told, enc, turns, phase, wave, queue, left, right, t, time, over, waves_run));
         let _ = write!(h, "{:?}", (begun, clock, after, won, brink, raised, works, tether, sea, train, crowd, gate));
-        let _ = write!(h, "{:?}", (hung, rigs, winches, hinted, hint, speak, past, falls));
+        let _ = write!(h, "{:?}", (hung, rigs, winches, shelf, hinted, hint, speak, past, falls));
         h.0
     }
 }

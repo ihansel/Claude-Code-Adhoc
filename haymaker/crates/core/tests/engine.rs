@@ -79,7 +79,7 @@ fn a_copy_keeps_to_itself() {
     let mut w = World::new(c.0.clone(), c.1.clone(), "fishmarket", &who(&["rook"]), 3);
     let (save, digest) = (w.clone(), w.digest());
     let lamps = w.run.def.lamps.len();
-    w.run.def.lamps.clear();
+    Rc::make_mut(&mut w.run.def).lamps.clear();
     for _ in 0..200 {
         w.step(&[Input { held: btn::RIGHT, pressed: 0 }]);
     }

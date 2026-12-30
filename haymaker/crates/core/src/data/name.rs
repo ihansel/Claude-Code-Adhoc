@@ -1,6 +1,5 @@
-//! Three small types that let a fight be copied for next to nothing: a [`Name`]
-//! is a word out of the data, [`Shared`] a page of it nobody has written on yet,
-//! and [`Items`] the table names are looked up in.
+//! Two small types that let a fight be copied for next to nothing: a [`Name`]
+//! is a word out of the data, and [`Items`] the table names are looked up in.
 
 use super::*;
 use std::borrow::Borrow;
@@ -131,38 +130,6 @@ impl<'a> Deserialize<'a> for Name {
     }
 }
 
-/// Something large that many copies of a world look at and hardly anybody
-/// writes to. Reading goes straight through; the first write to one that is
-/// shared makes a copy of its own.
-#[derive(Default)]
-pub struct Shared<T>(std::rc::Rc<T>);
-impl<T> Clone for Shared<T> {
-    fn clone(&self) -> Self {
-        Shared(self.0.clone())
-    }
-}
-impl<T> From<T> for Shared<T> {
-    fn from(t: T) -> Self {
-        Shared(std::rc::Rc::new(t))
-    }
-}
-impl<T> Deref for Shared<T> {
-    type Target = T;
-    fn deref(&self) -> &T {
-        &self.0
-    }
-}
-impl<T: Clone> DerefMut for Shared<T> {
-    fn deref_mut(&mut self) -> &mut T {
-        std::rc::Rc::make_mut(&mut self.0)
-    }
-}
-impl<T: fmt::Debug> fmt::Debug for Shared<T> {
-    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        self.0.fmt(f)
-    }
-}
-
 /// Every item by its name, however the name is written down.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
@@ -190,5 +157,12 @@ impl<N: AsRef<str>> Index<N> for Items {
     type Output = ItemDef;
     fn index(&self, n: N) -> &ItemDef {
         self.get(&n).unwrap_or_else(|| panic!("no item called \"{}\"", n.as_ref()))
+    }
+}
+impl<'a> IntoIterator for &'a Items {
+    type Item = (&'a String, &'a ItemDef);
+    type IntoIter = std::collections::btree_map::Iter<'a, String, ItemDef>;
+    fn into_iter(self) -> Self::IntoIter {
+        self.0.iter()
     }
 }

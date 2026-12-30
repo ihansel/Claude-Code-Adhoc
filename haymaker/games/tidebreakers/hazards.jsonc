@@ -1,0 +1,4 @@
+// What the cannery writes on the tins. The kinds themselves are in kit/hazards.jsonc.
+{
+  "press": {"labels":["{}, IN BRINE","{}, IN OIL","SMOKED {}","{}, NO BONES","{} CHUNKS","{}, IN TOMATO"]}
+}

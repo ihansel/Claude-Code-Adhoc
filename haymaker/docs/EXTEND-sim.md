@@ -1,6 +1,6 @@
 # Adding to the simulation
 
-For whoever wants a body to do something no file in `data/` can make it do. The three
+For whoever wants a body to do something no file in `kit/` or `games/` can make it do. The three
 examples have been built and played as they stand here; none of them is in the game.
 
 ## What holds everywhere

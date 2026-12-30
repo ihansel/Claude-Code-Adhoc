@@ -17,7 +17,7 @@
     "kick":   {"clip":"roundhouse","windup":10,"trail":"foot_r","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":13,"joint":"foot_r","r":18,"dmg":10,"push":5,"lift":4,"stop":9,"react":"launch","sfx":"hit_mid"}]},
     "waltz":  {"clip":"whirl","windup":14,"tell":true,"trail":"item","armor":[0,30],"cues":[{"at":4,"sfx":"whoosh"},{"at":14,"sfx":"whoosh"}],"glide":[{"at":5,"to":28,"vx":5}],"hits":[{"at":6,"to":28,"joint":"around","r":66,"z":30,"dmg":11,"push":5,"lift":4.6,"stop":9,"react":"launch","sfx":"hit_metal"}]},
     "verse":  {"clip":"sing","windup":16,"tell":true,"cues":[{"at":8,"sfx":"sing"}],"shot":{"at":10,"item":"note","vx":5.0,"vy":0,"y":70,"count":3}},
-    "aria":   {"clip":"sing","windup":22,"tell":true,"armor":[0,44],"cues":[{"at":8,"sfx":"sing","fx":"sing"}],"hits":[{"at":10,"to":30,"joint":"around","r":128,"z":60,"dmg":14,"push":6,"lift":5,"stop":10,"react":"launch","fx":"sing","sfx":"glass","heavy":true,"shake":7}]}
+    "aria":   {"clip":"sing","windup":22,"tell":true,"armor":[0,44],"cues":[{"at":8,"sfx":"sing"}],"hits":[{"at":10,"to":30,"joint":"around","r":128,"z":60,"dmg":14,"push":6,"lift":5,"stop":10,"react":"launch","fx":"sing","sfx":"glass","heavy":true,"shake":7}]}
   },
   "anims": {"takes":"diva","poses":{
       // The verse before the chorus: all the weight on one hip, the other knee let go, the microphone stand across her like a partner.

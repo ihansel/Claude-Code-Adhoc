@@ -346,7 +346,7 @@ impl App {
             if let Some(t) = t {
                 a.ct = t;
             }
-            if let Some(lamp) = self.world.run.def.lamps.get_mut(i) {
+            if let Some(lamp) = std::rc::Rc::make_mut(&mut self.world.run.def).lamps.get_mut(i) {
                 lamp.power += (if mine { 1.7 } else { 0.22 } - lamp.power) * 0.14;
             }
         }
@@ -359,7 +359,7 @@ impl App {
         let k = (self.t / 170.0) as usize;
         let u = self.t % 170.0;
         if self.world.run.def.cast.len() != 1 && k < ids.len() {
-            self.world.run.def.cast = vec![Cast::default()];
+            std::rc::Rc::make_mut(&mut self.world.run.def).cast = vec![Cast::default()];
             self.world.actors.truncate(1);
         }
         if let Some(id) = ids.get(k) {

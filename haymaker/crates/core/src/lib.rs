@@ -5,6 +5,7 @@ pub mod ai;
 pub mod belts;
 pub mod bot;
 pub mod data;
+pub mod device;
 pub mod duet;
 pub mod hoist;
 pub mod house;

@@ -2,12 +2,12 @@
 // it catches is pulled in past him and leaves on the other side. Strong with a
 // crowd round him, poor with one man inside the swing.
 {
-  "name": "FENN BARLEY", "title": "THE LAST REAPER", "tag": "HE ONLY CAME ABOUT THE LIGHT.", "cover": "idle", "order": 2, "color": "#f0b02a", "voice": 0.92, "hero": true, "wields": "scythe",
+  "name": "OLD FENN", "title": "THE LAST REAPER", "tag": "HE ONLY CAME ABOUT THE LIGHT.", "cover": "idle", "order": 2, "color": "#f0b02a", "voice": 0.92, "hero": true, "wields": "scythe",
   "last": [
     {"clip": "reap", "t": 9, "yaw": 0.9, "dist": 1.8},
     {"clip": "chopdown", "t": 11, "yaw": 0.8, "dist": 1.8}
   ],
-  "bio": "Barley wants fourteen hours of sun. It had nine this week, and eight today. He sharpened the scythe and went to ask somebody about that.",
+  "bio": "Barley wants fourteen hours of sun. Today it had eight. He came to ask why.",
   "power": 3, "speed": 3, "reach": 5,
   "look": {
     "build": {"height":2.02,"shoulders":1.12,"chest":0.86,"arms":0.98,"forearms":1.36,"hands":1.5,"waist":0.66,"hips":0.80,"thighs":0.84,"calves":0.82,"feet":1.22,"neck":1.0,"head":0.92,"jaw":1.05,"chin":1.35,"nose":1.45,"brow":1.1,"gaunt":0.9,"muscle":0.95,"brows":1.2,"mouth":1.1,"leg_len":1.16,"arm_len":1.12},

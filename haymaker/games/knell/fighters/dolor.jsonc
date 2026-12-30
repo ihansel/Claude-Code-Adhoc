@@ -17,6 +17,12 @@
     "toll":  {"clip":"toll","windup":30,"spent":44,"tell":true,"trail":"item","cues":[{"at":9,"sfx":"whoosh"},{"at":13,"sfx":"toll","say":"DOOONG","loud":2.0,"fx":"quake","hold":5,"raise":"page:toll"},{"at":36,"raise":"page:"}],
               "glide":[{"at":8,"to":13,"vx":3.4}],"hits":[{"at":12,"to":17,"joint":"item","r":34,"z":34,"dmg":8,"push":3,"lift":7.4,"stop":15,"react":"launch","sfx":"hit_metal","fx":"bang","heavy":true,"shake":12},
               {"at":18,"to":21,"joint":"around","r":170,"z":70,"dmg":4,"stun":34,"push":2.0,"stop":2,"react":"low","sfx":"hit_mid","heavy":true}]},
+    // The same in the second half, when the page it goes back to is another one.
+    "toll2": {"clip":"toll","windup":28,"spent":44,"tell":true,"trail":"item","cues":[{"at":9,"sfx":"whoosh"},{"at":13,"sfx":"toll","say":"DOOONG","loud":2.0,"fx":"quake","hold":5,"raise":"page:toll"},{"at":36,"raise":"page:dusk"}],
+              "glide":[{"at":8,"to":13,"vx":3.4}],"hits":[{"at":12,"to":17,"joint":"item","r":34,"z":34,"dmg":8,"push":3,"lift":7.4,"stop":15,"react":"launch","sfx":"hit_metal","fx":"bang","heavy":true,"shake":12},
+              {"at":18,"to":21,"joint":"around","r":170,"z":70,"dmg":4,"stun":34,"push":2.0,"stop":2,"react":"low","sfx":"hit_mid","heavy":true}]},
+    // He lifts the clapper at the window, and something out there lifts its head.
+    "great": {"name":"THE GREAT BELL","clip":"dare","windup":14,"tell":true,"armor":[0,36],"cues":[{"at":4,"sfx":"creak"},{"at":16,"sfx":"chain","say":"COME IN!","raise":"ship:call"},{"at":30,"sfx":"toll_far"}]},
     "sweep": {"clip":"swath","windup":24,"trail":"item","cues":[{"at":6,"sfx":"whoosh"}],"glide":[{"at":6,"to":12,"vx":2.6}],"hits":[{"at":8,"to":15,"joint":"item","r":26,"z":26,"dmg":2,"push":7.0,"lift":4.4,"stop":14,"react":"launch","sfx":"hit_metal","fx":"bang","shake":8,"heavy":true}]},
     "gut":   {"clip":"knee","windup":16,"hits":[{"at":4,"to":11,"joint":"knee_r","r":28,"dmg":10,"push":5,"lift":3.4,"stop":10,"react":"launch","sfx":"hit_heavy"}]},
     "peal":  {"clip":"whirl","windup":28,"spent":64,"tell":true,"trail":"item","armor":[0,30],"glide":[{"at":4,"to":30,"vx":3.8,"home":1.2}],"cues":[{"at":5,"sfx":"whoosh"},{"at":8,"sfx":"bell"},{"at":14,"sfx":"whoosh"},{"at":17,"sfx":"bell"},{"at":23,"sfx":"whoosh"},{"at":26,"sfx":"bell"}],"hits":[{"at":5,"to":28,"joint":"around","r":124,"z":28,"dmg":15,"push":7,"lift":5,"stop":12,"react":"launch","sfx":"hit_metal","fx":"bang","heavy":true,"shake":8}]},
@@ -52,7 +58,7 @@
   }},
   "brain": {"nerve":0.9,"ring":130,"boss":true,"runs":true,
     "tactics":[{"move":"toll","min":50,"max":190,"weight":3,"cool":150,"above":0.5},{"move":"sweep","min":20,"max":140,"weight":3,"cool":90,"above":0.5},{"move":"gut","max":60,"weight":2.2,"cool":60},{"move":"peal","min":60,"max":300,"weight":1.6,"cool":200,"above":0.5},
-      {"move":"clap","min":10,"max":130,"weight":3,"cool":60,"below":0.5},{"move":"rush","min":90,"max":360,"weight":2.4,"cool":130,"below":0.5},{"move":"toll","min":40,"max":150,"weight":1.6,"cool":190,"below":0.5}],
+      {"move":"clap","min":10,"max":130,"weight":3,"cool":60,"below":0.5},{"move":"rush","min":90,"max":360,"weight":2.4,"cool":130,"below":0.5},{"move":"toll2","min":40,"max":150,"weight":1.6,"cool":190,"below":0.5},{"move":"great","min":90,"max":420,"weight":6,"cool":520,"below":0.5}],
     "once":[[0.5,"unhelm"]],
     "barks":[[0.8,"IT WAS ALWAYS GOING TO GET DARK."],[0.45,"I WAS SAVING YOU THE SIGHT OF ME."],[0.15,"ONE MORE. ONE MORE STROKE."]],
     "calls":[[0.68,"toller",2],[0.3,"toller",2]]}

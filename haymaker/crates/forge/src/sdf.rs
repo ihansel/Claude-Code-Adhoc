@@ -55,8 +55,28 @@ impl Prim {
             Shape::Cyl(h, r, _) => (self.pos, (h * h + r * r).sqrt() + g),
         }
     }
+    /// How much faster than one moves can the distance change? Not at all, but
+    /// for ellipsoids, whose distance is an estimate; none in either game
+    /// outruns this.
+    pub fn pace(&self) -> f32 {
+        match self.shape {
+            Shape::Ellipsoid(r) if r.x.min(r.y).min(r.z) < r.x.max(r.y).max(r.z) * 0.98 => 2.2,
+            _ => 1.0001,
+        }
+    }
+    /// The slope of a tapered capsule's side: sine and cosine. They are the
+    /// same wherever one asks from, and half the price of asking.
+    pub fn slope(&self) -> [f32; 2] {
+        let Shape::Cone(h, r1, r2) = self.shape else { return [0.0; 2] };
+        let b = (r1 - r2) / h;
+        [b, (1.0 - b * b).max(0.0).sqrt()]
+    }
     #[inline]
     pub fn dist(&self, p: V3) -> f32 {
+        self.dist_on(p, self.slope())
+    }
+    #[inline]
+    fn dist_on(&self, p: V3, [b, a]: [f32; 2]) -> f32 {
         let q = self.rot.unapply(p - self.pos);
         let d = match self.shape {
             Shape::Ellipsoid(r) => {
@@ -71,8 +91,6 @@ impl Prim {
                 }
             }
             Shape::Cone(h, r1, r2) => {
-                let b = (r1 - r2) / h;
-                let a = (1.0 - b * b).max(0.0).sqrt();
                 let qx = (q.x * q.x + q.z * q.z).sqrt();
                 let k = qx * -b + q.y * a;
                 if k < 0.0 {
@@ -106,6 +124,9 @@ impl Prim {
 impl Prim {
     /// Distance and the direction it grows in.
     pub fn grad(&self, p: V3) -> (f32, V3) {
+        self.grad_on(p, self.slope())
+    }
+    fn grad_on(&self, p: V3, [b, a]: [f32; 2]) -> (f32, V3) {
         let q = self.rot.unapply(p - self.pos);
         let (d, g) = match self.shape {
             Shape::Ellipsoid(r) => {
@@ -115,8 +136,6 @@ impl Prim {
                 if k1 < 1e-6 { (-r.x.min(r.y).min(r.z), v3(0.0, 1.0, 0.0)) } else { (k0 * (k0 - 1.0) / k1, b * (1.0 / k1)) }
             }
             Shape::Cone(h, r1, r2) => {
-                let b = (r1 - r2) / h;
-                let a = (1.0 - b * b).max(0.0).sqrt();
                 let qx = (q.x * q.x + q.z * q.z).sqrt().max(1e-9);
                 let k = qx * -b + q.y * a;
                 if k < 0.0 {
@@ -455,19 +474,26 @@ impl Part {
         }
         d
     }
-    /// The same distance, asking only the listed primitives.
+    /// The same distance, asking only the primitives that matter there. It is
+    /// exact below `far`; above, it is only known to be more than that.
     #[inline]
-    pub fn dist_of(&self, near: &[u16], p: V3) -> f32 {
+    pub fn dist_of(&self, near: &Near, p: V3, far: f32) -> f32 {
+        let t = (p - near.c).len();
         let mut d = f32::MAX;
-        for i in near {
-            let q = &self.prims[*i as usize];
-            d = if d == f32::MAX { q.dist(p) } else { smin(d, q.dist(p), q.k) };
+        for l in &near.list {
+            let q = &self.prims[l.i as usize];
+            // Too far behind what is there to show, or to melt into it.
+            if l.off - t * l.pace >= d.min(far + near.k) + near.k {
+                continue;
+            }
+            let e = q.dist_on(p, l.slope);
+            d = if d == f32::MAX { e } else { smin(d, e, q.k) };
         }
         if d == f32::MAX { d } else { self.trim(p, d) }
     }
     /// The two surfaces that meet nearest to `p` where a cut goes through
     /// the form, or through another cut: distances and directions.
-    fn meet(&self, near: &[u16], p: V3) -> [(f32, V3); 2] {
+    fn meet(&self, near: &Near, p: V3) -> [(f32, V3); 2] {
         let far = (f32::MIN, V3::ZERO);
         let mut top = [self.grad_with(near, p, false), far];
         for c in &self.cuts {
@@ -489,7 +515,7 @@ impl Part {
         top
     }
     /// The nearest point on a cut edge, if there is one within `reach`.
-    pub fn edge(&self, near: &[u16], p: V3, reach: f32) -> Option<V3> {
+    pub fn edge(&self, near: &Near, p: V3, reach: f32) -> Option<V3> {
         if self.cuts.is_empty() {
             return None;
         }
@@ -513,14 +539,18 @@ impl Part {
         }
         ((q - p).len() < reach).then_some(q)
     }
-    pub fn grad_of(&self, near: &[u16], p: V3) -> (f32, V3) {
+    pub fn grad_of(&self, near: &Near, p: V3) -> (f32, V3) {
         self.grad_with(near, p, true)
     }
-    fn grad_with(&self, near: &[u16], p: V3, cut: bool) -> (f32, V3) {
+    fn grad_with(&self, near: &Near, p: V3, cut: bool) -> (f32, V3) {
         let (mut d, mut g) = (f32::MAX, V3::ZERO);
-        for i in near {
-            let q = &self.prims[*i as usize];
-            let (e, f) = q.grad(p);
+        let t = (p - near.c).len();
+        for l in &near.list {
+            let q = &self.prims[l.i as usize];
+            if l.off - t * l.pace >= d + near.k {
+                continue;
+            }
+            let (e, f) = q.grad_on(p, l.slope);
             if d == f32::MAX {
                 (d, g) = (e, f);
                 continue;
@@ -555,14 +585,39 @@ impl Part {
         (d, g.norm())
     }
     /// Primitives that matter within `r` of `c`.
-    pub fn close(&self, c: V3, r: f32, out: &mut Vec<u16>) {
-        out.clear();
+    pub fn close(&self, c: V3, r: f32, near: &mut Near) {
+        near.c = c;
+        near.k = 0.0;
+        near.list.clear();
         for (i, q) in self.balls.iter().enumerate() {
-            let l = r + q.1 + self.prims[i].k;
+            let k = self.prims[i].k;
+            let l = r + q.1 + k;
             let e = c - q.0;
             if e.dot(e) < l * l {
-                out.push(i as u16);
+                let (q, slope) = (&self.prims[i], self.prims[i].slope());
+                near.list.push(Listed { i: i as u16, off: q.dist_on(c, slope), pace: q.pace(), slope });
+                near.k = near.k.max(k);
             }
         }
     }
+}
+
+/// What can matter round one place, and how far off each of it is from there.
+/// A distance changes no faster than one moves, near enough, so a step away
+/// from `c` most of a list can be told to be too far without asking it: balls
+/// round long limbs overlap a great deal more than the limbs do.
+#[derive(Default)]
+pub struct Near {
+    pub c: V3,
+    /// The widest any of them melts.
+    pub k: f32,
+    pub list: Vec<Listed>,
+}
+/// One primitive in it, with what need not be worked out twice.
+pub struct Listed {
+    i: u16,
+    /// How far from `c`.
+    off: f32,
+    pub pace: f32,
+    slope: [f32; 2],
 }

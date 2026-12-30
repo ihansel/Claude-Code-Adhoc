@@ -8,3 +8,7 @@ description = "Procedural art: sculpts fighters as distance fields, poses them, 
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
+
+# Only for the examples, which read the game's data the way the game does.
+[dev-dependencies]
+haymaker-core.workspace = true

@@ -23,6 +23,17 @@ pub fn fine(model: &str) -> f32 {
     if matches!(model, "net" | "heap") { 0.016 } else { 0.006 }
 }
 
+/// Every model there is.
+pub const MODELS: [&str; 71] = [
+    "pipe", "oar", "knife", "bottle", "swordfish", "baton", "mic", "note", "anchor", "hatch", "hatch1", "hatch2",
+    "harpoon", "iron", "coil0", "coil1", "coil2", "coil3", "flare", "crate", "barrel", "drum", "pot", "net", "heap",
+    "fish", "winch", "drumwheel", "press", "press_jaw", "tin", "bigtin", "matin", "tinlid", "blown", "filleter",
+    "redglove", "car0", "car1", "car2", "car3", "car4", "hubcap", "fender", "icebox", "bin", "chips", "dumplings",
+    "apple", "purse", "star", "i_fist", "i_heart", "i_boot", "i_star", "i_ring", "i_flame", "i_bomb", "i_clock",
+    "i_shield", "i_spike", "i_pipe", "i_wind", "plank", "shard", "gallows", "gibbet", "wrecklamp", "darklamp", "link",
+    "puddle",
+];
+
 /// Weapons lie along +X with the grip at the origin; everything else stands on
 /// the ground.
 pub fn parts(model: &str) -> Vec<Part> {

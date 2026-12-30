@@ -185,8 +185,10 @@ fn chord(s: &str) -> Result<(i32, Vec<i32>, i32), String> {
     Ok((root, v.to_vec(), b))
 }
 
-struct Event {
-    at: usize,
+/// A note as an instrument is asked for it, wherever in the song it falls.
+#[derive(Clone, Copy, PartialEq)]
+struct Note {
+    /// Samples until it is let go.
     len: usize,
     midi: f32,
     from: f32,
@@ -292,9 +294,31 @@ fn tone(tok: &str, c: &(i32, Vec<i32>, i32), oct: i32) -> Result<Option<(f32, bo
     Ok(Some((m as f32, slide, vel)))
 }
 
-/// Adds one note to a stereo buffer.
-#[allow(clippy::too_many_arguments)]
-fn voice(inst: &Inst, sine: &Sine, e: &Event, detune: f32, pan: f32, gain: f32, out: &mut [Vec<f32>; 2], phase: f32) {
+/// Everything one instrument has played so far in one track. A riff is a few
+/// notes many times over, and each of them need only be played once; the rest
+/// is adding up.
+#[derive(Default)]
+struct Played(Vec<(Note, f32, Vec<f32>)>);
+impl Played {
+    /// Adds one note to a stereo buffer.
+    #[allow(clippy::too_many_arguments)]
+    fn add(&mut self, inst: &Inst, sine: &Sine, e: Note, detune: f32, phase: f32, pan: f32, gain: f32, at: usize, out: &mut [Vec<f32>; 2]) {
+        let k = self.0.iter().position(|(n, d, _)| *n == e && *d == detune).unwrap_or_else(|| {
+            self.0.push((e, detune, voice(inst, sine, &e, detune, phase)));
+            self.0.len() - 1
+        });
+        let g = gain * e.vel * inst.gain;
+        for (out, side) in out.iter_mut().zip([1.0 - pan, 1.0 + pan]) {
+            let side = (side * 0.5).sqrt();
+            for (o, s) in out[at..].iter_mut().zip(&self.0[k].2) {
+                *o += s * g * side;
+            }
+        }
+    }
+}
+
+/// One note, from the attack until it has died away.
+fn voice(inst: &Inst, sine: &Sine, e: &Note, detune: f32, phase: f32) -> Vec<f32> {
     let hz = |m: f32| 440.0 * 2f32.powf((m - 69.0 + detune / 100.0) / 12.0);
     let (f, f0) = (hz(e.midi), hz(e.from));
     let n = inst.ops.len();
@@ -306,7 +330,7 @@ fn voice(inst: &Inst, sine: &Sine, e: &Event, detune: f32, pan: f32, gain: f32, 
     let mut env = [0.0f32; 4];
     let mut filt = Svf::default();
     let mut high = Svf::default();
-    let (gl, gr) = (((1.0 - pan) * 0.5).sqrt(), ((1.0 + pan) * 0.5).sqrt());
+    let cut = Svf::tune(inst.hp, 0.7, RATE);
     let carriers: [bool; 4] = match inst.alg {
         0..=3 => [false, false, false, true],
         4 => [false, true, false, true],
@@ -318,13 +342,8 @@ fn voice(inst: &Inst, sine: &Sine, e: &Event, detune: f32, pan: f32, gain: f32, 
         k[i] = (1.0 / (o[2].max(0.0005) * RATE), (-1.0 / (o[3].max(0.001) * RATE)).exp(), (-1.0 / (o[5].max(0.001) * RATE)).exp());
     }
     let mut attack = [true; 4];
-    let g = gain * e.vel * inst.gain;
-    let len = out[0].len();
+    let mut out = Vec::with_capacity(total);
     for i in 0..total {
-        let at = e.at + i;
-        if at >= len {
-            break;
-        }
         let t = i as f32 / RATE;
         let on = i < e.len;
         let mut loud = 0.0;
@@ -382,7 +401,7 @@ fn voice(inst: &Inst, sine: &Sine, e: &Event, detune: f32, pan: f32, gain: f32, 
             s = filt.step(s, c, inst.q, RATE).0;
         }
         if inst.hp > 0.0 {
-            s = high.step(s, inst.hp, 0.7, RATE).2;
+            s = high.at(s, cut).2;
         }
         if inst.drive > 0.0 {
             s = (s * (1.0 + inst.drive * 4.0)).tanh() * 0.8;
@@ -390,9 +409,9 @@ fn voice(inst: &Inst, sine: &Sine, e: &Event, detune: f32, pan: f32, gain: f32, 
         if i < 32 {
             s *= i as f32 / 32.0;
         }
-        out[0][at] += s * g * gl;
-        out[1][at] += s * g * gr;
+        out.push(s);
     }
+    out
 }
 
 pub fn perform(song: &Song, band: &Band) -> Result<Take, String> {
@@ -476,6 +495,7 @@ pub fn perform(song: &Song, band: &Band) -> Result<Take, String> {
             dk = inst.duck;
             let oct = if t.oct != 0 { t.oct } else { 4 };
             let mut last = 0.0f32;
+            let mut played = Played::default();
             for (o, s0) in song.order.iter().zip(&starts) {
                 let part = &song.parts[o];
                 let Some(line) = part.lines.get(name).map(Line::text) else { continue };
@@ -522,19 +542,21 @@ pub fn perform(song: &Song, band: &Band) -> Result<Take, String> {
                     } else if let Some((m, slide, v)) = tone(tok, &c, oct)? {
                         notes.push((m, v, slide));
                     }
-                    let (a, b) = (swing(s0 * 16 + s), swing(s0 * 16 + s + hold));
-                    let l = (b - a - step * (1.0 - inst.gate)).max(step * 0.2) as usize;
+                    // Its length is worked out from where it is in the bar, not in
+                    // the song, so that the same note is the same to the sample.
+                    let at = swing(s0 * 16 + s) as usize;
+                    let l = (swing(s % 2 + hold) - swing(s % 2) - step * (1.0 - inst.gate)).max(step * 0.2) as usize;
                     for (m, v, slide) in notes {
                         any = true;
                         let key = song.key as f32;
                         let from = if slide && last > 0.0 { last } else { m };
-                        let e = Event { at: a as usize, len: l, midi: m + key, from: from + key, vel: v };
+                        let e = Note { len: l, midi: m + key, from: from + key, vel: v };
                         if inst.fat > 0.0 {
                             let w = inst.wide;
-                            voice(&inst, &sine, &e, inst.fat, (inst.pan + t.pan - w).clamp(-1.0, 1.0), gain * 0.72, &mut own, 0.0);
-                            voice(&inst, &sine, &e, -inst.fat, (inst.pan + t.pan + w).clamp(-1.0, 1.0), gain * 0.72, &mut own, 0.31);
+                            played.add(&inst, &sine, e, inst.fat, 0.0, (inst.pan + t.pan - w).clamp(-1.0, 1.0), gain * 0.72, at, &mut own);
+                            played.add(&inst, &sine, e, -inst.fat, 0.31, (inst.pan + t.pan + w).clamp(-1.0, 1.0), gain * 0.72, at, &mut own);
                         } else {
-                            voice(&inst, &sine, &e, 0.0, (inst.pan + t.pan).clamp(-1.0, 1.0), gain, &mut own, 0.0);
+                            played.add(&inst, &sine, e, 0.0, 0.0, (inst.pan + t.pan).clamp(-1.0, 1.0), gain, at, &mut own);
                         }
                         last = m;
                     }
@@ -585,9 +607,9 @@ pub fn perform(song: &Song, band: &Band) -> Result<Take, String> {
         }
         for c in 0..2 {
             let mut r = Room::new(RATE, rs, rf, 0.42, c * 5);
-            let mut dc = Svf::default();
+            let (mut dc, cut) = (Svf::default(), Svf::tune(180.0, 0.7, RATE));
             for i in 0..len {
-                stems[k][c][i] += dl[c][i] * 0.9 + dc.step(r.step(sends[k][i] + dl[c][i] * 0.2), 180.0, 0.7, RATE).2 * 1.5;
+                stems[k][c][i] += dl[c][i] * 0.9 + dc.at(r.step(sends[k][i] + dl[c][i] * 0.2), cut).2 * 1.5;
             }
         }
     }

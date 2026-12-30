@@ -97,6 +97,7 @@ pub fn render(p: &Patch, seed: u32) -> (Vec<f32>, Vec<f32>) {
             }
             let mut f1 = [Svf::default(); 2];
             let mut f2 = [Svf::default(); 2];
+            let cut = Svf::tune(y.hp, 0.7, RATE);
             for i in 0..len {
                 let Some(ol) = l.get_mut(start + i) else { break };
                 let t = i as f32 / RATE;
@@ -145,8 +146,8 @@ pub fn render(p: &Patch, seed: u32) -> (Vec<f32>, Vec<f32>) {
                     b = f1[1].step(b, c, y.q, RATE).1 * 1.6;
                 }
                 if y.hp > 0.0 {
-                    a = f2[0].step(a, y.hp, 0.7, RATE).2;
-                    b = f2[1].step(b, y.hp, 0.7, RATE).2;
+                    a = f2[0].at(a, cut).2;
+                    b = f2[1].at(b, cut).2;
                 }
                 if y.drive > 0.0 {
                     a = (a * (1.0 + y.drive * 3.0)).tanh();

@@ -1,0 +1,11 @@
+// Told by a fire, with the bell a long way off.
+{
+  "title":"HOW THE DAY GOT SHORT","bpm":66,"echo":[3,0.5],"room":[2.8,0.9],"gain":1.0,
+  "tracks":{"choir":{"inst":"choir","chord":true,"oct":3,"gain":0.80},"bass":{"inst":"sub","oct":2,"gain":0.80},"lute":{"inst":"pluck","oct":4,"gain":0.70},"pipe":{"inst":"flute","gain":0.55},"bell":{"inst":"bell","oct":3,"gain":0.55}},
+  "parts":{
+    "a":{"chords":"Dm C Bb Dm","choir":"x---------------","bass":"0 - - - - - - - - - - - - - . .","lute":"c0 . . c2 . . c3 . . c4 . . c3 . c2 .","bell":["0 - - - - - - - - - - - - - - -",". . . . . . . . . . . . . . . ."]},
+    "b":{"chords":"Dm C Bb F Gm Dm Eb A7","choir":"x---------------","bass":"0 - - - - - - - 7 - - - - - . .","lute":"c0 . . c2 . . c3 . . c4 . . c3 . c2 .","bell":["0 - - - - - - - - - - - - - - -",". . . . . . . . . . . . . . . .",". . . . . . . . . . . . . . . .",". . . . . . . . . . . . . . . ."],
+      "pipe":["A4 - - - F4 - G4 - A4 - - - D5 - - -","C5 - - - G4 - - - E4 - - - - - - -","D5 - - - C5 - Bb4 - F4 - - - Bb4 - - -","A4 - - - - - G4 - F4 - - - - - - -","G4 - - - Bb4 - D5 - F5 - - - D5 - - -","A4 - - - F4 - - - D4 - - - - - - -","Eb5 - - - D5 - Bb4 - G4 - - - Bb4 - - -","~A4 - - - - - - - . . . . . . . ."]}
+  },
+  "order":["a","b"],"loop":0
+}

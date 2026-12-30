@@ -1,0 +1,10 @@
+// One of the two, close to.
+{
+  "length": 900, "depth": 118, "pan": [0, 0, 0],
+  "mood": {"key":"#ffd09a","ambient":"#7a3a34","rim":"#ffb04a","key_dir":[-0.4,0.7,0.6],"rim_dir":[0.80,0.40,-0.44],"haze":"#c8562a","haze_amount":0.5,
+    "sky":["#4a1216","#a22c1c","#e0702a","#ffc05a"],"page":["#120606","#84281a","#dc7f28","#f8e4b2","#c8141c"],"rain":0.0,"wet":0.0,"saturation":1.12,"contrast":1.12},
+  "sky": {"kit":"night","stars":0.0,"moon":330,"moon_y":130,"moon_r":100},
+  "floor": {"kit":"flags","color":"#8a5a44","seed":7},
+  "wall": [{"kit":"made","x":120,"w":140,"z":-0.6,"parts":["ink rod 0.4 -0.1 0 0.5 1.5 0 0.13 0.09","ink rod 0.5 1.5 0 0.25 2.7 0 0.09 0.04","ink rod 0.5 1.45 0 1.25 2.45 0 0.07 0.03","ink rod 1.25 2.45 0 1.35 3.2 0 0.03 0.01","ink rod 1.02 2.15 0 1.75 2.45 0 0.035 0.012","ink rod 0.25 2.7 0 -0.25 3.4 0 0.04 0.012","ink rod 0.37 2.1 0 -0.35 2.55 0 0.045 0.012","ink rod 0.25 2.7 0 0.55 3.6 0 0.035 0.01"]}],
+  "cast": [{"who":"fenn","clip":"idle","x":320,"z":57}]
+}

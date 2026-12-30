@@ -1,0 +1,5 @@
+// Where the engine has a word of its own, and this game a better one.
+{
+  "words": {"WHO GOES?": "WHO GOES UP?", "CRRRUNCH!": "DOOOOONG!", "THE LONG NIGHT": "THE VIGIL"},
+  "combos": [[8, "CLEAN"], [15, "GRIM"], [25, "MERCILESS"], [40, "UNKIND"], [60, "DOOMSDAY"]]
+}

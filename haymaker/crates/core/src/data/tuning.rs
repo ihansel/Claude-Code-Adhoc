@@ -14,6 +14,11 @@ pub struct Tuning {
     /// How fast time runs for anything off the ground. Arcs keep their shape.
     pub air_speed: f32,
     pub gravity: f32,
+    /// How much faster a body that was sent flying comes down than it went up.
+    pub drop: f32,
+    /// How high its feet may go, in stage units, whatever sent it there: higher
+    /// than this and it is behind the health bars. 0: no matter.
+    pub lid: f32,
     /// Multiplies every hit's freeze.
     pub hitstop: f32,
     pub shake: f32,
@@ -28,6 +33,8 @@ pub struct Tuning {
     pub combo_timeout: u32,
     /// How much heavier a body gets with every juggle hit.
     pub juggle_weight: f32,
+    /// How much less every blow of a juggle does than the one before.
+    pub juggle_scale: f32,
     pub wall_bounce: f32,
     pub parry_window: u32,
     pub dodge_invuln: u32,
@@ -88,8 +95,131 @@ pub struct Tuning {
     pub insets: f32,
     /// How loud people grunt and shout, against the usual. 0: not at all.
     pub voices: f32,
+    pub lunge: Lunge,
+    pub flight: Flight,
+    pub meter: Meter,
     pub duet: Duet,
     pub spite: Spite,
+    pub block: Block,
+    pub mob: Mob,
+}
+
+/// How a gang stands about while it waits for its turn: distances in stage
+/// units, on top of what each of them keeps by himself (`ring` in his brain).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Mob {
+    /// Air between two bodies who wait, besides what each of them is wide: arms
+    /// and a stance take up more of the page than a body does.
+    pub elbow: f32,
+    /// How much further back with somebody in front whose turn it is.
+    pub rear: f32,
+    /// How much further off everybody stands for a moment after somebody was sent
+    /// flying. A crowd that opens and closes is alive.
+    pub gasp: f32,
+    /// Less than this between the hero and the edge of the page, and nobody goes there.
+    pub pinch: f32,
+    /// How far the wings of a big one may stand off the ordinary page, either
+    /// side: the eye steps back to see them.
+    pub wing: f32,
+    /// Two of them nearer to each other than `close` along the street keep at least
+    /// `lane` between them in depth, whatever they are doing. 0: they do not.
+    pub lane: f32,
+    pub close: f32,
+    /// The nearest anybody goes to hit somebody: less, and two people are one.
+    pub reach: f32,
+    /// The longest the last one left waits between two blows of his, in ticks.
+    pub sole: u32,
+    /// Where a fight brings its groups one at a time (`overlap` 0): the share of
+    /// health the last of one still has when the next sets out.
+    pub early: f32,
+}
+impl Default for Mob {
+    fn default() -> Self {
+        Mob { elbow: 52.0, rear: 44.0, gasp: 38.0, pinch: 104.0, wing: 44.0, lane: 18.0, close: 46.0, reach: 50.0, sole: 14, early: 0.3 }
+    }
+}
+
+/// What a blow on a raised shield does to whoever is behind it.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Block {
+    /// Ticks for which both of them stand still.
+    pub hold: u32,
+    /// How far an ordinary one sends him back, and how many times that the
+    /// heaviest does.
+    pub slide: f32,
+    pub heavy: f32,
+    /// How long he slides, and has nothing else on his mind.
+    pub ticks: u32,
+    /// The one that breaks it: how long that stands still, how far he goes, and
+    /// how long everything runs slowly afterwards.
+    pub shatter: u32,
+    pub fling: f32,
+    pub slow: u32,
+}
+impl Default for Block {
+    fn default() -> Self {
+        Block { hold: 4, slide: 15.0, heavy: 1.8, ticks: 9, shatter: 12, fling: 30.0, slow: 16 }
+    }
+}
+
+/// How far a blow goes to meet whoever it is meant for, in units, and how fast
+/// at most, in units a tick.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Lunge {
+    /// The second blow of a chain and all after it: they go after whoever the
+    /// one before has sent back.
+    pub chain: [f32; 2],
+    /// A hero's first, and one of the gang's.
+    pub hero: [f32; 2],
+    pub foe: [f32; 2],
+}
+impl Default for Lunge {
+    fn default() -> Self {
+        Lunge { chain: [92.0, 17.0], hero: [60.0, 9.0], foe: [34.0, 6.0] }
+    }
+}
+
+/// How somebody goes through the air who has been sent there.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Flight {
+    /// Speed upwards, in units a tick, where the hit does not say: off the
+    /// ground, and for one more blow in the air.
+    pub lift: f32,
+    pub again: f32,
+    /// They leave the fist this many times as fast as the push says, and settle
+    /// to this share of it: like a shot, and then only so far.
+    pub burst: f32,
+    pub cruise: f32,
+}
+impl Default for Flight {
+    fn default() -> Self {
+        Flight { lift: 4.6, again: 2.7, burst: 1.82, cruise: 0.62 }
+    }
+}
+
+/// What fills the super meter, which is full at 100.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default, deny_unknown_fields)]
+pub struct Meter {
+    /// For every blow that lands, and for every point of damage it does.
+    pub hit: f32,
+    pub dmg: f32,
+    /// For every point of damage taken.
+    pub hurt: f32,
+    /// For a blow turned aside, and for one slipped at the last moment.
+    pub parry: f32,
+    pub slip: f32,
+    /// For something thrown that is sent back.
+    pub back: f32,
+}
+impl Default for Meter {
+    fn default() -> Self {
+        Meter { hit: 0.8, dmg: 0.14, hurt: 0.35, parry: 14.0, slip: 8.0, back: 10.0 }
+    }
 }
 
 /// Blows on somebody who is beaten and has not come down yet.
@@ -140,13 +270,20 @@ impl Default for Duet {
 impl Default for Tuning {
     fn default() -> Self {
         Tuning {
+            lunge: Lunge::default(),
+            flight: Flight::default(),
+            meter: Meter::default(),
             duet: Duet::default(),
             spite: Spite::default(),
+            block: Block::default(),
+            mob: Mob::default(),
             pace: 1.0,
             tempo: 1.0,
             enemy_tempo: 1.0,
             air_speed: 1.0,
             gravity: 0.34,
+            drop: 1.0,
+            lid: 0.0,
             hitstop: 1.0,
             shake: 1.0,
             knockback: 1.0,
@@ -157,6 +294,7 @@ impl Default for Tuning {
             chain_window: 26,
             combo_timeout: 130,
             juggle_weight: 0.11,
+            juggle_scale: 0.10,
             wall_bounce: 0.62,
             parry_window: 11,
             dodge_invuln: 18,

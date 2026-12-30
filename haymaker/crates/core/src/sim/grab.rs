@@ -2,6 +2,12 @@
 
 use super::*;
 
+/// Ticks of walking into somebody before it is a hold, how long a hold lasts,
+/// and the blows out of it before the next one is a throw.
+const LEAN: u32 = 5;
+const GRIP: u32 = 130;
+const PUMMELS: u32 = 2;
+
 impl World {
     /// How far off the nearest enemy in front stands, if there is one to hit.
     pub(crate) fn ahead(&self, a: &Actor, r: f32) -> Option<f32> {
@@ -46,7 +52,7 @@ impl World {
             return;
         };
         a.touch += 1;
-        if a.touch < 5 {
+        if a.touch < LEAN {
             return;
         }
         a.touch = 0;
@@ -56,14 +62,14 @@ impl World {
         a.vz = 0.0;
         self.go(a, St::Hold, "clinch");
         self.sfx("grab", a.x);
-        let mut v = std::mem::take(&mut self.actors[i]);
-        v.by = a.id;
-        v.vx = 0.0;
-        v.vz = 0.0;
-        v.mind.slot = false;
-        self.go(&mut v, St::Held, if kit.def.binds.hoist > 0.0 { "dangle" } else { "held" });
-        self.pin(a, &mut v);
-        self.actors[i] = v;
+        self.lend(i, |w, v| {
+            v.by = a.id;
+            v.vx = 0.0;
+            v.vz = 0.0;
+            v.mind.slot = false;
+            w.go(v, St::Held, if kit.def.binds.hoist > 0.0 { "dangle" } else { "held" });
+            w.pin(a, v);
+        });
         self.events.push(Ev::Hit { x: a.x + a.face * 18.0, y: 78.0, z: a.z + 1.0, dir: a.face, fx: "grab".into(), power: 0.2, dmg: 0.0, team: 0 });
     }
 
@@ -92,16 +98,14 @@ impl World {
         }
         let b = &kit.def.binds;
         let (dx, _) = inp.axis();
-        let mut v = std::mem::take(&mut self.actors[i]);
-        self.pin(a, &mut v);
-        self.actors[i] = v;
+        self.lend(i, |w, v| w.pin(a, v));
         if a.buf[B_HIT] > 0 {
             a.buf[B_HIT] = 0;
             let n = if dx == a.face {
                 &b.throw_fwd
             } else if dx == -a.face && !b.throw_back.is_empty() {
                 &b.throw_back
-            } else if a.pummels >= 2 {
+            } else if a.pummels >= PUMMELS {
                 &b.throw_fwd
             } else {
                 a.pummels += 1;
@@ -115,14 +119,10 @@ impl World {
             }
             return;
         }
-        if a.buf[B_JUMP] > 0 || a.buf[B_SPECIAL] > 0 || a.buf[B_DODGE] > 0 || a.t > 130 {
+        if a.buf[B_JUMP] > 0 || a.buf[B_SPECIAL] > 0 || a.buf[B_DODGE] > 0 || a.t > GRIP {
             // Let go, with a shove.
-            let id = self.actors[i].id;
-            self.actors[i].vx = a.face * 2.4;
-            self.actors[i].touch = 14;
-            self.actors[i].st = St::Hit;
-            self.actors[i].t = 0;
-            let _ = id;
+            let v = &mut self.actors[i];
+            (v.st, v.t, v.touch, v.vx) = (St::Hit, 0, 14, a.face * 2.4);
             self.idle(a);
         }
     }
@@ -199,9 +199,7 @@ impl World {
                 v.land_dmg = th.dmg * if a.team == 0 { mods.0 * mods.2 } else { self.data.tuning.enemy_damage };
                 v.quake = if n == 0 { th.quake.max(if mods.1 { 70.0 } else { 0.0 }) } else { 0.0 };
                 v.clip = kits[v.kit].clip("tumble");
-                let mut v = std::mem::take(&mut self.actors[i]);
-                self.lay(&mut v, 1.0, 60.0);
-                self.actors[i] = v;
+                self.lend(i, |w, v| w.lay(v, 1.0, 60.0));
             }
         }
         if th.sweep {

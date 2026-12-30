@@ -1,0 +1,19 @@
+// "base" copies somebody first. Then write only what is different.
+{
+  "base": "thug", "name": "BIG THUG", "title": "OWNER OF THE STREET", "tag": "", "order": 11, "color": "#ff5a4a",
+  "look": {
+    "build": {"height":2.02,"shoulders":1.6,"chest":1.4,"arms":1.5,"belly":1.0,"hands":1.5},
+    "over":"coat","hat":"none","hair":"slick","face":["cigar","sour"],"blacks":"jaw",
+    "palette": {"over":"#7a1f2a .3","over2":"#3a1016","hair":"#1a1618 .8"}
+  },
+  // null takes away what the base had.
+  "kin": null, "tints": null,
+  "stats": {"hp":260,"walk":1.1,"power":1.3,"weight":1.6,"poise":22,"grab":false,"score":5000},
+  "moves": {
+    "slam": {"clip":"pound","windup":26,"tell":true,"spent":40,"cues":[{"at":6,"fx":"quake","sfx":"quake"}],"hits":[{"at":7,"to":14,"joint":"around","r":80,"dmg":16,"push":5,"lift":4.6,"stop":12,"react":"launch","sfx":"hit_heavy","fx":"bang","shake":7}]}
+  },
+  "brain": {"boss":true,"nerve":0.8,"barks":[[0.5,"NOW I'M ANNOYED."]],
+    // At half his health two more come.
+    "calls":[[0.5,"thug",2]],
+    "tactics":[{"move":"jab","max":54,"weight":3,"cool":60},{"move":"boot","min":24,"max":66,"weight":2,"cool":90},{"move":"slam","max":90,"weight":1.6,"cool":200}]}
+}

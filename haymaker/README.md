@@ -75,7 +75,8 @@ in the Files tab, save the text, and run:
 
 | | |
 |---|---|
-| `data/` | The game: everything Tidebreakers is made of, as commented JSON |
+| `games/tidebreakers/` | The game: everything Tidebreakers is made of, as commented JSON |
+| `kit/` | What any game starts from: shared animations, instruments, sounds and the feel of it. A game's files lie over these |
 | `crates/core` | The fight itself. No graphics, no clock, no browser. Same inputs, same result, to the bit |
 | `crates/forge` | The art department: sculpts, rigs and animates people, builds scenery |
 | `crates/synth` | The band and the sound effects |
@@ -84,6 +85,7 @@ in the Files tab, save the text, and run:
 | `web/` | The page: input, mixing, the Workshop panel |
 
 [docs/DATA.md](docs/DATA.md) covers every file you can edit.
+[docs/EXTEND-games.md](docs/EXTEND-games.md) covers making another game.
 [docs/ANIMATION.md](docs/ANIMATION.md) covers posing.
 [docs/DESIGN.md](docs/DESIGN.md) covers what was borrowed from which classic, and why.
 
@@ -97,13 +99,17 @@ in the Files tab, save the text, and run:
     $H crowd 40 0.6              # how readable is a fight with five in it? and how fair?
     $H brawl 10 0.6              # can a big fight be read? how often are three bodies one heap?
     $H reach                     # which presses land, from how far away?
+    $H schema folder             # the shape of every data file, for your editor
+    $H bench                     # what a tick costs, a save, and going back eight frames
+    $H record fight.json lighthouse rook+juno   # write a fight down
+    $H replay fight.json         # play it again: is it the same to the bit?
     $H songs read                # look for notes that clash with their chord
     $H songs folder              # render the music to WAV
     cargo test --profile quick   # every move, every stage, every road through the story
 
 ## A different game on the same engine
 
-Copy `data/`, keep `anims.jsonc`, `band.jsonc`, `sounds.jsonc` and `tuning.jsonc`, and
-replace the rest a file at a time. `story.jsonc` sets the title, the running order,
-the choices and the words. Nothing in the Rust code knows the name of a character, a
-stage or a song, apart from six music cues listed in `docs/DATA.md`.
+    $H new mygame && $H --game mygame play && GAME=mygame ./build.sh
+
+makes the smallest game there can be, has a bot win it, and builds it. From there it is
+files, not code: [docs/EXTEND-games.md](docs/EXTEND-games.md).

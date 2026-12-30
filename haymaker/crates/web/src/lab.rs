@@ -73,7 +73,6 @@ impl App {
     /// Whoever is the same as before keeps their clips, since compiling them is
     /// most of the wait, unless the `shared` poses have changed under them.
     pub fn reload(&mut self, shared: bool) -> Result<Vec<String>, String> {
-        let house = crate::house::read(&self.files)?;
         let g = GameData::load(&self.files)?;
         let kept = |k: &str, f: &Fighter| self.kits.iter().find(|o| !shared && o.id == k && o.def == *f).cloned();
         let kits = g.fighters.iter().map(|(k, f)| kept(k, f).map_or_else(|| Kit::build(k, f, &g.anims), Ok)).collect::<Result<Vec<Kit>, String>>()?;
@@ -90,7 +89,7 @@ impl App {
             a.clip = kits[k].clip(&name);
             a.ct = a.ct.min(kits[k].clips[a.clip].total as f32 - 1.0).max(0.0);
         }
-        crate::house::settle(house);
+        crate::house::settle(&g.shell);
         self.fx.looks = crate::house::now();
         self.kits = Rc::new(kits);
         self.data = Rc::new(g);
@@ -115,13 +114,13 @@ impl App {
             self.world.things = fresh.things;
         }
         if same {
-            self.world.run.def = def;
+            self.world.restage(def);
             return;
         }
         // Old drawings pile up while you try things; start from a clean sheet.
         self.art.reset();
-        let keep = std::mem::take(&mut self.world.run.def.encounters);
-        self.world.run.def = Stage { encounters: if def.encounters.len() == keep.len() { def.encounters.clone() } else { keep }, ..def };
+        let keep = self.world.run.def.encounters.clone();
+        self.world.restage(Stage { encounters: if def.encounters.len() == keep.len() { def.encounters.clone() } else { keep }, ..def });
         self.set = crate::art::StageArt::load(&mut self.art, &self.world.run.def);
     }
 }
@@ -190,7 +189,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
                 "story" => Some(json!(g.story)),
                 "sound" => g.sfx.get(id).cloned(),
                 "song" => g.songs.get(id).cloned(),
-                "shell" => Some(json!(*crate::house::now())),
+                "shell" => Some(json!(g.shell)),
                 "hit" => Some(json!(Hit::default())),
                 "move" => Some(json!(Move { speed: 1.0, ..Move::default() })),
                 _ => None,
@@ -259,9 +258,9 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             json!({
                 "screen": match &a.scr { Scr::Play(Mode::Lab) => "lab", Scr::Play(Mode::Train) => "train", Scr::Play(Mode::Demo) => "demo", s => s.screen().name },
                 "menu": a.menu != Menu::None, "dialog": a.dlg.is_some(), "lean": a.world.lean(1.0), "rope": a.world.run.hung.t, "loads": a.world.run.rigs.iter().map(|r| (r.load as u8, r.t)).collect::<Vec<_>>(), "wipe": a.wipe.is_some(),
-                "stage": a.stage_id, "tick": w.tick, "cam": w.cam, "foes": w.foes().count(), "haul": w.haul.1, "song": a.song, "phase": format!("{:?}", w.run.phase),
+                "stage": a.stage_id, "tick": w.tick, "cam": w.cam, "foes": w.foes().count(), "haul": w.lately.sweep.n, "song": a.song, "phase": format!("{:?}", w.run.phase),
                 "hero": p.map(|p| json!({"x":p.x,"z":p.z,"y":p.y,"hp":p.hp,"green":p.green,"meter":p.meter,"combo":p.combo,"clip":a.kits[p.kit].clips[p.clip].name,"ct":p.ct,"frames":a.kits[p.kit].clips[p.clip].total,"lives":p.lives,"score":p.score})),
-                "calm": w.calm, "duets": w.duets, "spite": w.actors.iter().map(|a| a.spite.0).max(), "pal": a.camp.pal, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
+                "calm": w.calm, "duets": w.lately.duet, "spite": w.actors.iter().map(|a| a.spite.0).max(), "pal": a.camp.pal, "still": w.still, "tough": w.tough, "boxes": a.boxes, "rate": a.rate, "bot": !a.bots.is_empty(),
                 "move": p.filter(|p| p.st == haymaker_core::St::Attack).map(|p| a.kits[p.kit].move_ix.iter().find(|(_, i)| **i == p.mv).map(|(n, _)| n.clone())),
                 "cast": w.actors.iter().filter(|x| x.id != 0).map(|x| json!([a.kits[x.kit].id, x.x.round(), x.z.round(), format!("{:?}", x.st), x.hp.round(), a.kits[x.kit].clips.get(x.clip).map(|c| c.name.clone()), x.stop, cam.project(crate::render::world(x.x, x.y + a.kits[x.kit].tall * 0.75, x.z)).map(|v| v.round())])).collect::<Vec<_>>(),
                 "last": a.hud.last.map(|l| l.t), "card": a.hud.cards.last().map(|c| c.t), "inset": a.insets.open(), "hid": a.hud.hid, "words": a.fx.shouts.iter().map(|s| json!([s.text, s.t])).chain(a.fx.pops.iter().filter(|p| p.kind == 1 || p.kind == 2).map(|p| json!([p.text, p.t]))).collect::<Vec<_>>(), "lost": w.actors.iter().filter(|x| x.lost && !x.gone).count(), "fight": w.run.enc,
@@ -377,7 +376,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
             let hp = d.hp;
             if prop {
                 let id = a.world.id();
-                a.world.props.push(haymaker_core::sim::Thing { id, item: it, x, z, hp, team: 9, ..Default::default() });
+                a.world.props.push(haymaker_core::sim::Thing { id, item: it.into(), x, z, hp, team: 9, ..Default::default() });
             } else {
                 a.world.drop_item(&it, 0, x, z);
             }
@@ -385,7 +384,7 @@ pub fn run(a: &mut App, v: &Value) -> Value {
         }
         // {"set":{field:value,...}}: another light on this street, until it is left.
         "mood" => {
-            let m = &mut a.world.run.def.mood;
+            let m = &mut Rc::make_mut(&mut a.world.run.def).mood;
             let mut old = serde_json::to_value(&*m).unwrap_or_default();
             if let (Some(o), Some(n)) = (old.as_object_mut(), v.get("set").and_then(|s| s.as_object())) {
                 o.extend(n.clone());

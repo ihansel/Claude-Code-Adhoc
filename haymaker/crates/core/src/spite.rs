@@ -13,7 +13,8 @@ impl World {
     /// What a blow becomes that lands on somebody who has had enough. `None` if
     /// it is a blow like any other.
     pub(crate) fn spite(&mut self, v: &mut Actor, h: &Hit, dmg: f32, by: u32, team: u8, at: (f32, f32, f32)) -> Option<Hit> {
-        let s = self.data.tuning.spite.clone();
+        let data = self.data.clone();
+        let s = &data.tuning.spite;
         let flies = v.st == St::Fly && v.y > 4.0 && !v.lost;
         if s.blows == 0 || team != 0 || v.team != 1 || v.boss || v.hp > 0.0 || !flies || dmg <= 0.0 || h.z >= 30.0 || self.tick < v.spite.1 + APART {
             return None;
@@ -42,7 +43,7 @@ impl World {
                 (t.y, t.vy) = (at.1, 4.2);
             }
         }
-        let mut h = h.clone();
+        let mut h = *h;
         (h.react, h.bowl) = (React::Launch, true);
         (h.push, h.lift) = (s.push, 4.4);
         (h.stop, h.shake) = (h.stop.max(14), h.shake.max(8.0));

@@ -1,0 +1,29 @@
+// The kinds of trouble a street can be. A stage says where, how big, how often
+// and how much it hurts (`hazards` in stages/<id>.jsonc); what kind of thing it
+// is stands here, and a new one needs nothing but a new entry.
+{
+  // A live patch of floor. Not while a boss makes an entrance, and not under
+  // water: that has blown its fuse.
+  "shock": {"warn":44,"top":12,"lift":4.4,"push":2.4,"fx":"zap","sfx":"zap","word":"FRIED!","heard":["","zap"],"polite":true,"dry":true,"sight":"sparks","color":"#7fe9ff"},
+
+  // A vent, up to head height.
+  "steam": {"warn":44,"top":74,"lift":6.8,"push":0.7,"fx":"steam","sfx":"steam","word":"STEAMED!","heard":["","steam"],"sight":"vent"},
+
+  // Over the sea wall and across the street. Past the middle it is only wet.
+  "wave":  {"way":"crosses","warn":66,"top":40,"thick":15,"quick":1.9,"until":0.55,"lift":3.6,"push":4.6,"fx":"wet","sfx":"splash","word":"WASHED UP!","heard":["swell","breaker"],"shake":5,"sight":"breaker"},
+
+  // Dragged along at ankle height. Said twice; after that they know.
+  "wire":  {"way":"sweeps","warn":34,"top":9,"thick":8,"lift":3.9,"push":1.8,"fx":"zap","sfx":"zap","word":"FRIED!","heard":["tell","wire"],"call":"LIVE WIRE! JUMP!","sight":"line","color":"#7fe9ff"},
+
+  // The great lamp, going round once in two times `every`. It hurts nobody. The
+  // sparks on the floor under it are as old as the lamp, and nobody seems to have
+  // meant them: "unseen" takes them away.
+  "glare": {"does":"blinds","word":"BLINDED!","heard":["","sweep"],"sight":"sparks","color":"#7fe9ff"},
+
+  // A floor that goes somewhere.
+  "belt":  {"does":"carries","sight":"unseen"},
+
+  // The mouth at the end of it. A boss pays two and a half times, and never less
+  // than a fifth of what they have.
+  "press": {"does":"eats","warn":44,"top":150,"lift":4.6,"push":4.4,"stop":9,"fx":"spark","sfx":"hit_heavy","boss":2.5,"least":0.20,"heard":["press_up","press"],"shake":6,"sight":"jaws"}
+}

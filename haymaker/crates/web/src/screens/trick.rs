@@ -1,13 +1,14 @@
 //! A trick between two fights: three cards, and the one held up plays.
 
 use super::*;
+use std::rc::Rc;
 
 pub const SCREEN: Screen = Screen { name: "perk", ready, tick, view, draw };
 
 pub fn enter(a: &mut App) {
     a.picture(house::scene("select"));
     a.world.actors.clear();
-    a.world.run.def.cast.clear();
+    Rc::make_mut(&mut a.world.run.def).cast.clear();
     a.offer(0);
     a.music(house::song("select"));
 }

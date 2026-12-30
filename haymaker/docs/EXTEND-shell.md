@@ -11,13 +11,15 @@ Nothing in it can change a fight.
 | `run.rs` | the way through the story and the long night, and what is kept of a run |
 | `events.rs` | what is seen, heard and felt of what a fight says has happened |
 | `screens/*.rs`, `cover.rs` | a file to a screen |
-| `house.rs`, `data/shell.jsonc` | what this one game says about its screens |
+| `core/src/data/shell.rs`, `house.rs` | what a game says about its screens, and the looking up of it |
 | `door.rs`, `lab.rs` | the Workshop's commands: the list, and what they do |
 
-## Without touching the code: `data/shell.jsonc`
+## Without touching the code: `shell.jsonc`
 
-All of it may be left out, and what is left out is as the engine has it. A
-mistake in it is refused with a sentence that says where.
+A game's own, `games/<id>/shell.jsonc`, lies over the one of the kit. All of it
+may be left out, and what is left out is as the engine has it. `haymaker check`
+and the Workshop say what is wrong in it and where. Only a word in `words` that
+the engine never says goes unnoticed: nothing happens.
 
 **`words`** – every word on a screen, by what the engine says itself:
 

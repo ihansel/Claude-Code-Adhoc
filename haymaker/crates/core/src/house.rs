@@ -6,9 +6,30 @@
 //! the house wakes up whenever the lights are out (`dark`).
 
 use crate::data::*;
+use crate::device::Device;
 use crate::sim::*;
 use crate::stage::Phase;
 use haymaker_forge::math::{clamp, mix};
+
+pub const TRAIN: Device = Device {
+    name: "brake",
+    on: |s| s.brake.is_some(),
+    step: World::train,
+    cue: |w, f, by| {
+        if f == "brake" {
+            w.cord(by);
+        }
+    },
+    leap: |w, _| w.jolt_in().is_some_and(|n| (6..12).contains(&n)),
+    ..Device::NONE
+};
+pub const HOUSE: Device = Device {
+    name: "house",
+    on: |s| s.house.is_some(),
+    check: |s, g| g.item(s.house.as_ref().map_or("", |h| &h.item)),
+    step: World::crowd,
+    ..Device::NONE
+};
 
 /// Ticks a bottle is in the air.
 pub const FLIGHT: u32 = 36;
@@ -74,7 +95,7 @@ impl World {
     /// How far a train is behind time, part of the way to the next tick.
     pub fn late(&self, k: f32) -> f32 {
         let l = self.run.train.late;
-        mix(l[0], l[1], k)
+        mix(l[0], l[1], self.run.part(k))
     }
     /// Ticks until the wheels lock, if the cord has been pulled.
     pub fn jolt_in(&self) -> Option<u32> {
@@ -96,14 +117,9 @@ impl World {
         }
     }
 
-    /// One tick of both.
-    pub(crate) fn rooms(&mut self) {
-        self.train();
-        self.crowd();
-    }
-
     fn train(&mut self) {
-        let Some(b) = self.run.def.brake.clone() else { return };
+        let def = self.run.def.clone();
+        let Some(b) = &def.brake else { return };
         let pace = self.pace_of_train();
         let fight = self.run.phase == Phase::Fight;
         let boss = self.run.def.encounters.get(self.run.enc).is_some_and(|e| e.boss);
@@ -137,7 +153,7 @@ impl World {
             self.events.push(Ev::Shake(0.8 + 1.6 * t as f32 / b.tell as f32));
         }
         if t == b.tell {
-            self.jolt(&b);
+            self.jolt(b);
         }
         if t > b.tell + b.halt + AGAIN {
             self.run.train.t = 0;
@@ -190,7 +206,8 @@ impl World {
     }
 
     fn crowd(&mut self) {
-        let Some(h) = self.run.def.house.clone() else { return };
+        let def = self.run.def.clone();
+        let Some(h) = &def.house else { return };
         let (dark, night) = (self.run.sea.dark, self.run.sea.night);
         let far = self.depth();
         let live: Vec<[f32; 2]> = self.actors.iter().filter(|a| a.id != 0 && a.team == 0 && a.alive() && !a.gone).map(|a| [a.x, a.z]).collect();
@@ -253,7 +270,7 @@ impl World {
             !hits
         });
         for [x, z] in down {
-            self.events.push(Ev::Break { x, y: 14.0, z, item: h.item.clone() });
+            self.events.push(Ev::Break { x, y: 14.0, z, item: (&h.item).into() });
             self.sfx("glass", x);
             for i in 0..self.actors.len() {
                 let v = &self.actors[i];

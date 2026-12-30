@@ -5,8 +5,26 @@
 //! for a while, and people slip on it.
 
 use crate::data::*;
+use crate::device::Device;
 use crate::sim::*;
+use haymaker_forge::exact;
 use haymaker_forge::math::{clamp, smoothstep};
+
+pub const DEVICE: Device = Device {
+    name: "hoists",
+    on: |s| !s.hoists.is_empty(),
+    check: |s, g| s.hoists.iter().flat_map(|h| [&h.item, &h.load, &h.heap, &h.bits]).try_for_each(|i| g.item(i)),
+    setup: World::rig_up,
+    step: World::hoists,
+    cue: |w, f, _| {
+        for n in 0..if f == "hoist" { w.run.rigs.len() } else { 0 } {
+            if (w.run.def.hoists[n].x - w.cam - VIEW_W * 0.5).abs() < VIEW_W * 0.5 {
+                w.let_go(n, true);
+            }
+        }
+    },
+    ..Device::NONE
+};
 
 /// How fast it falls: units a tick, every tick.
 const FALL: f32 = 0.85;
@@ -41,7 +59,7 @@ impl Hoist {
     /// Where the load hangs on its swing, at a tick: how far to the right of the
     /// middle, from -1 to 1.
     pub fn way(&self, t: f32) -> f32 {
-        if self.beat > 0 { (t / self.beat as f32 * std::f32::consts::TAU + self.x * 0.01).sin() } else { 0.0 }
+        if self.beat > 0 { exact::sin(t / self.beat as f32 * std::f32::consts::TAU + self.x * 0.01) } else { 0.0 }
     }
 }
 
@@ -53,10 +71,11 @@ impl World {
         let now = self.tick as f32 - 1.0 + k;
         match r.load {
             Load::Up => {
-                let down = smoothstep(0.0, LOWER as f32, r.t as f32 - 1.0 + k);
+                let down = smoothstep(0.0, LOWER as f32, r.t as f32 - 1.0 + self.run.part(k));
                 Some((h.x + h.swing * h.way(now), h.high + 260.0 * (1.0 - down), h.way(now)))
             }
-            Load::Falls => Some((r.x, (r.y - r.vy * (1.0 - k)).max(0.0), h.way(now - r.t as f32) * (1.0 - r.t as f32 / 24.0).max(0.0))),
+            // On the hook it goes by the clock, and swings through anything.
+            Load::Falls => Some((r.x, (r.y - r.vy * (1.0 - self.run.part(k))).max(0.0), h.way(now - r.t as f32) * (1.0 - r.t as f32 / 24.0).max(0.0))),
             Load::Lies => None,
         }
     }
@@ -89,7 +108,8 @@ impl World {
     /// somebody underneath.
     pub(crate) fn let_go(&mut self, n: usize, sure: bool) -> bool {
         let Some((x, y, _)) = self.slung(n, 1.0) else { return false };
-        let h = self.run.def.hoists[n].clone();
+        let def = self.run.def.clone();
+        let h = &def.hoists[n];
         let aim = self.thick(n);
         if !sure && aim.is_none_or(|a| a.1 < 2) {
             return false;
@@ -119,11 +139,6 @@ impl World {
     }
 
     pub(crate) fn hoists(&mut self) {
-        if self.run.rigs.len() != self.run.def.hoists.len() {
-            // Somebody has been at the stage.
-            self.props.retain(|p| !self.run.winches.contains(&p.id));
-            self.rig_up();
-        }
         // The first times it is worth it, it says so.
         if self.tick % 20 == 0 && self.run.hinted < 2 && self.tick > self.run.hint + 500 {
             let near = self.actors.iter().find(|a| a.id != 0 && a.team == 0 && a.alive()).and_then(|a| self.ripe(a.x, 2));
@@ -135,8 +150,8 @@ impl World {
                 }
             }
         }
-        for n in 0..self.run.rigs.len() {
-            let h = self.run.def.hoists[n].clone();
+        let def = self.run.def.clone();
+        for (n, h) in def.hoists.iter().enumerate() {
             let aim = if self.run.rigs[n].load == Load::Falls { self.thick(n) } else { None };
             let r = &mut self.run.rigs[n];
             r.t += 1;
@@ -158,7 +173,7 @@ impl World {
                     if r.y <= 0.0 {
                         (r.load, r.t, r.y, r.vy) = (Load::Lies, 0, 0.0, 0.0);
                         let x = r.x;
-                        self.thump(n, &h, x);
+                        self.thump(n, h, x);
                     }
                 }
                 Load::Lies => {
@@ -167,7 +182,7 @@ impl World {
                         self.run.rigs[n] = Rig::default();
                     }
                     if t < h.slick {
-                        self.slip(&h, x);
+                        self.slip(h, x);
                     }
                 }
             }
@@ -236,14 +251,19 @@ impl World {
         }
     }
     /// Puts the winches on the street.
-    pub(crate) fn rig_up(&mut self) {
-        let all = self.run.def.hoists.clone();
-        self.run.rigs = all.iter().map(|_| Rig { t: LOWER, ..Rig::default() }).collect();
-        self.run.winches = all
+    fn rig_up(&mut self) {
+        let def = self.run.def.clone();
+        if self.run.rigs.len() == def.hoists.len() {
+            return;
+        }
+        self.props.retain(|p| !self.run.winches.contains(&p.id));
+        self.run.rigs = def.hoists.iter().map(|_| Rig { t: LOWER, ..Rig::default() }).collect();
+        self.run.winches = def
+            .hoists
             .iter()
             .map(|h| {
                 let id = self.id();
-                self.props.push(Thing { id, item: h.item.clone(), x: h.winch[0], z: clamp(h.winch[1], 2.0, self.run.def.depth), hp: 1.0, team: 9, ..Thing::default() });
+                self.props.push(Thing { id, item: (&h.item).into(), x: h.winch[0], z: clamp(h.winch[1], 2.0, self.run.def.depth), hp: 1.0, team: 9, ..Thing::default() });
                 id
             })
             .collect();

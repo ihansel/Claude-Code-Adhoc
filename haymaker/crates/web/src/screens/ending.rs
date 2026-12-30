@@ -2,6 +2,7 @@
 //! everybody taking a bow.
 
 use super::*;
+use std::rc::Rc;
 
 /// Ten seconds to think about it.
 pub const CONTINUE: Screen = Screen { name: "continue", tick: |a, _, any| a.continue_tick(any), view: dark, draw: |a, _, out| if let Scr::Continue { t } = a.scr { a.d_continue(t, out) }, ..BLANK };
@@ -13,7 +14,7 @@ pub fn enter_over(a: &mut App) {
         Some((seed, n)) => a.last_page(seed, n),
         None => {
             a.picture(house::scene("ferry"));
-            a.world.run.def.lamps.clear();
+            Rc::make_mut(&mut a.world.run.def).lamps.clear();
             false
         }
     };
@@ -105,7 +106,7 @@ impl App {
         let k = (self.t / 170.0) as usize;
         let u = self.t % 170.0;
         if self.world.run.def.cast.len() != 1 && k < ids.len() {
-            self.world.run.def.cast = vec![Cast::default()];
+            Rc::make_mut(&mut self.world.run.def).cast = vec![Cast::default()];
             self.world.actors.truncate(1);
         }
         if let Some(id) = ids.get(k) {
@@ -125,7 +126,7 @@ impl App {
                 }
                 a.kit = kit;
                 a.clip = clip;
-                a.tint.clear();
+                a.tint = Default::default();
                 a.face = 1.0;
                 a.x = cam + if u < 60.0 { -60.0 + u * 4.2 } else { 192.0 };
                 a.z = 84.0;
@@ -242,7 +243,7 @@ impl App {
                 u.text(Face::Small, W / 2.0, 134.0, &fill("SCORE {}    BEST COMBO {}    TIME {}    CONTINUES {}", &[&h.e.score, &h.best, &format!("{}:{:02}", s / 60, s % 60), &self.camp.credits]), Al::C, WHITE.alpha(k));
             }
         }
-        u.text(Face::Small, W / 2.0, H - 13.0, say("This game runs on HAYMAKER, a beat-em-up engine written from scratch in Rust."), Al::C, ink(INK).bare());
+        u.text(Face::Small, W / 2.0, H - 13.0, &fill("{} runs on HAYMAKER, a beat-em-up engine written from scratch in Rust.", &[&self.data.story.title]), Al::C, ink(INK).bare());
         out.push(Page::Flat(u.q));
     }
 }

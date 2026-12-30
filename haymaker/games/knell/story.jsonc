@@ -1,0 +1,73 @@
+// Two stages and what is said round them. `lead` is whichever of the two is
+// played; `@key` is theirs to say, in lead_lines.
+{
+  "title": "KNELL", "subtitle": "EVERY STROKE, A SHORTER DAY.",
+  "villain": "dolor",
+  "start": "intro",
+  "nodes": [
+    {"kind":"panels","id":"intro","next":"s1","panels":[
+      {"art":"field","cam":[330,96,0.92],"slope":0.03,"corner":"br","text":"In Harrow the sun used to go down when it was tired."},
+      {"art":"keep","cam":[352,130,1.5],"slope":-0.03,"corner":"br","sfx":"toll_far","text":"Then Lord Dolor hung a bell in the keep, and rang it, and the sun jumped."},
+      {"art":"tyrant","cam":[330,100,1.7],"slope":0.02,"corner":"bl","sfx":"toll","text":"Each stroke took a little more of the day. He has rung it eleven times. Nobody knows what he wants with the dark."},
+      {"turn":true,"art":"orsa","pane":[12,12,302,226],"skew":[0,-22,0,-6],"cam":[330,86,1.7],"corner":"bl","burst":10,"sfx":"gate","text":"His men broke the west gate for firewood. The gatekeeper's daughter kept the small door out of the middle of it."},
+      {"art":"fenn","pane":[326,12,302,226],"skew":[-22,0,0,6],"cam":[330,96,1.7],"corner":"br","burst":10,"sfx":"reap","text":"The last reaper in the valley had barley standing green in October. He came about the light."},
+      {"art":"road","pane":[12,250,616,98],"skew":[0,0,-6,0],"cam":[360,96,1.0],"corner":"bl","sfx":"toll_far","text":"One road up. One stroke left."}]},
+    {"kind":"stage","id":"s1","stage":"causeway","next":"p1"},
+    {"kind":"perk","id":"p1","next":"mid"},
+    {"kind":"panels","id":"mid","next":"s2","panels":[
+      {"art":"road","pane":[8,8,624,344],"cam":[700,110,0.9],"slope":0.03,"corner":"br","sfx":"toll_far","text":"Four hundred steps. It got colder at every one of them, and somebody up there was humming."}]},
+    {"kind":"stage","id":"s2","stage":"belfry","next":"end"},
+    {"kind":"panels","id":"end","next":"credits","panels":[
+      {"art":"tyrant","pane":[8,8,624,344],"cam":[420,120,0.9],"slope":0.02,"corner":"bl","sfx":"toll_far","text":"The bell went down the outside of the keep and rang once on every floor. Nothing happened to the sun at all."},
+      {"turn":true,"art":"field","pane":[10,10,620,180],"skew":[0,0,0,-8],"corner":"br","cam":[430,100,0.9],"slope":0.03,"text":"It went down that evening at twenty to nine. People stood in the road to watch how long it took."},
+      {"art":"dawn","pane":[10,198,620,152],"skew":[0,0,-8,0],"corner":"bl","cam":[330,100,1.0],"text":"There was barley that year. There was a gate, too, with a small new door in the middle of it that never quite matched."},
+      {"turn":true,"art":"dawn","pane":[8,8,624,344],"cam":[330,100,1.9],"slope":0.02,"say":"dawn"}]},
+    {"kind":"credits","id":"credits","next":""}
+  ],
+  "scenes": {
+    "gate": [
+      {"who":"sexton","side":"right","text":"Stop there. I'll need your height, and your shoulders. It's for the box.","mood":"calm","then":"smug"},
+      {"who":"lead","side":"left","text":"@gate","mood":"angry"}],
+    "gate_down": [
+      {"who":"toller","side":"right","text":"It's four hundred steps. He'll hear you coming. He hears everything, it's the bell, it's done something to him...","mood":"hurt"},
+      {"who":"lead","side":"left","text":"@gate_down","mood":"calm"}],
+    "dolor": [
+      {"who":"dolor","side":"right","text":"I could not sleep, you know. For years. It was so LIGHT.","mood":"calm","then":"grim"},
+      {"who":"lead","side":"left","text":"@dolor","mood":"angry"},
+      {"who":"dolor","side":"right","text":"One more stroke. Then we shall all lie down.","mood":"smug","then":"laugh"}],
+    "dolor_down": [
+      {"who":"dolor","side":"right","text":"Is it... is that it? It's so quiet. Oh. Oh, that's lovely...","mood":"hurt","then":"sad"},
+      {"who":"lead","side":"left","text":"@dolor_down","mood":"calm"}]
+  },
+  "asides": {
+    "big": ["They heard that in the valley.","{foe} rang like a bucket.","{who} hit {foe}, and a crow changed its mind.","{foe} had been told to expect farmers."],
+    "down": ["{foe} lay down in the road.","That was {foe}. The Sexton had the measurements.","{foe} was paid by the stroke, and that was the last one.","One less for supper."],
+    "combo": ["{n} blows. {foe} had asked for one.","{n}, said the crow.","{who} was not finished. {n} blows."],
+    "super": ["After that there was some room.","People still point at the place.","{who} does not like to do that. {who} did it well."],
+    "blast": ["Somebody should have put a lid on that.","For a moment it was noon."],
+    "over": ["{foe} left by the short way.","{foe} had time to think it over."],
+    "splat": ["{foe} went into the margin.","{who} hit {foe} into next week, which was shorter."],
+    "boss": ["Then the floor shook, and it was {foe}.","And there he stood, {foe}, and the day leaned away from him."],
+    "last": ["It got quiet enough to hear the snow.","{foe} went down. The light did not.","That was all of them."]
+  },
+  "ranks": [
+    {"mark":"S","taken":0.6,"falls":0,"over":0,"combo":12},
+    {"mark":"A","taken":1.3,"falls":1,"over":60,"combo":7},
+    {"mark":"B","taken":2.6,"falls":2,"over":180},
+    {"mark":"C"}
+  ],
+  "picks": {
+    "orsa": {"clip":"hew","at":10,"lens":[66,2.3,1.4],"aim":[0.10,-0.20],"on":[0.80,0.70,56]},
+    "fenn": {"clip":"reap","at":8,"lens":[78,2.8,1.3],"aim":[0.10,-0.15],"on":[0.84,0.66,46]}
+  },
+  "lead_lines": {
+    "orsa": {
+      "gate":"That's my door you're burning.","gate_down":"Good. I was going to knock.",
+      "dolor":"You broke my father's gate for that.","dolor_down":"Sleep, then. We'll keep it down.",
+      "dawn":"Mind the step. It's new."},
+    "fenn": {
+      "gate":"Six foot eight. Dig it for yourself.","gate_down":"Four hundred. My knees thank him.",
+      "dolor":"Draw a curtain, man.","dolor_down":"That's all right. I've brought down taller.",
+      "dawn":"Look at that. Still going. Look at it."}
+  }
+}

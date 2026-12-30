@@ -1,0 +1,11 @@
+// A bench outside, two drums, and somebody who can nearly play the pipe.
+{
+  "title":"WHO GOES","bpm":100,"swing":0.10,"echo":[3,0.35],"room":[1.4,0.8],"gain":1.0,
+  "tracks":{"drum":{"drum":"tomlo","gain":1.0},"tap":{"drum":"rim","gain":0.8,"pan":0.3},"tap2":{"drum":"congalo","gain":0.7,"pan":-0.3},"bass":{"inst":"sub","oct":2,"gain":0.95},"lute":{"inst":"pluck","oct":4,"gain":0.75,"pan":-0.2},"pipe":{"inst":"flute","gain":0.62},"organ":{"inst":"organ","chord":true,"oct":3,"gain":0.28}},
+  "parts":{
+    "a":{"chords":"Dm C Dm Am","drum":"X..x..x.X..x....","tap":"....x..x....x.x.","tap2":"..x...x...x..x.x","bass":["0! . . 0 . . 7 . 0 . . 7 . 5 3 .","0! . . 0 . . 7 . 0 . . 7 . 5 7 ."],"lute":"c0! . c2 c3 . c2 c4 . c3 . c2 c1 . c2 c0 .","organ":"x---------------"},
+    "b":{"chords":"Dm C Dm Am F C Gm A7","drum":"X..x..x.X..x....","tap":"....x..x....x.x.","tap2":"..x...x...x..x.x","bass":["0! . . 0 . . 7 . 0 . . 7 . 5 3 .","0! . . 0 . . 7 . 0 . . 7 . 5 7 ."],"lute":"c0! . c2 c3 . c2 c4 . c3 . c2 c1 . c2 c0 .","organ":"x---------------",
+      "pipe":["D5! - - E5 F5 - A5 - G5 - F5 - E5 - D5 -","~E5! - - - C5 - - - G4 - - - . . . .","D5! - - E5 F5 - A5 - C6 - A5 - G5 - F5 -","~E5! - - - A5 - - - - - - - . . . .","C6! - - A5 F5 - A5 - G5 - F5 - E5 - F5 -","~G5! - - E5 C5 - - - E5 - - - . . . .","Bb5! - - A5 G5 - F5 - E5 - F5 - G5 - Bb5 -","~A5! - - - - - G5 - E5 - - - C#5 - - -"]}
+  },
+  "order":["a","b"],"loop":0
+}

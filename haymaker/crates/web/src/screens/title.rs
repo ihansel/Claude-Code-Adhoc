@@ -1,14 +1,13 @@
 //! The front door: the name of the game, and what there is to do.
 
 use super::*;
+use haymaker_core::data::ROWS;
 
 /// Where the title menu sits.
 const MX: f32 = 510.0;
-/// Everything that can be on the list; `title` of `shell.jsonc` says what is.
-pub const ROWS: [&str; 9] = [CONTINUE, READ, "1 PLAYER", PAL, "2 PLAYERS", LONG, "TRAINING", "OPTIONS", "CREDITS"];
 /// The run just played, as the comic it was.
-pub const READ: &str = "READ YOUR COMIC";
-pub const CONTINUE: &str = "CONTINUE";
+const READ: &str = "READ YOUR COMIC";
+const CONTINUE: &str = "CONTINUE";
 /// Two of them, and one of you.
 const PAL: &str = "WITH A PARTNER";
 /// The one that is played until morning.
@@ -40,7 +39,7 @@ fn draw(a: &mut App, v: &mut View, out: &mut Vec<Page>) {
 impl App {
     /// The title's list; a story to go on with stands first, if there is one.
     fn title_rows(&self) -> Vec<&'static str> {
-        house::now().title.iter().filter_map(|r| ROWS.into_iter().find(|x| x == r)).filter(|r| match *r { CONTINUE => self.half_way().is_some(), READ => self.leaves > 1, _ => true }).collect()
+        house::now().title.iter().filter_map(|r| ROWS.into_iter().find(|x| x == r)).filter(|r| match *r { CONTINUE => self.half_way().is_some(), READ => self.leaves > 1, LONG => !self.data.night.places.is_empty(), _ => true }).collect()
     }
     fn title_tick(&mut self, any: u16) {
         let rows = self.title_rows();

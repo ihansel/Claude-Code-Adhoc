@@ -9,6 +9,7 @@
 //! on a `rail` goes to whichever end is being fed.
 
 use crate::data::*;
+use crate::device::Device;
 use crate::sim::*;
 use crate::stage::*;
 use haymaker_forge::math::clamp;
@@ -27,8 +28,27 @@ const EAGER: u32 = 30;
 const FED: u32 = 420;
 /// Ticks a boss is in the tin.
 pub const SHUT: u32 = 104;
-/// What is on the label.
-const LABELS: [&str; 6] = ["{}, IN BRINE", "{}, IN OIL", "SMOKED {}", "{}, NO BONES", "{} CHUNKS", "{}, IN TOMATO"];
+
+/// Both of them are hazards by what the stage says about them, and one device by
+/// what they do: they are driven together.
+pub const DEVICE: Device = Device {
+    name: "belts",
+    on: |s| s.hazards.iter().any(|h| matches!(h.does, Does::Carries | Does::Eats)),
+    latch: |w| {
+        let w = &mut w.run.works;
+        (w.was, w.slid) = (w.ran, w.slide);
+        if let Some(e) = &mut w.errand {
+            e.was = e.x;
+        }
+    },
+    step: World::belts,
+    cue: |w, f, _| {
+        if let Some(o) = f.strip_prefix("belts:") {
+            w.order(o);
+        }
+    },
+    ..Device::NONE
+};
 
 /// Something the belts have been told.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -107,15 +127,11 @@ impl World {
         !matches!(self.run.phase, Phase::Clear | Phase::Done) && (h.when.is_empty() || self.run.raised.contains(&h.when))
     }
     fn on_belt(h: &Hazard, x: f32, z: f32) -> bool {
-        h.kind == "belt" && (x - h.x).abs() < h.w * 0.5 && (z - h.z).abs() < h.d * 0.5
+        h.does == Does::Carries && (x - h.x).abs() < h.w * 0.5 && (z - h.z).abs() < h.d * 0.5
     }
     /// How fast the floor goes by under a place, in units a tick.
     pub fn belt(&self, x: f32, z: f32) -> f32 {
         self.run.def.hazards.iter().filter(|h| Self::on_belt(h, x, z) && self.turns(h)).map(|h| h.speed).sum::<f32>() * self.run.works.pace
-    }
-    /// Which of the stage's hazards this is.
-    pub fn nth(&self, h: &Hazard) -> usize {
-        self.run.def.hazards.iter().position(|q| q.x == h.x && q.z == h.z && q.kind == h.kind).unwrap_or(usize::MAX)
     }
     /// Where a press hangs, `k` of the way from the last tick to this one, and
     /// how far round it has turned.
@@ -123,7 +139,7 @@ impl World {
         let w = &self.run.works;
         let s = w.slid + (w.slide - w.slid) * k;
         let s = if h.rail == 0.0 { 0.0 } else { s * s * (3.0 - 2.0 * s) };
-        match w.errand.filter(|e| e.n == self.nth(h)) {
+        match w.errand.filter(|e| e.n == h.n) {
             Some(e) => (e.was + (e.x - e.was) * k, s),
             None => (h.x + h.rail * s, s),
         }
@@ -136,13 +152,13 @@ impl World {
             return None;
         }
         let far = |h: &Hazard| (self.hang(h, 1.0).0 - x) * v.signum() - h.w * 0.5;
-        self.run.def.hazards.iter().filter(|h| h.kind == "press" && (h.z - z).abs() < h.d).map(far).filter(|d| *d > -100.0).min_by(f32::total_cmp)
+        self.run.def.hazards.iter().filter(|h| h.does == Does::Eats && (h.z - z).abs() < h.d).map(far).filter(|d| *d > -100.0).min_by(f32::total_cmp)
     }
 
     /// Tells the belts something. They do it when they have been heard.
     pub fn order(&mut self, s: &str) {
         let Some(o) = self.run.works.read(s) else { return };
-        if !self.run.def.hazards.iter().any(|h| h.kind == "belt") {
+        if !self.run.def.hazards.iter().any(|h| h.does == Does::Carries) {
             return;
         }
         (self.run.works.order, self.run.works.due) = (Some(o), ORDER);
@@ -150,7 +166,8 @@ impl World {
     }
     /// The machinery, a tick further on.
     fn drive(&mut self) {
-        let hz = self.run.def.hazards.clone();
+        let def = self.run.def.clone();
+        let hz = &def.hazards;
         let mid = self.cam + VIEW_W * 0.5;
         let calm = matches!(self.run.phase, Phase::Clear | Phase::Done);
         let tick = self.tick;
@@ -158,7 +175,7 @@ impl World {
         // By the clock, except for a press that has a mind of its own.
         let set = w.round.len() == hz.len();
         w.round.resize(hz.len(), 0);
-        for (r, h) in w.round.iter_mut().zip(&hz) {
+        for (r, h) in w.round.iter_mut().zip(hz) {
             let own = set && (h.keen || h.rail != 0.0);
             *r = if own { (*r + 1) % h.every.max(1) } else { ((tick + h.x as u64 * 7) % h.every.max(1) as u64) as u32 };
         }
@@ -170,7 +187,7 @@ impl World {
             if o.dead {
                 w.pace = 0.0;
                 self.sfx("belt_stop", mid);
-                self.lurch(&hz, was);
+                self.lurch(hz, was);
             } else {
                 w.keep = o.to;
                 self.sfx("belt_turn", mid);
@@ -188,13 +205,13 @@ impl World {
         w.pace += clamp(if calm { 0.0 } else { w.want } - w.pace, -EASE, EASE);
         w.ran += w.pace;
         // The presses go where the food goes.
-        let railed = hz.iter().any(|h| h.kind == "press" && h.rail != 0.0);
+        let railed = hz.iter().any(|h| h.does == Does::Eats && h.rail != 0.0);
         let end = if w.want < 0.0 { 1.0 } else if w.want > 0.0 { 0.0 } else if w.keep < 0.0 { 1.0 } else { 0.0 };
         if railed && w.slide != end {
             let (from, was) = (w.slide, w.shifting());
             w.slide = clamp(w.slide + clamp(end - w.slide, -1.0 / HAUL, 1.0 / HAUL), 0.0, 1.0);
             // Not a moment after it has got there: it has to draw itself up.
-            for (n, (r, h)) in w.round.iter_mut().zip(&hz).enumerate().filter(|(_, (_, h))| h.kind == "press" && h.rail != 0.0) {
+            for (n, (r, h)) in w.round.iter_mut().zip(hz).enumerate().filter(|(_, (_, h))| h.does == Does::Eats && h.rail != 0.0) {
                 *r = h.on + (n as u32 * 37) % 60;
             }
             if from.fract() == 0.0 && !was {
@@ -202,10 +219,10 @@ impl World {
             }
         }
         if self.run.works.errand.is_some() {
-            self.fetch(&hz);
+            self.fetch(hz);
         }
         // One of them has seen something.
-        for (n, h) in hz.iter().enumerate().filter(|(_, h)| h.keen && h.kind == "press") {
+        for (n, h) in hz.iter().enumerate().filter(|(_, h)| h.keen && h.does == Does::Eats) {
             let r = self.run.works.round[n];
             if r < h.on || r + EAGER >= h.every || self.run.works.shifting() && h.rail != 0.0 {
                 continue;
@@ -256,9 +273,10 @@ impl World {
         let Some(k) = self.actors.iter().position(|a| a.boss && a.alive()).or(self.actors.iter().position(|a| a.id != 0 && a.team == 1 && a.alive())) else { return false };
         let x = self.actors[k].x;
         let near = |n: &usize| (self.hang(&self.run.def.hazards[*n], 1.0).0 - x).abs() as i32;
-        let Some(n) = (0..self.run.def.hazards.len()).filter(|n| self.run.def.hazards[*n].kind == "press").min_by_key(near) else { return false };
-        let h = self.run.def.hazards[n].clone();
-        let x = self.hang(&h, 1.0).0;
+        let Some(n) = (0..self.run.def.hazards.len()).filter(|n| self.run.def.hazards[*n].does == Does::Eats).min_by_key(near) else { return false };
+        let def = self.run.def.clone();
+        let h = &def.hazards[n];
+        let x = self.hang(h, 1.0).0;
         if let Some(r) = self.run.works.round.get_mut(n) {
             *r = h.every.max(EAGER) - EAGER;
         }
@@ -289,7 +307,7 @@ impl World {
     /// Sends the nearest press to somebody who is not getting up.
     pub(crate) fn send_for(&mut self, a: &Actor) -> bool {
         let near = |h: &Hazard| ((h.z - a.z).abs() * 3.0 + (self.hang(h, 1.0).0 - a.x).abs()) as i32;
-        let seen = |h: &Hazard| h.kind == "press" && h.rail != 0.0 && (h.x - self.cam - VIEW_W * 0.5).abs() < VIEW_W;
+        let seen = |h: &Hazard| h.does == Does::Eats && h.rail != 0.0 && (h.x - self.cam - VIEW_W * 0.5).abs() < VIEW_W;
         let Some(n) = (0..self.run.def.hazards.len()).filter(|n| seen(&self.run.def.hazards[*n])).min_by_key(|n| near(&self.run.def.hazards[*n])) else { return false };
         let x = self.hang(&self.run.def.hazards[n], 1.0).0;
         self.run.works.errand = Some(Errand { n, who: a.id, x, was: x, there: false });
@@ -299,9 +317,6 @@ impl World {
 
     /// Everything on a belt goes with it.
     pub(crate) fn belts(&mut self) {
-        if !self.run.def.hazards.iter().any(|h| matches!(h.kind.as_str(), "belt" | "press")) {
-            return;
-        }
         self.drive();
         for i in 0..self.actors.len() {
             let a = &self.actors[i];
@@ -318,7 +333,7 @@ impl World {
             let sure = self.kits[a.kit].def.brain.rides;
             if a.team == 1 && a.free() {
                 let far = if sure { 26.0 + 30.0 * v.abs() } else { 122.0 };
-                let mouth = |h: &&Hazard| h.kind == "press" && (h.z - a.z).abs() < h.d && (-40.0..48.0 + far).contains(&((self.hang(h, 1.0).0 - a.x) * v.signum()));
+                let mouth = |h: &&Hazard| h.does == Does::Eats && (h.z - a.z).abs() < h.d && (-40.0..48.0 + far).contains(&((self.hang(h, 1.0).0 - a.x) * v.signum()));
                 if let Some(h) = self.run.def.hazards.iter().find(mouth) {
                     let side = if a.z < h.z && h.z - h.d * 0.5 > 8.0 || h.z + h.d * 0.5 > self.depth() - 8.0 { -1.0 } else { 1.0 };
                     a.z += side * 1.25;
@@ -340,16 +355,14 @@ impl World {
         }
     }
     /// A press that has just come down.
-    pub(crate) fn stamp(&mut self, h: &Hazard, p: &Peril) {
+    pub(crate) fn stamp(&mut self, h: &Hazard, k: &HazardKind, p: &Peril) {
         if p.on * h.on.max(1) as f32 >= BITE {
             return;
         }
         let way = if h.speed < 0.0 { -1.0 } else { 1.0 };
         let out = if h.rail != 0.0 && self.run.works.slide > 0.5 { -way } else { way };
-        let errand = self.run.works.errand.filter(|e| e.n == self.nth(h));
+        let errand = self.run.works.errand.filter(|e| e.n == h.n);
         if p.first {
-            self.sfx("press", p.x);
-            self.events.push(Ev::Shake(6.0));
             self.events.push(Ev::Dust { x: p.x - p.w * 0.8, z: h.z + p.d * 0.6, big: true });
             self.events.push(Ev::Dust { x: p.x + p.w * 0.8, z: h.z + p.d * 0.6, big: true });
             for k in 0..self.props.len() {
@@ -381,22 +394,21 @@ impl World {
             }
             let mut v = std::mem::take(&mut self.actors[i]);
             if v.team == 1 && v.boss {
-                self.boss_tin(&mut v, h, p, out);
+                self.boss_tin(&mut v, h, k, p, out);
             } else if v.team == 1 {
-                self.tin(&mut v, h, p, out);
+                self.tin(&mut v, h, k, p, out);
             } else {
                 let dir = if v.x >= p.x { 1.0 } else { -1.0 };
-                let hit = Hit { react: React::Launch, lift: 4.6, push: 4.4, stop: 9, fx: "spark".into(), sfx: "hit_heavy".into(), ..Hit::default() };
                 let at = (v.x, 52.0, v.z + 1.0);
-                self.wound(&mut v, &hit, h.dmg, dir, 0, 9, at);
+                self.wound(&mut v, &k.hit(), h.dmg, dir, 0, 9, at);
                 v.fried = 40;
             }
             self.actors[i] = v;
         }
     }
     /// In at one end a thug, out at the other a tin.
-    fn tin(&mut self, v: &mut Actor, h: &Hazard, p: &Peril, out: f32) {
-        self.label(v, p.x + out * 24.0, 156.0, p.z);
+    fn tin(&mut self, v: &mut Actor, h: &Hazard, k: &HazardKind, p: &Peril, out: f32) {
+        self.label(k, v, p.x + out * 24.0, 156.0, p.z);
         self.fell(v);
         v.st = St::Dead;
         v.t = 0;
@@ -406,7 +418,7 @@ impl World {
         self.sfx("tinned", p.x);
         let id = self.id();
         let vz = self.rng.range(0.1, 0.7);
-        self.things.push(Thing { id, item: h.makes.clone(), x, y: 34.0, z: p.z, vx: out * self.rng.range(1.5, 2.4), vy: 4.6, vz, uses: 1, team: 9, ..Thing::default() });
+        self.things.push(Thing { id, item: (&h.makes).into(), x, y: 34.0, z: p.z, vx: out * self.rng.range(1.5, 2.4), vy: 4.6, vz, uses: 1, team: 9, ..Thing::default() });
         self.feed(v.by, 1000, 12.0);
         if self.foes().next().is_none() {
             self.slow = self.slow.max(self.data.tuning.slowmo_ko);
@@ -414,11 +426,12 @@ impl World {
     }
     /// A boss does not go in quietly, and does not stay in. It costs them more
     /// than any blow, whoever they are.
-    fn boss_tin(&mut self, v: &mut Actor, h: &Hazard, p: &Peril, out: f32) {
+    fn boss_tin(&mut self, v: &mut Actor, h: &Hazard, k: &HazardKind, p: &Peril, out: f32) {
         let last = v.hp <= 0.0;
         if !last {
-            let dmg = (h.dmg * 2.5).max(v.max_hp * 0.20);
-            let hit = Hit { react: React::Launch, stop: 14, fx: "spark".into(), sfx: "hit_heavy".into(), ..Hit::default() };
+            let dmg = k.toll(h, v);
+            // Where they go from here is not up to the blow.
+            let hit = Hit { react: React::Launch, stop: 14, fx: k.fx, sfx: k.sfx, ..Hit::default() };
             v.poise = 0.0;
             let (by, at) = (v.by, (v.x, 52.0, v.z + 1.0));
             let n = self.events.len();
@@ -450,9 +463,12 @@ impl World {
         self.sfx("tinned_boss", p.x);
         self.slow = self.slow.max(50);
     }
-    fn label(&mut self, v: &Actor, x: f32, y: f32, z: f32) {
+    fn label(&mut self, k: &HazardKind, v: &Actor, x: f32, y: f32, z: f32) {
+        if k.labels.is_empty() {
+            return;
+        }
         let name = self.kits[v.kit].def.name.to_uppercase();
-        let text = LABELS[(v.id as usize + self.tick as usize / 7) % LABELS.len()].replace("{}", &name);
+        let text = k.labels[(v.id as usize + self.tick as usize / 7) % k.labels.len()].replace("{}", &name);
         let edge = (text.len() as f32 * 10.0).max(96.0);
         let read = clamp(x, self.cam + edge, self.cam + VIEW_W - edge);
         self.events.push(Ev::Text { x: read, y, z: z + 4.0, text, kind: 2 });
@@ -517,7 +533,11 @@ impl World {
             return;
         }
         if a.boss && a.t == 24 {
-            self.label(a, a.x, 108.0, a.z);
+            // By whatever it was that shut them in.
+            let data = self.data.clone();
+            if let Some(k) = data.hazards.iter().find(|k| k.does == Does::Eats) {
+                self.label(k, a, a.x, 108.0, a.z);
+            }
         }
         if a.boss && a.t == 30 {
             self.sfx("shing", a.x);
@@ -529,7 +549,7 @@ impl World {
             return;
         }
         let item = self.tin_of(a);
-        self.events.push(Ev::Break { x: a.x, y: 60.0, z: a.z + 1.0, item });
+        self.events.push(Ev::Break { x: a.x, y: 60.0, z: a.z + 1.0, item: item.into() });
         self.events.push(Ev::Shake(6.0));
         self.sfx("lid", a.x);
         (a.vx, a.y, a.t, a.ct) = (0.0, 0.0, 0, 0.0);
@@ -590,7 +610,7 @@ impl World {
     pub(crate) fn hatch(&mut self) -> Option<(f32, f32)> {
         let (lo, hi) = (self.cam + 40.0, self.cam + VIEW_W - 40.0);
         let pace = self.run.works.want;
-        let ends: Vec<(f32, f32)> = self.run.def.hazards.iter().filter(|h| h.kind == "belt" && self.turns(h) && h.x + h.w * 0.5 > lo && h.x - h.w * 0.5 < hi)
+        let ends: Vec<(f32, f32)> = self.run.def.hazards.iter().filter(|h| h.does == Does::Carries && self.turns(h) && h.x + h.w * 0.5 > lo && h.x - h.w * 0.5 < hi)
             .map(|h| (clamp(h.x - (h.speed * pace).signum() * (h.w * 0.5 - 34.0), lo, hi), h.z)).collect();
         if ends.is_empty() { None } else { Some(ends[self.rng.int(ends.len() as u32) as usize]) }
     }
@@ -613,21 +633,21 @@ impl World {
     }
     /// The nearest belt that is running, as far as it goes in this place.
     pub(crate) fn near_belt(&self, x: f32, z: f32) -> Option<f32> {
-        let on = |h: &&Hazard| h.kind == "belt" && self.turns(h) && (x - h.x).abs() < h.w * 0.5;
+        let on = |h: &&Hazard| h.does == Does::Carries && self.turns(h) && (x - h.x).abs() < h.w * 0.5;
         self.run.def.hazards.iter().filter(on).map(|h| h.z).min_by(|a, b| (a - z).abs().total_cmp(&(b - z).abs()))
     }
     /// The belt under this place, or the nearest one that would carry somebody
     /// `way` along the street: where it runs, and how fast.
     pub(crate) fn lift_for(&self, x: f32, z: f32, way: f32) -> Option<f32> {
         let pace = self.run.works.pace;
-        let on = |h: &&Hazard| h.kind == "belt" && self.turns(h) && h.speed * pace * way > 0.2 && (x - h.x).abs() < h.w * 0.5 - 12.0;
+        let on = |h: &&Hazard| h.does == Does::Carries && self.turns(h) && h.speed * pace * way > 0.2 && (x - h.x).abs() < h.w * 0.5 - 12.0;
         self.run.def.hazards.iter().filter(on).map(|h| h.z).min_by(|a, b| (a - z).abs().total_cmp(&(b - z).abs()))
     }
 
     /// Somebody who works here never walks under a press: they go round it, or
     /// wait beside it. `gx` and `gz` are how far they mean to go.
     pub(crate) fn wary(&self, a: &Actor, (mut gx, mut gz): (f32, f32)) -> (f32, f32) {
-        for h in self.run.def.hazards.iter().filter(|h| h.kind == "press" && (h.x - a.x).abs() < VIEW_W * 1.5) {
+        for h in self.run.def.hazards.iter().filter(|h| h.does == Does::Eats && (h.x - a.x).abs() < VIEW_W * 1.5) {
             let p = self.peril(h);
             let (dx, dz, w, d) = (p.x - a.x, p.z - a.z, p.w + 20.0, p.d + 7.0);
             let (in_x, in_z) = (dx.abs() < w, dz.abs() < d);

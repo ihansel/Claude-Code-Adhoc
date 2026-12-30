@@ -283,7 +283,7 @@ impl App {
         let files = Files::default();
         let data = Rc::new(GameData::load(&files).expect("shipped data"));
         let kits = Rc::new(build_kits(&data).expect("shipped fighters"));
-        house::settle(house::read(&files).expect("shipped words"));
+        house::settle(&data.shell);
         let mut gfx = Gfx::new();
         let (ty, font) = Type::new();
         gfx.font = font;
@@ -388,6 +388,7 @@ impl App {
         self.snd.play(n, 1.0, 0.0);
     }
     pub fn music(&mut self, n: &str) {
+        let n = if self.data.songs.contains_key(n) { n } else { "" };
         if self.song != n {
             self.song = n.into();
             env::song(n, 0.6);
@@ -396,7 +397,7 @@ impl App {
 
     /// Loads a picture and shows it.
     pub fn picture(&mut self, name: &str) {
-        let mut def = self.data.scenes.get(name).cloned().unwrap_or_default();
+        let mut def = self.data.scene(name);
         if name == house::scene("select") {
             // However many heroes there are, each gets a spot and a lamp.
             let ids = self.hero_ids();

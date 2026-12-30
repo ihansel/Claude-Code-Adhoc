@@ -9,6 +9,8 @@ mod things;
 
 use crate::data::*;
 use crate::kit::*;
+pub use things::LOOSE;
+use haymaker_forge::exact;
 use haymaker_forge::math::{clamp, Rng};
 use std::collections::BTreeSet;
 use std::rc::Rc;
@@ -92,9 +94,9 @@ pub const GLASS: u8 = 4;
 /// Ticks from the blow to the page.
 pub const SPLAT: u32 = 16;
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Held {
-    pub item: String,
+    pub item: Name,
     pub uses: u32,
 }
 
@@ -118,7 +120,7 @@ pub struct Mind {
     /// Ticks left of something done while waiting, and the clip of it.
     pub act: u32,
     pub play: usize,
-    pub sack: Vec<String>,
+    pub sack: Vec<Name>,
     pub barked: usize,
     pub called: usize,
     /// Ticks for which there has been nobody left but them.
@@ -127,17 +129,25 @@ pub struct Mind {
     /// How many of the moves they make once they have made.
     pub vowed: usize,
     /// The last trick they played.
-    pub trick: String,
+    pub trick: Name,
     /// Ticks until they give another order to the belts because they must.
     pub signal: u32,
     pub age: u32,
+    /// Ticks for which a blocked blow still pushes them back, and how far in all.
+    pub rock: u32,
+    pub give: f32,
+    /// A boss: how many of the `floors` are behind them, whether they owe an
+    /// answer, and whether they have made their first blow.
+    pub phase: usize,
+    pub owed: bool,
+    pub opened: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Mods {
-    pub stat: BTreeMap<String, f32>,
-    pub flags: BTreeSet<String>,
+    pub stat: BTreeMap<Name, f32>,
+    pub flags: BTreeSet<Name>,
 }
 impl Mods {
     pub fn get(&self, k: &str) -> f32 {
@@ -148,9 +158,9 @@ impl Mods {
     }
     pub fn add(&mut self, p: &Perk) {
         for (k, v) in &p.stat {
-            *self.stat.entry(k.clone()).or_insert(1.0) *= v;
+            *self.stat.entry(k.into()).or_insert(1.0) *= v;
         }
-        self.flags.extend(p.flags.iter().cloned());
+        self.flags.extend(p.flags.iter().map(Name::from));
     }
 }
 
@@ -167,7 +177,7 @@ pub const GONE: u32 = u32::MAX;
 pub struct Actor {
     pub id: u32,
     pub kit: usize,
-    pub tint: String,
+    pub tint: Name,
     /// Which of the gang: 0 is the look itself, 1 the first of its `kin`.
     pub kin: u8,
     pub team: u8,
@@ -242,7 +252,7 @@ pub struct Actor {
     pub perfect: bool,
     pub item: Option<Held>,
     /// What they fight with now, if it is no longer what they came with.
-    pub wield: String,
+    pub wield: Name,
     pub mind: Mind,
     pub mods: Mods,
     pub lives: i32,
@@ -278,10 +288,10 @@ impl Actor {
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default)]
 pub struct Thing {
     pub id: u32,
-    pub item: String,
+    pub item: Name,
     pub x: f32,
     pub y: f32,
     pub z: f32,
@@ -291,8 +301,8 @@ pub struct Thing {
     pub spin: f32,
     pub uses: u32,
     pub hp: f32,
-    pub holds: String,
-    /// 0/1 while in flight as somebody's missile, 9 when harmless.
+    pub holds: Name,
+    /// 0/1 while in flight as somebody's missile, [`LOOSE`] when harmless.
     pub team: u8,
     pub owner: u32,
     /// Whoever hangs on the line; `BACK` when it is on its way home.
@@ -310,7 +320,7 @@ pub struct Thing {
     pub gone: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Copy, Debug)]
 pub struct Fire {
     pub x: f32,
     pub z: f32,
@@ -328,12 +338,12 @@ pub enum Beat {
 
 #[derive(Clone, Debug)]
 pub enum Ev {
-    Hit { x: f32, y: f32, z: f32, dir: f32, fx: String, power: f32, dmg: f32, team: u8 },
+    Hit { x: f32, y: f32, z: f32, dir: f32, fx: Name, power: f32, dmg: f32, team: u8 },
     /// The blow that ends a fight: who threw it, who took it, and where.
     Last { by: u32, who: u32, x: f32, y: f32, z: f32, boss: bool },
-    Sfx(String, f32),
+    Sfx(Name, f32),
     Dust { x: f32, z: f32, big: bool },
-    Break { x: f32, y: f32, z: f32, item: String },
+    Break { x: f32, y: f32, z: f32, item: Name },
     Shake(f32),
     Slow(u32),
     Flash(f32),
@@ -377,6 +387,39 @@ pub enum Ev {
     Pickup(usize, String),
 }
 
+/// Those who have a place in the super that is running: see [`crate::ring`].
+#[derive(Clone, Debug, Default)]
+pub struct Ringed {
+    pub who: Vec<u32>,
+    /// How many blows of it have been thrown.
+    pub blows: usize,
+}
+
+/// What a fight remembers of its own last moments, so as not to repeat itself.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Lately {
+    /// The tick two heroes last struck as one.
+    pub duet: u64,
+    pub sweep: Sweep,
+    /// Which of [`ENDS`] somebody last went down by, and how many have gone
+    /// down since one of them was knocked into the page.
+    pub end: u8,
+    pub since: u32,
+}
+/// How many one hero has sent flying in one go, and the tick of the last.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Sweep {
+    pub by: u32,
+    pub n: u32,
+    pub at: u64,
+}
+
+/// A whole fight, and nothing but the fight: no clock, no handle, no hidden
+/// state anywhere else. A clone is therefore a save, and assigning it back a
+/// load. What was loaded from files is shared between the two, and so is the
+/// stage until somebody writes to it, so that one costs about a microsecond.
+/// Take the events out first, or they are heard twice.
+#[derive(Clone)]
 pub struct World {
     pub data: Rc<GameData>,
     pub kits: Rc<Vec<Kit>>,
@@ -393,23 +436,15 @@ pub struct World {
     /// World ticks to hold everyone but `super_by` still.
     pub hush: u32,
     pub super_by: u32,
-    /// Who has a place in the super that is running: see [`crate::ring`].
-    pub ringed: Vec<u32>,
-    /// How many blows of it have been thrown.
-    pub rung: usize,
+    pub ringed: Ringed,
     /// The tick somebody last began a swing at a hero.
     pub swung: u64,
-    /// The tick two heroes last struck as one.
-    pub duets: u64,
     /// Until this tick the ring stands further off: they have just seen what
     /// happens to people who stand near.
     pub awe: u64,
-    /// How many the same hero has sent flying in one go, who, and when last.
-    pub haul: (u32, u32, u64),
-    /// The last way somebody went down, and how many have since one of them
-    /// was knocked into the page.
-    pub last_end: u8,
-    pub since: u32,
+    pub lately: Lately,
+    /// Ticks of slow motion asked for. Whoever draws the fight counts it down:
+    /// the fight itself only ever writes to it.
     pub slow: u32,
     pub paused: bool,
     /// Nobody swings first: for practice.
@@ -428,9 +463,10 @@ impl World {
         self.next_id += 1;
         self.next_id
     }
-    pub fn sfx(&mut self, n: &str, x: f32) {
+    pub fn sfx(&mut self, n: impl Into<Name>, x: f32) {
+        let n = n.into();
         if !n.is_empty() {
-            self.events.push(Ev::Sfx(n.into(), x));
+            self.events.push(Ev::Sfx(n, x));
         }
     }
     pub fn depth(&self) -> f32 {
@@ -447,7 +483,22 @@ impl World {
         self.actors.iter().filter(|a| a.team == 1 && !a.gone)
     }
     pub fn find(&self, id: u32) -> Option<usize> {
-        self.actors.iter().position(|a| a.id == id)
+        // 0 is nobody: neither the empty place somebody has been lent out of, nor
+        // the author of a blow that has none.
+        self.actors.iter().position(|a| a.id == id && id != 0)
+    }
+
+    /// Takes somebody out of the list while `f` is busy with them, so that it can
+    /// have the whole world as well. Until they are back an empty place stands
+    /// in for them: number 0, nobody's team mate, no health. So whoever goes
+    /// through the list in the meantime skips `id == 0`, and does not take
+    /// anybody out or put anybody in before this one; at the end is fine.
+    pub fn lend<R>(&mut self, i: usize, f: impl FnOnce(&mut World, &mut Actor) -> R) -> R {
+        let mut a = std::mem::take(&mut self.actors[i]);
+        let r = f(self, &mut a);
+        debug_assert!(self.actors[i].id == 0, "somebody has taken the place of number {}", a.id);
+        self.actors[i] = a;
+        r
     }
 
     /// Advances one sixtieth of a second.
@@ -456,49 +507,22 @@ impl World {
             return;
         }
         self.tick += 1;
-        {
-            let w = &mut self.run.works;
-            (w.was, w.slid) = (w.ran, w.slide);
-            if let Some(e) = &mut w.errand {
-                e.was = e.x;
-            }
-        }
-        for i in 0..self.actors.len() {
-            if let Some(p) = self.actors[i].player {
-                let inp = inputs.get(p).copied().unwrap_or_default();
-                let b = self.data.tuning.buffer;
-                let a = &mut self.actors[i];
-                for (k, bit) in [btn::HIT, btn::JUMP, btn::SPECIAL, btn::DODGE, btn::SUPER].iter().enumerate() {
-                    a.buf[k] = if inp.pressed & bit != 0 { b } else { a.buf[k].saturating_sub(1) };
-                }
-                // Attack and special together is the super, on pads without a fifth button.
-                if a.buf[B_HIT] > b.saturating_sub(4) && a.buf[B_SPECIAL] > b.saturating_sub(4) && a.meter >= 100.0 {
-                    a.buf[B_SUPER] = b;
-                }
-                if inp.held & btn::HIT != 0 {
-                    a.charge += 1;
-                } else if a.charge > 0 && a.charge < 900 {
-                    a.charge = if a.charge > 34 { 1000 } else { 0 };
-                } else if a.charge >= 1000 {
-                    a.charge = if a.charge > 1010 { 0 } else { a.charge + 1 };
-                }
-            }
+        self.latch();
+        let of = |a: &Actor| a.player.and_then(|p| inputs.get(p).copied()).unwrap_or_default();
+        for a in self.actors.iter_mut().filter(|a| a.player.is_some()) {
+            a.listen(of(a), self.data.tuning.buffer);
         }
         if self.hush > 0 {
             self.hush -= 1;
             // Only whoever called for silence moves in it.
             if let Some(i) = self.find(self.super_by).filter(|&i| self.actors[i].st == St::Attack) {
-                let mut a = std::mem::take(&mut self.actors[i]);
-                self.step_actor(&mut a, Input::default());
-                self.actors[i] = a;
+                self.lend(i, |w, a| w.step_actor(a, Input::default()));
             }
             return;
         }
         for i in 0..self.actors.len() {
-            let inp = self.actors[i].player.and_then(|p| inputs.get(p).copied()).unwrap_or_default();
-            let mut a = std::mem::take(&mut self.actors[i]);
-            self.step_actor(&mut a, inp);
-            self.actors[i] = a;
+            let inp = of(&self.actors[i]);
+            self.lend(i, |w, a| w.step_actor(a, inp));
         }
         self.strikes();
         if self.events.iter().any(|e| matches!(e, Ev::Last { .. })) {
@@ -511,6 +535,7 @@ impl World {
         self.step_fires();
         self.muster();
         self.separate();
+        self.berth();
         self.strew();
         self.tally();
         self.furniture();
@@ -521,7 +546,38 @@ impl World {
     }
 }
 
+/// Ticks the attack button has to be held to be let go of as a charged blow.
+const CHARGED: u32 = 34;
+/// What `charge` counts from once it has been let go of, and for how many ticks
+/// the blow may still come out.
+pub(crate) const LOOSED: u32 = 1000;
+const LOOSE_FOR: u32 = 10;
+/// Whoever lets a blow go by within this many ticks of beginning to dodge has slipped it.
+pub(crate) const SLIPS: u32 = 10;
+/// Attack and special count as pressed together within this many ticks.
+const TOGETHER: u32 = 4;
+
 impl Actor {
+    /// Remembers what a player has pressed for as long as it may still count.
+    fn listen(&mut self, inp: Input, buffer: u32) {
+        for (k, bit) in [btn::HIT, btn::JUMP, btn::SPECIAL, btn::DODGE, btn::SUPER].iter().enumerate() {
+            self.buf[k] = if inp.pressed & bit != 0 { buffer } else { self.buf[k].saturating_sub(1) };
+        }
+        // Attack and special together is the super, on pads without a fifth button.
+        let fresh = buffer.saturating_sub(TOGETHER);
+        if self.buf[B_HIT] > fresh && self.buf[B_SPECIAL] > fresh && self.meter >= 100.0 {
+            self.buf[B_SUPER] = buffer;
+        }
+        self.charge = if inp.held & btn::HIT != 0 {
+            self.charge + 1
+        } else if (1..LOOSED - 100).contains(&self.charge) {
+            if self.charge > CHARGED { LOOSED } else { 0 }
+        } else if self.charge >= LOOSED {
+            if self.charge > LOOSED + LOOSE_FOR { 0 } else { self.charge + 1 }
+        } else {
+            self.charge
+        };
+    }
     /// How far a raised shield stands in front of a blow going `dir`.
     pub fn bulwark(&self, dir: f32) -> f32 {
         if self.guard > 0.0 && self.face * dir < 0.0 && matches!(self.st, St::Idle | St::Walk | St::Run | St::Land) { 20.0 } else { 0.0 }
@@ -535,10 +591,6 @@ pub(crate) fn front(z: f32, far: f32) -> bool {
 
 /// The height a tumbling body takes up: it turns about its middle.
 pub fn lofted(v: &Actor, k: &Kit) -> (f32, f32) {
-    let (mid, half) = (v.y + k.tall * 0.5, k.tall * (0.26 + 0.24 * v.spin.to_radians().cos().abs()));
+    let (mid, half) = (v.y + k.tall * 0.5, k.tall * (0.26 + 0.24 * exact::cos(v.spin.to_radians()).abs()));
     (mid - half, mid + half)
-}
-
-pub(crate) fn t_name(d: &ItemDef) -> String {
-    d.name.clone()
 }

@@ -1,6 +1,7 @@
 //! Who goes. One panel each, and whoever is picked hits the glass.
 
 use super::*;
+use std::rc::Rc;
 
 pub const SCREEN: Screen = Screen { name: "select", tick, draw, ..BLANK };
 
@@ -146,7 +147,7 @@ impl App {
             if let Some(t) = t {
                 a.ct = t;
             }
-            if let Some(lamp) = self.world.run.def.lamps.get_mut(i) {
+            if let Some(lamp) = Rc::make_mut(&mut self.world.run.def).lamps.get_mut(i) {
                 lamp.power += (if mine { 1.7 } else { 0.22 } - lamp.power) * 0.14;
             }
         }

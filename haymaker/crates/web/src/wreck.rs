@@ -16,7 +16,7 @@ const SPECK: f32 = 0.13;
 const SEA_LINE: f32 = 1.30;
 
 pub fn draw(v: &mut View, w: &World, art: &mut Art, now: f32) {
-    let k = clamp(now + 1.0 - w.tick as f32, 0.0, 1.0);
+    let k = w.run.part(clamp(now + 1.0 - w.tick as f32, 0.0, 1.0));
     let (Some(l), Some(r), Some(s)) = (w.lane_at(k), w.run.def.reef.as_ref(), w.run.sea.ship.as_ref()) else { return };
     let (x, hw) = (l.x * M, l.w * M);
     let deep = w.depth() * DEPTH;
@@ -62,8 +62,11 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, now: f32) {
     // Out there she is only a shape.
     b.tint = [0.015, 0.018, 0.035, 0.90 * clamp(1.3 - big * 1.5, 0.0, 1.0)];
     v.bodies.push(b);
+    // Only a ship has lamps, and brings the sea in with her. Anything that is
+    // written out in the stage comes dry.
+    let ship = !r.hull.starts_with(':');
     // Red to port, green to starboard: whoever can read that knows which way she is heading.
-    for (s, c) in [(1.0f32, "#ff2a1a"), (-1.0, "#25e07a")] {
+    for (s, c) in [(1.0f32, "#ff2a1a"), (-1.0, "#25e07a")].into_iter().filter(|_| ship) {
         let at = foot + tip.apply(haymaker_forge::hull::lamp(s) + v3(0.0, 0.0, 0.25)) * big;
         let k = 0.8 + 0.2 * (t * 0.9 + s).sin();
         let r = 0.09 + 0.10 * big;
@@ -74,10 +77,13 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, now: f32) {
         }
     }
     if (0.0..64.0).contains(&ashore) {
-        boom(v, art, (x, hw), w.cam * M, ashore);
+        boom(v, art, crate::house::say("CRRRUNCH!"), (x, hw), w.cam * M, ashore);
     }
     if ashore < 0.0 {
         lane(v, x, hw, deep, l.warn, t);
+        return;
+    }
+    if !ship {
         return;
     }
     // What she pushes in front of her.
@@ -99,8 +105,7 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, now: f32) {
 
 /// What it sounds like, in type as high as the wall is long, standing
 /// against it; and she comes through the middle of the word.
-fn boom(v: &mut View, art: &mut Art, (x, hw): (f32, f32), left: f32, t: f32) {
-    const SAY: &str = "CRRRUNCH!";
+fn boom(v: &mut View, art: &mut Art, say: &str, (x, hw): (f32, f32), left: f32, t: f32) {
     let pal = art.pal("boom", || {
         Palette::build(|n| match n {
             "top" => Some("#efe6cf .0 .06".into()),
@@ -112,10 +117,10 @@ fn boom(v: &mut View, art: &mut Art, (x, hw): (f32, f32), left: f32, t: f32) {
     let (a, b) = (left + 0.18, left + 640.0 * M - 0.18);
     // As many letters on either side of her as there is room for.
     let (la, lb) = ((x - hw * 1.15 - a).max(0.0), (b - x - hw * 1.15).max(0.0));
-    let n = SAY.len();
+    let n = say.len();
     let cut = ((n as f32 * la / (la + lb).max(0.1)).round() as usize).clamp((la > 0.7) as usize, n - (lb > 0.7) as usize);
     let grow = clamp(t / 3.0, 0.0, 1.0);
-    for (i, ch) in SAY.chars().enumerate() {
+    for (i, ch) in say.chars().enumerate() {
         let (from, room, k, of) = if i < cut { (a, la, i, cut) } else { (x + hw * 1.15, lb, i - cut, n - cut) };
         let wide = room / of as f32;
         let near = if i < cut { (k + 1) as f32 / of as f32 } else { 1.0 - k as f32 / of as f32 };

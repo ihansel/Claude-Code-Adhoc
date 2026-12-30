@@ -1,6 +1,7 @@
 //! Sparks, dust, trails, splinters, rain. Nothing here can change a fight.
 
-use crate::house::{self, House};
+use crate::house;
+use haymaker_core::data::Shell;
 use crate::render::*;
 use haymaker_core::sim::*;
 use haymaker_forge::color::{hex, Rgb};
@@ -128,7 +129,7 @@ pub struct Fx {
     pub flashy: bool,
     /// What this game says its own blows and cues look like, and what they
     /// want of others: a sound, and a jump of the page.
-    pub looks: Rc<House>,
+    pub looks: Rc<Shell>,
     pub asks: Vec<(String, f32)>,
     pub bolt: f32,
     next_bolt: f32,

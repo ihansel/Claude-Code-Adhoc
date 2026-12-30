@@ -220,7 +220,7 @@ impl World {
                 // moved, but is made room for.
                 let swings = |o: &Actor| matches!(o.st, St::Attack | St::Reel) && o.grounded();
                 let up = |o: &Actor| o.team == 1 && o.id != 0 && (gives(o) || swings(o));
-                if !up(a) || !up(b) || self.ringed.contains(&a.id) && self.ringed.contains(&b.id) {
+                if !up(a) || !up(b) || self.ringed.who.contains(&a.id) && self.ringed.who.contains(&b.id) {
                     continue;
                 }
                 let (dx, dz) = (b.x - a.x, b.z - a.z);

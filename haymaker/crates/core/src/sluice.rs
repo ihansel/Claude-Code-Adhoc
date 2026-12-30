@@ -7,6 +7,7 @@
 //! one decides where it goes next. The cue `sluice` opens the gate.
 
 use crate::data::*;
+use crate::device::Device;
 use crate::sim::*;
 use crate::stage::Phase;
 use haymaker_forge::math::{clamp, smoothstep};
@@ -19,6 +20,21 @@ const RISE: f32 = 130.0;
 const DRAIN: f32 = 80.0;
 /// The side of a keg nobody has hit yet: everybody's enemy.
 pub const ADRIFT: u8 = 3;
+
+pub const DEVICE: Device = Device {
+    name: "sluice",
+    on: |s| s.sluice.is_some(),
+    check: |s, g| g.item(s.sluice.as_ref().map_or("", |s| &s.keg)),
+    step: World::sluice,
+    cue: |w, f, _| {
+        if f == "sluice" {
+            w.turn_wheel();
+        }
+    },
+    leap: |w, a| w.front_in(a.x).is_some_and(|n| (4..10).contains(&n)) || w.keg_in(a.x, a.z).is_some_and(|n| (5..12).contains(&n)),
+    busy: World::surge,
+    ..Device::NONE
+};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Gate {
@@ -37,12 +53,12 @@ impl World {
     /// Where the front of the water is, if it is on its way.
     pub fn front(&self, k: f32) -> Option<f32> {
         let (s, g) = (self.run.def.sluice.as_ref()?, &self.run.gate);
-        let past = g.t as f32 - 1.0 + k - s.tell as f32;
+        let past = g.t as f32 - 1.0 + self.run.part(k) - s.tell as f32;
         (g.t > s.tell).then_some(g.from + s.way() * SPEED * past)
     }
     /// How near the front is to setting out, from 0 to 1.
     pub fn coming(&self, k: f32) -> f32 {
-        let t = self.run.gate.t as f32 - 1.0 + k;
+        let t = self.run.gate.t as f32 - 1.0 + self.run.part(k);
         self.run.def.sluice.as_ref().filter(|s| (1..=s.tell).contains(&self.run.gate.t)).map_or(0.0, |s| clamp(t / s.tell as f32, 0.0, 1.0))
     }
     /// How high the water stands at a place, from 0 to 1.
@@ -51,7 +67,7 @@ impl World {
         if g.t == 0 {
             return 0.0;
         }
-        let t = g.t as f32 - 1.0 + k;
+        let t = g.t as f32 - 1.0 + self.run.part(k);
         let Some(f) = self.front(k) else { return 0.0 };
         let left = 1.0 - smoothstep(0.0, DRAIN, t - (s.tell + s.run) as f32);
         smoothstep(0.0, RISE, (f - x) * s.way()) * left
@@ -81,7 +97,8 @@ impl World {
     }
 
     pub(crate) fn sluice(&mut self) {
-        let Some(s) = self.run.def.sluice.clone() else { return };
+        let def = self.run.def.clone();
+        let Some(s) = &def.sluice else { return };
         let fight = self.run.phase == Phase::Fight;
         let boss = self.run.def.encounters.get(self.run.enc).is_some_and(|e| e.boss);
         let foes = self.foes().filter(|f| f.alive() && f.st != St::Enter).count();
@@ -91,7 +108,7 @@ impl World {
                 g.idle += 1;
                 // Not across a hose at neck height: a wave that has you off your
                 // feet as the line arrives leaves nothing to be done about it.
-                if g.idle >= s.every && self.run.tether.as_ref().is_none_or(|t| t.haul == crate::tether::Haul::Loose) {
+                if g.idle >= s.every && !self.busy(DEVICE.name) {
                     self.raise("sluice");
                 }
             }
@@ -141,11 +158,11 @@ impl World {
             if s.kegs > 0 && since >= 26 && t < s.tell + s.run {
                 let gap = (s.run.saturating_sub(60) / s.kegs).max(12);
                 if (since - 26) % gap == 0 && (since - 26) / gap < s.kegs {
-                    self.keg(&s, (since - 26) / gap);
+                    self.keg(s, (since - 26) / gap);
                 }
             }
         }
-        self.wash(&s);
+        self.wash(s);
         if t > s.tell + s.run + DRAIN as u32 {
             self.run.gate.t = 0;
         }
@@ -160,7 +177,7 @@ impl World {
         let x = self.cam + if s.pull > 0.0 { -60.0 } else { VIEW_W + 60.0 };
         let id = self.id();
         self.run.gate.sent += 1;
-        self.things.push(Thing { id, item: s.keg.clone(), x, z: clamp(z, 10.0, deep - 10.0), vx: s.pull * 3.0, uses: 3, team: ADRIFT, ..Thing::default() });
+        self.things.push(Thing { id, item: (&s.keg).into(), x, z: clamp(z, 10.0, deep - 10.0), vx: s.pull * 3.0, uses: 3, team: ADRIFT, ..Thing::default() });
     }
     /// Whatever stands in it leans; whatever lies in it goes.
     fn wash(&mut self, s: &Sluice) {

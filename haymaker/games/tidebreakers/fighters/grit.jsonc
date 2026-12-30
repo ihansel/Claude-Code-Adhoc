@@ -1,0 +1,97 @@
+// The deckhand. Basic brawler; three tints from soft to salty.
+{
+  "name": "GRIT", "title": "UNDERTOW DECKHAND", "tag": "SAVED THE RING, NOT THE MAN", "order": 4,
+  "look": {
+    "build": {"height":1.8,"shoulders":1.36,"chest":1.14,"arms":1.18,"forearms":1.95,"hands":1.66,"waist":1.1,"muscle":0.9,"neck":1.3,"head":0.96,"jaw":1.62,"chin":1.75,"crown":0.86,"feet":1.08,"thighs":1.1,"nose":1.2,"brow":1.4,"gaunt":0.0,"eyes":0.72,"slant":-0.06,"brows":1.35,"mouth":1.3,"arm_len":1.08,"leg_len":0.88,"calves":0.92},
+    "top":"tank","legs":"bells","shoes":"boots","hands":"bare","hair":"bald","hat":"beanie","face":["stubble","brokennose","plaster","cigar"],"blacks":"jaw","gear":["stripes","belt","anchor","lifering"],
+    "palette": {"top":"#e9e1cf","top2":"#17141c","legs":"#2f62a8","legs2":"#1f4680","over":"#d2452b .25","over2":"#f3ead6 .2","hat":"#d2452b","skin":"#cf9069 .2","beard":"#17121a","hair":"#2a1c1a","shoe":"#3a2620 .4","sole":"#a5835a","belt":"#4a2f26 .4","leather":"#4a2f26 .4","ink":"#23303f","wood":"#c9a25c","glow":"#ff7a2a .4 1"}
+  },
+  // Mussel Row: striped shirts, and one red thing on every head.
+  "kin": [
+    {"hat":"none","face":["bigbeard","brokennose"],"gear":["stripes","belt","suspenders","rope"],"blacks":"plain","size":0.97,"bulk":1.0,"build":{"shoulders":1.24,"chest":1.16,"belly":0.3,"arms":1.22,"legs":1.18,"leg_len":0.82},"palette":{"beard":"#c2401c","skin":"#dda47e .2","legs":"#d9cdb2","legs2":"#a89a7c","accent":"#c9a25c"},"bearing":{"+hip":[0,-0.08,0],"+pel":[0,10,0],"+ch":[6,14,0],"+hd":[0,-14,0],"+fr":[-0.1,0,0.06],"+fl":[0.1,0,-0.05],"+hr":[0.2,-0.24,0.14],"+hl":[-0.1,-0.16,-0.14]}},
+    {"hat":"bucket","face":["handlebar","brokennose"],"gear":["stripes","belt","satchel"],"blacks":"half","size":1.05,"bulk":-0.7,"build":{"shoulders":0.86,"chest":0.86,"arms":0.82,"legs":0.84,"leg_len":1.15},"palette":{"skin":"#8a573a .3","beard":"#17141c","accent":"#d2452b","legs":"#d8a02e","legs2":"#a8761c"},"bearing":{"+hip":[0,0.08,0],"+pel":[0,-4,0],"+ch":[0,20,0],"+hd":[0,2,0],"+fr":[0.14,0,-0.03],"+fl":[-0.14,0,0.03],"+hr":[0.44,-0.02,-0.06],"+hl":[0.06,0.12,0.02]}},
+    {"hat":"durag","hair":"bald","face":["goatee","brokennose","shades"],"gear":["stripes","belt","lifering"],"blacks":"plain","bulk":0.6,"build":{"shoulders":0.96,"belly":1.25,"legs":1.05,"leg_len":0.94},"palette":{"accent":"#d2452b","skin":"#5f3c2a .4","beard":"#17141c","over":"#efe6d0 .25","over2":"#17141c .3","legs":"#b8432c","legs2":"#8a2e20"},"bearing":{"+hip":[0.05,0.06,0],"+pel":[0,-16,0],"+ch":[0,-24,0],"+hd":[4,16,0],"+hr":[0.3,-0.36,0.02],"+hl":[-0.24,-0.34,-0.1],"+fr":[0.06,0,0.05],"+fl":[-0.08,0,-0.05]}}
+  ],
+  "tints": {
+    // The cannery's own, in what the cannery gives them: white ducks and an iced shirt.
+    "brine": {"top":"#9fd6cc","top2":"#f3ead6","legs":"#e4dac2","legs2":"#b3a88f","hat":"#f3ead6","skin":"#e0ab84 .3","beard":"#1d1418"},
+    "silt": {"top":"#c9b48a","top2":"#7c3b2a","legs":"#3f4a4c","legs2":"#333c3e","hat":"#3a5a4e","skin":"#8f5a3c .3","beard":"#17121a"},
+    "brack": {"top":"#3a3f4c","top2":"#b8402e","legs":"#6a4a3a","legs2":"#563b2e","hat":"#d8a02e","skin":"#e0ab84 .3","beard":"#a9764a"}
+  },
+  "anims": {"poses":{
+      // Learned it off a poster: leans back, chin up, dukes out, like the old bare-knuckle champions.
+      "stance": {"hip":[-0.02,0.85,0],"pel":[50,6,0],"ch":[40,15,0],"hd":[32,-6,0],"hr":[0.02,-0.30,0.46],"hl":[0.86,-0.18,-0.16],"er":[-0.6,-0.8,0.5],"el":[0.1,-1,-0.4],"wr":-60,"wl":-60,"fr":[-0.34,0,0.18],"fl":[0.36,0,-0.16],"tr":[0,58],"tl":[-6,14],"gr":1,"gl":1,"face":[0,0,1]},"guard":{"hip":[0.02,0.76,0],"pel":[46,18,0],"ch":[52,34,0],"hd":[30,-4,0],"hr":[-0.06,-0.40,0.62],"hl":[0.84,-0.04,-0.20],"er":[-1,0.1,0.5],"el":[0,-1,-0.6],"fr":[-0.42,0,0.20],"fl":[0.36,0,-0.18],"tr":[24,34],"tl":[0,14],"gr":1,"gl":0.7,"face":[0,0,1],"wp":[60,0]}},
+    "clips":{
+    // @alone
+    // The dukes keep turning for a while by themselves. Then they stop.
+    "alone": {"keys":[
+      {"p":"stance","+hr":[0,0.10,0],"+hl":[0,-0.10,0],"d":5},
+      {"p":"stance","+hip":[0,0.05,0],"ch":[70,-10,0],"hd":[124,-6,-8],"+hr":[-0.10,-0.06,0.06],"+hl":[-0.10,0.0,0],"face":[0.2,0.3,0.3],"d":9},
+      {"p":"stance","+hip":[0,0.06,0],"ch":[72,-10,0],"hd":[132,-8,-10],"+hr":[0,0.06,0.06],"+hl":[-0.16,-0.14,0],"face":[0.2,0.6,0],"d":13},
+      {"p":"stance","+hip":[0,0.07,0],"ch":[26,-10,0],"hd":[-36,-6,8],"+hr":[-0.10,-0.20,0.06],"+hl":[-0.20,-0.16,0],"face":[0.4,0.8,0],"d":10},
+      {"p":"stance","+hip":[0,0.08,0],"ch":[24,-10,0],"hd":[-44,-8,8],"+hr":[-0.14,-0.30,0.10],"+hl":[-0.30,-0.40,0],"gr":0.3,"gl":0.3,"face":[0.5,1,0],"d":13},
+      {"p":"stand","hip":[-0.06,0.95,0],"ch":[44,4,0],"hd":[34,0,0],"hr":[-0.18,-0.92,0.44],"hl":[0.30,-0.88,-0.40],"gr":0.2,"gl":0.2,"face":[0.6,1,0],"d":12},
+      {"p":"stand","hip":[-0.08,0.97,0],"ch":[44,-12,0],"hd":[34,-20,0],"hr":[-0.18,-0.86,0.48],"hl":[0.32,-0.82,-0.44],"gr":0.2,"gl":0.2,"face":[0,1,0],"d":8},
+      {"p":"stand","hip":[-0.10,0.91,0],"ch":[44,6,0],"hd":[34,16,0],"hr":[-0.18,-0.92,0.44],"hl":[0.30,-0.88,-0.40],"gr":0.2,"gl":0.2,"face":[0,0.8,0],"d":6},
+      {"p":"stance","+hip":[0.02,-0.05,0],"+ch":[0,8,0],"face":[1,0.4,1],"d":10}]},
+    // All knees and elbows.
+    "run": {"like":"run","stride":1.86,"add":{"+ch":[0,-16,0],"+pel":[0,-8,0],"+hd":[0,-4,0],"+hr":[0.06,0.14,0.10],"+hl":[0.02,0.14,-0.10]},"late":{"+ch":[0,0,10],"+hd":[0,0,-8],"+hip":[0,0,0.03]},"dip":{"+hd":[0,6,0]}},
+    // Thumbs in his belt, scuffing his boots.
+    // Not called yet, and going there all the same: hands down, head up.
+    "stroll": {"like":"walk","as":"stand","stride":1.10,"set":{"ch":[54,12,4],"hd":[40,4,0],"hr":[-0.34,-0.76,0.40],"hl":[0.44,-0.78,-0.10],"er":[-1,0.1,0.8],"el":[0.4,0.1,-1],"gr":0.6,"gl":0.6},"sway":{"+hr":[0.10,0,0],"+hl":[-0.10,0,0],"+hd":[0,0,3]}},
+    "relax": {"loop":true,"keys":[
+      {"p":"stand","hip":[-0.03,0.94,0.04],"pel":[60,-6,-6],"ch":[54,10,4],"hd":[36,4,0],"hr":[-0.34,-0.76,0.40],"hl":[0.44,-0.78,-0.10],"er":[-1,0.1,0.8],"el":[0.4,0.1,-1],"fr":[-0.18,0,0.16],"tr":[0,70],"fl":[0.24,0,-0.12],"gr":0.6,"gl":0.6,"d":28},
+      {"hip":[-0.03,0.93,0.045],"ch":[54,15,5],"d":28},
+      {"ch":[56,10,2],"hd":[70,2,6],"d":22},
+      {"fl":[0.34,0.03,-0.12],"tl":[-14,14],"hd":[60,14,4],"d":10},
+      {"fl":[0.18,0.02,-0.12],"tl":[20,14],"hd":[50,16,0],"d":10},
+      {"fl":[0.24,0,-0.12],"tl":[0,14],"hd":[34,6,0],"d":16}]},
+    // Both dukes out, a hop, and another: come on then.
+    "dare": {"keys":[
+      {"p":"stance","d":3},
+      {"p":"stance","+hip":[0.04,-0.05,0],"ch":[20,-14,6],"hr":[1.12,-0.16,0.20],"hl":[0.60,-0.30,-0.20],"d":6},
+      {"p":"stance","+hip":[0,0.05,0],"ch":[60,-26,-4],"hr":[0.50,-0.34,0.24],"hl":[1.20,-0.06,-0.12],"fr":[-0.30,0.06,0.18],"fl":[0.40,0.06,-0.16],"face":[0.8,0,1],"d":6},
+      {"p":"stance","+hip":[0.05,-0.05,0],"ch":[18,-14,6],"hr":[1.12,-0.12,0.20],"hl":[0.60,-0.30,-0.20],"d":6},
+      {"p":"stance","+hip":[0,0.05,0],"ch":[62,-28,-4],"hd":[32,20,-6],"hr":[0.50,-0.34,0.24],"hl":[1.20,-0.02,-0.12],"fr":[-0.32,0.06,0.18],"fl":[0.36,0.06,-0.16],"face":[1,0,1],"d":9},
+      {"p":"stance","d":8}]},
+    // Kisses a fist and holds it up for the gallery.
+    "jeer": {"keys":[
+      {"p":"stance","d":3},
+      {"p":"stance","+hip":[0,-0.04,0],"ch":[50,8,0],"hd":[34,10,0],"hr":[0.34,0.16,0.10],"er":[-0.2,-0.6,1],"d":9},
+      {"p":"stand","hip":[-0.02,0.97,0],"sq":1.04,"ch":[52,-20,0],"hd":[38,-22,0],"hr":[0.10,1.04,0.42],"er":[0,0,1],"hl":[0.20,-0.66,-0.50],"el":[-0.4,0.2,-1],"gr":1,"face":[1,0,0.4],"d":18},
+      {"hip":[-0.02,0.94,0],"ch":[48,-10,4],"hr":[0.16,0.84,0.46],"d":7},
+      {"hip":[-0.02,0.97,0],"ch":[50,-20,-3],"hr":[0.10,1.06,0.40],"d":10},
+      {"p":"stance","d":8}]},
+    // Toe and heel, fists still turning.
+    "walk": {"like":"walk","as":"stance","stride":1.22,"add":{"+hip":[0,-0.02,0]},
+      "sway":{"+hr":[0.10,0,0],"+hl":[-0.10,0,0],"+ch":[-7,0,0]},"late":{"+hr":[0,0.12,0],"+hl":[0,-0.12,0],"+ch":[0,0,6],"+hip":[0,0,0.03],"+hd":[0,0,-4]},
+      "bob":{"+ch":[0,3,0]},"dip":{"+hd":[0,5,0]}},
+    // The fists go round and round and never at the same time. Then he spits in
+    // his hands, because it said so on the poster.
+    "idle": {"loop":true,"keys":[
+      {"p":"stance","+hr":[0.10,0.02,0],"+hl":[-0.10,-0.02,0],"+hip":[0.01,-0.01,0],"d":7},
+      {"p":"stance","+hr":[0.0,0.12,0],"+hl":[0.0,-0.12,0],"+hip":[0.02,-0.025,0.01],"+ch":[-3,2,2],"d":7},
+      {"p":"stance","+hr":[-0.10,0.0,0],"+hl":[0.10,0.0,0],"+hip":[0.01,-0.005,0],"+ch":[-3,-1,2],"d":7},
+      {"p":"stance","+hr":[0.0,-0.10,0],"+hl":[0.0,0.12,0],"+hip":[-0.01,0,0],"d":7},
+      {"p":"stance","+hr":[0.10,0.02,0],"+hl":[-0.10,-0.02,0],"+hip":[-0.02,-0.01,0],"+ch":[3,0,-2],"d":7},
+      {"p":"stance","+hr":[0.0,0.12,0],"+hl":[0.0,-0.12,0],"+hip":[-0.01,-0.025,-0.01],"+ch":[4,2,-2],"+hd":[-2,0,8],"d":7},
+      {"p":"stance","+hr":[-0.10,0.0,0],"+hl":[0.10,0.0,0],"+hip":[0,-0.005,0],"+ch":[3,-1,0],"+hd":[-4,-4,14],"d":7},
+      {"p":"stance","+hr":[0.0,-0.10,0],"+hl":[0.0,0.12,0],"+hip":[0.01,0,0],"d":7},
+      {"p":"stance","+hr":[0.10,0.02,0],"+hl":[-0.10,-0.02,0],"+hip":[0.01,-0.01,0],"d":7},
+      {"p":"stance","+hr":[0.0,0.12,0],"+hl":[0.0,-0.12,0],"+hip":[0.02,-0.025,0],"d":8},
+      {"p":"stance","+hip":[0.03,-0.02,0],"ch":[42,8,0],"hd":[34,24,0],"hr":[0.40,-0.10,0.22],"hl":[0.54,-0.12,0.0],"gr":0.1,"gl":0.1,"d":9},
+      {"p":"stance","+hip":[0.04,-0.04,0],"ch":[40,16,0],"hd":[34,30,0],"hr":[0.44,-0.08,0.14],"hl":[0.50,-0.10,0.06],"gr":0.1,"gl":0.1,"face":[0.6,0.4,0.4],"d":6},
+      {"p":"stance","+hip":[0.02,-0.02,0],"ch":[38,4,0],"hd":[32,10,0],"hr":[0.56,-0.24,0.12],"hl":[0.60,-0.30,0.02],"gr":0.2,"gl":0.2,"d":5},
+      {"p":"stance","+hip":[0.02,-0.02,0],"ch":[40,4,0],"hd":[32,10,0],"hr":[0.64,-0.30,0.08],"hl":[0.54,-0.24,0.06],"gr":0.2,"gl":0.2,"d":5},
+      {"p":"stance","+hip":[0.02,-0.02,0],"ch":[38,2,0],"hd":[32,10,0],"hr":[0.54,-0.24,0.12],"hl":[0.64,-0.30,0.02],"gr":0.2,"gl":0.2,"d":6},
+      {"p":"stance","+hip":[-0.03,0.01,0],"+ch":[0,-4,0],"+hl":[0.02,0.06,0],"d":9}]}}},
+  "stats": {"hp":46,"walk":1.25,"run":2.9,"depth":0.85,"score":200},
+  "moves": {
+    "jab":  {"clip":"clobber","windup":13,"trail":"hand_r","cues":[{"at":2,"sfx":"whoosh_s"}],"hits":[{"at":3,"to":7,"joint":"hand_r","dmg":5,"stun":18,"push":1.6,"stop":5}]},
+    "hook": {"clip":"bowl","windup":17,"trail":"hand_r","glide":[{"at":2,"to":7,"vx":2}],"cues":[{"at":2,"sfx":"whoosh"}],"hits":[{"at":3,"to":8,"joint":"hand_r","dmg":8,"stun":22,"push":2.6,"stop":7,"sfx":"hit_mid"}]},
+    "boot": {"clip":"front_boot","windup":15,"trail":"foot_r","cues":[{"at":3,"sfx":"whoosh"}],"hits":[{"at":4,"to":10,"joint":"foot_r","dmg":8,"push":4,"lift":3.4,"stop":8,"react":"low","stun":24,"sfx":"hit_mid"}]},
+    "swing": {"clip":"swing","windup":15,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"hits":[{"at":6,"to":12,"joint":"item","r":12,"dmg":3,"stun":24,"push":3,"stop":8}]}
+  },
+  "binds": {"swing":"swing"},
+  "brain": {"last":["LADS? ...LADS?","WHERE'S EVERYBODY GONE?"],"nerve":0.45,"ring":112,"tactics":[{"move":"jab","max":48,"weight":3,"cool":60},{"move":"hook","max":54,"weight":2,"cool":90},{"move":"boot","min":24,"max":60,"weight":1.4,"cool":90}]}
+}

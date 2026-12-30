@@ -13,7 +13,7 @@ impl App {
     pub(crate) fn read_ahead(&self) {
         let mut out: Vec<String> = vec![];
         let mut add = |s: &str| {
-            if !s.is_empty() && !out.iter().any(|o| o == s) {
+            if self.data.songs.contains_key(s) && !out.iter().any(|o| o == s) {
                 out.push(s.into());
             }
         };
@@ -105,7 +105,7 @@ impl App {
     pub(crate) fn last_page(&mut self, seed: u32, n: u32) -> bool {
         let night = self.data.night.clone();
         let dawn = n >= night.fights();
-        let mut def = if dawn { self.data.scenes.get(house::scene("dawn")).cloned().unwrap_or_default() } else { night.fight(&self.data, seed, n, 1).1 };
+        let mut def = if dawn { self.data.scene(house::scene("dawn")) } else { night.fight(&self.data, seed, n, 1).1 };
         let x = if dawn { def.pan[0].max(0.0) } else { def.encounters[0].x };
         def.pan = [x, x, 0.0];
         def.front.clear();

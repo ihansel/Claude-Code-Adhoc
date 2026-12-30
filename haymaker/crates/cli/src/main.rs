@@ -1,6 +1,8 @@
 //! The bench: check data, playtest with bots, render sound, put the build
 //! together.
 
+mod trace;
+
 use haymaker_core::bot::Bot;
 use haymaker_core::kit::Kit;
 use haymaker_core::stage::{Entry, Phase};
@@ -11,6 +13,9 @@ use haymaker_forge::Model;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+
+#[global_allocator]
+static HEAP: trace::Counting = trace::Counting;
 
 /// Runs jobs on every core and returns results in order.
 pub fn parallel<T: Sync, R: Send>(jobs: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
@@ -829,6 +834,58 @@ fn main() {
                     }
                 }
             }
+        }
+        "trace" => {
+            // Is it still the same fight? trace [file]: compares with the file, or writes it.
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            let mut jobs: Vec<(String, Vec<String>)> = vec![];
+            for (n, s) in g.stages.keys().enumerate() {
+                jobs.extend(heroes.iter().map(|h| (s.clone(), vec![h.clone()])));
+                let (a, b) = (n % heroes.len(), (n + 1) % heroes.len());
+                jobs.push((s.clone(), vec![heroes[a].clone(), heroes[b].clone()]));
+            }
+            let now: Vec<String> = parallel(&jobs, |(s, two)| {
+                let g = Rc::new(load());
+                let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+                let two: Vec<&str> = two.iter().map(|s| s.as_str()).collect();
+                let (h, t) = trace::trace(&g, &kits, s, &two, 4242, 60 * 60 * 5);
+                format!("{s} {} {t} {h:016x}", two.join("+"))
+            });
+            match a.get(2) {
+                Some(f) if std::path::Path::new(f).exists() => {
+                    let was = std::fs::read_to_string(f).unwrap();
+                    let odd: Vec<_> = was.lines().zip(&now).filter(|(a, b)| a != b).collect();
+                    for (a, b) in &odd {
+                        println!("was {a}\nnow {b}");
+                    }
+                    if !odd.is_empty() || was.lines().count() != now.len() {
+                        println!("{} of {} fights are not what they were", odd.len(), now.len());
+                        std::process::exit(1);
+                    }
+                    println!("{} fights, all the same to the bit", now.len());
+                }
+                Some(f) => std::fs::write(f, now.join("\n") + "\n").unwrap(),
+                None => println!("{}", now.join("\n")),
+            }
+        }
+        "bench" => {
+            // What does a tick cost? One core, or the numbers are about the others.
+            let g = Rc::new(g);
+            let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+            println!("{:12} {:>7} {:>6} {:>9} {:>9} {:>9} {:>8} {:>9} {:>7}", "", "ticks", "foes", "us a tick", "worst us", "us a bot", "allocs", "bytes", "quiet");
+            let mut all = trace::Cost::default();
+            let line = |s: &str, c: &trace::Cost| {
+                let t = c.ticks.max(1) as f64;
+                println!("{s:12} {:7} {:6.1} {:9.2} {:9.0} {:9.2} {:8.1} {:9.0} {:6.1}%", c.ticks, c.crowd as f64 / t, c.step / t * 1e6, c.worst * 1e6, c.bot / t * 1e6, c.asks as f64 / t, c.bytes as f64 / t, c.quiet as f64 / t * 100.0);
+            };
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            for (n, s) in g.stages.keys().enumerate() {
+                let c = trace::cost(&g, &kits, s, &[&heroes[n % heroes.len()], &heroes[(n + 1) % heroes.len()]], 7);
+                line(s, &c);
+                all = trace::Cost { ticks: all.ticks + c.ticks, step: all.step + c.step, bot: all.bot + c.bot, worst: all.worst.max(c.worst), asks: all.asks + c.asks, bytes: all.bytes + c.bytes, quiet: all.quiet + c.quiet, crowd: all.crowd + c.crowd };
+            }
+            line("everything", &all);
+            println!("an actor is {} bytes, a thing {}, a move {}, a world {}", size_of::<Actor>(), size_of::<sim::Thing>(), size_of::<data::Move>(), size_of::<World>());
         }
         "play" => {
             // Bots playtest every stage with every hero, headless, on every core.

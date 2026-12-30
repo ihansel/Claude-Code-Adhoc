@@ -1,0 +1,9 @@
+// Everything that lies about: weapons, food, money, things to break.
+// "model" is a sculpture in crates/forge/src/props.rs; "palette" colours it.
+{
+  "pipe":  {"name":"LEAD PIPE","model":"pipe","dmg":8,"reach":46,"uses":12,"palette":{"metal":"#9aa3b2 .9"}},
+  "crate": {"name":"CRATE","kind":"prop","model":"crate","hp":2,"solid":true,"palette":{"wood":"#a8763f","leather":"#7c5229 .2"}},
+  "apple": {"name":"APPLE","kind":"food","model":"apple","heal":30,"palette":{"accent":"#cf3a32 .7","legs":"#5c9a3e"}},
+  // What falls out of somebody who is hit long after they are beaten: "spite" in kit/tuning.jsonc.
+  "purse": {"name":"PURSE","kind":"cash","model":"purse","score":500,"palette":{"leather":"#7a3b52 .4","glow":"#ffcf4d .9 .2"}}
+}

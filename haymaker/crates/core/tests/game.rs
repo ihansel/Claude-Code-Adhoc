@@ -6,24 +6,10 @@ use haymaker_core::kit::Kit;
 use haymaker_core::sim::St;
 use haymaker_core::stage::{Entry, Phase};
 use haymaker_core::*;
-use std::path::Path;
 use std::rc::Rc;
 
 fn files() -> Files {
-    fn walk(d: &Path, root: &Path, out: &mut Files) {
-        for e in std::fs::read_dir(d).unwrap() {
-            let p = e.unwrap().path();
-            if p.is_dir() {
-                walk(&p, root, out)
-            } else {
-                out.0.insert(p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), std::fs::read_to_string(&p).unwrap());
-            }
-        }
-    }
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data");
-    let mut f = Files(Default::default());
-    walk(&root, &root, &mut f);
-    f
+    Files::default()
 }
 type Cast = (Rc<GameData>, Rc<Vec<Kit>>);
 fn game() -> Cast {
@@ -98,6 +84,8 @@ fn two_on_a_line() {
             // Out of everybody's way, and in the best of health.
             let there = w.run.tether.as_ref().map_or(Haul::Loose, |t| t.haul);
             w.actors[i].hp = 100.0;
+            // And so are they: the pipes of that street are nobody's friend.
+            w.actors.iter_mut().filter(|a| a.boss).for_each(|a| a.hp = a.max_hp);
             if there != Haul::Run {
                 w.actors[i].inv = 5;
             }
@@ -509,24 +497,68 @@ fn the_story_ends() {
     assert_eq!(seen.len(), g.story.nodes.len(), "some of the story cannot be reached");
 }
 
-/// Mistakes in a file are refused with its name, not half accepted.
+/// A slip in the data is found as it is loaded, and what is said about it names
+/// the file, the place in it, and what was probably meant.
 #[test]
 fn mistakes_are_named() {
-    for (name, from, to) in [
-        ("tuning.jsonc", "\"gravity\"", "\"gravitas\""),
-        ("fighters/rook.jsonc", "\"hand_r\"", "\"tail\""),
-        ("stages/fishmarket.jsonc", "\"who\":\"grit\"", "\"who\":\"nobody\""),
-        ("fighters/grit.jsonc", "\"name\"", "\"hero\":true, \"name\""),
-        ("story.jsonc", "\"next\":\"s1\"", "\"nxt\":\"s1\""),
-        ("story.jsonc", "\"next\":\"s1\"", "\"next\":\"s99\""),
-    ] {
+    // Where, what stands there, what somebody writes instead, and what they are told.
+    let slips = [
+        ("tuning.jsonc", "\"gravity\"", "\"gravitas\"", "tuning.jsonc: gravitas: unknown field; did you mean \"gravity\"?"),
+        ("tuning.jsonc", "\"gravity\":", "\"gravity\":\"low\", \"x\":", "tuning.jsonc: gravity: is \"low\", but should be a number"),
+        ("items.jsonc", "\"kind\":\"food\"", "\"kind\":\"fod\"", ".kind: no choice called \"fod\"; did you mean \"food\"?"),
+        ("fighters/rook.jsonc", "\"react\"", "\"reactt\"", "reactt: unknown field; did you mean \"react\"?"),
+        ("fighters/rook.jsonc", "\"hand_r\"", "\"hand_rr\"", "there is no \"hand_rr\" here; did you mean \"hand_r\"?"),
+        ("fighters/rook.jsonc", "\"chain\": [\"", "\"chain\": [\"x\",\"", "fighters/rook.jsonc: binds.chain[0]: no move called \"x\""),
+        ("fighters/rook.jsonc", "\"clip\":\"hook\"", "\"clip\":\"hok\"", ".clip: no clip called \"hok\"; did you mean \"hook\"?"),
+        ("fighters/rook.jsonc", "\"sfx\":\"whoosh\"", "\"sfx\":\"woosh\"", ".sfx: no sound called \"woosh\"; did you mean \"whoosh\"?"),
+        ("fighters/grit.jsonc", "\"name\"", "\"hero\":true, \"name\"", "fighters/grit.jsonc: binds.chain: a hero needs at least one blow in it"),
+        ("fighters/grit.jsonc", "\"hat\":\"", "\"hat\":\"x", "no hat called \"x"),
+        ("stages/fishmarket.jsonc", "\"who\":\"grit\"", "\"who\":\"girt\"", "stages/fishmarket.jsonc: encounters[0].waves[0][0].who: no fighter called \"girt\"; did you mean \"grit\"?"),
+        ("stages/fishmarket.jsonc", "\"music\": \"", "\"music\": \"x", "stages/fishmarket.jsonc: music: no song called \"x"),
+        ("stages/fishmarket.jsonc", "\"kit\":\"shop\"", "\"kit\":\"shoop\"", ".kit: no scenery called \"shoop\"; did you mean \"shop\"?"),
+        ("story.jsonc", "\"next\":\"s1\"", "\"nxt\":\"s1\"", "story.jsonc: nodes[0].nxt: unknown field; did you mean \"next\"?"),
+        ("story.jsonc", "\"next\":\"s1\"", "\"next\":\"s99\"", "story.jsonc: nodes[0].next: no node called \"s99\""),
+        ("story.jsonc", "\"stage\":\"tram\"", "\"stage\":\"trm\"", ".stage: no file in stages/ called \"trm\"; did you mean \"tram\"?"),
+        ("story.jsonc", "\"text\":\"@moe\"", "\"text\":\"@mo\"", "scenes.moe[1].text: lead_lines."),
+        ("night.jsonc", "\"who\":\"grit\"", "\"who\":\"grot\"", "no fighter called \"grot\"; did you mean \"grit\"?"),
+        ("anims.jsonc", "\"hip\"", "\"hipp\"", "no channel called \"hipp\"; did you mean \"hip\"?"),
+    ];
+    let (mut all, mut both) = (files(), vec![]);
+    for (name, from, to, told) in slips {
         let mut f = files();
-        let t = f.0[name].clone();
-        assert!(t.contains(from), "{name} no longer has {from}");
-        f.0.insert(name.into(), t.replacen(from, to, 1));
-        let e = GameData::load(&f).err().unwrap_or_else(|| panic!("{to} was let into {name}"));
-        assert!(e.contains(name.trim_end_matches(".jsonc").rsplit('/').next().unwrap()), "the message should name {name}: {e}");
+        let put = |t: &str| {
+            assert!(t.contains(from), "{name} no longer has {from}");
+            t.replacen(from, to, 1)
+        };
+        f.0.insert(name.into(), put(&f.0[name]));
+        let e = GameData::read(&f).err().unwrap_or_else(|| panic!("{to} was let into {name}"));
+        assert!(e.iter().any(|e| e.starts_with(name) && e.contains(told)), "{to} in {name} should be told as\n  {told}\nand was\n  {}", e.join("\n  "));
+        // Two of them are about the same words.
+        if all.0[name].contains(from) {
+            all.0.insert(name.into(), put(&all.0[name]));
+            both.push(told);
+        }
     }
+    // Made all at once, they are told all at once: none hides behind another.
+    let e = GameData::read(&all).err().unwrap();
+    for told in both {
+        assert!(e.iter().any(|e| e.contains(told)), "among many, this is missing: {told}\n  {}", e.join("\n  "));
+    }
+
+    let with = |name: &str, text: &str| {
+        let mut f = files();
+        f.0.insert(name.into(), text.into());
+        GameData::read(&f).err().unwrap_or_default().join("\n")
+    };
+    assert!(with("items.jsonc", "{\"a\": }").starts_with("items.jsonc: line 1, column 7"));
+    assert!(with("itms.jsonc", "{}").contains("did you mean \"items\"?"));
+    assert!(with("fighters/new.jsonc", "{\"base\":\"gritt\"}").contains("fighters/new.jsonc: base: no fighter called \"gritt\"; did you mean \"grit\"?"));
+    assert!(with("fighters/new.jsonc", "{\"base\":\"new\"}").contains("goes round in a circle"));
+    // What is wrong in the one somebody is made from is wrong there, and once.
+    let e = with("fighters/rook.jsonc", &files().0["fighters/rook.jsonc"].replacen("\"hand_r\"", "\"hand_rr\"", 1));
+    assert_eq!(e.lines().count(), 1, "{e}");
+    let e = with("fighters/new.jsonc", "{\"base\":\"grit\",\"stats\":{\"hp\":[1,2]}}");
+    assert_eq!(e, "fighters/new.jsonc: stats.hp: is a list, but should be a number");
 }
 
 /// Nobody gets hit out of nowhere: every blow an enemy can start gives at
@@ -627,6 +659,8 @@ fn crates_are_solid_and_no_trap() {
                     w.step(&[Input::default()]);
                 }
                 w.actors.retain(|a| a.team == 0);
+                // Whoever comes next stands back and lets him walk.
+                w.calm = true;
                 w.props.truncate(1);
                 let x = w.actors[0].x + 90.0;
                 (w.props[0].item, w.props[0].x, w.props[0].z, w.props[0].hp) = ("crate".into(), x, pz, 2.0);
@@ -698,7 +732,7 @@ fn a_belt_carries_and_a_press_cans() {
         }
         // Bring that press to where the first fight is.
         let x = w.run.def.hazards.iter().filter(|h| h.kind == "press").nth(i).unwrap().x;
-        for h in &mut w.run.def.hazards {
+        for h in &mut Rc::make_mut(&mut w.run.def).hazards {
             h.x += w.cam + 400.0 - x;
         }
         let h = w.run.def.hazards.iter().filter(|h| h.kind == "press").nth(i).cloned().unwrap();
@@ -1130,6 +1164,8 @@ fn the_house_takes_no_sides() {
             }
         }
         w.calm = true;
+        // Whatever happened to him on the way here was not the house.
+        w.actors[0].hp = w.actors[0].max_hp;
         let b = w.actors.iter().position(|a| a.boss).expect("she is not singing tonight");
         w.raise("dark");
         let (mut cost, mut dizzy, mut seen) = ([0.0f32; 2], false, 0);
@@ -1456,7 +1492,7 @@ fn the_sea_comes_in_and_goes_out() {
             tick(&mut w);
             w.actors[0].hp = w.actors[0].max_hp;
         }
-        w.run.def.sluice.as_mut().unwrap().kegs = 0;
+        Rc::make_mut(&mut w.run.def).sluice.as_mut().unwrap().kegs = 0;
         w.raise("sluice");
         let (mut warned, mut tripped, mut deep, mut wet) = (0, false, 0.0f32, 0);
         for _ in 0..700 {
@@ -1529,7 +1565,7 @@ fn half_a_ton_of_mackerel() {
     let c = game();
     let mut w = world(&c, "fishmarket", &["rook"], 5);
     let n = 1;
-    w.run.def.hoists[n].again = 300;
+    Rc::make_mut(&mut w.run.def).hoists[n].again = 300;
     let h = w.run.def.hoists[n].clone();
     w.skip(2);
     w.calm = true;
@@ -1845,4 +1881,193 @@ fn a_super_has_everybody_in_it() {
         }
     }
     assert!(reeled.iter().all(|n| *n > 30), "somebody only looked on: {reeled:?}");
+}
+
+/// A fight does not die with its last man: he comes at once, from wherever he
+/// was, whether the hero does anything or not, and he keeps coming.
+#[test]
+fn the_last_man_does_not_wait() {
+    let c = game();
+    let mut late = vec![];
+    for who in ["grit", "slick", "siren", "hatch", "ballast"] {
+        for (seed, from) in [(1, 90.0), (2, 150.0), (3, -120.0), (4, 200.0), (5, -190.0)] {
+            // Three of them, as a fight would have it, and two go down.
+            let mut w = world(&c, "fishmarket", &["rook"], seed);
+            for _ in 0..180 {
+                w.step(&[Input::default()]);
+            }
+            w.skip(0);
+            Rc::make_mut(&mut w.run.def).encounters[0].waves = vec![vec![Spawn::default(); 3]];
+            (w.run.phase, w.run.wave, w.run.t) = (Phase::Fight, 1, 0);
+            w.actors[0].x = w.cam + 320.0;
+            let (x, z) = (w.actors[0].x, w.actors[0].z);
+            let ids: Vec<u32> = [from, 150.0, -150.0]
+                .iter()
+                .map(|off| {
+                    let id = w.spawn(&Spawn { who: who.into(), ..Default::default() });
+                    let i = w.find(id).unwrap();
+                    let f = &mut w.actors[i];
+                    (f.x, f.z, f.y, f.st) = (x + off, z + 20.0, 0.0, St::Idle);
+                    id
+                })
+                .collect();
+            for _ in 0..40 {
+                w.step(&[Input::default()]);
+                w.actors[0].hp = w.actors[0].max_hp;
+            }
+            for id in &ids[1..] {
+                let i = w.find(*id).unwrap();
+                (w.actors[i].hp, w.actors[i].gone) = (0.0, true);
+            }
+            let (mut quiet, mut worst) = (0, 0);
+            for _ in 0..400 {
+                w.step(&[Input::default()]);
+                w.events.clear();
+                let (h, Some(i)) = (&w.actors[0], w.find(ids[0])) else { break };
+                // While the hero lies there nobody hits him, and rightly so.
+                let open = !matches!(h.st, St::Down | St::GetUp | St::Fly | St::Hit | St::Dead);
+                quiet = if w.actors[i].st == St::Attack { 0 } else { quiet + open as u32 };
+                worst = worst.max(quiet);
+                w.actors[0].hp = w.actors[0].max_hp;
+            }
+            if worst > 34 {
+                late.push(format!("{who} from {from}: {worst} ticks"));
+            }
+        }
+    }
+    assert!(late.is_empty(), "{late:#?}");
+}
+
+/// Whoever takes a blow on a shield goes back with it: about fifteen units, with
+/// both of them frozen for a moment; the shield stays up; and the next blow of
+/// the chain still finds him.
+#[test]
+fn a_blocked_blow_moves_the_man() {
+    let c = game();
+    for hero in heroes(&c.0) {
+        let mut w = world(&c, "fishmarket", &[&hero], 5);
+        (w.calm, w.still) = (true, true);
+        for _ in 0..180 {
+            w.step(&[Input::default()]);
+        }
+        let (x, z) = (w.actors[0].x, w.actors[0].z);
+        let id = w.spawn(&Spawn { who: "hatch".into(), ..Default::default() });
+        let i = w.find(id).unwrap();
+        let f = &mut w.actors[i];
+        (f.x, f.z, f.y, f.face, f.st) = (x + 74.0, z, 0.0, -1.0, St::Idle);
+        w.actors[0].face = 1.0;
+        let (mut full, mut from, mut met, mut held, mut moved, mut seen) = (w.actors[i].guard, 0.0, 0, 0, 0.0f32, 0);
+        for t in 0..160 {
+            let key = if t % 9 == 0 { btn::HIT } else { 0 };
+            w.step(&[Input { held: key, pressed: key }]);
+            let i = w.find(id).unwrap();
+            let f = &w.actors[i];
+            if f.guard < full {
+                (full, met) = (f.guard, met + 1);
+                if met == 1 {
+                    from = f.x;
+                    held = f.stop.min(w.actors[0].stop);
+                }
+            }
+            if met == 1 {
+                moved = moved.max(f.x - from);
+                seen += (w.kits[f.kit].clips[f.clip].name == "blocked") as u32;
+            }
+            if f.st == St::Stun {
+                break;
+            }
+        }
+        assert!(met >= 2, "{hero}: one blow on the shield and the next found nothing");
+        assert!((3..=5).contains(&held), "{hero}: they stood still for {held}");
+        assert!((10.0..34.0).contains(&moved), "{hero}: sent him back {moved}");
+        assert!(seen >= 8, "{hero}: the shield is seen to give for {seen} ticks");
+    }
+}
+
+/// People are not a heap: hardly ever do two of them stand, reel or get up on the
+/// same spot, and never do more than two go for one hero.
+#[test]
+fn nobody_shares_a_spot() {
+    let c = game();
+    let (mut ticks, mut lumps, mut three) = (0, 0, 0);
+    for (n, stage) in ["fishmarket", "cannery", "mermaid", "tram", "undercroft"].into_iter().enumerate() {
+        for hero in heroes(&c.0) {
+            let mut w = world(&c, stage, &[&hero], 40 + n as u64);
+            w.actors[0].lives = 9;
+            let mut b = Bot::new(0.6);
+            while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 3 {
+                let i = b.play(&w, 0);
+                w.step(&[i]);
+                w.paused = false;
+                w.events.clear();
+                if w.run.phase != Phase::Fight || w.hush > 0 {
+                    continue;
+                }
+                ticks += 1;
+                let here: Vec<_> = w.foes().filter(|f| f.y <= 4.0 && f.fade < 0.3 && !matches!(f.st, St::Enter | St::Tinned | St::Thrown)).collect();
+                lumps += (0..here.len()).any(|i| (0..i).any(|k| (here[i].x - here[k].x).abs() < 34.0 && (here[i].z - here[k].z).abs() < 14.0)) as u32;
+                three += (w.foes().filter(|f| f.st == St::Attack && !f.boss).count() > 2) as u32;
+            }
+        }
+    }
+    // It was 4.3 in a hundred.
+    let share = lumps as f32 / ticks as f32 * 100.0;
+    assert!(share < 2.8, "two of them stand on one spot {share:.1}% of the time");
+    assert!((three as f32) < ticks as f32 * 0.002, "three at once for {three} of {ticks} ticks");
+}
+
+/// Big Moe says who he is: a blow that is announced, within a second of the bell.
+/// He is not beaten in one go, and whoever breaks his guard is answered.
+#[test]
+fn a_boss_has_a_say() {
+    let c = game();
+    let bell = |hero: &str, seed: u64| {
+        let mut w = world(&c, "fishmarket", &[hero], seed);
+        let n = w.run.def.encounters.iter().position(|e| e.boss).unwrap();
+        w.skip(n);
+        for _ in 0..1200 {
+            w.step(&[Input::default()]);
+            w.paused = false;
+            if w.run.speak.is_empty() && w.foes().any(|f| f.boss && f.st != St::Enter) {
+                break;
+            }
+        }
+        w.events.clear();
+        w
+    };
+    for (hero, seed) in heroes(&c.0).iter().zip(3..) {
+        let mut w = bell(hero, seed);
+        let boss = w.foes().find(|f| f.boss).unwrap().id;
+        let told = (0..60).any(|_| {
+            w.step(&[Input::default()]);
+            std::mem::take(&mut w.events).iter().any(|e| matches!(e, sim::Ev::Tell(id) if *id == boss))
+        });
+        assert!(told, "{hero}: a second gone, and not a word from him");
+    }
+    // Everything anybody has, without a pause: how far down in one go?
+    let mut w = bell("rook", 9);
+    let boss = w.foes().find(|f| f.boss).unwrap().id;
+    let blow = Hit { dmg: 20.0, react: haymaker_core::data::React::Launch, lift: 5.0, push: 1.0, stop: 0, ..Hit::default() };
+    let (mut last, mut worst, mut answers) = (1.0, 0.0f32, 0);
+    let mut was = St::Idle;
+    for t in 0..3000 {
+        w.step(&[Input::default()]);
+        w.actors[0].hp = w.actors[0].max_hp;
+        let Some(i) = w.find(boss).filter(|i| w.actors[*i].alive()) else { break };
+        if t % 8 == 0 && w.actors[i].hittable() && w.actors[i].st != St::Down {
+            let mut v = std::mem::take(&mut w.actors[i]);
+            let (id, at) = (w.actors[0].id, (v.x, v.y + 60.0, v.z));
+            w.wound(&mut v, &blow, 20.0, 1.0, id, 0, at);
+            w.actors[i] = v;
+        }
+        let f = &w.actors[i];
+        let hp = f.hp / f.max_hp;
+        if f.st == St::Attack && was != St::Attack {
+            (last, answers) = (hp, answers + 1);
+        }
+        was = f.st;
+        worst = worst.max(last - hp);
+    }
+    assert!(worst < 0.36, "{:.0}% of him gone without an answer", worst * 100.0);
+    assert!(answers >= 3, "he answered {answers} times");
 }

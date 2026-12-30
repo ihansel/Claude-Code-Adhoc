@@ -1,8 +1,15 @@
 # The data files
 
+A game's files are in `games/<id>/` and lie over those in `kit/`: a file both have is merged key by
+key, a list is replaced whole, and `null` takes away what is there. How to start a game of your own
+is in [EXTEND-games.md](EXTEND-games.md).
+
 Everything is JSON with `//` comments. A field you leave out takes its default. A field the
-engine does not know is refused, with the file and line, so a typo cannot hide. In the
-Workshop the game keeps running on the last version that made sense.
+engine does not know is refused, and so is a name that stands for nothing: a move, clip, sound, item,
+fighter, stage, scene, song. All mistakes are listed at once, each with its file and the place in it:
+`fighters/rook.jsonc: moves.jab.hits[0].reactt: unknown field; did you mean "react"?` In the
+Workshop the game keeps running on the last version that made sense. `haymaker schema <folder>`
+writes the shape of every file as JSON Schema, with what each field means and its default.
 
 Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. Times are ticks,
 60 a second. Speeds are units a tick.
@@ -25,7 +32,7 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | `stats` | `hp walk run depth jump power weight poise guard grab score`. `poise` is how much they shrug off before flinching. `guard` is a shield: it takes that much from the front, then breaks and drops what they `wields` |
 | `binds` | Which move answers which input |
 | `moves` | See below |
-| `brain` | How they fight when nobody is holding the pad. `flees` makes them run off after that many frames, and `sack` lists the items that spill out when somebody stops them |
+| `brain` | How they fight when nobody is holding the pad. `flees` makes them run off after that many frames, and `sack` lists the items that spill out when somebody stops them. `ring` is how near they wait for a turn. For a boss: `opener`, `floors`, `answer`, `juggles`. All of it in [EXTEND-ai.md](EXTEND-ai.md) |
 | `tin` `crest` | The big tin they come in, or are shut up in (`bigtin`). How many metres hair or hat stands up over an ordinary head: portraits step back to have it in |
 | `tread` | The sound of the near foot coming down, if it is not an ordinary foot |
 | `wields` | An item that never leaves their hand. Give the poses a `rod` (see ANIMATION.md) and it is held in both |
@@ -293,7 +300,7 @@ changing a wave: more than about one tick in six with three bodies in one heap i
 | `lamps` | Real lights: they light the fighters. `mode`: `steady buzz flame ember pulse` |
 | `props` | Things to break. `holds` is what falls out |
 | `lessons` | What to press, painted on the road for whoever is new: `say` with its middle at `x` and its foot at `z`, and in front of it the key they have for `deed` (`hit jump special dodge super`; `grab` and `run` have none), on whatever they are playing on. The letters fly off the road as soon as somebody near them does it |
-| `hazards` | Trouble that hits both sides, on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it. `glare`: a great lamp at `x` that comes round every `every` ticks and blinds the gang, not the heroes, for `on`; it prints whoever it passes as solid ink on bare paper. `belt`: a moving floor that carries everybody and everything on it at `speed` units a tick, less than 0 to the left. `press`: a mouth that comes down on whoever is under it; heroes and bosses are hurt and thrown clear, one of the gang goes out at the other side (the way `speed` points) as the item in `makes`, with 1000 points for whoever put them there. Stand one at the end of a belt. The gang step off in time, so they have to be sent. `when` keeps any of them asleep until a cue of that name has been raised. An enemy knocked into any of them takes 1.6 times `dmg`, and whoever sent them gets points and meter. A boss takes a third |
+| `hazards` | Trouble that hits both sides (the kinds are entries in `hazards.jsonc`; `EXTEND-place.md` says how to add one), on for `on` ticks out of `every`, with a warning before. `shock`: a live patch of floor. `steam`: a vent, up to head height. `wave`: over the sea wall and across the street. `wire`: dragged along at ankle height whenever the fight is between `x` and `x + w`; jump it. `glare`: a great lamp at `x` that comes round every `every` ticks and blinds the gang, not the heroes, for `on`; it prints whoever it passes as solid ink on bare paper. `belt`: a moving floor that carries everybody and everything on it at `speed` units a tick, less than 0 to the left. `press`: a mouth that comes down on whoever is under it; heroes and bosses are hurt and thrown clear, one of the gang goes out at the other side (the way `speed` points) as the item in `makes`, with 1000 points for whoever put them there. Stand one at the end of a belt. The gang step off in time, so they have to be sent. `when` keeps any of them asleep until a cue of that name has been raised. An enemy knocked into any of them takes 1.6 times `dmg`, and whoever sent them gets points and meter. A boss takes a third |
 | `encounters` | The fights |
 | `brink` | Where the floor ends, `[left, right]`. An enemy knocked past it is gone. Heroes and bosses hold on |
 | `lift` | `[metres a second, how tall one piece is]` for a shaft that goes by: see below |
@@ -339,6 +346,7 @@ A stage's `reef` is where ships come in:
 | `tell` `stay` | Ticks between the horn and the wall, and how long she lies there |
 | `dmg` `boss` | What it costs a hero; and a boss, as a share of all their health |
 | `names` | What is painted on the bows, in turn |
+| `word` | What is said when it was a boss they ran down |
 
 `ship:call` brings one to whoever is to be run down, `ship:self` to whoever called her, `ship:2` to that berth. The horn answers, she
 grows on the horizon, the lane is drawn on the street, and it goes solid just before she is in it. When she comes through the
@@ -413,6 +421,7 @@ A `tie` ties the first two to come in to each other, whoever they are, and makes
 | `len`, `color` | How far apart they can get, and what the line looks like |
 | `every`, `speed`, `call` | How often they take a side of the road each and run the length of it with the line between them (0 for never), how fast, and what one shouts to the other first. Jump it |
 | `dmg` | What that does. Running into it at any other time, when it is tight, does two fifths of it; being dragged off your feet by the other one, more |
+| `jump`, `cleared`, `caught`, `tripped`, `yanked`, `short`, `clash` | What is called out: before the line comes; over whoever jumped it, whoever it caught, and whoever ran into it; over the one who is pulled along, standing or running; and when their heads meet. Each has a default |
 | `bleed`, `alone`, `last` | The share of their health whoever is left loses every second, down to a twentieth; what is written over them, and what they say |
 
 Send one of them flying and the line takes the other along. Stop one in the middle of a run and the other finds the end of it.
@@ -498,6 +507,9 @@ in steps of `step`, one fight to a step.
 The story's panels: a stage file with a `cast` of posed figures, a slow `pan`, a lighthouse
 `beam`, and a `lens` (`[zoom, right, up]`, in metres) that frames the picture.
 
+The engine asks for four by name: `title`, `select` (where heroes are picked), `ferry` (game over) and
+`dawn` (credits). `title` stands in for any of the others that is not there.
+
 `beacon` is a great lamp that cuts its light out of the page: `[along, height, seconds a turn, degrees wide]`. Whatever its
 beam is on is printed in colour, and the rest in ink. The wall piece `beacon` is the tower to go with it, `out` when it is
 dark. A wall piece with `go` moves along by itself, that many units a tick. In `sky`, beside `moon`, `moon_y` and `moon_r` say how high
@@ -514,9 +526,18 @@ straight, so stepping aside works.
 more of them goes in, at once and at a run (`haymaker crowd` prints how much of a fight is quiet), and `shove` how much further
 than its `push` a blow sends an enemy who stays on their feet: the next link of a chain goes after them.
 `stature` is how large people are drawn against the street, without changing a single rule: under 1 there is more room between them.
-`crowding` is how many more than an encounter's `overlap` may still be standing when its next wave comes (an `overlap` of 0 stays 0). `meet` is how far short of its place a fight begins: the first wave comes down the street to meet the heroes instead of waiting at the end of an empty walk. It never reaches further than `give`, and a boss, a fight with a scene `before` it and a `whole` one keep to their place. `jog` is how many ticks a hero walks down an empty street before breaking into a run unasked (0: never). `recoil` is how hard bystanders spring back when somebody next to them is sent flying, which opens the ring round whoever threw the blow.
+`crowding` is how many more than an encounter's `overlap` may still be standing when its next wave comes (an `overlap` of 0 stays 0: then the next wave waits for the last of this one, or for a lone survivor with less than `mob.early` of their health). `meet` is how far short of its place a fight begins: the first wave comes down the street to meet the heroes instead of waiting at the end of an empty walk. It never reaches further than `give`, and a boss, a fight with a scene `before` it and a `whole` one keep to their place. `jog` is how many ticks a hero walks down an empty street before breaking into a run unasked (0: never). `recoil` is how hard bystanders spring back when somebody next to them is sent flying, which opens the ring round whoever threw the blow.
 `floored` is how long a hero lies on the floor, in ticks, and `rise` how much faster than drawn they get up. `haymaker lull` prints how much
 of a fight lies in long pauses, and what everybody is doing in them. It also prints how many of them stand at arm's length of a hero on the floor, and how soon after getting up somebody has a go at that hero again. The hero's own `weight` counts for the shove, between .9 and 1.3.
+
+`lid` is how high the feet of a flying body may go, so that it stays under the health bars, and `drop` how much faster it
+comes down than it went up. `block` is what a blow on a raised shield does: both stand still for `hold` ticks and the
+shield goes back `slide` units in `ticks`, up to `heavy` times that; the blow that breaks it stops everything for `shatter`,
+sends the bearer back `fling` and slows the world for `slow`. `mob` is how a gang stands about: `elbow` is the air between two
+who wait, `rear` how much further back behind one who is about to strike, `gasp` how far they fall back when somebody is sent
+flying, `pinch` the least room between hero and edge for anybody to go there, `wing` how far a crowd may spill off the page.
+Two of them nearer than `close` keep `lane` between them in depth (0 turns it off), nobody goes nearer than `reach` to hit
+somebody, `sole` is the longest the last one waits between blows.
 
 `prowl` is how far those who wait their turn pace up and down, and `ease` from how far off they do it with
 their hands down: whoever has them up is coming. `duet` is what happens when two heroes strike the same body
@@ -526,6 +547,14 @@ within `window` ticks of each other: the second blow counts `dmg` times, the bod
 `spite` is for blows on somebody who is beaten and has not come down yet: `pay` points for the first, twice that for the second,
 and the one that makes it `blows` is worth `last`, sends the body the length of the street (`push`) through whoever stands in
 it, and shakes `drop` out of it. `blows` 0 turns it off.
+
+`juggle_weight` is how much heavier a body in the air gets with every blow, and `juggle_scale` how much less each of them does than
+the one before. `lunge` is how far a blow goes to meet whoever it is meant for, `[units, units a tick at most]`: `hero` and `foe` for the first
+of a chain, `chain` for all after it. `flight` is how a launched body goes: `lift` and `again` are the speed
+upwards where the hit names none, off the ground and for one more blow in the air; it leaves the fist `burst` times as fast as its push
+and settles to `cruise` of it. `meter` is what fills the super meter, which is full at 100: `hit` for a blow that lands and `dmg` for every
+point it does, `hurt` for every point taken, `parry` for a blow turned aside, `slip` for one dodged at the last moment, `back`
+for something thrown that is sent back.
 
 `insets` is how long the small close-up panels stay on the page in a fight, against the usual;
 at 0 there are none. `lurk` is how far those who wait their turn stand in the dark and in the ink of the page, 0 to 1: whoever steps out of the row steps into colour. `frieze`, 0 to 1, goes all the way: ink and the shadow colour of the page, whatever they wear. It is off, because against a dark wall they are lost. `limp` is how loose a flying body is.
@@ -630,8 +659,8 @@ Tracks with `"stem":"battle"` join when a fight starts.
   and seventh. `-` holds, `!` leans in, `?` is a ghost note, `~` slides.
 - Tunes: note names, `E5 . . D5`.
 
-The engine asks for these songs by name: `title select story over clear dawn`. Everything
-else is named by your stages.
+The engine asks for these songs by name: `title select story over clear dawn`; one that is not there
+is silence. Everything else is named by your stages.
 
 ## `anims.jsonc`
 

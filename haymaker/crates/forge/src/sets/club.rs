@@ -1,4 +1,4 @@
-//! The Mermaid Room: velvet, brass, a shell the size of a tram and a band.
+//! A night club: velvet, brass, a shell the size of a tram and a band.
 
 use super::*;
 

@@ -66,10 +66,7 @@ impl Bot {
             }
         });
         // Something low is coming along the floor.
-        let wire = w.run.def.hazards.iter().filter(|h| h.kind == "wire").any(|h| {
-            let p = w.peril(h);
-            p.on >= 0.0 && (18.0..46.0).contains(&(p.x - a.x))
-        });
+        let wire = w.creeps(a);
         let trawl = w.sweep(a.z).is_some_and(|x| (14.0..52.0).contains(&((x - a.x) * -w.run.tether.as_ref().map_or(1.0, |t| t.dir))));
         // Something as tall as a house is coming through the wall: out of its way,
         // and with luck whoever called it comes after us.
@@ -99,7 +96,7 @@ impl Bot {
             held |= if (if room(s) { s } else { -s }) > 0.0 { btn::RIGHT } else { btn::LEFT };
         } else if let Some(x) = lamp.filter(|_| a.free()) {
             held |= if a.x >= x { btn::RIGHT } else { btn::LEFT };
-        } else if (w.jolt_in().is_some_and(|n| (6..12).contains(&n)) || w.front_in(a.x).is_some_and(|n| (4..10).contains(&n)) || w.keg_in(a.x, a.z).is_some_and(|n| (5..12).contains(&n))) && a.free() && a.y <= 0.0 && (roll(100) as f32) < 20.0 + 50.0 * self.skill {
+        } else if w.leap(a) && a.free() && a.y <= 0.0 && (roll(100) as f32) < 20.0 + 50.0 * self.skill {
             held |= btn::JUMP;
         } else if let Some(x) = w.follow_spot(0.0).filter(|s| s.2 > 1.15 - self.skill * 0.6 && (a.x - s.0[0]).abs() < s.1 + 20.0 && a.free()).map(|s| s.0[0]) {
             // Out of the light, and preferably not the only one in it.

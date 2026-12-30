@@ -9,7 +9,9 @@ const HM = self.HM = { ready: null };
   let ex, reply = null, failed = false, lost = false;
   const mem = () => ex.memory;
   const S = (p, n) => td.decode(new Uint8Array(ex.memory.buffer, p, n));
-  const store = { get(k) { try { return localStorage.getItem('haymaker.' + k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem('haymaker.' + k, v); } catch (e) { /* private mode */ } } };
+  // Games on one address keep out of each other's drawers. The first one's has no name on it.
+  const id = document.documentElement.dataset.game, own = !id || id === 'tidebreakers' ? 'haymaker.' : `haymaker.${id}.`;
+  const store = { get(k) { try { return localStorage.getItem(own + k) || ''; } catch (e) { return ''; } }, set(k, v) { try { localStorage.setItem(own + k, v); } catch (e) { /* private mode */ } } };
   HM.store = store;
 
   const fail = (e) => {
@@ -61,6 +63,7 @@ const HM = self.HM = { ready: null };
   let edits = {};
   HM.edits = () => edits;
   HM.setEdits = (e) => { edits = e; store.set('edits', JSON.stringify(e)); };
+  HM.lose = (e) => store.set('edits.lost', JSON.stringify(e));
   const renderSong = (name) => post({ do: 'song', name, files: edits }).then((m) => ({ base: m.tracks[0], battle: m.tracks[1], back: m.r.back, once: m.r.once, title: m.r.title, levels: m.r.levels }));
   const audio = HM.audio = makeAudio(renderSong);
   const HANDS = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 2) - 1));

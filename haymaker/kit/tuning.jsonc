@@ -1,0 +1,64 @@
+// Global feel. Start here when the whole game should hit harder, float more
+// or play kinder. Every value can be dragged live in the Workshop.
+{
+  "pace": 1.32,          // how fast everybody gets about
+  "tempo": 1.24,         // how fast heroes swing
+  "enemy_tempo": 1.06,
+  "air_speed": 1.14,     // time runs faster off the ground; arcs keep their shape
+  "gravity": 0.34,
+  "drop": 1.25,          // how much faster a body that was sent flying comes down than it went up
+  "lid": 62,             // how high its feet may go: any higher and it is behind the health bars
+  "hitstop": 0.9,        // multiplies every hit's freeze
+  "shake": 1.0,
+  "knockback": 1.0,
+  "hero_damage": 1.15,
+  "enemy_damage": 0.485,
+  "enemy_hp": 0.84,
+  "buffer": 12,          // ticks an early press is remembered
+  "chain_window": 26,    // ticks to continue a combo after a hit
+  "combo_timeout": 130,
+  "juggle_weight": 0.11, // bodies get heavier with every juggle hit
+  "wall_bounce": 0.62,
+  "parry_window": 11,
+  "dodge_invuln": 18,
+  "attackers": 2,        // enemies allowed to attack one hero at once
+  "aggression": 0.5,
+  "regain": 0.45,        // green health won back per point of damage dealt
+  "depth_range": 15,
+  "press": 18,           // ticks without a blow after which one more of them goes in; 0 for no hurry
+  "beat": 18,            // least number of ticks between two blows from a gang
+  "rush": 150,           // how far one of them may storm in under the warning of a blow; 0 has them walk
+  "crowding": 1,         // the next wave comes with this many more still standing than an encounter says
+  "meet": 210,           // how far short of its place a fight begins: its first ones come to meet you (no more than "give")
+  "jog": 16,             // ticks of walking down an empty street before a hero breaks into a run (0 never)
+  "floored": 10,         // ticks a hero lies on the floor
+  "rise": 1.6,           // how much faster than drawn a hero gets up
+  "prowl": 15,           // how far those who wait their turn pace about; 0 has them stand
+  "ease": 150,           // from how far off whoever is not called yet stands easy; 0 for nobody
+  "room": 80,            // how far apart fighters stand until somebody swings
+  "arm": 62,             // how far off a struck body is kept
+  "stature": 0.88,       // how large people are drawn; smaller leaves more street between them
+  "shove": 2.8,          // how much further a blow sends an enemy who stays on their feet
+  "recoil": 14,          // how hard bystanders spring back when somebody is sent flying next to them (0 has them stay)
+  "give": 230,           // how far a fight may spill past its place, on either side
+  "slowmo_ko": 40,
+  "skid": 0.84,          // speed a runner keeps with every tick of braking
+  "limp": 1.0,           // how loose the limbs of a flying body are, 0 to 1
+  "lurk": 1.0,           // how far those who wait their turn stand in the dark, 0 to 1
+  "frieze": 0.0,         // how far they are drawn in ink and the shadow colour of the page alone, 0 to 1
+  "voices": 1.0,         // how loud grunts, shouts and yells are; 0 for a silent film
+  "insets": 1.0,         // how long the small panels with a close-up stay; 0 for none
+  // Two heroes on one jaw: within `window` ticks the second blow is worth `dmg` times itself
+  // and takes the body off its feet. `vice` is what it is called from both sides at once.
+  "duet": {"window":14,"every":150,"dmg":1.7,"push":6.4,"lift":4.6,"meter":8,"call":"TOGETHER!","vice":"SANDWICH!"},
+  // A blow on a raised shield: both stand still for `hold` ticks, and he goes back `slide` units in
+  // `ticks`, `heavy` times that at most. The one that breaks it stops everything for `shatter`.
+  "block": {"hold":4,"slide":15,"heavy":1.8,"ticks":9,"shatter":12,"fling":30,"slow":16},
+  // How a gang stands about while it waits, on top of the `ring` each of them keeps: air between
+  // two of them, how much further back behind one who is about to strike, how far they fall back
+  // when somebody is sent flying. The last one left waits no longer than `sole` ticks between blows.
+  "mob": {"elbow":52,"rear":44,"gasp":38,"pinch":104,"wing":44,"lane":18,"close":46,"reach":50,"sole":14,"early":0.3},
+  // Keeping somebody up who is beaten already: `pay` points for the first blow, twice that for
+  // the second, and the one that makes it `blows` sends him the length of the street.
+  "spite": {"blows":4,"pay":100,"last":1000,"meter":15,"push":11,"drop":"purse","call":"OVERKILL!"}
+}

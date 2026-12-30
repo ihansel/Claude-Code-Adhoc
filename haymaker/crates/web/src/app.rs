@@ -391,6 +391,7 @@ impl App {
         self.snd.play(n, 1.0, 0.0);
     }
     pub fn music(&mut self, n: &str) {
+        let n = if self.data.songs.contains_key(n) { n } else { "" };
         if self.song != n {
             self.song = n.into();
             env::song(n, 0.6);
@@ -399,7 +400,7 @@ impl App {
 
     /// Loads a picture and shows it.
     pub fn picture(&mut self, name: &str) {
-        let mut def = self.data.scenes.get(name).cloned().unwrap_or_default();
+        let mut def = self.data.scene(name);
         if name == "select" {
             // However many heroes there are, each gets a spot and a lamp.
             let ids = self.hero_ids();
@@ -480,7 +481,7 @@ impl App {
     fn read_ahead(&self) {
         let mut out: Vec<String> = vec![];
         let mut add = |s: &str| {
-            if !s.is_empty() && !out.iter().any(|o| o == s) {
+            if self.data.songs.contains_key(s) && !out.iter().any(|o| o == s) {
                 out.push(s.into());
             }
         };
@@ -590,7 +591,7 @@ impl App {
                     Some((seed, n)) => self.last_page(seed, n),
                     None => {
                         self.picture("ferry");
-                        self.world.run.def.lamps.clear();
+                        Rc::make_mut(&mut self.world.run.def).lamps.clear();
                         false
                     }
                 };
@@ -673,7 +674,7 @@ impl App {
     fn trick(&mut self) {
         self.picture("select");
         self.world.actors.clear();
-        self.world.run.def.cast.clear();
+        Rc::make_mut(&mut self.world.run.def).cast.clear();
         self.offer(0);
         self.music("select");
     }
@@ -709,7 +710,7 @@ impl App {
     fn last_page(&mut self, seed: u32, n: u32) -> bool {
         let night = self.data.night.clone();
         let dawn = n >= night.fights();
-        let mut def = if dawn { self.data.scenes.get("dawn").cloned().unwrap_or_default() } else { night.fight(&self.data, seed, n, 1).1 };
+        let mut def = if dawn { self.data.scene("dawn") } else { night.fight(&self.data, seed, n, 1).1 };
         let x = if dawn { def.pan[0].max(0.0) } else { def.encounters[0].x };
         def.pan = [x, x, 0.0];
         def.front.clear();

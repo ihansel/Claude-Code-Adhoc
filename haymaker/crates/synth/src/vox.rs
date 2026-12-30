@@ -97,6 +97,7 @@ pub fn cry(say: &[Syl], who: Throat, seed: u32, rate: f32) -> Vec<f32> {
     let mut out = vec![0.0f32; (total * rate) as usize + 1];
     let mut rings = [Ring::default(); 5];
     let (mut hiss, mut low) = (Svf::default(), Svf::default());
+    let (airy, shut) = (Svf::tune(2100.0, 0.6, rate), Svf::tune(who.mask, 1.6, rate));
     let (mut ph, mut sub, mut slow, mut last) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
     let mut at = 0usize;
     for s in say {
@@ -128,7 +129,7 @@ pub fn cry(say: &[Syl], who: Throat, seed: u32, rate: f32) -> Vec<f32> {
             last = flow;
             // Gravel: every other turn comes out weaker.
             let hurt = 1.0 - s.rough * 0.75 * sub;
-            let breath = hiss.step(rnd.next(), 2100.0, 0.6, rate).1;
+            let breath = hiss.at(rnd.next(), airy).1;
             let puff = if u < 0.0 { (t / h.max(0.001)).min(1.0) * 0.9 } else { (s.air + s.rough * 0.25) * (0.35 + flow) * on };
             let mut y = edge * hurt * on + breath * puff * 0.8;
             let k = u.max(0.0).powf(0.8);
@@ -147,7 +148,7 @@ pub fn cry(say: &[Syl], who: Throat, seed: u32, rate: f32) -> Vec<f32> {
                 }
             }
             if who.mask > 0.0 {
-                y = low.step(y, who.mask, 1.6, rate).0 * 1.3;
+                y = low.at(y, shut).0 * 1.3;
             }
             if let Some(o) = out.get_mut(at + i) {
                 *o += y * s.amp;
@@ -156,9 +157,9 @@ pub fn cry(say: &[Syl], who: Throat, seed: u32, rate: f32) -> Vec<f32> {
         at += n + (s.gap * span * rate) as usize;
     }
     // As loud as a voice gets, whoever it is, and a little torn at the top.
-    let mut hp = Svf::default();
+    let (mut hp, cut) = (Svf::default(), Svf::tune(110.0, 0.7, rate));
     for v in out.iter_mut() {
-        *v = hp.step(*v, 110.0, 0.7, rate).2;
+        *v = hp.at(*v, cut).2;
     }
     let peak = out.iter().fold(1e-6f32, |m, v| m.max(v.abs()));
     for v in out.iter_mut() {

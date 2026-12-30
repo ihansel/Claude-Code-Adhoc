@@ -17,6 +17,10 @@ struct Grid<'a> {
     lo: V3,
     n: [usize; 3],
     cells: Vec<Vec<u16>>,
+    /// A box round each part before anything was cut from it, and how much of the
+    /// way to that box is the least its distance can come to: an ellipsoid makes
+    /// itself out nearer than it is, the more so the flatter it is.
+    boxes: Vec<(V3, V3, f32)>,
 }
 const CELL: f32 = 0.6;
 const FAR: f32 = 0.62;
@@ -45,7 +49,20 @@ impl<'a> Grid<'a> {
                 }
             }
         }
-        Grid { parts, lo, n, cells }
+        let boxes = parts.iter().map(|q| {
+            let (mut a, mut b, mut k) = (v3(1e9, 1e9, 1e9), v3(-1e9, -1e9, -1e9), 1.0f32);
+            for p in &q.prims {
+                let e = p.aabb();
+                (a, b) = (low(a, e.0), high(b, e.1));
+                if let Shape::Ellipsoid(r) = p.shape {
+                    k = k.min(r.x.min(r.y).min(r.z) / r.x.max(r.y).max(r.z));
+                }
+            }
+            // Every melt takes a little more off the distance.
+            let g = q.prims.iter().map(|p| p.k * 0.26).sum::<f32>();
+            (a - v3(g, g, g), b + v3(g, g, g), k * k)
+        });
+        Grid { parts, lo, n, cells, boxes: boxes.collect() }
     }
     fn near(&self, p: V3, far: f32) -> f32 {
         let q = (p - self.lo) * (1.0 / CELL);
@@ -53,7 +70,11 @@ impl<'a> Grid<'a> {
         let c = (a(q.z, self.n[2]) * self.n[1] + a(q.y, self.n[1])) * self.n[0] + a(q.x, self.n[0]);
         let mut d = far;
         for i in &self.cells[c] {
-            d = d.min(self.parts[*i as usize].dist(p));
+            let (a, b, k) = self.boxes[*i as usize];
+            let e = v3((a.x - p.x).max(p.x - b.x).max(0.0), (a.y - p.y).max(p.y - b.y).max(0.0), (a.z - p.z).max(p.z - b.z).max(0.0));
+            if d <= 0.0 || e.dot(e) * k < d * d + 1e-6 {
+                d = d.min(self.parts[*i as usize].dist(p));
+            }
         }
         d
     }
@@ -386,6 +407,12 @@ impl Far<'_> {
         let q = [a - s, b - s, b + s, a + s].map(|p| self.w.vert(p, n));
         self.w.m.quad(q[0], q[1], q[2], q[3]);
     }
+    /// A flat shape, its corners given the way the sun goes backwards.
+    fn quad(&mut self, m: u8, c: [[f32; 2]; 4], z: f32) {
+        self.w.like = Vtx { m: [m, 235, 0, 0], b: [self.row, 0, 0, 0], ..Vtx::default() };
+        let q = c.map(|p| self.w.vert(v3(p[0], p[1], z), v3(0.0, 0.2, 1.0).norm()));
+        self.w.m.quad(q[0], q[1], q[2], q[3]);
+    }
     fn dot(&mut self, m: u8, x: f32, y: f32, z: f32, r: f32) {
         self.bx(m, x - r, y - r, x + r, y + r, z, 0.01);
     }
@@ -393,6 +420,16 @@ impl Far<'_> {
 
 /// Width of a distant strip, metres on its own scale; it repeats.
 pub const SPAN: f32 = 40.0;
+
+/// Whether a kit is one of these strips.
+pub fn distant(kit: &str) -> bool {
+    matches!(kit, "skyline" | "rooftops" | "harbor" | "hills" | "keep")
+}
+
+/// Any piece of scenery, near or far, in the colours of `row`.
+pub fn piece(p: &Piece, row: u8) -> Mesh {
+    if distant(&p.kit) { far(p, row) } else { mesh(&crate::sets::sculpt(p), Way { row, px: 0.006, wall: true, thing: false }) }
+}
 
 /// A strip of distant city or harbour, about fourteen metres tall on the page.
 pub fn far(p: &Piece, row: u8) -> Mesh {
@@ -465,6 +502,60 @@ pub fn far(p: &Piece, row: u8) -> Mesh {
                         }
                     }
                     x += w + if f.r.chance(0.25) { f.r.range(0.1, 0.5) } else { 0.0 };
+                }
+            }
+        }
+        "hills" | "keep" => {
+            // Three folds of land with a wood along the top of each, and on the
+            // middle one, if it is that sort of country, somebody's castle.
+            for rank in 0..3 {
+                let z = -4.0 + rank as f32 * 2.0;
+                let m = [WALL, TRIM, DARK][rank];
+                let scale = tall * [0.62, 0.40, 0.24][rank];
+                let (a, b) = (f.r.range(0.0, 6.0), f.r.range(0.0, 6.0));
+                // Whole waves only, so that the strip meets its own end.
+                let ridge = |x: f32| {
+                    let q = x / SPAN * std::f32::consts::TAU;
+                    scale * (0.72 + 0.17 * (q * 2.0 + a).sin() + 0.11 * (q * 5.0 + b).sin())
+                };
+                let step = 0.5;
+                for i in 0..(SPAN / step) as i32 {
+                    let (x0, x1) = (i as f32 * step, (i + 1) as f32 * step);
+                    f.quad(m, [[x0, -3.0], [x1, -3.0], [x1, ridge(x1)], [x0, ridge(x0)]], z);
+                }
+                if rank == 1 && p.kit == "keep" {
+                    let c = SPAN * 0.5;
+                    let y = ridge(c) - 0.3;
+                    for (x, w, h) in [(0.0f32, 0.95f32, 3.4f32), (-1.9, 0.50, 2.5), (1.8, 0.55, 2.2), (3.3, 0.42, 1.5), (-3.2, 0.40, 1.4)] {
+                        f.bx(WALL, c + x - w, y - 1.5, c + x + w, y + h, z + 0.3, 0.4);
+                        let n = (w / 0.16) as i32;
+                        for k in 0..n {
+                            let q = c + x - w - 0.05 + (2.0 * w + 0.10 - 0.18) * k as f32 / (n - 1) as f32;
+                            f.bx(WALL, q, y + h, q + 0.18, y + h + 0.22, z + 0.3, 0.1);
+                        }
+                        for k in 0..2 {
+                            let q = c + x + f.r.range(-0.6, 0.6) * w;
+                            f.bx(PANE, q - 0.05, y + h * (0.45 + 0.25 * k as f32), q + 0.05, y + h * (0.45 + 0.25 * k as f32) + 0.22, z + 0.32, 0.01);
+                        }
+                    }
+                    f.bx(WALL, c - 3.3, y - 1.5, c + 3.3, y + 1.05, z + 0.2, 0.3);
+                    f.rod(TRIM, [c, y + 3.4], [c, y + 4.5], z + 0.3, 0.025);
+                    f.quad(AWN, [[c, y + 4.05], [c + 0.75, y + 4.22], [c + 0.70, y + 4.30], [c, y + 4.45]], z + 0.32);
+                }
+                let mut x = 0.3;
+                while x < SPAN - 0.4 {
+                    // Firs, mostly, and nobody has cut them all to one height.
+                    let (h, w) = (f.r.range(0.45, 1.25) * (0.6 + 0.4 * rank as f32), f.r.range(0.16, 0.30) * (0.7 + 0.3 * rank as f32));
+                    let y = ridge(x) - 0.08;
+                    let near_keep = rank == 1 && p.kit == "keep" && (x - SPAN * 0.5).abs() < 4.4;
+                    if !near_keep {
+                        for k in 0..3 {
+                            let t = k as f32 / 3.0;
+                            let (y0, wd) = (y + h * t * 0.8, w * (1.0 - t * 0.55));
+                            f.quad(m, [[x - wd, y0], [x + wd, y0], [x + 0.01, y0 + h * 0.52], [x - 0.01, y0 + h * 0.52]], z + 0.05);
+                        }
+                    }
+                    x += if f.r.chance(0.22) { f.r.range(0.8, 2.6) } else { f.r.range(0.18, 0.55) };
                 }
             }
         }

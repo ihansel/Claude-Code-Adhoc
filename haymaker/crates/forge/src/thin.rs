@@ -102,6 +102,9 @@ pub fn levels(m: &mut Mesh, all: &[Limits]) {
 }
 
 fn fold(all: &[Vtx], mut tris: Vec<u32>, l: Limits) -> Vec<u32> {
+    if tris.is_empty() {
+        return tris;
+    }
     let n = all.len();
     let p: Vec<V3> = all.iter().map(|v| v3(v.p[0], v.p[1], v.p[2])).collect();
     let mut q = vec![Quad::default(); n];
@@ -124,6 +127,12 @@ fn fold(all: &[Vtx], mut tris: Vec<u32>, l: Limits) -> Vec<u32> {
     let (flip, sliver) = if l.fuss == 1.0 { (0.80, 0.10) } else { (0.55, 0.04) };
     let mut start = vec![0u32; n + 1];
     let mut of: Vec<u32> = vec![];
+    // Whose triangles changed in the last round. An edge between two that did
+    // not was looked at then, turned down, and would be turned down again: after
+    // the first round only the neighbourhoods of folds are worth asking.
+    let mut busy = vec![true; n];
+    let mut open = vec![false; n];
+    let mut goes: Vec<u32> = (0..n as u32).collect();
     for _ in 0..24 {
         let nt = tris.len() / 3;
         // Triangles round each vertex.
@@ -144,8 +153,7 @@ fn fold(all: &[Vtx], mut tris: Vec<u32>, l: Limits) -> Vec<u32> {
         }
         let ring = |v: u32| of[start[v as usize] as usize..start[v as usize + 1] as usize].iter().map(|t| &tris[*t as usize * 3..*t as usize * 3 + 3]);
         // An edge of the cloth stays where it was cut.
-        let mut open = vec![false; n];
-        for v in 0..n as u32 {
+        for v in (0..n as u32).filter(|v| busy[*v as usize]) {
             let mut turn = 0i64;
             for t in ring(v) {
                 let k = t.iter().position(|i| *i == v).unwrap();
@@ -160,7 +168,7 @@ fn fold(all: &[Vtx], mut tris: Vec<u32>, l: Limits) -> Vec<u32> {
         for t in tris.chunks(3) {
             for k in 0..3 {
                 let (a, b) = (t[k], t[(k + 1) % 3]);
-                if a > b || (p[a as usize] - p[b as usize]).dot(p[a as usize] - p[b as usize]) > edge || !alike(&all[a as usize], &all[b as usize], &l) {
+                if a > b || !(busy[a as usize] || busy[b as usize]) || (p[a as usize] - p[b as usize]).dot(p[a as usize] - p[b as usize]) > edge {
                     continue;
                 }
                 let mut s = q[a as usize];
@@ -168,14 +176,13 @@ fn fold(all: &[Vtx], mut tris: Vec<u32>, l: Limits) -> Vec<u32> {
                 let ca = if open[b as usize] { f32::MAX } else { s.at(at(a)) };
                 let cb = if open[a as usize] { f32::MAX } else { s.at(at(b)) };
                 let (c, from, to) = if ca <= cb { (ca, b, a) } else { (cb, a, b) };
-                if c < drift {
+                if c < drift && alike(&all[a as usize], &all[b as usize], &l) {
                     list.push((c, from, to));
                 }
             }
         }
-        list.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        let mut busy = vec![false; n];
-        let mut goes: Vec<u32> = (0..n as u32).collect();
+        list.sort_unstable_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+        busy.fill(false);
         let mut done = 0;
         for (_, from, to) in list {
             if busy[from as usize] || busy[to as usize] {

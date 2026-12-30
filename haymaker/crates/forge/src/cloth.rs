@@ -97,7 +97,7 @@ impl Cutting<'_> {
         let b = self.flat(u, t + dt) - self.flat(u, t - dt);
         let n = a.cross(b).norm();
         let p = self.flat(u, t);
-        let away = self.round.map(|c| v3(p.x - c.x, 0.0, p.z)).unwrap_or(v3(1.0, 0.0, 0.0));
+        let away = self.round.map(|c| v3(p.x - c.x, 0.0, p.z)).unwrap_or(v3(if self.runs[0].pts[0].x < 0.0 { -1.0 } else { 1.0 }, 0.0, 0.0));
         if n.dot(away) < 0.0 { n * -1.0 } else { n }
     }
     fn at(&self, u: f32, t: f32) -> V3 {
@@ -362,7 +362,7 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
         let mut it = coat.into_iter();
         let (a, b, c, d, e) = (it.next().unwrap(), it.next().unwrap(), it.next().unwrap(), it.next().unwrap(), it.next().unwrap());
         let torn = l.has("torn");
-        let (robe, gown, cloak, bell) = (l.over == "robe", l.over == "gown", l.over == "cloak", l.over == "bell");
+        let (robe, gown, cloak, bell) = (l.over == "robe", l.over == "gown", l.over == "cloak" || l.has("cape"), l.over == "bell");
         let cut = Cutting {
             runs: vec![d, a, b, c, e],
             round: Some(if cloak { bind.skel.neck } else { bind.skel.pelvis }),
@@ -384,7 +384,33 @@ pub fn sheets(l: &Look, bind: &Bind) -> Mesh {
         };
         cut.weave(&mut m, 88, 20);
     }
-    if apron.len() == 3 {
+    if apron.len() == 6 {
+        // The skirts of a surcoat, one in front and one behind.
+        let pale = l.has("pale").then_some((0.30, mat::OVER2));
+        let back = apron.split_off(3);
+        for (runs, seed) in [(apron, 5), (back, 8)] {
+            let cut = Cutting {
+                runs,
+                round: None,
+                face: mat::OVER,
+                lining: mat::OVER,
+                trim: if l.has("torn") { mat::OVER } else { mat::OVER2 },
+                trim_w: 0.020 * s,
+                pleats: 3.0,
+                depth: 0.016 * s,
+                flare: 0.02 * s,
+                fit: 0.0,
+                torn: l.has("torn"),
+                run: false,
+                fluke: None,
+                tuck: 0.0,
+                panel: pale,
+                thick: 0.009 * s,
+                seed,
+            };
+            cut.weave(&mut m, 30, 16);
+        }
+    } else if apron.len() == 3 {
         let cut = Cutting {
             runs: apron,
             round: None,

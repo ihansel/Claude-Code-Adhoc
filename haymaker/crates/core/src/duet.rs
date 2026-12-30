@@ -9,20 +9,21 @@ use crate::sim::*;
 impl World {
     /// What a blow becomes if the other hero has only just landed one here.
     pub(crate) fn duet(&mut self, v: &mut Actor, h: &Hit, dmg: f32, dir: f32, by: u32, team: u8, at: (f32, f32, f32)) -> Option<(Hit, f32)> {
-        let d = self.data.tuning.duet.clone();
+        let data = self.data.clone();
+        let d = &data.tuning.duet;
         // A super has the page to itself, and a blow that does nothing is none.
         if team != 0 || v.team == 0 || d.window == 0 || dmg <= 0.0 || h.z >= 30.0 {
             return None;
         }
         let (who, when, from) = std::mem::replace(&mut v.duo, (by, self.tick, dir));
         let both = who != 0 && who != by && self.tick - when <= d.window as u64;
-        if !both || self.tick < self.duets + d.every as u64 {
+        if !both || self.tick < self.lately.duet + d.every as u64 {
             return None;
         }
-        self.duets = self.tick;
+        self.lately.duet = self.tick;
         v.duo = Default::default();
         let vice = from * dir < 0.0;
-        let mut h = h.clone();
+        let mut h = *h;
         h.react = React::Launch;
         h.bowl = true;
         h.stop = h.stop.max(13);

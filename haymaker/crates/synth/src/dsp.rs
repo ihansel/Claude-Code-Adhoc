@@ -40,8 +40,15 @@ pub struct Svf {
 impl Svf {
     #[inline]
     pub fn step(&mut self, x: f32, hz: f32, q: f32, rate: f32) -> (f32, f32, f32) {
-        let g = (std::f32::consts::PI * (hz / rate).min(0.47)).tan();
-        let k = 1.0 / q.max(0.3);
+        self.at(x, Svf::tune(hz, q, rate))
+    }
+    /// A tangent and a division: worth doing once where the cutoff stands still.
+    #[inline]
+    pub fn tune(hz: f32, q: f32, rate: f32) -> [f32; 2] {
+        [(std::f32::consts::PI * (hz / rate).min(0.47)).tan(), 1.0 / q.max(0.3)]
+    }
+    #[inline]
+    pub fn at(&mut self, x: f32, [g, k]: [f32; 2]) -> (f32, f32, f32) {
         let h = (x - (g + k) * self.a - self.b) / (1.0 + g * (g + k));
         let v = g * h + self.a;
         let l = g * v + self.b;

@@ -1,9 +1,13 @@
 //! The bench: check data, playtest with bots, render sound, put the build
 //! together.
 
+mod fights;
+mod new;
+mod schema;
 mod trace;
 
 use haymaker_core::bot::Bot;
+use haymaker_core::data::{typed, way};
 use haymaker_core::kit::Kit;
 use haymaker_core::stage::{Entry, Phase};
 use haymaker_core::*;
@@ -36,31 +40,44 @@ pub fn parallel<T: Sync, R: Send>(jobs: &[T], f: impl Fn(&T) -> R + Sync) -> Vec
     v.into_iter().map(|x| x.1).collect()
 }
 
-fn read() -> Files {
-    let dir = std::path::Path::new("data");
-    let mut files = Files(Default::default());
-    fn walk(d: &std::path::Path, root: &std::path::Path, out: &mut Files) {
-        for e in std::fs::read_dir(d).unwrap() {
-            let p = e.unwrap().path();
+/// Which game is on the bench: `--game <id>`, or HAYMAKER_GAME, or the one this was built with.
+static GAME: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+fn game() -> &'static str {
+    GAME.get().map_or(data::GAME, |s| s)
+}
+
+/// Every file of a folder and what is in it.
+fn folder(root: &std::path::Path) -> Vec<(String, String)> {
+    fn walk(d: &std::path::Path, root: &std::path::Path, out: &mut Vec<(String, String)>) {
+        for p in std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()) {
             if p.is_dir() {
                 walk(&p, root, out)
-            } else {
-                out.0.insert(p.strip_prefix(root).unwrap().to_string_lossy().into(), std::fs::read_to_string(&p).unwrap());
+            } else if p.extension().is_some_and(|e| e == "jsonc" || e == "json") {
+                out.push((p.strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/"), std::fs::read_to_string(&p).unwrap()));
             }
         }
     }
-    walk(dir, dir, &mut files);
-    files
+    let mut v = vec![];
+    walk(root, root, &mut v);
+    v
+}
+
+/// The game as it lies on the disk, over the library all of them share.
+fn read() -> Files {
+    let home = std::path::Path::new("games").join(game());
+    if !home.is_dir() {
+        let there: Vec<String> = std::fs::read_dir("games").into_iter().flatten().flatten().map(|e| e.file_name().to_string_lossy().into()).collect();
+        quit(&format!("there is no folder {}; there are: {}", home.display(), there.join(", ")));
+    }
+    Files::layered([folder("kit".as_ref()), folder(&home)]).unwrap_or_else(|e| quit(&format!("data error: {e}")))
+}
+fn quit(why: &str) -> ! {
+    eprintln!("{why}");
+    std::process::exit(1)
 }
 
 fn load() -> GameData {
-    match GameData::load(&read()) {
-        Ok(g) => g,
-        Err(e) => {
-            eprintln!("data error: {e}");
-            std::process::exit(1)
-        }
-    }
+    GameData::load(&read()).unwrap_or_else(|e| quit(&format!("data error: {e}")))
 }
 
 /// One bot, one night: which fight it fell in, the ticks it took, and what did it.
@@ -539,6 +556,13 @@ fn brawl(st: &str, h: &str, runs: u32, skill: f32) -> Brawl {
     c
 }
 
+/// The first in the order of the files who comes in a wave: somebody to hit.
+fn trouble(g: &GameData) -> Option<String> {
+    let mut all: Vec<_> = g.fighters.iter().filter(|(_, f)| !f.hero).collect();
+    all.sort_by_key(|(_, f)| f.order);
+    all.first().map(|(k, _)| k.to_string())
+}
+
 /// Which presses land on somebody who stands still, from how far away: one
 /// letter for each press, a dot where it found nothing but air.
 fn reach(h: &str, foe: &str) -> Vec<String> {
@@ -562,7 +586,7 @@ fn reach(h: &str, foe: &str) -> Vec<String> {
         let mut row = format!("{h:8} {name:28}");
         for from in FROM {
             let e = Entry { fighter: h.into(), lives: 9, ..Entry::default() };
-            let mut w = World::new(g.clone(), kits.clone(), "fishmarket", &[e], 5);
+            let mut w = World::new(g.clone(), kits.clone(), g.story.nodes.iter().map(|n| &n.stage).find(|s| !s.is_empty()).unwrap_or_else(|| quit("the story has no stage to stand on")), &[e], 5);
             (w.calm, w.still) = (true, true);
             for _ in 0..180 {
                 w.step(&[Input::default()]);
@@ -643,7 +667,7 @@ fn feet(id: &str, g: &GameData) -> Vec<(String, f32, f32, u32)> {
     out
 }
 
-/// Writes changes copied out of the Workshop into data/. All of them or none.
+/// Writes changes copied out of the Workshop into the game's folder. All of them or none.
 fn apply(from: &str) -> Result<String, String> {
     let text = if from == "-" { std::io::read_to_string(std::io::stdin()) } else { std::fs::read_to_string(from) }.map_err(|e| format!("{from}: {e}"))?;
     let edits: std::collections::BTreeMap<String, Option<String>> = serde_json::from_str(&text).map_err(|e| format!("that is not a set of Workshop changes: {e}"))?;
@@ -663,21 +687,52 @@ fn apply(from: &str) -> Result<String, String> {
         Kit::build(k, f, &g.anims)?;
     }
     let mut out = String::new();
+    let kit: std::collections::BTreeMap<String, String> = folder("kit".as_ref()).into_iter().collect();
     for (k, t) in &edits {
-        let p = std::path::Path::new("data").join(k);
-        match t {
+        let p = std::path::Path::new("games").join(game()).join(k);
+        // The shared library stays as it is. What this game wants different is all that is written.
+        let less = match kit.get(k) {
+            Some(below) => {
+                let (a, b) = (data::parse_jsonc(below)?, t.as_ref().map_or(Ok(Default::default()), |t| data::parse_jsonc(t))?);
+                data::difference(&a, &b).map(|d| data::tidy(&d))
+            }
+            None => t.clone(),
+        };
+        match &less {
             Some(t) => {
                 std::fs::create_dir_all(p.parent().unwrap()).and_then(|_| std::fs::write(&p, t)).map_err(|e| format!("{k}: {e}"))?;
-                out += &format!("wrote   data/{k}\n");
+                out += &format!("wrote   {}\n", p.display());
             }
             None if p.exists() => {
                 std::fs::remove_file(&p).map_err(|e| format!("{k}: {e}"))?;
-                out += &format!("removed data/{k}\n");
+                out += &format!("removed {}\n", p.display());
             }
             None => {}
         }
     }
     Ok(out + "Run ./build.sh to bake them in.")
+}
+
+/// The page of a game: its id, which keeps what it saves in the browser apart
+/// from other games', and its name on the tab and over the loading bar.
+fn titled(page: &str, id: &str, title: &str, sub: &str) -> String {
+    if page.contains(&format!("data-game=\"{id}\"")) {
+        return page.into();
+    }
+    let safe = |s: &str| s.replace('&', "&amp;").replace('<', "&lt;").replace('"', "&quot;");
+    let mut page = page.to_string();
+    for (from, to, new) in [
+        ("data-game=\"", "\"", id.to_string()),
+        ("<title>", "</title>", safe(title)),
+        ("<meta name=\"claude:search\" content=\"", "\"", safe(&format!("{title}. {sub} A side-scrolling beat-em-up for one or two players, on the Haymaker engine."))),
+        ("<p class=\"mark\">", "</p>", safe(title)),
+        ("<p id=\"note\">", "</p>", "Loading".into()),
+    ] {
+        let a = page.find(from).unwrap_or_else(|| quit(&format!("web/index.html has no {from}"))) + from.len();
+        let b = a + page[a..].find(to).unwrap();
+        page.replace_range(a..b, &new);
+    }
+    page
 }
 
 fn wav(path: &str, l: &[f32], r: &[f32]) {
@@ -707,7 +762,11 @@ fn wav(path: &str, l: &[f32], r: &[f32]) {
 }
 
 fn main() {
-    let a: Vec<String> = std::env::args().collect();
+    let mut a: Vec<String> = std::env::args().collect();
+    let named = a.iter().position(|s| s == "--game").map(|i| (a.remove(i), if i < a.len() { a.remove(i) } else { quit("--game what?") }).1);
+    if let Some(g) = named.or(std::env::var("HAYMAKER_GAME").ok()).filter(|g| !g.is_empty()) {
+        GAME.set(g).unwrap();
+    }
     if a.get(1).is_some_and(|s| s == "apply") {
         match apply(a.get(2).map(|s| s.as_str()).unwrap_or("-")) {
             Ok(s) => println!("{s}"),
@@ -718,9 +777,45 @@ fn main() {
         }
         return;
     }
+    if a.get(1).is_some_and(|s| s == "new") {
+        match new::new(a.get(2).map_or("", |s| s)) {
+            Ok(s) => println!("{s}"),
+            Err(e) => quit(&e),
+        }
+        return;
+    }
+    if a.get(1).is_some_and(|s| s == "schema") {
+        // The shape of the data files, for an editor: schema [folder, or one of them]
+        let all = schema::schemas();
+        match a.get(2) {
+            Some(n) if !n.contains('/') && all.iter().any(|s| s.0 == n) => println!("{:#}", all.iter().find(|s| s.0 == n).unwrap().1),
+            Some(to) => {
+                std::fs::create_dir_all(to).unwrap_or_else(|e| quit(&format!("{to}: {e}")));
+                for (n, s) in &all {
+                    std::fs::write(format!("{to}/{n}.json"), format!("{s:#}\n")).unwrap_or_else(|e| quit(&format!("{to}: {e}")));
+                }
+                println!("{} schemas in {to}", all.len());
+            }
+            None => println!("{}", all.iter().map(|(n, s)| format!("{n:8} {}", s["title"].as_str().unwrap_or(""))).collect::<Vec<_>>().join("\n")),
+        }
+        return;
+    }
     let g = load();
     match a.get(1).map(|s| s.as_str()).unwrap_or("check") {
         "check" => {
+            // The sound is not the simulation's business, so it is looked at here.
+            let mut bad = vec![];
+            fn hear<T: serde::de::DeserializeOwned + Default>(v: &serde_json::Value, file: &str, bad: &mut Vec<String>) -> T {
+                typed(v, |p, e| bad.push(format!("{file}: {}: {e}", way(p))))
+            }
+            hear::<std::collections::BTreeMap<String, haymaker_synth::sfx::Patch>>(&g.sfx, "sounds.jsonc", &mut bad);
+            hear::<haymaker_synth::song::Band>(&g.band, "band.jsonc", &mut bad);
+            for (k, v) in &g.songs {
+                hear::<haymaker_synth::song::Song>(v, &format!("songs/{k}.jsonc"), &mut bad);
+            }
+            if !bad.is_empty() {
+                quit(&bad.join("\n"));
+            }
             // Every fighter compiled and sculpted, as the game does it at load.
             let ids: Vec<String> = g.fighters.keys().cloned().collect();
             let t0 = std::time::Instant::now();
@@ -766,6 +861,10 @@ fn main() {
             for f in std::fs::read_dir("web").unwrap().flatten().filter(|f| f.path().is_file()) {
                 std::fs::copy(f.path(), d.join(f.file_name())).unwrap();
             }
+            // The page was written for the game that came with the engine; any other puts its own name on it.
+            let page = std::fs::read_to_string("web/index.html").expect("page");
+            let page = titled(&page, game(), &g.story.title, &g.story.subtitle);
+            std::fs::write(d.join("index.html"), page).unwrap();
             println!("{} holds the game: engine {:.2} MB", d.display(), std::fs::metadata(&a[3]).unwrap().len() as f32 / 1e6);
         }
         "songs" => {
@@ -868,6 +967,34 @@ fn main() {
                 None => println!("{}", now.join("\n")),
             }
         }
+        "record" => {
+            // Has bots play a stage and writes the fight down: record <file> <stage> <hero[+hero]> [seed]
+            let (Some(f), Some(st), Some(who)) = (a.get(2), a.get(3).filter(|s| g.stages.contains_key(*s)), a.get(4)) else {
+                eprintln!("record <file> <stage> <hero[+hero]> [seed]");
+                std::process::exit(1)
+            };
+            let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+            let r = trace::record(&Rc::new(g), &kits, st, &who.split('+').collect::<Vec<_>>(), a.get(5).and_then(|s| s.parse().ok()).unwrap_or(1));
+            let text = serde_json::to_string(&r).unwrap() + "\n";
+            println!("{} ticks in {} bytes", r.ticks, text.len());
+            std::fs::write(f, text).unwrap();
+        }
+        "replay" => {
+            // Plays a fight that has been written down, and says whether it is still the same one: replay <file>
+            let r = a.get(2).ok_or("which file?".to_string()).and_then(|f| std::fs::read_to_string(f).map_err(|e| format!("{f}: {e}")));
+            let r: replay::Replay = r.and_then(|t| serde_json::from_str(&t).map_err(|e| e.to_string())).unwrap_or_else(|e| {
+                eprintln!("{e}");
+                std::process::exit(1)
+            });
+            let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+            match r.play(&Rc::new(g), &kits, |_| {}) {
+                Ok(w) => println!("{} ticks of {}, the same to the bit; ends {:?}, {}", r.ticks, r.stage, w.run.phase, w.heroes().map(|h| format!("{} with {:.0} health, {} lives and {} points", w.kits[h.kit].id, h.hp, h.lives, h.score)).collect::<Vec<_>>().join(", ")),
+                Err(t) => {
+                    println!("not the same fight any more by tick {t}, and still so {} ticks before", (t - 1) % replay::MARK + 1);
+                    std::process::exit(1)
+                }
+            }
+        }
         "bench" => {
             // What does a tick cost? One core, or the numbers are about the others.
             let g = Rc::new(g);
@@ -885,6 +1012,9 @@ fn main() {
                 all = trace::Cost { ticks: all.ticks + c.ticks, step: all.step + c.step, bot: all.bot + c.bot, worst: all.worst.max(c.worst), asks: all.asks + c.asks, bytes: all.bytes + c.bytes, quiet: all.quiet + c.quiet, crowd: all.crowd + c.crowd };
             }
             line("everything", &all);
+            // And what does it cost to go back? A frame has 16667 us.
+            let c = trace::back(&g, &kits, g.stages.keys().next().unwrap(), &[&heroes[0], &heroes[1]], 7);
+            println!("a copy of a world takes {:.2} us and {:.1} allocations, a digest {:.0} us; back 8 frames, on again and a copy of each {:.0} us, {:.0} at worst", c.save * 1e6, c.asks, c.digest * 1e6, c.eight * 1e6, c.worst * 1e6);
             println!("an actor is {} bytes, a thing {}, a move {}, a world {}", size_of::<Actor>(), size_of::<sim::Thing>(), size_of::<data::Move>(), size_of::<World>());
         }
         "play" => {
@@ -900,6 +1030,9 @@ fn main() {
         }
         "night" => {
             // How long bots last in the long night: night [nights] [skill]
+            if g.night.places.is_empty() {
+                quit("this game has no long night: there are no places in night.jsonc");
+            }
             let runs: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(8);
             let skill: f32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.8);
             let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
@@ -948,6 +1081,49 @@ fn main() {
                 let mut v: Vec<_> = all.iter().filter(|(k, _)| k.starts_with(who)).collect();
                 v.sort_by_key(|(_, n)| std::cmp::Reverse(**n));
                 println!("{}", v.iter().take(14).map(|(k, n)| format!("{} {:.0}%", k, **n as f32 / l * 100.0)).collect::<Vec<_>>().join(", "));
+            }
+        }
+        "tail" => {
+            // Do fights die when one or two are left? tail [runs] [skill] [stage]
+            let (runs, skill, only) = (a.get(2).and_then(|s| s.parse().ok()).unwrap_or(4), a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.6), a.get(4).cloned().unwrap_or_default());
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            let stages: Vec<String> = g.stages.iter().filter(|(s, d)| s.contains(&only) && !d.encounters.is_empty()).map(|(s, _)| s.clone()).collect();
+            let jobs: Vec<(String, String)> = stages.iter().flat_map(|s| heroes.iter().map(move |h| (s.clone(), h.clone()))).collect();
+            let all = parallel(&jobs, |(st, h)| fights::tail(st, h, runs, skill));
+            println!("{:12} s a fight   with one or two left: s   nothing going on: s (share)   of it more to come   in pauses over 1 s   the last one strikes after: middle, nine in ten", "");
+            for st in stages.iter().map(|s| s.as_str()).chain(["everything"]) {
+                let mut c = fights::Tail::default();
+                for (_, t) in jobs.iter().zip(&all).filter(|(j, _)| j.0 == st || st == "everything") {
+                    (c.fights, c.ticks, c.few, c.dead, c.gap, c.long) = (c.fights + t.fights, c.ticks + t.ticks, c.few + t.few, c.dead + t.dead, c.gap + t.gap, c.long + t.long);
+                    c.waits.extend(&t.waits);
+                    (c.lump, c.hug, c.high) = (c.lump + t.lump, c.hug + t.hug, c.high + t.high);
+                    (0..4).for_each(|i| c.blows[i] += t.blows[i]);
+                    t.lumps.iter().for_each(|(k, n)| *c.lumps.entry(k.clone()).or_default() += n);
+                    t.why.iter().for_each(|(k, n)| *c.why.entry(k.clone()).or_default() += n);
+                }
+                let s = |n: u32| n as f32 / 60.0 / c.fights.max(1) as f32;
+                println!("{st:12} {:9.1} {:26.2} {:23.2} ({:3.0}%) {:20.2} {:20.2} {:33} {:5}", s(c.ticks), s(c.few), s(c.dead), c.dead as f32 / c.few.max(1) as f32 * 100.0, s(c.gap), s(c.long), fights::at(&mut c.waits.clone(), 0.5), fights::at(&mut c.waits, 0.9));
+                if st == "everything" {
+                    let p = |n: u32| n as f32 / c.ticks.max(1) as f32 * 100.0;
+                    println!("two of them on one spot {:.1}% of the time, one of them and the hero {:.1}%, somebody above the bars {:.1}%; blows at once 0 1 2 3+: {:.0} {:.0} {:.0} {:.0}%", p(c.lump), p(c.hug), p(c.high), p(c.blows[0]), p(c.blows[1]), p(c.blows[2]), p(c.blows[3]));
+                    let mut v: Vec<_> = c.lumps.iter().map(|(k, n)| (*n, k)).collect();
+                    v.sort_by(|a, b| b.cmp(a));
+                    println!("on one spot: {}", v.iter().take(12).map(|(n, k)| format!("{k} {:.2}%", p(*n))).collect::<Vec<_>>().join(", "));
+                    let mut v: Vec<_> = c.why.iter().map(|(k, n)| (*n, k)).collect();
+                    v.sort_by(|a, b| b.cmp(a));
+                    println!("the hero, and they: {}", v.iter().take(10).map(|(n, k)| format!("{k} {:.0}%", *n as f32 / c.dead.max(1) as f32 * 100.0)).collect::<Vec<_>>().join(", "));
+                }
+            }
+        }
+        "bosses" => {
+            // How long does each of them last, and does he get a word in? bosses [runs] [skill] [stage]
+            let (runs, skill, only) = (a.get(2).and_then(|s| s.parse().ok()).unwrap_or(6), a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.6), a.get(4).cloned().unwrap_or_default());
+            let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+            let jobs: Vec<(String, String)> = g.stages.iter().filter(|(s, d)| s.contains(&only) && d.encounters.iter().any(|e| e.boss)).flat_map(|(s, _)| heroes.iter().map(move |h| (s.clone(), h.clone()))).collect();
+            println!("{:19} won   lasts: s, shortest, longest   first blow after   most lost in one go   blows a minute   in the air   helpless   hero: lives, damage", "");
+            for ((_, h), mut r) in jobs.iter().zip(parallel(&jobs, |(st, h)| fights::reign(st, h, runs, skill))) {
+                let (n, t) = (r.runs.max(1) as f32, r.ticks.iter().sum::<u32>().max(1) as f32);
+                println!("{:11} {h:7} {:2}/{:<2} {:8.0} {:6} {:6} {:19} {:18.0}% {:16.0} {:14.0}% {:9.0}% {:12.1} {:6.0}", r.who, r.won, r.runs, t / n / 60.0, fights::at(&mut r.ticks.clone(), 0.0) / 60, fights::at(&mut r.ticks, 1.0) / 60, fights::at(&mut r.first, 0.9), r.worst * 100.0, r.blows as f32 / t * 3600.0, r.air as f32 / t * 100.0, r.out as f32 / t * 100.0, r.lives as f32 / n, r.taken / n);
             }
         }
         "crowd" => {
@@ -1008,7 +1184,7 @@ fn main() {
         }
         "reach" => {
             // What lands on whom from how far: reach [foe]
-            let foe = a.get(2).cloned().unwrap_or("grit".into());
+            let foe = a.get(2).cloned().or_else(|| trouble(&g)).unwrap_or_else(|| quit("there is nobody to hit"));
             let ids: Vec<String> = g.fighters.iter().filter(|f| f.1.hero).map(|f| f.0.clone()).collect();
             println!("{:37}  36, 52, 68, 84, 100 and 120 units away", "");
             for l in parallel(&ids, |h| reach(h, &foe)).into_iter().flatten() {
@@ -1027,6 +1203,6 @@ fn main() {
                 println!("{name:26} {sum:6.1} cm in all   worst tick {worst:5.1} cm at {when}");
             }
         }
-        x => eprintln!("unknown command {x}. Try: check, play, night, crowd, brawl, feet, reach, apply, dist, songs, sounds"),
+        x => eprintln!("unknown command {x}. Try: new, check, schema, play, night, crowd, brawl, lull, tail, bosses, feet, reach, apply, dist, songs, sounds, trace, bench"),
     }
 }

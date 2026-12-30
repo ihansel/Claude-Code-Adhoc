@@ -22,8 +22,8 @@ pub struct ItemDef {
     pub score: u32,
     pub meter: f32,
     pub react: React,
-    pub sfx: String,
-    pub fx: String,
+    pub sfx: Name,
+    pub fx: Name,
     /// Props: hits to break. Shots: 0 breaks on touch.
     pub hp: f32,
     pub gravity: f32,

@@ -1,0 +1,20 @@
+// The road up. Two drums as wide as a cart, an anvil, and a horn that has seen
+// better days. It limps on purpose: three, three, and two.
+{
+  "title":"THE LONG CAUSEWAY","bpm":92,"echo":[3,0.35],"room":[2.0,0.86],"gain":1.0,
+  "tracks":{
+    "drum":{"drum":"kick2","stem":"base","gain":1.1},"tomlo":{"drum":"tomlo","stem":"base","gain":1.0,"pan":0.25},"tap":{"drum":"rim","stem":"base","gain":0.6,"pan":-0.3},
+    "bass":{"inst":"sub","stem":"base","oct":2,"gain":1.1},"drone":{"inst":"choir","stem":"base","chord":true,"oct":3,"gain":0.55},"lute":{"inst":"pluck","stem":"base","oct":3,"gain":0.72,"pan":-0.2},"pipe":{"inst":"flute","stem":"base","gain":0.42,"pan":0.2},
+    "tom":{"drum":"tom","stem":"battle","gain":0.95,"pan":-0.3},"anvil":{"drum":"anvil","stem":"battle","gain":0.75,"pan":0.4},"snare":{"drum":"snare","stem":"battle","gain":0.85},"growl":{"inst":"growl","stem":"battle","oct":2,"gain":0.72},"horn":{"inst":"brass","stem":"battle","gain":0.72},"stab":{"inst":"brass","stem":"battle","chord":true,"oct":3,"gain":0.55},"crash":{"drum":"crash","stem":"battle","gain":0.6}
+  },
+  "parts":{
+    "walk":{"chords":"Dm Dm C Dm","drum":"X.....x.X.......","tomlo":"...x..x....x..xx","tap":"..x...x...x...x.","bass":"0! - . 0 . . 0 - . 0 . . 7 - 5 .","drone":"x---------------","lute":["c0! . . c2 . . c3 . c2 . . c0 . . c1 .","c0! . . c2 . . c4 . c3 . . c2 . . c1 ."],
+      "tom":"X..x..x.X..x..x.","anvil":"....x.......x...","snare":"....x..o....x.oo","growl":"0! . . 0 . . 0 . 0! . . 0 . . 3 5","stab":"X-..............|................|X-..............|............X-X-"},
+    "horn":{"chords":"Dm C Bb F Gm Dm Eb A7","drum":"X.....x.X..x....","tomlo":"...x..x....x..xx","tap":"..x...x...x...x.","bass":"0! - . 0 . . 0 - . 0 . . 7 - 5 .","drone":"x---------------","lute":"c0! . . c2 . . c3 . c2 . . c0 . . c1 .",
+      "tom":"X..x..x.X..x..x.","anvil":"....x.......x...","snare":"....X..o....X.oo","growl":"0! . . 0 . . 0 . 0! . . 0 . . 7 5","crash":"X...............|................|................|................|X...............|................|................|................",
+      "horn":["D4! - - D4 - - F4 - A4! - - - G4 - F4 -","~E4! - - - - - C4 - G4 - - - - - . .","D4! - - D4 - - F4 - Bb4! - - - A4 - G4 -","~A4! - - - - - F4 - C5 - - - - - . .","Bb4! - - Bb4 - - A4 - G4! - - - F4 - G4 -","~A4! - - - - - F4 - D4 - - - - - . .","Eb4! - - G4 - - Bb4 - Eb5! - - - D5 - Bb4 -","~A4! - - - - - - - C#5 - - - E5 - - -"]},
+    "wind":{"chords":"Gm Dm Eb Dm","drum":"X...............","tomlo":"..........x..xxx","tap":"x..x..x.x..x..x.","bass":"0! - - - - - - - 0 - - - 7 - 5 -","drone":"x---------------","lute":"c0! . . c2 . . c3 . c4 . . c3 . . c2 .",
+      "pipe":["D5 - - - Bb4 - - - G4 - - - A4 - Bb4 -","~A4 - - - - - - - F4 - - - - - . .","G4 - - - Bb4 - - - Eb5 - - - D5 - C5 -","~D5 - - - - - - - - - - - . . . ."],"tom":"X..x..x.X..x..x.|X..x..x.X..x..x.|X..x..x.X..x..x.|X..xx.xxX.xxxxxx","anvil":"x...x...x...x...","snare":"................|................|................|........x.x.xxxx","growl":"0! . . 0 . . 0 . 0! . . 0 . . 0 ."}
+  },
+  "order":["walk","walk","horn","wind","horn"],"loop":0
+}

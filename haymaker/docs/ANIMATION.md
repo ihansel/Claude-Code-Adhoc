@@ -1,6 +1,6 @@
 # Posing and animation
 
-`data/anims.jsonc` holds named **poses** and **clips**. Every fighter shares them. A
+`kit/anims.jsonc` holds named **poses** and **clips**. Every fighter shares them. A
 fighter file can add its own, or restyle one, under `"anims"`.
 
 A pose sets channels. Anything you leave out comes from the pose named in `"p"`.

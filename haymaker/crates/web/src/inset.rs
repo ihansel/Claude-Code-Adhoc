@@ -10,6 +10,7 @@ use crate::render::*;
 use crate::studio::Pic;
 use crate::text::*;
 use crate::view::trail_color;
+use haymaker_core::data::Does;
 use haymaker_core::sim::{St, World};
 use haymaker_forge::color::{hex, lerp3, Rgb};
 use haymaker_forge::math::*;
@@ -176,7 +177,7 @@ impl App {
             }
         }
         // The jaws of a press are somewhere to look, not somewhere to write.
-        for h in self.world.run.def.hazards.iter().filter(|h| h.kind == "press") {
+        for h in self.world.run.def.hazards.iter().filter(|h| h.does == Does::Eats) {
             let (x, _) = self.world.hang(h, 1.0);
             let (p, q) = (v.cam.project(world(x - h.w * 0.6, 200.0, h.z)), v.cam.project(world(x + h.w * 0.6, 0.0, h.z)));
             taken.push(([p[0], p[1].max(0.0), q[0], q[1]], 3.0));

@@ -40,15 +40,31 @@ pub mod mat {
     ];
 }
 
+/// Every word a [`Look`] may be written in. Any other would be drawn as if it
+/// were not there, so the data is held to these when it is loaded.
+pub const HAIR: &[&str] = &["bald", "buzz", "short", "flattop", "slicked", "slick", "spiky", "mohawk", "undercut", "ponytail", "topknot", "bun", "braid", "twintails", "bob", "long", "waves", "mane", "curly", "afro", "dreads", "shock", "quiff", "whip", "loaf", "fallen"];
+pub const HATS: &[&str] = &["none", "beanie", "cap", "bucket", "bandana", "durag", "captain", "hood", "souwester", "helmet", "diver", "hankie", "topper", "welder", "lantern", "bicorne", "fishhead", "drowned", "greathelm", "nasal", "kettle", "sallet", "crown"];
+pub const TOPS: &[&str] = &["bare", "tank", "singlet", "crop", "tee", "shirt", "longsleeve", "hoodie", "mail"];
+pub const OVERS: &[&str] = &["none", "vest", "jacket", "coat", "cloak", "robe", "gown", "lifevest", "plate", "bell", "oilskin", "breastplate", "tabard"];
+pub const LEGS: &[&str] = &["jeans", "cargo", "baggy", "bells", "camo", "shorts", "trunks", "tights", "overalls"];
+pub const SHOES: &[&str] = &["boots", "ankle", "sneakers", "waders", "heels", "bare"];
+pub const HANDS: &[&str] = &["bare", "wraps", "gloves", "fingerless", "gauntlets", "opera", "boxing", "rubbers"];
+pub const FACES: &[&str] = &["stubble", "moustache", "handlebar", "walrus", "goatee", "chops", "beard", "bigbeard", "seabeard", "mask", "kerchief", "gasmask", "shades", "goggles", "eyepatch", "scar", "lipstick", "warpaint", "stripesface", "plaster", "cigar", "wisps", "bulbnose", "hooknose", "brokennose", "broadnose", "roundcheeks", "bolt", "lens", "ruddy", "freckles", "mole", "fulllips", "heavylids", "stare", "smirk", "sour", "pebbles"];
+pub const GEAR: &[&str] = &["belt", "disc", "clasp", "studs", "title", "sash", "rope", "chain", "scarf", "suspenders", "bandolier", "satchel", "pouches", "pockets", "backpack", "tank", "apron", "padr", "padl", "epaulets", "armband", "bracers", "kneepads", "longwraps", "rings", "earrings", "badge", "tattoo", "blackwork", "stripe", "stripes", "plaid", "floral", "legcamo", "highcollar", "turtle", "tight", "panel", "long", "torn", "nofringe", "rows", "spikes", "fur", "knives", "loot", "candle", "anchor", "legplaid", "loadline", "bands", "toecaps", "horns", "headlamp", "jaws", "starfish", "mitt", "pins", "hull", "lifering", "peg", "cape", "shield", "roundshield", "greaves", "scabbard", "coif", "plume", "pale"];
+pub const PRINTS: &[&str] = &["none", "rook", "moon", "tide", "bones", "loadline", "undertow"];
+pub const BLACKS: &[&str] = &["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe", "", "lamplit", "slash", "salt"];
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Look {
     pub build: Build,
-    /// bare, tank, singlet, crop, tee, shirt, longsleeve, hoodie
+    /// bare, tank, singlet, crop, tee, shirt, longsleeve, hoodie, mail
     pub top: String,
     /// none, vest, jacket, coat, cloak (a jacket with a boat cloak from the
     /// shoulders), oilskin (buttoned to the chin, a cape to it, candle fat in
-    /// `eye` down the cape and along the hem), robe, gown (cut as a fish's tail, scales and all), lifevest, plate
+    /// `eye` down the cape and along the hem), robe, gown (cut as a fish's tail, scales and all), lifevest, plate,
+    /// breastplate (its lips gilt in the accent colour), tabard (over mail, to
+    /// the knee: `over`, hemmed in `over2`)
     pub over: String,
     /// Sleeve length of the outer layer, 0 none .. 1 wrist.
     pub sleeve: f32,
@@ -58,7 +74,7 @@ pub struct Look {
     pub shoes: String,
     /// bare, wraps, gloves, fingerless, gauntlets, opera, boxing
     pub hands: String,
-    /// bald, buzz, short, flattop, slick, spiky, mohawk, undercut, ponytail,
+    /// bald, buzz, short, flattop, slicked, spiky, mohawk, undercut, ponytail,
     /// topknot, bun, braid, twintails, bob, long, waves, mane, curly, afro, dreads,
     /// shock (on end; under a hat, what sticks out of it), quiff (a prow of
     /// grease over shaved sides), whip (a tail as long as its owner, taped in
@@ -71,7 +87,8 @@ pub struct Look {
     /// and gums `over2`, teeth `eye`, eyes `glow`), welder (a mask with a grin painted on it in the lip colour),
     /// lantern (a ship's lamp for a head: the glass is `glow`), bicorne (laced
     /// in the accent colour), drowned (no shape left in it, a brim that hangs,
-    /// and candle fat in `eye` run down over all of it)
+    /// and candle fat in `eye` run down over all of it), and in steel: greathelm,
+    /// nasal, kettle, sallet; crown (in the accent colour, its stones `glow`)
     pub hat: String,
     /// Any of: stubble, moustache, handlebar, walrus, goatee, chops, beard,
     /// bigbeard, seabeard (to the belt, and it swings), bolt (a moustache waxed into lightning), lens (a lamp for a
@@ -106,10 +123,15 @@ pub struct Look {
     /// in `glow`), jaws (a shark's, worn as a collar: `leather`, teeth `over2`),
     /// starfish (in the hair, over the near ear), mitt (a boxing glove on the
     /// near hand only, in the accent colour), hull (rubber waders up over the
-    /// belly to the ribs, in the colour of the legs; its `mark` is in `legs2`)
+    /// belly to the ribs, in the colour of the legs; its `mark` is in `legs2`),
+    /// cape (to the heels, lined with `over2`), shield and roundshield (on the
+    /// far forearm: `over`, charged with `over2`), greaves, scabbard, coif (a hood
+    /// of mail), plume (on a helm, in the accent colour), pale (a stripe of
+    /// `over2` down a tabard)
     pub gear: Vec<String>,
     /// Printed on the back of what they wear over the rest, small on its
-    /// breast, and large on an apron, a bib or a hull: none, rook, moon, undertow,
+    /// breast, and large on an apron, a bib or a hull: none, rook, moon, tide
+    /// (a ring, a wave and an arrow that goes down),
     /// bones, loadline (a ship's)
     pub mark: String,
     /// What a beating does to them, in steps: a list of marks for each, from
@@ -215,11 +237,13 @@ impl Default for Look {
 impl Look {
     /// The number the shader knows the mark by.
     pub fn printed(&self) -> u8 {
-        ["none", "rook", "moon", "undertow", "bones", "loadline"].iter().position(|m| *m == self.mark).unwrap_or(0) as u8
+        // The last of the names is an old one for the tide.
+        let n = PRINTS.iter().position(|m| *m == self.mark).unwrap_or(0);
+        if n == 6 { 3 } else { n as u8 }
     }
     /// The number the shader knows the blacks of the face by.
     pub fn laid(&self) -> i32 {
-        ["plain", "half", "jaw", "shards", "weathered", "soot", "under", "brim", "night", "fringe", "", "lamplit", "slash", "salt"].iter().position(|m| *m == self.blacks).unwrap_or(0) as i32
+        BLACKS.iter().position(|m| *m == self.blacks).unwrap_or(0) as i32
     }
     /// Which marks show when this much of their health is left, 1 to 0, one
     /// bit each.
@@ -262,7 +286,7 @@ impl Look {
     /// Whoever films a face steps back by as much.
     pub fn headroom(&self, k: Option<&Kin>) -> f32 {
         let hat = k.and_then(|k| k.hat.as_ref()).unwrap_or(&self.hat);
-        let over = match hat.as_str() { "fishhead" => 0.26, "drowned" => 0.07, "bicorne" => 0.05, _ => return 0.0 };
+        let over = match hat.as_str() { "fishhead" => 0.26, "drowned" => 0.07, "bicorne" => 0.05, w if w.starts_with(':') => 0.09, _ => return 0.0 };
         over * self.build.head * self.build.height / 1.82
     }
     pub fn has(&self, g: &str) -> bool {

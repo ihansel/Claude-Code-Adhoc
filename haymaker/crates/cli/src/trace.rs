@@ -7,6 +7,7 @@
 
 use haymaker_core::bot::Bot;
 use haymaker_core::kit::Kit;
+use haymaker_core::replay::{Fnv, Replay};
 use haymaker_core::stage::{Entry, Phase};
 use haymaker_core::*;
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -41,17 +42,6 @@ pub fn asked() -> (u64, u64) {
     ASKED.with(|c| c.get())
 }
 
-/// FNV-1a, fed by `write!`: no string is ever built.
-struct Fnv(u64);
-impl Write for Fnv {
-    fn write_str(&mut self, s: &str) -> std::fmt::Result {
-        for b in s.bytes() {
-            self.0 = (self.0 ^ b as u64).wrapping_mul(0x100_0000_01b3);
-        }
-        Ok(())
-    }
-}
-
 fn who(two: &[&str]) -> Vec<Entry> {
     two.iter().map(|h| Entry { fighter: h.to_string(), lives: 5, meter: 100.0, ..Entry::default() }).collect()
 }
@@ -62,7 +52,7 @@ pub fn trace(g: &Rc<GameData>, kits: &Rc<Vec<Kit>>, st: &str, two: &[&str], seed
     let mut b: Vec<Bot> = two.iter().enumerate().map(|(n, _)| Bot::new(0.8 - n as f32 * 0.2)).collect();
     // One that knows only what a player could, and one that knows every field: a
     // rewrite that moves fields about changes the second and never the first.
-    let (mut seen, mut h) = (Fnv(0xcbf2_9ce4_8422_2325), Fnv(0xcbf2_9ce4_8422_2325));
+    let (mut seen, mut h) = (Fnv::default(), Fnv::default());
     while w.run.phase != Phase::Done && !w.run.over && w.tick < most {
         let i: Vec<Input> = b.iter_mut().enumerate().map(|(n, b)| b.play(&w, n)).collect();
         w.step(&i);
@@ -119,4 +109,72 @@ pub fn cost(g: &Rc<GameData>, kits: &Rc<Vec<Kit>>, st: &str, two: &[&str], seed:
         c.crowd += w.foes().count() as u64;
     }
     c
+}
+
+/// What it costs to go back in time: a copy, a digest, and what a networked
+/// game does when it has guessed wrong, which is to go back eight frames, play
+/// them again and keep a copy of each. Averages over a whole fight.
+#[derive(Default, Clone, Copy)]
+pub struct Back {
+    pub save: f64,
+    pub asks: f64,
+    pub digest: f64,
+    pub eight: f64,
+    pub worst: f64,
+}
+pub fn back(g: &Rc<GameData>, kits: &Rc<Vec<Kit>>, st: &str, two: &[&str], seed: u32) -> Back {
+    const N: usize = 8;
+    let mut w = World::new(g.clone(), kits.clone(), st, &who(two), seed);
+    let mut b: Vec<Bot> = two.iter().enumerate().map(|(n, _)| Bot::new(0.8 - n as f32 * 0.2)).collect();
+    // The last eight worlds, and what was pressed in each.
+    let mut past: Vec<(World, Vec<Input>)> = vec![];
+    let (mut c, mut n) = (Back::default(), 0.0);
+    while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 8 {
+        let i: Vec<Input> = b.iter_mut().enumerate().map(|(n, b)| b.play(&w, n)).collect();
+        if past.len() == N {
+            past.remove(0);
+        }
+        let n0 = asked().0;
+        let t = Instant::now();
+        let save = w.clone();
+        c.save += t.elapsed().as_secs_f64();
+        c.asks += (asked().0 - n0) as f64;
+        past.push((save, i.clone()));
+        w.step(&i);
+        w.paused = false;
+        w.events.clear();
+        n += 1.0;
+        if past.len() == N && w.tick % 4 == 0 {
+            let t = Instant::now();
+            let mut again = past[0].0.clone();
+            for k in 0..N {
+                past[k].0 = again.clone();
+                again.step(&past[k].1);
+                again.paused = false;
+                again.events.clear();
+            }
+            let t = t.elapsed().as_secs_f64();
+            c.eight += t * 4.0;
+            c.worst = c.worst.max(t);
+            let t = Instant::now();
+            let h = again.digest();
+            c.digest += t.elapsed().as_secs_f64() * 4.0;
+            assert_eq!(h, w.digest(), "tick {}: eight frames again are not the same eight frames", w.tick);
+        }
+    }
+    Back { save: c.save / n, asks: c.asks / n, digest: c.digest / n, eight: c.eight / n, worst: c.worst }
+}
+
+/// Has bots play a stage, and writes it down.
+pub fn record(g: &Rc<GameData>, kits: &Rc<Vec<Kit>>, st: &str, two: &[&str], seed: u32) -> Replay {
+    let (mut r, mut w) = Replay::begin(g, kits, st, &who(two), seed);
+    let mut b: Vec<Bot> = two.iter().enumerate().map(|(n, _)| Bot::new(0.8 - n as f32 * 0.2)).collect();
+    while w.run.phase != Phase::Done && !w.run.over && w.tick < 60 * 60 * 8 {
+        let i: Vec<Input> = b.iter_mut().enumerate().map(|(n, b)| b.play(&w, n)).collect();
+        r.step(&mut w, &i);
+        w.paused = false;
+        w.events.clear();
+    }
+    r.end(&w);
+    r
 }

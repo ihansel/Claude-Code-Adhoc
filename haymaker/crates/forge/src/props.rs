@@ -1,5 +1,6 @@
 //! Sculpts for things: weapons, crates, food, the odd frozen fish.
 
+use crate::arms;
 use crate::look::mat;
 use crate::math::*;
 use crate::sdf::*;
@@ -17,17 +18,38 @@ fn rod(a: V3, b: V3, r1: f32, r2: f32) -> Prim {
     Prim::bone(a, b, r1, r2, 0.0)
 }
 
+/// The number a model's name ends in.
+fn worn(model: &str) -> usize {
+    model.bytes().last().map_or(0, |b| if b.is_ascii_digit() { (b - b'0') as usize } else { 0 })
+}
+
 /// How far a round thing may be from round, in metres: what is made of a hundred
 /// others doesn't have to be as fine as one that is held up to the light.
 pub fn fine(model: &str) -> f32 {
     if matches!(model, "net" | "heap") { 0.016 } else { 0.006 }
 }
 
+/// Every model there is.
+pub const MODELS: [&str; 87] = [
+    "pipe", "oar", "knife", "bottle", "swordfish", "baton", "mic", "note", "anchor", "hatch", "hatch1", "hatch2",
+    "harpoon", "iron", "coil0", "coil1", "coil2", "coil3", "flare", "crate", "barrel", "drum", "pot", "net", "heap",
+    "fish", "winch", "drumwheel", "press", "press_jaw", "tin", "bigtin", "matin", "tinlid", "blown", "filleter",
+    "redglove", "car0", "car1", "car2", "car3", "car4", "hubcap", "fender", "icebox", "bin", "chips", "dumplings",
+    "apple", "purse", "star", "i_fist", "i_heart", "i_boot", "i_star", "i_ring", "i_flame", "i_bomb", "i_clock",
+    "i_shield", "i_spike", "i_pipe", "i_wind", "plank", "shard", "gallows", "gibbet", "wrecklamp", "darklamp", "link",
+    "puddle", "sword", "greatsword", "dagger", "axe", "mace", "spear", "halberd", "torch", "shield", "shield1",
+    "shield2", "roundshield", "roundshield1", "roundshield2", "chest", "ham",
+];
+
 /// Weapons lie along +X with the grip at the origin; everything else stands on
 /// the ground.
 pub fn parts(model: &str) -> Vec<Part> {
+    named(model).unwrap_or_else(|| vec![part(mat::ACCENT).add(at(ell(0.1, 0.1, 0.1), 0.0, 0.1, 0.0))])
+}
+/// The same, or nothing if there is no such thing.
+pub fn named(model: &str) -> Option<Vec<Part>> {
     let x = v3(1.0, 0.0, 0.0);
-    match model {
+    Some(match model {
         "pipe" => vec![
             part(mat::METAL).add(rod(v3(-0.10, 0.0, 0.0), v3(0.62, 0.0, 0.0), 0.024, 0.024)),
             part(mat::METAL).add(Prim::new(Shape::Cyl(0.045, 0.040, 0.008), M3::rot_z(-1.5708), v3(0.60, 0.0, 0.0), 0.0)).group(2),
@@ -49,7 +71,7 @@ pub fn parts(model: &str) -> Vec<Part> {
             part(mat::GLOW).add(rod(v3(0.06, 0.0, 0.0), v3(0.22, 0.0, 0.0), 0.046, 0.046)).add(Prim { k: 0.05, ..rod(v3(-0.06, 0.0, 0.0), v3(0.06, 0.0, 0.0), 0.018, 0.022) }),
             part(mat::TOP).add(rod(v3(0.09, 0.0, 0.0), v3(0.19, 0.0, 0.0), 0.049, 0.049)).slab(v3(0.14, 0.0, 0.0), x, -0.045, 0.045).group(1),
         ],
-        // The Haddock family heirloom.
+        // Stiff as a board and held by the tail.
         "swordfish" => {
             let body = Prim::new(ell(0.52, 0.145, 0.10), M3::ID, v3(0.62, 0.0, 0.0), 0.0);
             vec![
@@ -402,6 +424,19 @@ pub fn parts(model: &str) -> Vec<Part> {
             }
             v
         }
+        "sword" => arms::sword(),
+        "greatsword" => arms::greatsword(),
+        "dagger" => arms::dagger(),
+        "axe" => arms::axe(),
+        "mace" => arms::mace(),
+        "spear" => arms::spear(),
+        "halberd" => arms::halberd(),
+        "torch" => arms::torch(),
+        // Carried like a door. The number is how much of a fight they have seen.
+        "shield" | "shield1" | "shield2" => arms::shield(false, worn(model)),
+        "roundshield" | "roundshield1" | "roundshield2" => arms::shield(true, worn(model)),
+        "chest" => arms::chest(),
+        "ham" => arms::ham(),
         "plank" => vec![part(mat::WOOD).add(at(Shape::Box(v3(0.14, 0.022, 0.03), 0.006), 0.0, 0.0, 0.0)).bump(Bump::Hair(0.02, 80.0), M3::ID, V3::ZERO)],
         "shard" => vec![part(mat::METAL).add(at(ell(0.07, 0.035, 0.03), 0.0, 0.0, 0.0))],
         "gallows" => crate::gallows::gallows(false),
@@ -412,6 +447,35 @@ pub fn parts(model: &str) -> Vec<Part> {
         "puddle" => crate::hull::puddle(),
         // `bow HOPE`: the front of a ship of that name.
         m if m.starts_with("bow") => crate::hull::bow(m[3..].trim()),
-        _ => vec![part(mat::ACCENT).add(at(ell(0.1, 0.1, 0.1), 0.0, 0.1, 0.0))],
-    }
+        // Not a name but the thing itself, in a line of data.
+        m if m.starts_with(':') => m[1..].split(';').filter_map(|p| written(p, &mat::NAMES, V3::ZERO, 1.0)).collect(),
+        _ => return None,
+    })
+}
+
+/// A part written out in data: a colour slot, a shape and its numbers.
+/// `metal rod x y z x y z r r`, `metal box|ball x y z hx hy hz turn tilt`,
+/// `metal disc|ring x y z half_height|r r 0 turn tilt` (angles in degrees).
+/// It stands at `o` and is `s` times as big as it says.
+pub fn written(p: &str, slots: &[&str], o: V3, s: f32) -> Option<Part> {
+    let w: Vec<&str> = p.split_whitespace().collect();
+    let m = slots.iter().position(|s| Some(s) == w.first())? as u8;
+    let n = |i: usize| w.get(i + 2).and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
+    let (a, b, turn) = (o + v3(n(0), n(1), n(2)) * s, v3(n(3), n(4), n(5)) * s, M3::rot_z(n(6).to_radians()).mul(&M3::rot_x(n(7).to_radians())));
+    Some(part(m).group(m).add(match *w.get(1)? {
+        "rod" => rod(a, o + b, n(6) * s, n(7) * s),
+        "box" => Prim::new(Shape::Box(b, b.x.min(b.y).min(b.z).min(0.012)), turn, a, 0.0),
+        "disc" => Prim::new(Shape::Cyl(b.x, b.y, 0.006), turn, a, 0.0),
+        "ring" => Prim::new(Shape::Torus(b.x, b.y), turn, a, 0.0),
+        "ball" => Prim::new(Shape::Ellipsoid(b), turn, a, 0.0),
+        _ => return None,
+    }))
+}
+/// The first part of a list like that which would be left out: a slot or a
+/// shape nobody knows, or too few numbers to stand anywhere.
+pub fn unread<'a>(parts: impl Iterator<Item = &'a str>, slots: &[&str]) -> Option<&'a str> {
+    parts.map(|p| p.trim()).find(|p| {
+        let nums: Vec<_> = p.split_whitespace().skip(2).map(|n| n.parse::<f32>()).collect();
+        nums.len() < 5 || nums.iter().any(|n| n.is_err()) || written(p, slots, V3::ZERO, 1.0).is_none()
+    })
 }

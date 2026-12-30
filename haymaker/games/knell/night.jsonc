@@ -1,0 +1,27 @@
+// The Vigil: fights nobody wrote, from sunset until somebody lights a fire.
+{
+  "name": "THE VIGIL", "line": "Sunset to midnight. They keep coming up the road.",
+  "lost": "The gate stood open after that.", "won": "Nobody has kept it this long before.",
+  "from": 15, "to": 360, "step": 15,
+  "purse": 5.0, "grow": 1.0, "crowd": [3, 6], "harder": 0.16,
+  "rest": 0.03, "supper": 0.35, "trick": 2, "odds": 0.4, "lives": 1, "spare": 0,
+  "places": [
+    {"stage":"causeway","at":[120,900,1580,2170]},
+    {"stage":"causeway","at":[400,1240],"start":["page:eleventh"],"end":["page:"]},
+    {"stage":"belfry","at":[100,740]},
+    {"stage":"belfry","at":[100,740],"start":["page:dusk"],"end":["page:"]}
+  ],
+  "gang": [
+    {"who":"toller","tints":["","ash","rust"],"cost":1.0,"weight":4},
+    {"who":"verger","tints":["","ash"],"cost":1.6,"weight":2,"from":1},
+    {"who":"sexton","tints":["","ash"],"cost":2.0,"weight":1.6,"from":2}
+  ],
+  "hours": [["sexton+sexton"],["verger+verger+sexton"],["sexton+sexton+verger"],["dolor"],["sexton+sexton+sexton"],["dolor"]],
+  "twists": [
+    {"name":"THE LAST STROKE","stark":true,"from":1},
+    {"name":"ALL THE KING'S BOWMEN","only":["verger"],"from":3},
+    {"name":"PITCH STORE","props":["pitch","pitch","pitch","pitch"]},
+    {"name":"A FUNERAL","only":["sexton"],"purse":1.3,"from":5}
+  ],
+  "finds": ["pear","loaf","roast","purse","ember"]
+}

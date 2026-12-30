@@ -1,6 +1,7 @@
 //! The forge: everything visual that Haymaker makes for itself.
 
 pub mod anim;
+pub mod arms;
 pub mod body;
 pub mod car;
 pub mod catch;
@@ -9,6 +10,7 @@ pub mod clip;
 pub mod cloth;
 pub mod color;
 pub mod gallows;
+pub mod exact;
 pub mod hull;
 pub mod letter;
 pub mod limp;

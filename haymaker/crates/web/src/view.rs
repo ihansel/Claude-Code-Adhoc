@@ -9,7 +9,6 @@ use crate::gl::Geo;
 use crate::render::*;
 use crate::studio::pant;
 use haymaker_core::data::*;
-use haymaker_core::ai::WING;
 use haymaker_core::sim::*;
 use haymaker_core::stage::Phase;
 use haymaker_core::tether::Haul;
@@ -44,7 +43,7 @@ pub fn trail_color(f: &Fighter) -> Rgb {
 
 pub fn held(w: &World, a: &Actor) -> Option<String> {
     if let Some(h) = &a.item {
-        return Some(h.item.clone());
+        return Some(h.item.into());
     }
     if a.st == St::Attack {
         // Something this move alone brings with it, until it is thrown.
@@ -348,7 +347,7 @@ impl Crew {
         let mut m: HashMap<u32, (f32, bool)> = all.iter().zip(&out).map(|(o, q)| (o.id, (q.2 - o.z, o.shown))).collect();
         // Nor is a hero ever hidden by scenery that is only hanging there. When
         // it comes down it comes down in front of whoever is under it.
-        for h in w.run.def.hazards.iter().filter(|h| h.kind == "press") {
+        for h in w.run.def.hazards.iter().filter(|h| h.does == Does::Eats) {
             let p = w.peril(h);
             for a in w.actors.iter().filter(|a| a.player.is_some() || a.st == St::Attack || matches!(a.st, St::Hit | St::Stun)) {
                 let (dx, front) = ((a.x - p.x).abs(), p.z + p.d + 14.0);
@@ -414,8 +413,15 @@ impl Crew {
             // what keeps a heap of people a heap of people.
             let behind = a.team == 1 && !a.boss && a.stop == 0 && !matches!(a.st, St::Attack | St::Held | St::Thrown | St::Fly)
                 && w.actors.iter().any(|o| o.id != a.id && !o.gone && o.st != St::Down && o.z > a.z + 2.0 && (o.x - a.x).abs() < 34.0 && (o.y - a.y).abs() < 60.0);
-            let beaten = a.team == 1 && !a.boss && a.hp <= 0.0 && matches!(a.st, St::Down | St::Dead | St::Reel) && a.y <= 1.0;
-            // The beaten are part of the floor.
+            // The beaten are part of the floor, once they have come to lie on it:
+            // whoever is still falling, or still being hit, has all their colours.
+            let settled = match a.st {
+                St::Dead => true,
+                St::Down => a.t > 12,
+                St::Reel => a.t > haymaker_core::sim::ENDS[a.end as usize].2 + 8,
+                _ => false,
+            };
+            let beaten = a.team == 1 && !a.boss && a.hp <= 0.0 && settled && a.stop == 0 && a.y <= 1.0;
             // And whoever is down for now is not who to look at either.
             let floored = a.team == 1 && !a.boss && a.st == St::Down && a.stop == 0 && a.y <= 1.0;
             let deep: f32 = if beaten { 1.7 } else if floored { 0.75 } else if waits { 0.5 } else if behind { 0.42 } else { 0.0 };
@@ -450,7 +456,7 @@ impl Crew {
                 let mid = k.chest.lerp(k.head, if fish { 0.80 } else { 1.18 });
                 let (low, over) = if fish { (0.20, 7.78) } else { (0.10, 6.28 + k.rh.x.y.atan2(k.rh.x.x)) };
                 let from = at + v3(mid.x * act.side, mid.y, mid.z);
-                self.shed.push(Shed { kit: a.kit, tint: a.tint.clone(), kin: a.kin, pose: act.p.now.clone(), side: act.side, mid, from, way: -act.side, low, over, t: 0.0 });
+                self.shed.push(Shed { kit: a.kit, tint: a.tint.into(), kin: a.kin, pose: act.p.now.clone(), side: act.side, mid, from, way: -act.side, low, over, t: 0.0 });
             }
             act.hp = a.hp;
             // A floor that moves does the walking for them, or undoes it.
@@ -747,7 +753,7 @@ impl Crew {
             let few = w.foes().filter(|a| a.alive()).count() <= 2;
             want.zoom = if few { clamp(740.0 / span, 1.10, 1.46) } else { clamp(700.0 / span, 1.04, 1.34) };
             // A mob needs more page than there is: the eye steps back for it.
-            let mob = w.wing() / WING;
+            let mob = w.wing() / w.data.tuning.mob.wing.max(1.0);
             if mob > 0.0 {
                 want.zoom = want.zoom.min(mix(1.08, 0.95, mob));
                 want.up += 0.10 * mob;
@@ -918,7 +924,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     v.cam.at.y += fx.shove[1].x;
     v.cam.zoom *= 1.0 + fx.shove[2].x;
     // Whatever goes by, comes and goes, or turns.
-    let lens = def.hazards.iter().find(|h| h.kind == "glare" && (h.when.is_empty() || w.run.raised.contains(&h.when)));
+    let lens = def.hazards.iter().find(|h| h.does == Does::Blinds && (h.when.is_empty() || w.run.raised.contains(&h.when)));
     let now = w.tick as f32 + alpha - 1.0;
     // The deck leans and takes the eye with it. The tower does not.
     let lean = w.lean(alpha).to_radians();
@@ -952,8 +958,15 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
     // Lightning turns the page into its own negative for a few frames.
     let bolt = fx.bolt > 0.60 && fx.flashy;
-    let inked = |a: &Actor| a.id == w.super_by && a.st == St::Attack && w.kits[a.kit].moves.get(a.mv).is_some_and(|m| m.ink);
-    let still = def.stark || (w.hush > 0 && w.super_by != 0) || fx.last || w.actors.iter().any(inked);
+    // A finisher in ink goes black round its last blow and no longer: some ten
+    // ticks of the clip, and however long the blow itself stands still. The rest
+    // of it is in colour, or nobody would notice the difference.
+    let inks = |a: &Actor| {
+        let m = w.kits[a.kit].moves.get(a.mv).filter(|m| m.ink && a.st == St::Attack)?;
+        let at = m.hits.iter().map(|h| h.at).max()? as f32;
+        Some((at - 6.0..at + 4.0).contains(&a.ct))
+    };
+    let still = def.stark || fx.last || w.super_by != 0 && w.actors.iter().find(|a| a.id == w.super_by).and_then(inks).unwrap_or(w.hush > 0);
     v.stark = if bolt { [1.0, 1.0, 0.0] } else if still { [1.0, 0.0, 1.0] } else { [0.0; 3] };
     if still {
         // Black on white shakes twice as hard as colour does.
@@ -1462,18 +1475,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         rush(&mut v, rode, m.drift, w.run.phase == Phase::Fight, w.pace_of_train());
         crate::peril::brakes(&mut v, w, t);
     }
-    if def.sluice.is_some() {
-        crate::peril::flood(&mut v, w, alpha, t);
-    }
-    if !w.run.rigs.is_empty() {
-        crate::peril::hoists(&mut v, w, art, alpha, t);
-    }
-    if def.sling.is_some() {
-        crate::peril::sling(&mut v, w, alpha, t);
-    }
-    if def.house.is_some() {
-        crate::peril::bottles(&mut v, w, art, alpha, t);
-    }
+    crate::peril::devices(&mut v, w, art, alpha, t);
     // What stands in front of a fight gets down.
     let open = mix(crew.slab[1][2], crew.slab[0][2], alpha).clamp(0.0, 1.0);
     for s in v.sets.iter_mut().filter(|s| s.sinks > 0.0) {
@@ -1732,7 +1734,7 @@ fn noose(v: &mut View, crew: &Crew, w: &World, a: &Actor, t: f32) {
 /// What colour somebody's line is: their own, if it is what they always carry.
 fn cord(w: &World, a: &Actor, item: &str) -> Rgb {
     let f = &w.kits[a.kit].def;
-    let own = f.tints.get(&a.tint).and_then(|t| t.get("accent")).or(f.look.palette.get("accent")).filter(|_| f.hero && f.wields == item);
+    let own = f.tints.get(&*a.tint).and_then(|t| t.get("accent")).or(f.look.palette.get("accent")).filter(|_| f.hero && f.wields == item);
     hex(own.or(w.data.items.get(item).and_then(|d| d.palette.get("accent"))).map_or("#ccb075", |c| c.as_str()))
 }
 

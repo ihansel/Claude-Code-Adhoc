@@ -3,9 +3,12 @@
 
 pub mod ai;
 pub mod belts;
+mod berth;
 pub mod bot;
 pub mod data;
+pub mod device;
 pub mod duet;
+mod guard;
 pub mod hoist;
 pub mod house;
 pub mod kit;
@@ -16,6 +19,7 @@ pub mod sluice;
 pub mod spite;
 pub mod pace;
 pub mod practice;
+pub mod replay;
 pub mod ring;
 pub mod stage;
 pub mod tether;

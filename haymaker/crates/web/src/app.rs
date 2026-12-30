@@ -269,6 +269,11 @@ pub fn tuned(g: &GameData, level: usize) -> GameData {
     }
     g
 }
+/// A page of the story. Whoever wants to change the app as they read one holds
+/// on to the data, which costs nothing, and not to a copy of the page.
+pub fn page_of<'a>(g: &'a GameData, id: &str) -> Option<&'a Node> {
+    g.story.nodes.iter().find(|n| n.id == id)
+}
 pub fn build_kits(g: &GameData) -> Result<Vec<Kit>, String> {
     g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims)).collect()
 }
@@ -530,7 +535,7 @@ impl App {
         self.roll().into_iter().find(|k| !self.data.fighters[k].hero).unwrap_or_else(|| self.lead())
     }
     pub fn node(&self, id: &str) -> Option<&Node> {
-        self.data.story.nodes.iter().find(|n| n.id == id)
+        page_of(&self.data, id)
     }
 
     // ---- the long night --------------------------------------------------------

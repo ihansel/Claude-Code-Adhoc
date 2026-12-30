@@ -53,7 +53,8 @@ impl App {
     pub fn d_cover(&mut self, out: &mut Vec<Page>) {
         let t = self.t;
         let heroes: Vec<(String, String)> = self.camp.heroes.iter().map(|h| (h.e.fighter.clone(), h.e.tint.clone())).collect();
-        let Some(lead) = heroes.first().and_then(|h| self.data.fighters.get(&h.0)).cloned() else { return };
+        let g = self.data.clone();
+        let Some(lead) = heroes.first().and_then(|h| g.fighters.get(&h.0)) else { return };
         let title = self.data.story.title.clone();
         let cap = (590.0 / (letter::measure(&title) / 6.0 + 0.6)).min(96.0);
         let (word, w, h) = self.word(&title, cap, [0.0, -0.12], [1.0, 0.95, 0.85], vec![], 0.0);

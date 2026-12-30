@@ -110,7 +110,8 @@ impl App {
         }
         if let Some(id) = ids.get(k) {
             let kit = self.world.kit_of(id);
-            let def = self.kits[kit].def.clone();
+            let kits = self.kits.clone();
+            let def = &kits[kit].def;
             let c = {
                 let moves: Vec<&String> = if def.hero { vec![&def.binds.finish_push, &def.binds.superm] } else { def.brain.tactics.iter().map(|t| &t.mv).collect() };
                 let mv = moves.get((u > 100.0) as usize % moves.len().max(1)).and_then(|m| def.moves.get(*m)).map(|m| m.clip.clone()).unwrap_or("idle".into());
@@ -159,7 +160,8 @@ impl App {
     }
     /// How long the night was. The hour itself stands in the picture.
     fn d_long(&mut self, out: &mut Vec<Page>) {
-        let night = self.data.night.clone();
+        let g = self.data.clone();
+        let night = &g.night;
         let n = self.camp.long.map_or(0, |l| l.1);
         let dawn = n >= night.fights();
         let mut u = Ui::new(&self.ty);
@@ -214,7 +216,8 @@ impl App {
         let mut u = Ui::new(&self.ty);
         gutter(&mut u, 26.0, 34.0);
         if let Some(id) = self.roll().get(i) {
-            let f = self.data.fighters.get(id).cloned().unwrap_or_default();
+            let g = self.data.clone();
+            let Some(f) = g.fighters.get(id) else { return };
             let k = ease(((self.t % 170.0 - 14.0) / 18.0).clamp(0.0, 1.0));
             let x = 300.0 + (1.0 - k) * 300.0;
             let c = if f.hero { trail_color(&f) } else { hex("#e8453a") };

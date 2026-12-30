@@ -155,7 +155,8 @@ impl App {
         }
         let (dark, red) = (ink(INK).bare(), ink(BLOOD).bare());
         for (p, a) in heroes.iter().enumerate().take(2) {
-            let kit = self.kits[a.kit].clone();
+            let kits = self.kits.clone();
+            let kit = &kits[a.kit];
             let c = trail_color(&kit.def);
             let x = if comic { W - pw - 14.0 } else if two { 20.0 + 308.0 * p as f32 } else { W - pw - 26.0 };
             let y = if comic { if two { 56.0 + 156.0 * p as f32 } else { 92.0 } } else { 74.0 } + (1.0 - k) * 300.0;

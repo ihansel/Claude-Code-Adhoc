@@ -33,7 +33,8 @@ fn draw(a: &mut App, _: &mut View, out: &mut Vec<Page>) {
 impl App {
     fn choice_tick(&mut self, any: u16) {
         let Scr::Choice { sel } = &mut self.scr else { return };
-        let n = self.data.story.nodes.iter().find(|n| n.id == self.camp.node).map(|n| n.choices.clone()).unwrap_or_default();
+        let g = self.data.clone();
+        let n = page_of(&g, &self.camp.node).map_or(&[][..], |n| &n.choices);
         let was = *sel;
         let moved = step(sel, n.len().max(1), any & (btn::LEFT | btn::UP) != 0, any & (btn::RIGHT | btn::DOWN) != 0);
         let s = *sel;
@@ -60,7 +61,8 @@ impl App {
         self.scene(def);
     }
     fn d_choice(&mut self, sel: usize, out: &mut Vec<Page>) {
-        let Some(n) = self.node(&self.camp.node).cloned() else { return };
+        let g = self.data.clone();
+        let Some(n) = page_of(&g, &self.camp.node) else { return };
         out.push(Page::Leaf);
         let mut u = Ui::new(&self.ty);
         let aw = self.ty.width(Face::Head, &n.title) * 1.15 + 30.0;
@@ -102,7 +104,8 @@ impl App {
     /// Both roads lie on one page: the one picked is alive and in colour, the
     /// others wait in ink. This draws the ones that wait, when it has to.
     fn roads(&mut self, sel: usize) {
-        let Some(n) = self.node(&self.camp.node).cloned() else { return };
+        let g = self.data.clone();
+        let Some(n) = page_of(&g, &self.camp.node) else { return };
         let on = (self.camp.node.clone(), 0);
         let fresh = self.sheet.as_ref() != Some(&on);
         if !self.gfx.paper(fresh, PAPER) && !fresh {

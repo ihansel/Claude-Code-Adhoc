@@ -29,7 +29,8 @@ fn draw(a: &mut App, v: &mut View, out: &mut Vec<Page>) {
 impl App {
     fn story_tick(&mut self, any: u16) {
         let Scr::Panels { i, .. } = &self.scr else { return };
-        let Some(n) = self.data.story.nodes.iter().find(|n| n.id == self.camp.node).cloned() else { return };
+        let g = self.data.clone();
+        let Some(n) = page_of(&g, &self.camp.node) else { return };
         let Some(p) = n.panels.get(*i) else { return };
         let len = (p.text.chars().count() + self.said(p).iter().map(|s| s.1.chars().count()).sum::<usize>()) as f32;
         if let Some((k, w)) = &mut self.ahead {
@@ -111,9 +112,10 @@ impl App {
     }
     /// Sets the view up to print the panel that is being drawn.
     fn v_panel(&mut self, i: usize, v: &mut View) {
-        let Some(n) = self.node(&self.camp.node).cloned() else { return };
+        let g = self.data.clone();
+        let Some(n) = page_of(&g, &self.camp.node) else { return };
         let Some(p) = n.panels.get(i) else { return };
-        let (first, at) = self.spread(&n, i);
+        let (first, at) = self.spread(n, i);
         let on = (self.camp.node.clone(), first);
         let fresh = self.sheet.as_ref() != Some(&on);
         let lost = self.gfx.paper(fresh, PAPER);
@@ -133,8 +135,11 @@ impl App {
         }
         let pane = at[i - first];
         // Whatever moves in here is printed over what lay under it.
-        self.gfx.under(self.fresh != Some((self.camp.node.clone(), i)));
-        self.fresh = Some((self.camp.node.clone(), i));
+        let same = self.fresh.as_ref().is_some_and(|f| f.1 == i && f.0 == self.camp.node);
+        self.gfx.under(!same);
+        if !same {
+            self.fresh = Some((self.camp.node.clone(), i));
+        }
         let b = self.world.run.def.beacon;
         if b[3] > 0.0 {
             let lamp = on_pane(&v.cam, &pane, world(b[0], b[1], -6.0));
@@ -221,11 +226,12 @@ impl App {
         }
     }
     fn d_panels(&mut self, i: usize, shown: f32, v: &View, out: &mut Vec<Page>) {
-        let Some(n) = self.node(&self.camp.node).cloned() else { return };
+        let g = self.data.clone();
+        let Some(n) = page_of(&g, &self.camp.node) else { return };
         if n.panels.get(i).is_none() {
             return;
         }
-        let (first, at) = self.spread(&n, i);
+        let (first, at) = self.spread(n, i);
         out.push(Page::Leaf);
         self.shades(&n.panels[i], &at[i - first], &v.ray, out);
         let mut u = Ui::new(&self.ty);

@@ -173,7 +173,8 @@ impl App {
         let mut u = Ui::new(&self.ty);
         let h = self.camp.heroes.get(who).cloned().unwrap_or_default();
         let id = h.e.fighter.clone();
-        let hero = self.data.fighters.get(&id).cloned().unwrap_or_default();
+        let g = self.data.clone();
+        let Some(hero) = g.fighters.get(&id) else { return };
         out.push(Page::Leaf);
         let ask = say("LEARN A TRICK");
         let aw = self.ty.width(Face::Big, ask) * 1.1;
@@ -191,7 +192,7 @@ impl App {
         let mut halos = vec![];
         let mut charms = vec![];
         for (i, perk) in picks.iter().enumerate() {
-            let p = self.data.perks[perk].clone();
+            let Some(p) = g.perks.get(perk) else { continue };
             let c = hex(&p.color);
             let on = i == sel;
             let (x, y, cw, ch, lean) = card_at(i);

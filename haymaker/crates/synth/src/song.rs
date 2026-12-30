@@ -653,3 +653,55 @@ impl Inst {
         serde_json::from_value(o).unwrap_or(self)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// Two bars of a riff, a kick, and a loop back to the second bar.
+    fn tune() -> (Song, Band) {
+        let song = json!({"bpm":137.0,"swing":0.2,"loop":1,"order":["a","a"],"tracks":{"bass":{"inst":"bass","oct":2},"kick":{"drum":"kick"}},
+            "parts":{"a":{"chords":"Am","bass":"0 . 0 - . 7! . . 12? . ~7 - - . 0 .","kick":"x...x...x...x..."}}});
+        let band = json!({"inst":{"bass":{"alg":4,"ops":[[1,2,0.002,0.2,0.2,0.05],[1,1,0.002,0.3,0.6,0.05]],"fat":6,"lp":[3000,400,0.1],"hp":40}},
+            "drums":{"kick":{"gain":1,"layers":[{"f":[150,45],"d":0.12}]}}});
+        (serde_json::from_value(song).unwrap(), serde_json::from_value(band).unwrap())
+    }
+
+    #[test]
+    fn a_song_is_as_long_as_its_bars_and_never_breaks() {
+        let (song, band) = tune();
+        let t = perform(&song, &band).unwrap();
+        let bar = 60.0 / 137.0 * 4.0 * RATE;
+        assert_eq!(t.base[0].len(), (bar * 2.0) as usize);
+        assert_eq!(t.back, bar as usize);
+        for c in t.base.iter().chain(&t.battle) {
+            assert!(c.iter().all(|v| v.is_finite() && v.abs() <= 1.0));
+        }
+        assert!(t.base[0].iter().map(|v| v * v).sum::<f32>() / bar > 0.001, "nobody is playing");
+        assert_eq!(t.levels.len(), 2);
+    }
+
+    #[test]
+    fn what_was_played_once_is_what_would_be_played_again() {
+        let (_, band) = tune();
+        let (inst, sine) = (&band.inst["bass"], Sine::default());
+        let e = Note { len: 3000, midi: 45.0, from: 45.0, vel: 0.76 };
+        let (mut kept, mut out) = (Played::default(), [vec![0.0; 40_000], vec![0.0; 40_000]]);
+        for at in [0, 20_000] {
+            kept.add(inst, &sine, e, 6.0, 0.0, 0.0, 0.5, at, &mut out);
+        }
+        kept.add(inst, &sine, Note { len: 3001, ..e }, 6.0, 0.0, 0.0, 0.5, 39_990, &mut out);
+        assert_eq!(kept.0.len(), 2, "one for each length");
+        assert_eq!(out[0][..15_000], out[0][20_000..35_000]);
+        assert!(out[0][..3000].iter().any(|v| v.abs() > 0.01));
+    }
+
+    #[test]
+    fn a_song_that_asks_for_nobody_is_told_so() {
+        let (mut song, band) = tune();
+        song.tracks.get_mut("bass").unwrap().inst = "tuba".into();
+        assert!(perform(&song, &band).is_err_and(|e| e.contains("tuba")));
+        assert!(chord("Hm").is_err() && chord("F#m7/C#") == Ok((6, vec![0, 3, 7, 10], 1)));
+    }
+}

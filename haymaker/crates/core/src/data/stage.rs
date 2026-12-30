@@ -105,51 +105,6 @@ pub struct Lesson {
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
-pub struct Hazard {
-    /// `shock`: a live patch of floor. `steam`: a vent, up to head height.
-    /// `wave`: over the sea wall and across the street. `wire`: dragged along
-    /// the train at ankle height while the fight is between `x` and `x + w`.
-    /// `glare`: the great lamp at `x`, going round once in two times `every`;
-    /// it hurts nobody, but the gang cannot see for `on` ticks after.
-    /// `belt`: a floor that carries everything on it along, at `speed`.
-    /// `press`: comes down on whoever is under it, and `makes` something of
-    /// the gang.
-    pub kind: String,
-    pub x: f32,
-    pub z: f32,
-    pub w: f32,
-    pub d: f32,
-    pub every: u32,
-    pub on: u32,
-    pub dmg: f32,
-    /// A press on a rail: how far along it hangs once the belt has been turned
-    /// round, from `x`. It goes to whichever end the belt feeds.
-    pub rail: f32,
-    /// A press that does not wait for its time when one of the gang lies under
-    /// it.
-    pub keen: bool,
-    /// Sleeps until this flag has been raised.
-    pub when: String,
-    /// A belt's speed, in units a tick, and which way it runs: less than 0 is to
-    /// the left. A press sends out what it makes on that side.
-    pub speed: f32,
-    /// The item a press makes of somebody.
-    pub makes: String,
-}
-impl Hazard {
-    pub const KINDS: [&'static str; 7] = ["shock", "steam", "wave", "wire", "glare", "belt", "press"];
-    /// Ticks of warning before it bites.
-    pub fn warning(&self) -> u32 {
-        match self.kind.as_str() {
-            "wave" => 66,
-            "wire" => 34,
-            _ => 44,
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
-#[serde(default, deny_unknown_fields)]
 pub struct Lamp {
     pub x: f32,
     pub y: f32,
@@ -451,6 +406,8 @@ pub struct Stage {
     pub hoists: Vec<Hoist>,
     /// Somebody is watching, and not for free.
     pub house: Option<House>,
+    /// Whatever else is built into the place: devices of the game's own, by name.
+    pub devices: BTreeMap<String, Value>,
     /// No fight, only something to break and a clock.
     pub bonus: Option<Bonus>,
     /// Once it is won it is over: nobody takes a bow.

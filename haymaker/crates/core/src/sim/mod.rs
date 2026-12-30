@@ -456,13 +456,7 @@ impl World {
             return;
         }
         self.tick += 1;
-        {
-            let w = &mut self.run.works;
-            (w.was, w.slid) = (w.ran, w.slide);
-            if let Some(e) = &mut w.errand {
-                e.was = e.x;
-            }
-        }
+        self.latch();
         for i in 0..self.actors.len() {
             if let Some(p) = self.actors[i].player {
                 let inp = inputs.get(p).copied().unwrap_or_default();

@@ -312,7 +312,7 @@ impl Night {
         for t in &self.twists {
             t.only.iter().try_for_each(|w| who(w))?;
             t.items.iter().chain(&t.props).try_for_each(|i| item(i))?;
-            if let Some(h) = t.hazards.iter().find(|h| !Hazard::KINDS.contains(&h.kind.as_str())) {
+            if let Some(h) = t.hazards.iter().find(|h| !g.hazards.iter().any(|k| k.name == h.kind)) {
                 return Err(format!("night: no hazard called \"{}\"", h.kind));
             }
         }

@@ -7,8 +7,21 @@
 //! stage's `reef`, on which the cue `ship:call` puts a ship.
 
 use crate::data::*;
+use crate::device::Device;
 use crate::sim::*;
 use haymaker_forge::math::{clamp, mix};
+
+/// The dark needs nothing but somebody to shut a lamp: every stage has that.
+pub const DEVICE: Device = Device {
+    name: "reef",
+    step: World::tide,
+    cue: |w, f, by| {
+        if matches!(f, "dark" | "light") || f.starts_with("ship:") {
+            w.hail(f, by);
+        }
+    },
+    ..Device::NONE
+};
 
 /// Ticks a hull takes from the sea wall to the near edge of the street.
 pub const RUN: u32 = 18;
@@ -79,7 +92,8 @@ impl World {
     /// The berth a ship makes for: the one nearest whoever is to be run down,
     /// but never the same one twice running.
     fn call_ship(&mut self, q: &str, by: u32) {
-        let Some(r) = self.run.def.reef.clone().filter(|r| !r.berths.is_empty()) else { return };
+        let def = self.run.def.clone();
+        let Some(r) = def.reef.as_ref().filter(|r| !r.berths.is_empty()) else { return };
         if self.run.sea.ship.is_some() {
             return;
         }
@@ -141,7 +155,8 @@ impl World {
                 self.raise("light");
             }
         }
-        let Some(r) = self.run.def.reef.clone() else { return };
+        let def = self.run.def.clone();
+        let Some(r) = &def.reef else { return };
         let Some(s) = &mut self.run.sea.ship else { return };
         s.t += 1;
         let t = s.t;
@@ -172,7 +187,7 @@ impl World {
             return;
         }
         if l.runs {
-            self.ram(&r, &l);
+            self.ram(r, &l);
         }
         // Nobody walks through a ship.
         for i in 0..self.actors.len() {

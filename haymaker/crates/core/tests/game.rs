@@ -698,7 +698,7 @@ fn a_belt_carries_and_a_press_cans() {
         }
         // Bring that press to where the first fight is.
         let x = w.run.def.hazards.iter().filter(|h| h.kind == "press").nth(i).unwrap().x;
-        for h in &mut w.run.def.hazards {
+        for h in &mut Rc::make_mut(&mut w.run.def).hazards {
             h.x += w.cam + 400.0 - x;
         }
         let h = w.run.def.hazards.iter().filter(|h| h.kind == "press").nth(i).cloned().unwrap();
@@ -1456,7 +1456,7 @@ fn the_sea_comes_in_and_goes_out() {
             tick(&mut w);
             w.actors[0].hp = w.actors[0].max_hp;
         }
-        w.run.def.sluice.as_mut().unwrap().kegs = 0;
+        Rc::make_mut(&mut w.run.def).sluice.as_mut().unwrap().kegs = 0;
         w.raise("sluice");
         let (mut warned, mut tripped, mut deep, mut wet) = (0, false, 0.0f32, 0);
         for _ in 0..700 {
@@ -1529,7 +1529,7 @@ fn half_a_ton_of_mackerel() {
     let c = game();
     let mut w = world(&c, "fishmarket", &["rook"], 5);
     let n = 1;
-    w.run.def.hoists[n].again = 300;
+    Rc::make_mut(&mut w.run.def).hoists[n].again = 300;
     let h = w.run.def.hoists[n].clone();
     w.skip(2);
     w.calm = true;

@@ -4,9 +4,29 @@
 //! the cue `snap` has one of them go, a little after it has begun to say so.
 
 use crate::data::*;
+use crate::device::Device;
 use crate::sim::*;
 use crate::stage::Phase;
 use haymaker_forge::math::clamp;
+
+pub const DEVICE: Device = Device {
+    name: "sling",
+    on: |s| s.sling.is_some(),
+    step: World::sling,
+    cue: |w, f, _| {
+        if f == "snap" {
+            w.part();
+        }
+    },
+    // Something heavy came down on it.
+    thud: |w, x, hard| {
+        let arm = clamp((x - w.deck_mid()) / ARM, -1.0, 1.0);
+        w.run.hung.v += arm * hard * 0.0030;
+    },
+    ..Device::NONE
+};
+/// From the middle of the deck to where somebody's weight counts in full.
+const ARM: f32 = 234.0;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Hung {
@@ -39,13 +59,6 @@ impl World {
         let (s, h) = (self.run.def.sling.as_ref()?, self.run.hung);
         (h.t > 0 && h.t < s.tell).then(|| s.tell - h.t)
     }
-    /// Something heavy came down on it.
-    pub(crate) fn rock(&mut self, x: f32, hard: f32) {
-        if self.run.def.sling.is_some() {
-            let arm = clamp((x - self.deck_mid()) / 234.0, -1.0, 1.0);
-            self.run.hung.v += arm * hard * 0.0030;
-        }
-    }
     fn deck_mid(&self) -> f32 {
         let b = self.run.brink;
         if b[1] > b[0] { (b[0] + b[1]) * 0.5 } else { self.cam + VIEW_W * 0.5 }
@@ -62,7 +75,8 @@ impl World {
     }
 
     pub(crate) fn sling(&mut self) {
-        let Some(s) = self.run.def.sling.clone() else { return };
+        let def = self.run.def.clone();
+        let Some(s) = &def.sling else { return };
         // Level with a floor it is a floor.
         let home = self.run.brink != self.run.def.brink || self.run.raised.iter().any(|r| r == "top") && self.run.phase != Phase::Fight;
         let mid = self.deck_mid();
@@ -74,12 +88,12 @@ impl World {
             }
         }
         if self.run.hung.t > 0 {
-            self.parting(&s, mid);
+            self.parting(s, mid);
         }
         // Everybody counts for what they weigh, and for how far out they stand.
         let mut on = 0.0;
         for a in self.actors.iter().filter(|a| a.id != 0 && !a.gone && a.y < 2.0 && !a.lost && a.st != St::Dead && a.st != St::Enter) {
-            on += self.kits[a.kit].def.stats.weight * clamp((a.x - mid) / 234.0, -1.0, 1.0);
+            on += self.kits[a.kit].def.stats.weight * clamp((a.x - mid) / ARM, -1.0, 1.0);
         }
         let h = &mut self.run.hung;
         let gone = h.t >= s.tell && h.t > 0;
@@ -90,7 +104,7 @@ impl World {
         h.lean[1] = clamp(h.lean[1] + h.v, -1.25, 1.25);
         let l = h.lean[1];
         if !home && l.abs() > 0.12 {
-            self.slide(&s, l);
+            self.slide(s, l);
         }
     }
 

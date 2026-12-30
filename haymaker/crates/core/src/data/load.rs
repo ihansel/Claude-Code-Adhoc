@@ -1,6 +1,7 @@
 //! Reading the files, laying one over another, and checking them.
 
 use super::*;
+use crate::device::{Device, DEVICES};
 
 #[derive(Clone, Debug, Default)]
 pub struct GameData {
@@ -8,6 +9,10 @@ pub struct GameData {
     pub anims: Library,
     pub fighters: BTreeMap<String, Fighter>,
     pub items: BTreeMap<String, ItemDef>,
+    /// The kinds of hazard, by name.
+    pub hazards: Vec<HazardKind>,
+    /// The devices a stage can have, in the order of their turns.
+    pub devices: Vec<Device>,
     pub stages: BTreeMap<String, Stage>,
     /// Pictures: stages nobody fights in.
     pub scenes: BTreeMap<String, Stage>,
@@ -50,7 +55,11 @@ impl Default for Files {
 
 impl GameData {
     pub fn load(files: &Files) -> Result<GameData, String> {
-        let mut g = GameData::default();
+        GameData::with(files, &[])
+    }
+    /// The same, with devices of the game's own after those of the engine.
+    pub fn with(files: &Files, more: &[Device]) -> Result<GameData, String> {
+        let mut g = GameData { devices: [DEVICES, more].concat(), ..GameData::default() };
         let mut raw: BTreeMap<String, Value> = BTreeMap::new();
         for (name, text) in &files.0 {
             let v = parse_jsonc(text).map_err(|e| format!("{name}: {e}"))?;
@@ -61,6 +70,8 @@ impl GameData {
                 g.tuning = typed(name, v)?;
             } else if name.starts_with("items") {
                 g.items = typed(name, v)?;
+            } else if name.starts_with("hazards") {
+                g.hazards = kinds(typed(name, v)?);
             } else if name.starts_with("perks") {
                 g.perks = typed(name, v)?;
             } else if name.starts_with("night") {
@@ -98,8 +109,16 @@ impl GameData {
             }
             g.fighters.insert(k.clone(), typed(&format!("fighters/{k}"), m)?);
         }
+        for s in g.stages.values_mut() {
+            s.settle(&g.hazards);
+        }
         g.check()?;
         Ok(g)
+    }
+
+    /// Whether there is such an item, for names in a file. No name is fine.
+    pub fn item(&self, name: &str) -> Result<(), String> {
+        if name.is_empty() || self.items.contains_key(name) { Ok(()) } else { Err(format!("\"{name}\" is no item")) }
     }
 
     /// Catches dangling names early, with a message that says where.
@@ -155,17 +174,22 @@ impl GameData {
                 }
             }
         }
+        for k in &self.hazards {
+            if let Some(n) = k.heard.iter().chain([&k.sfx]).find(|n| !n.is_empty() && self.sfx.get(n.as_str()).is_none()) {
+                return Err(format!("hazards: \"{}\" sounds like \"{n}\", which is no sound", k.name));
+            }
+        }
         for (k, s) in &self.stages {
-            if let Some(h) = s.hazards.iter().find(|h| !Hazard::KINDS.contains(&h.kind.as_str())) {
+            if let Some(h) = s.hazards.iter().find(|h| !self.hazards.iter().any(|k| k.name == h.kind)) {
                 return Err(format!("stages/{k}: no hazard called \"{}\"", h.kind));
             }
-            if let Some(h) = s.hazards.iter().find(|h| h.kind == "press" && !self.items.contains_key(&h.makes)) {
-                return Err(format!("stages/{k}: the press makes \"{}\", which is no item", h.makes));
+            if let Some(h) = s.hazards.iter().find(|h| h.does == Does::Eats && !self.items.contains_key(&h.makes)) {
+                return Err(format!("stages/{k}: what eats people makes \"{}\", which is no item", h.makes));
             }
-            let things = s.hoists.iter().flat_map(|h| [&h.item, &h.load, &h.heap, &h.bits]).chain(s.sluice.iter().map(|s| &s.keg)).chain(s.house.iter().map(|h| &h.item)).chain(s.props.iter().map(|p| &p.item));
-            if let Some(i) = things.into_iter().find(|i| !i.is_empty() && !self.items.contains_key(*i)) {
-                return Err(format!("stages/{k}: \"{i}\" is no item"));
+            if let Some(d) = s.devices.keys().find(|d| !self.devices.iter().any(|v| v.name == *d)) {
+                return Err(format!("stages/{k}: no device called \"{d}\""));
             }
+            self.devices.iter().filter(|d| (d.on)(s)).try_for_each(|d| (d.check)(s, self)).map_err(|e| format!("stages/{k}: {e}"))?;
         }
         for (k, p) in &self.perks {
             if let Some(g) = p.show.gang.iter().find(|g| !self.fighters.contains_key(&g.0)) {

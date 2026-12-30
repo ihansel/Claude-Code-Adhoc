@@ -348,7 +348,7 @@ impl Crew {
         let mut m: HashMap<u32, (f32, bool)> = all.iter().zip(&out).map(|(o, q)| (o.id, (q.2 - o.z, o.shown))).collect();
         // Nor is a hero ever hidden by scenery that is only hanging there. When
         // it comes down it comes down in front of whoever is under it.
-        for h in w.run.def.hazards.iter().filter(|h| h.kind == "press") {
+        for h in w.run.def.hazards.iter().filter(|h| h.does == Does::Eats) {
             let p = w.peril(h);
             for a in w.actors.iter().filter(|a| a.player.is_some() || a.st == St::Attack || matches!(a.st, St::Hit | St::Stun)) {
                 let (dx, front) = ((a.x - p.x).abs(), p.z + p.d + 14.0);
@@ -918,7 +918,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     v.cam.at.y += fx.shove[1].x;
     v.cam.zoom *= 1.0 + fx.shove[2].x;
     // Whatever goes by, comes and goes, or turns.
-    let lens = def.hazards.iter().find(|h| h.kind == "glare" && (h.when.is_empty() || w.run.raised.contains(&h.when)));
+    let lens = def.hazards.iter().find(|h| h.does == Does::Blinds && (h.when.is_empty() || w.run.raised.contains(&h.when)));
     let now = w.tick as f32 + alpha - 1.0;
     // The deck leans and takes the eye with it. The tower does not.
     let lean = w.lean(alpha).to_radians();
@@ -1462,18 +1462,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
         rush(&mut v, rode, m.drift, w.run.phase == Phase::Fight, w.pace_of_train());
         crate::peril::brakes(&mut v, w, t);
     }
-    if def.sluice.is_some() {
-        crate::peril::flood(&mut v, w, alpha, t);
-    }
-    if !w.run.rigs.is_empty() {
-        crate::peril::hoists(&mut v, w, art, alpha, t);
-    }
-    if def.sling.is_some() {
-        crate::peril::sling(&mut v, w, alpha, t);
-    }
-    if def.house.is_some() {
-        crate::peril::bottles(&mut v, w, art, alpha, t);
-    }
+    crate::peril::devices(&mut v, w, art, alpha, t);
     // What stands in front of a fight gets down.
     let open = mix(crew.slab[1][2], crew.slab[0][2], alpha).clamp(0.0, 1.0);
     for s in v.sets.iter_mut().filter(|s| s.sinks > 0.0) {

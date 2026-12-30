@@ -76,6 +76,7 @@ in the Files tab, save the text, and run:
 | | |
 |---|---|
 | `games/tidebreakers/` | The game: everything Tidebreakers is made of, as commented JSON |
+| `games/knell/` | A second one, swords and bells, to show it can be done: `GAME=knell ./build.sh` |
 | `kit/` | What any game starts from: shared animations, instruments, sounds and the feel of it. A game's files lie over these |
 | `crates/core` | The fight itself. No graphics, no clock, no browser. Same inputs, same result, to the bit |
 | `crates/forge` | The art department: sculpts, rigs and animates people, builds scenery |
@@ -86,7 +87,11 @@ in the Files tab, save the text, and run:
 
 [docs/DATA.md](docs/DATA.md) covers every file you can edit.
 [docs/EXTEND-games.md](docs/EXTEND-games.md) covers making another game.
+[docs/SECOND.md](docs/SECOND.md) is how the second game, `games/knell/`, was made.
 [docs/ANIMATION.md](docs/ANIMATION.md) covers posing.
+For code: [the simulation](docs/EXTEND-sim.md), [enemies' heads](docs/EXTEND-ai.md),
+[streets and machinery](docs/EXTEND-place.md), [art and sound](docs/EXTEND-forge.md).
+[docs/REVIEW.md](docs/REVIEW.md) is a hard look at all of it: what was wrong, what is mended, what is not.
 [docs/DESIGN.md](docs/DESIGN.md) covers what was borrowed from which classic, and why.
 
 ## The bench
@@ -99,6 +104,7 @@ in the Files tab, save the text, and run:
     $H crowd 40 0.6              # how readable is a fight with five in it? and how fair?
     $H brawl 10 0.6              # can a big fight be read? how often are three bodies one heap?
     $H reach                     # which presses land, from how far away?
+    $H deaf                      # which settings does nobody listen to?
     $H schema folder             # the shape of every data file, for your editor
     $H bench                     # what a tick costs, a save, and going back eight frames
     $H record fight.json lighthouse rook+juno   # write a fight down

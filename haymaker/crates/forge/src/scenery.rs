@@ -343,7 +343,13 @@ pub fn mesh(parts: &[Part], way: Way) -> Mesh {
                 v.q = [q.x as i16, q.y as i16, q.z as i16, v.q[3]];
             }
         }
-        let keep: Vec<u32> = out.i[tri..].chunks(3).filter(|t| !t.iter().all(|i| buried[*i as usize - from])).flatten().copied().collect();
+        // Three buried corners may still have a metre of daylight between them.
+        let hidden = |t: &[u32]| {
+            let at = |i: u32| out.v[i as usize];
+            let mid = t.iter().fold(V3::ZERO, |p, i| p + v3(at(*i).p[0], at(*i).p[1], at(*i).p[2]) * (1.0 / 3.0));
+            t.iter().all(|i| buried[*i as usize - from]) && grid.shade(mid, unpack_n(at(t[0]).n)).0 < 0.0
+        };
+        let keep: Vec<u32> = out.i[tri..].chunks(3).filter(|t| !hidden(t)).flatten().copied().collect();
         out.i.truncate(tri);
         if part.fine > 0.0 {
             let base = print.v.len() as u32;

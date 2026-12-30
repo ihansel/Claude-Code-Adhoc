@@ -92,10 +92,8 @@ them. A set stands on y = 0 and its face looks towards +z.
 - Only the lowest 2.3 metres of a wall are in the picture under the bars. The first towers and
   banners here were four metres high and nobody ever saw their tops.
 - Things that stand clear of each other (a cart, a gibbet, a banner) read better than any detail on a wall.
-- Let parts meet rather than sink into each other. One whose ends are both inside its neighbours is taken for
-  hidden and left out, all of it.
-- One bay repeated is a script's work, not a hand's. A page of Python with one function for each thing
-  wrote the lists; what it wrote is plain data, and is what is kept.
+- One bay repeated is a shape: `shapes.jsonc` has the arcade, the banner and the wagon once, and the stages say
+  `"@banner 2.36"`. That made 38 KB of stages into 16.
 
 The sun is the night kit's moon: `"sky":{"kit":"night","stars":0,"moon":408,"moon_y":126,"moon_r":92}` prints a disc
 in the colour of the paper. One with a radius of 900 is a white sky, which is the daylight of the belfry; any other sky

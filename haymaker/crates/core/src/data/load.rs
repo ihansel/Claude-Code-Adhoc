@@ -53,6 +53,10 @@ impl GameData {
                 Err(e) => bad.push(format!("{name}: {e}")),
             }
         }
+        // What is drawn once and stands in many places is written out first.
+        if let Some(Value::Object(list)) = raw.remove("shapes.jsonc") {
+            bad.extend(super::shapes::unfold(raw.iter_mut().map(|(n, v)| (*n, v)), &list));
+        }
         // Of what cannot be read at all everything else would be missing.
         if !bad.is_empty() {
             return Err(bad);
@@ -83,7 +87,7 @@ impl GameData {
                     "story" => g.story = read!(),
                     "sounds" => g.sfx = v.clone(),
                     "band" => g.band = v.clone(),
-                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "items", "hazards", "perks", "night", "story", "sounds", "band"]))),
+                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "items", "hazards", "perks", "night", "story", "sounds", "band", "shapes"]))),
                 },
                 Some(("fighters", id)) => {
                     // The one it starts from, and the one that starts from, and so on: the last is laid down first.

@@ -47,9 +47,9 @@ clothes sculpt the body again.
 
 | Field | Takes |
 |---|---|
-| `hair` | `bald buzz short flattop slick spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock quiff whip loaf fallen` |
+| `hair` | `bald buzz short flattop slicked spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock quiff whip loaf fallen` |
 | `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne fishhead drowned` |
-| `top` | `bare tank singlet crop tee shirt longsleeve hoodie` |
+| `top` | `bare tank singlet crop tee shirt longsleeve hoodie mail` |
 | `over` | `none vest jacket coat cloak robe gown lifevest plate bell oilskin`; `sleeve` sets its length, 0 to 1 |
 | `legs` | `jeans cargo baggy bells camo shorts trunks tights overalls` |
 | `shoes` | `boots ankle sneakers waders heels bare` |
@@ -57,7 +57,7 @@ clothes sculpt the body again.
 | `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour pebbles roundcheeks` |
 | `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe lamplit slash salt` |
 | `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo blackwork stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe rows spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt pins hull lifering` |
-| `mark` | `none rook moon undertow bones loadline`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, in black on the bib of an `apron` or of `overalls`, or in `legs2` on a `hull` |
+| `mark` | `none rook moon tide bones loadline`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, in black on the bib of an `apron` or of `overalls`, or in `legs2` on a `hull` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
 shoulder plates. `highcollar`, `long` and `torn` shape a coat, `turtle` and
@@ -437,7 +437,22 @@ A `bonus` round is a stage with no fights and one big thing to break:
 `{"seconds":30,"score":10000,"spare":500,"call":"SMASH IT!","win":"scene","lose":"scene"}`. `spare` is paid
 for every second left. `call` is shouted at the start. The big thing is a prop whose item has `half`.
 
+## `shapes.jsonc`
+
+Whatever is written in parts can be written out once and stand anywhere:
+
+    {"banner": ["red box 0 1.95 0.12 0.21 0.62 0.012", "paper ball 0 1.52 0.15 0.035 0.035 0.03"]}
+
+`"@banner 2.36"` in a list of parts puts one 2.36 m to the right; after x come y, z and a size, all
+optional. It works in the `parts` of a piece of kit `made` and, between semicolons, in a `hat`, a piece of `gear` or a
+`model` that begins with `:`. Shapes may be made of shapes. The words a part is written in are in
+[SECOND.md](SECOND.md), section 3. `haymaker check` names every part it cannot read.
+
 ## `story.jsonc`
+
+`words` puts other words in the engine's mouth: `{"DEFLECT!": "TURNED!"}`. On the left is what the
+engine says, on the right what this game says there.
+
 
 `villain` is whose face is behind the hero on the cover.
 

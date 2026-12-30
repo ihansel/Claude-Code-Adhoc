@@ -23,6 +23,7 @@ mod stage;
 mod hazard;
 mod story;
 mod files;
+mod shapes;
 mod typed;
 mod check;
 mod load;

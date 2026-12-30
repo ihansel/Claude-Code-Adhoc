@@ -736,7 +736,7 @@ impl World {
             n += t.weight;
         }
         if n > 0.0 {
-            (s / n).clamp(self.data.tuning.mob.reach, 120.0)
+            (s / n).min(120.0).max(self.data.tuning.mob.reach)
         } else {
             40.0
         }

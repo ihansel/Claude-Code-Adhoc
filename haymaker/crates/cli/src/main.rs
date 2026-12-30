@@ -761,6 +761,63 @@ fn wav(path: &str, l: &[f32], r: &[f32]) {
     std::fs::write(path, b).expect("write wav");
 }
 
+/// Every number and every yes or no below `v`, by the way to it.
+fn leaves(v: &serde_json::Value, at: &str, out: &mut Vec<String>) {
+    use serde_json::Value::*;
+    match v {
+        Number(_) | Bool(_) => out.push(at.into()),
+        Array(l) => l.iter().enumerate().for_each(|(n, v)| leaves(v, &format!("{at}/{n}"), out)),
+        Object(m) => m.iter().for_each(|(k, v)| leaves(v, &format!("{at}/{k}"), out)),
+        _ => {}
+    }
+}
+/// A setting nobody reads is a lie to whoever turns it: each one is set to
+/// something absurd, and if no fight in any stage goes differently, it is named.
+/// Not all of those are dead. What is only drawn or heard is not heard here.
+fn deaf(g: &GameData) {
+    use serde_json::{json, Value};
+    let all = json!(g.tuning);
+    let mut ways = vec![];
+    leaves(&all, "", &mut ways);
+    let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
+    // Alone first: most settings are heard at once, and the rest get everybody and pairs.
+    let mut fights: Vec<(String, Vec<&str>, u32)> = vec![];
+    for turn in 0..heroes.len().max(2) {
+        let who = |n: usize| heroes[n % heroes.len()].as_str();
+        fights.extend(g.stages.keys().enumerate().map(|(n, s)| (s.clone(), vec![who(n + turn)], turn as u32)));
+        fights.extend(g.stages.keys().enumerate().map(|(n, s)| (s.clone(), vec![who(n + turn), who(n + turn + 1)], turn as u32)));
+    }
+    let fight = |g: &Rc<GameData>, k: &Rc<Vec<Kit>>, (s, who, seed): &(String, Vec<&str>, u32)| trace::trace(g, k, s, who, 99 + seed, 60 * 60 * 3).0;
+    std::panic::set_hook(Box::new(|p| eprintln!("{p}")));
+    let share: Vec<&[String]> = ways.chunks(ways.len().div_ceil(std::thread::available_parallelism().map_or(4, |n| n.get()))).collect();
+    let bad: Vec<Vec<String>> = parallel(&share, |ways| {
+        let mut g = load();
+        let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
+        let plain = Rc::new(load());
+        let was: Vec<u64> = fights.iter().map(|f| fight(&plain, &kits, f)).collect();
+        let mut bad = vec![];
+        for w in *ways {
+            let old = all.pointer(w).unwrap();
+            let tries = if let Value::Bool(b) = old { vec![json!(!b)] } else if old.is_f64() { vec![json!(old.as_f64().unwrap() * 3.0 + 1.0), json!(0.0)] } else { vec![json!(old.as_i64().unwrap() * 3 + 1), json!(0)] };
+            let heard = tries.into_iter().any(|x| {
+                let mut v = all.clone();
+                *v.pointer_mut(w).unwrap() = x;
+                let Ok(t) = serde_json::from_value(v) else { return true };
+                g.tuning = t;
+                let g = Rc::new(g.clone());
+                // One that falls over it has certainly heard it.
+                fights.iter().zip(&was).any(|(f, was)| std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| fight(&g, &kits, f))).map_or(true, |now| now != *was))
+            });
+            if !heard {
+                bad.push(w[1..].replace('/', "."));
+            }
+        }
+        bad
+    });
+    let bad = bad.concat();
+    println!("{}{} of {} settings change no fight", bad.iter().map(|b| format!("{b}\n")).collect::<String>(), bad.len(), ways.len());
+}
+
 fn main() {
     let mut a: Vec<String> = std::env::args().collect();
     let named = a.iter().position(|s| s == "--game").map(|i| (a.remove(i), if i < a.len() { a.remove(i) } else { quit("--game what?") }).1);
@@ -967,6 +1024,7 @@ fn main() {
                 None => println!("{}", now.join("\n")),
             }
         }
+        "deaf" => deaf(&g),
         "record" => {
             // Has bots play a stage and writes the fight down: record <file> <stage> <hero[+hero]> [seed]
             let (Some(f), Some(st), Some(who)) = (a.get(2), a.get(3).filter(|s| g.stages.contains_key(*s)), a.get(4)) else {
@@ -1203,6 +1261,6 @@ fn main() {
                 println!("{name:26} {sum:6.1} cm in all   worst tick {worst:5.1} cm at {when}");
             }
         }
-        x => eprintln!("unknown command {x}. Try: new, check, schema, play, night, crowd, brawl, lull, tail, bosses, feet, reach, apply, dist, songs, sounds, trace, bench"),
+        x => eprintln!("unknown command {x}. Try: new, check, deaf, schema, play, night, crowd, brawl, lull, tail, bosses, feet, reach, apply, dist, songs, sounds, trace, bench"),
     }
 }

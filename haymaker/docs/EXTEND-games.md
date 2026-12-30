@@ -24,6 +24,7 @@ changes** under Files, save that and `$H --game mygame apply changes.json`.
 | `items.jsonc` | Yes, with whatever `spite.drop` in `tuning.jsonc` names (`purse`) |
 | `scenes/title.jsonc` | Wanted: it stands behind the title. `select`, `ferry` (game over) and `dawn` (credits) are shown there if they exist, and `title` if not |
 | `songs/<id>.jsonc` | No. Stages name theirs; `title select story over clear dawn` are asked for by the engine. A missing one of those is silence |
+| `shapes.jsonc` | No. Things built of parts, to be used again |
 | `perks.jsonc` | Only for `perk` nodes |
 | `night.jsonc` | Only for the Long Night. Without places in it the title does not offer it |
 | `tuning.jsonc` `anims.jsonc` `sounds.jsonc` `band.jsonc` | No. They are in the kit; write only what is different |
@@ -57,8 +58,9 @@ with as you type. In VS Code, `.vscode/settings.json`:
 
 ## What is not data yet
 
-New scenery, clothes, hats and item models are Rust (`crates/forge`), and so are new kinds of stage
-machinery (`crates/core`). Some words over a fight (`OVERBOARD!`, `DEFLECT!`) are written in the engine.
+Simple scenery, hats, armour and item models can be written out in parts (`shapes.jsonc`, in [DATA.md](DATA.md)).
+Cloth, hair and anything melted together are Rust: [EXTEND-forge.md](EXTEND-forge.md). New kinds of stage machinery are
+a row and a function: [EXTEND-place.md](EXTEND-place.md).
 
 ## Several games
 

@@ -73,10 +73,12 @@ pub extern "C" fn open() {
         a.enter(app::Go::Title);
     }
 }
+/// What a player's hands are doing: held down in the lower half of `keys`, and
+/// in the upper what was pressed since the last call.
 #[no_mangle]
-pub extern "C" fn input(player: usize, held: u32) {
+pub extern "C" fn input(player: usize, keys: u32) {
     if let Some(a) = app() {
-        a.input(player, held as u16);
+        a.input(player, keys);
     }
 }
 #[no_mangle]

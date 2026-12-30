@@ -124,7 +124,7 @@ const HM = self.HM = { ready: null };
   HM.fit = fit;
 
   const input = HM.input = makeInput(stage, { load: () => store.get('keys'), save: (s) => store.set('keys', s), told: (names, done) => { if (ex) HM.cmd({ do: 'keys', names, done, hands: HM.input.hands() }); } });
-  let last = 0, joined = false;
+  let last = 0;
   const loop = (now) => {
     if (failed) return;
     requestAnimationFrame(loop);
@@ -133,7 +133,7 @@ const HM = self.HM = { ready: null };
     try {
       const n = ex.players(), [a, b] = input.poll(n);
       ex.input(0, a);
-      ex.input(1, n < 2 ? (input.join() ? BTN.start : 0) : b);
+      ex.input(1, b);
       HM.gauge.frame(dt, () => ex.frame(dt, canvas.width, canvas.height));
       if (HM.gauge.show) HM.gauge.tick(dt, `${canvas.width} × ${canvas.height}${ex.share() < 0.995 ? `, drawn at ${Math.round(ex.share() * 100)}%` : ''}`);
       if (HM.each) HM.each(now);

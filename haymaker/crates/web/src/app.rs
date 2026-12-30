@@ -148,6 +148,11 @@ pub struct Turn {
     /// Whether there is a picture of the old page to turn.
     pub have: bool,
 }
+/// How fast the world goes in slow motion. One step in three ticks, and not
+/// nearly that: the picture goes through each step in equal parts and arrives.
+const SLOW: f32 = 1.0 / 3.0;
+/// A press this many ticks before a card lets go of the world still counts.
+const LATE: f32 = 6.0;
 /// Ticks a page takes to turn.
 pub const TURN: f32 = 27.0;
 
@@ -165,6 +170,10 @@ pub struct App {
     pub clock: f32,
     held: [u16; 2],
     was: [u16; 2],
+    /// Pressed since the last tick, let go of again or not, and pressed since
+    /// the world last moved: in slow motion that is every third tick.
+    taps: [u16; 2],
+    due: [u16; 2],
     /// The heroes being picked are for the long night.
     pub long: bool,
     pub world: World,
@@ -219,7 +228,7 @@ pub struct App {
     /// Freezes the world for a card.
     pub hold: f32,
     pub beam: f32,
-    acc: f64,
+    beat: haymaker_core::beat::Beat,
     pub song: String,
     /// Workshop: playback rate and single steps.
     pub rate: f32,
@@ -287,6 +296,8 @@ impl App {
             clock: 0.0,
             held: [0; 2],
             was: [0; 2],
+            taps: [0; 2],
+            due: [0; 2],
             world,
             set: StageArt::default(),
             fx: Fx::new(),
@@ -321,7 +332,7 @@ impl App {
             pacing: None,
             hold: 0.0,
             beam: 0.0,
-            acc: 0.0,
+            beat: Default::default(),
             song: String::new(),
             rate: 1.0,
             phase: 0.0,
@@ -510,6 +521,8 @@ impl App {
     pub fn enter(&mut self, g: Go) {
         self.arrive(g);
         self.read_ahead();
+        // However long that took, nothing happened in the meantime.
+        self.beat.forgive();
     }
     fn arrive(&mut self, g: Go) {
         self.t = 0.0;
@@ -874,8 +887,13 @@ impl App {
 
     // ---- input ------------------------------------------------------------------
 
-    pub fn input(&mut self, p: usize, held: u16) {
-        self.held[p.min(1)] = held;
+    /// What a player holds down, and in the upper half what went down since the
+    /// last time, even if it is up again: a quick tap may fall between two
+    /// frames, and two frames may fall between two ticks.
+    pub fn input(&mut self, p: usize, keys: u32) {
+        let (p, held) = (p.min(1), keys as u16);
+        self.taps[p] |= (keys >> 16) as u16 | held & !self.held[p];
+        self.held[p] = held;
     }
     /// Two keyboards' worth of players on this machine?
     pub fn players(&self) -> u32 {
@@ -896,28 +914,17 @@ impl App {
             self.pace.watch(dt as f32);
             self.gfx.scale = self.pace.scale;
         }
-        // Displays near 60 Hz get exactly one tick a frame, and faster ones
-        // see the moments in between.
-        let even = (dt - 16.667).abs() < 2.4;
-        let dt = if even { 16.6667 } else { dt.min(100.0) };
-        self.acc += dt;
-        let mut n = 0;
-        while self.acc >= 16.6 && n < 6 {
-            self.acc -= 16.6667;
+        let (n, part) = self.beat.frame(dt);
+        for _ in 0..n {
             self.tick();
-            n += 1;
         }
-        if even {
-            self.acc = self.acc.clamp(-0.1, 0.1);
-        }
-        let part = if even || n == 6 { 1.0 } else { clamp(self.acc as f32 / 16.6667, 0.0, 1.0) };
         self.draw(self.instant(part));
     }
     /// How far the picture is from the world's last tick to its next, when
     /// `part` of a displayed tick has passed.
     pub fn instant(&self, part: f32) -> f32 {
         let slow = self.world.slow > 0 && matches!(self.scr, Scr::Play(_));
-        let rate = self.rate * if slow { 0.34 } else { 1.0 };
+        let rate = self.rate * if slow { SLOW } else { 1.0 };
         if self.hold > 0.0 || self.menu != Menu::None || self.dlg.is_some() {
             return 1.0;
         }
@@ -927,7 +934,8 @@ impl App {
     pub fn tick(&mut self) {
         self.t += 1.0;
         self.clock += 1.0;
-        let press = [self.held[0] & !self.was[0], self.held[1] & !self.was[1]];
+        let taps = std::mem::take(&mut self.taps);
+        let press = [0, 1].map(|p| self.held[p] & !self.was[p] | taps[p]);
         self.was = self.held;
         let any = press[0] | press[1];
         self.snd.tick();
@@ -949,6 +957,7 @@ impl App {
         let busy = self.wipe.as_ref().is_some_and(|w| w.to.is_some() || w.t < 9.0);
         let (press, any) = if busy { ([0, 0], 0) } else { (press, any) };
         if self.menu != Menu::None {
+            self.due = [0; 2];
             self.menu_tick(any);
             return;
         }
@@ -1028,7 +1037,10 @@ impl App {
             self.after(mode);
             return;
         }
-        let mut i = [Input { held: self.held[0], pressed: press[0] }, Input { held: self.held[1], pressed: press[1] }];
+        let mut i = [0, 1].map(|p| {
+            self.due[p] |= press[p];
+            Input { held: self.held[p] | self.due[p], pressed: self.due[p] }
+        });
         if i.iter().any(|b| b.held != 0) {
             self.pacing = None;
         }
@@ -1102,6 +1114,9 @@ impl App {
         }
         if self.hold > 0.0 {
             self.hold -= 1.0;
+            if self.hold > LATE {
+                self.due = [0; 2];
+            }
             // Once the last blow is in print nobody nods in their portrait.
             if self.hud.last.is_none_or(|l| l.t < 13.0 || l.t >= l.long()) {
                 self.crew.step(&self.world, &mut self.art, &mut self.fx, true);
@@ -1112,18 +1127,19 @@ impl App {
         let mut rate = self.rate;
         if self.world.slow > 0 {
             self.world.slow -= 1;
-            rate *= 0.34;
+            rate *= SLOW;
         }
         self.phase += rate;
         if self.step_once {
             self.phase = 1.0;
             self.step_once = false;
         }
-        if self.phase < 1.0 {
+        if self.phase < 0.9999 {
             return;
         }
-        self.phase -= 1.0;
+        self.phase = (self.phase - 1.0).max(0.0);
         self.world.step(&i);
+        self.due = [0; 2];
         self.crew.step(&self.world, &mut self.art, &mut self.fx, false);
         for (n, x) in std::mem::take(&mut self.crew.treads) {
             self.snd.play(&n, 0.5, ((x - self.world.cam) / 320.0 - 1.0).clamp(-1.0, 1.0) * 0.7);

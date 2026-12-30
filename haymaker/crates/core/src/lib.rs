@@ -2,6 +2,7 @@
 //! back actors and events.
 
 pub mod ai;
+pub mod beat;
 pub mod belts;
 pub mod bot;
 pub mod data;

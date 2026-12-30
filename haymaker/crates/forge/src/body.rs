@@ -485,6 +485,15 @@ impl Tailor<'_> {
                 self.put(cuff(mat::LEATHER, 0.44, 0.52, 0.018));
                 self.put(cuff(mat::LEATHER, 0.72, 0.80, 0.018));
             }
+            // On the far arm, and turned enough to the page to be read as one.
+            if l.has("shield") && sd < 0.0 {
+                let to = v3(0.62, 0.0, 0.78);
+                let n = (to - lo * (to.dot(lo) * 0.8)).norm();
+                let turn = M3::along(n, v3(0.0, 1.0, 0.0));
+                for (i, (m, up, thick, r)) in [(mat::METAL, 0.075, 0.016, 0.335), (mat::ACCENT, 0.094, 0.014, 0.285), (mat::OVER2, 0.112, 0.012, 0.150), (mat::METAL, 0.130, 0.030, 0.075)].into_iter().enumerate() {
+                    self.put(Part::new(m).add(Prim::new(Shape::Cyl(thick * s, r * s, 0.010 * s), turn, fo(0.62, 0.0, 0.0) + n * (up * s), 0.0)).zone(z).group(200 + i as u8).cell(0.012 * s));
+                }
+            }
             if l.has("armband") && sd > 0.0 {
                 self.put(Part::new(mat::ACCENT).shell(&upper, 0.007 * s).slab(a.a, up, lu * 0.46, lu * 0.62).zone(z).group(g + 21).cell(0.009 * s));
             }

@@ -413,8 +413,15 @@ impl Crew {
             // what keeps a heap of people a heap of people.
             let behind = a.team == 1 && !a.boss && a.stop == 0 && !matches!(a.st, St::Attack | St::Held | St::Thrown | St::Fly)
                 && w.actors.iter().any(|o| o.id != a.id && !o.gone && o.st != St::Down && o.z > a.z + 2.0 && (o.x - a.x).abs() < 34.0 && (o.y - a.y).abs() < 60.0);
-            let beaten = a.team == 1 && !a.boss && a.hp <= 0.0 && matches!(a.st, St::Down | St::Dead | St::Reel) && a.y <= 1.0;
-            // The beaten are part of the floor.
+            // The beaten are part of the floor, once they have come to lie on it:
+            // whoever is still falling, or still being hit, has all their colours.
+            let settled = match a.st {
+                St::Dead => true,
+                St::Down => a.t > 12,
+                St::Reel => a.t > haymaker_core::sim::ENDS[a.end as usize].2 + 8,
+                _ => false,
+            };
+            let beaten = a.team == 1 && !a.boss && a.hp <= 0.0 && settled && a.stop == 0 && a.y <= 1.0;
             // And whoever is down for now is not who to look at either.
             let floored = a.team == 1 && !a.boss && a.st == St::Down && a.stop == 0 && a.y <= 1.0;
             let deep: f32 = if beaten { 1.7 } else if floored { 0.75 } else if waits { 0.5 } else if behind { 0.42 } else { 0.0 };
@@ -951,8 +958,15 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
     // Lightning turns the page into its own negative for a few frames.
     let bolt = fx.bolt > 0.60 && fx.flashy;
-    let inked = |a: &Actor| a.id == w.super_by && a.st == St::Attack && w.kits[a.kit].moves.get(a.mv).is_some_and(|m| m.ink);
-    let still = def.stark || (w.hush > 0 && w.super_by != 0) || fx.last || w.actors.iter().any(inked);
+    // A finisher in ink goes black round its last blow and no longer: some ten
+    // ticks of the clip, and however long the blow itself stands still. The rest
+    // of it is in colour, or nobody would notice the difference.
+    let inks = |a: &Actor| {
+        let m = w.kits[a.kit].moves.get(a.mv).filter(|m| m.ink && a.st == St::Attack)?;
+        let at = m.hits.iter().map(|h| h.at).max()? as f32;
+        Some((at - 6.0..at + 4.0).contains(&a.ct))
+    };
+    let still = def.stark || fx.last || w.super_by != 0 && w.actors.iter().find(|a| a.id == w.super_by).and_then(inks).unwrap_or(w.hush > 0);
     v.stark = if bolt { [1.0, 1.0, 0.0] } else if still { [1.0, 0.0, 1.0] } else { [0.0; 3] };
     if still {
         // Black on white shakes twice as hard as colour does.

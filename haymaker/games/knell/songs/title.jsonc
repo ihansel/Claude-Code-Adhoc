@@ -1,0 +1,16 @@
+// A bell, a drone, men's voices, and then the tune, which only ever goes down.
+{
+  "title":"KNELL","bpm":84,"echo":[3,0.45],"room":[2.8,0.88],"gain":1.0,
+  "tracks":{
+    "bell":{"inst":"bell","oct":3,"gain":0.95},"choir":{"inst":"choir","chord":true,"oct":3,"gain":0.85},"organ":{"inst":"organ","chord":true,"oct":3,"gain":0.42},
+    "bass":{"inst":"sub","oct":2,"gain":1.0},"horn":{"inst":"brass","gain":0.72},"harp":{"inst":"pluck","oct":4,"gain":0.45,"pan":-0.25},
+    "drum":{"drum":"kick2","gain":1.0},"tom":{"drum":"tomlo","gain":0.95,"pan":0.2},"tom2":{"drum":"tom","gain":0.7,"pan":-0.2},"anvil":{"drum":"anvil","gain":0.5},"crash":{"drum":"crash","gain":0.7},"swell":{"drum":"swell","gain":0.7}
+  },
+  "parts":{
+    "hill":{"chords":"Dm Dm Bb Dm","bell":"0! - - - - - - - - - - - - - - -","choir":"................|x---------------|x---------------|x---------------","bass":"0 - - - - - - - - - - - - - - -","swell":"................|................|................|......x........."},
+    "tune":{"chords":"Dm C Bb F Gm Dm Eb A7","choir":"x---------------","organ":"x-------x-------","bass":"0! - - - 0 - . . 0! - - 0 7 - 5 -","bell":["0! - - - - - - - - - - - - - - -",". . . . . . . . . . . . . . . ."],
+      "horn":["A4! - - - F4 - G4 - A4 - - - D5 - - -","C5! - - - G4 - - - E4 - - - - - - -","D5! - - - C5 - Bb4 - F4 - - - Bb4 - - -","A4! - - - - - G4 - F4 - - - - - - -","G4! - - - Bb4 - D5 - F5 - - - D5 - - -","A4! - - - F4 - - - D4 - - - - - - -","Eb5! - - - D5 - Bb4 - G4 - - - Bb4 - - -","A4! - - - - - - - C#5 - - - E5 - - -"],
+      "harp":"c0 . c2 . c3 . c4 . c3 . c2 . c1 . . .","drum":"X.....x.X....... X.....x.X...x...","tom":"....x.....x.x... ....x.....x.x.xx","tom2":"............x...|..............xx","anvil":"........x.......","crash":"X...............|................|................|................|X...............|................|................|................"}
+  },
+  "order":["hill","tune","tune"],"loop":1
+}

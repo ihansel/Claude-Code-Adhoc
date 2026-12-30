@@ -1,0 +1,16 @@
+// His. Half as fast as the heart would like, and in Phrygian, where the second
+// step of every stair is missing.
+{
+  "title":"THE TENOR BELL","bpm":126,"echo":[3,0.35],"room":[2.2,0.87],"gain":1.0,
+  "tracks":{
+    "bell":{"inst":"bell","oct":3,"gain":1.0},"choir":{"inst":"choir","chord":true,"oct":4,"gain":0.7},"organ":{"inst":"organ","chord":true,"oct":3,"gain":0.5},"bass":{"inst":"growl","oct":2,"gain":0.85},"sub":{"inst":"sub","oct":2,"gain":0.9},"chug":{"inst":"chug","oct":2,"gain":0.62},
+    "drum":{"drum":"kick2","gain":1.1},"snare":{"drum":"snare","gain":1.0},"tom":{"drum":"tom","gain":0.9,"pan":-0.3},"tomlo":{"drum":"tomlo","gain":1.0,"pan":0.3},"anvil":{"drum":"anvil","gain":0.7},"crash":{"drum":"crash","gain":0.8},"horn":{"inst":"brass","gain":0.8}
+  },
+  "parts":{
+    "enter":{"chords":"Dm Dm Eb Dm","bell":"0! - - - - - - - - - - - - - - -","choir":"x---------------","sub":"0 - - - - - - - - - - - - - - -","drum":"X...............|X...............|X...............|X.......X...X.X.","tomlo":"................|............x.xx|................|....x.x.x.xxxxxx"},
+    "fight":{"chords":"Dm Eb Dm Cm","bell":["0! - - - - - - - - - - - - - - -",". . . . . . . . . . . . . . . ."],"organ":"X---..X-..X-X---","bass":"0! . 0 . 0 0 . 0 . 0 0 . 1 . 0 .","sub":"0! - - - 0 - - - 0 - - - 0 - - -","chug":"0! 0 . 0 0 . 0 0 . 0 0 . 1 . 0 .","drum":"X..xx..xX..xx.x.","snare":"....X.......X...|....X.......X.xx","tom":"................|..........xx....","tomlo":"..x.....x.....x.","anvil":"x.......x.......","crash":"X...............|................|................|................"},
+    "kneel":{"chords":"Dm Eb Dm Cm Bb Eb Gm A7","bell":["0! - - - - - - - - - - - - - - -",". . . . . . . . . . . . . . . ."],"choir":"x---------------","organ":"x-------x-------","bass":"0! . 0 . 0 0 . 0 . 0 0 . 0 . 7 .","sub":"0! - - - 0 - - - 0 - - - 0 - - -","chug":"0! 0 . 0 0 . 0 0 . 0 0 . 0 . 0 .","drum":"X..xx..xX..xx.x.","snare":"....X.......X...|....X.......X.xx","tom":"................|..........xxxx..","tomlo":"..x.....x.....x.","anvil":"x.......x.......","crash":"X...............|................|................|................|X...............|................|................|................",
+      "horn":["A4! - - - - - Bb4 - A4 - - - F4 - - -","~G4! - - - - - Bb4 - Eb5 - - - - - - -","D5! - - - - - Eb5 - D5 - - - A4 - - -","~C5! - - - - - G4 - Eb4 - - - - - - -","D5! - - - - - F5 - D5 - - - Bb4 - - -","~Eb5! - - - - - G5 - Eb5 - - - Bb4 - - -","D5! - - - G4 - Bb4 - D5 - - - F5 - - -","~E5! - - - - - - - C#5 - - - A4 - - -"]}
+  },
+  "order":["enter","fight","fight","kneel"],"loop":1
+}

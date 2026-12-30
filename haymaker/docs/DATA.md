@@ -527,6 +527,14 @@ within `window` ticks of each other: the second blow counts `dmg` times, the bod
 and the one that makes it `blows` is worth `last`, sends the body the length of the street (`push`) through whoever stands in
 it, and shakes `drop` out of it. `blows` 0 turns it off.
 
+`juggle_weight` is how much heavier a body in the air gets with every blow, and `juggle_scale` how much less each of them does than
+the one before. `lunge` is how far a blow goes to meet whoever it is meant for, `[units, units a tick at most]`: `hero` and `foe` for the first
+of a chain, `chain` for all after it. `flight` is how a launched body goes: `lift` and `again` are the speed
+upwards where the hit names none, off the ground and for one more blow in the air; it leaves the fist `burst` times as fast as its push
+and settles to `cruise` of it. `meter` is what fills the super meter, which is full at 100: `hit` for a blow that lands and `dmg` for every
+point it does, `hurt` for every point taken, `parry` for a blow turned aside, `slip` for one dodged at the last moment, `back`
+for something thrown that is sent back.
+
 `insets` is how long the small close-up panels stay on the page in a fight, against the usual;
 at 0 there are none. `lurk` is how far those who wait their turn stand in the dark and in the ink of the page, 0 to 1: whoever steps out of the row steps into colour. `frieze`, 0 to 1, goes all the way: ink and the shadow colour of the page, whatever they wear. It is off, because against a dark wall they are lost. `limp` is how loose a flying body is.
 `give` is how far a fight may spill over the edge of its own room, in units, before the page stops following it: it never

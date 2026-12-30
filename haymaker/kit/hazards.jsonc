@@ -15,8 +15,10 @@
   // Dragged along at ankle height. Said twice; after that they know.
   "wire":  {"way":"sweeps","warn":34,"top":9,"thick":8,"lift":3.9,"push":1.8,"fx":"zap","sfx":"zap","word":"FRIED!","heard":["tell","wire"],"call":"LIVE WIRE! JUMP!","sight":"line","color":"#7fe9ff"},
 
-  // The great lamp, going round once in two times `every`. It hurts nobody.
-  "glare": {"does":"blinds","word":"BLINDED!","heard":["","sweep"],"sight":"unseen"},
+  // The great lamp, going round once in two times `every`. It hurts nobody. The
+  // sparks on the floor under it are as old as the lamp, and nobody seems to have
+  // meant them: "unseen" takes them away.
+  "glare": {"does":"blinds","word":"BLINDED!","heard":["","sweep"],"sight":"sparks","color":"#7fe9ff"},
 
   // A floor that goes somewhere.
   "belt":  {"does":"carries","sight":"unseen"},

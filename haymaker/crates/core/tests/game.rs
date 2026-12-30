@@ -1926,7 +1926,7 @@ fn a_blocked_blow_moves_the_man() {
         let f = &mut w.actors[i];
         (f.x, f.z, f.y, f.face, f.st) = (x + 74.0, z, 0.0, -1.0, St::Idle);
         w.actors[0].face = 1.0;
-        let (mut full, mut from, mut met, mut held, mut moved) = (w.actors[i].guard, 0.0, 0, 0, 0.0f32);
+        let (mut full, mut from, mut met, mut held, mut moved, mut seen) = (w.actors[i].guard, 0.0, 0, 0, 0.0f32, 0);
         for t in 0..160 {
             let key = if t % 9 == 0 { btn::HIT } else { 0 };
             w.step(&[Input { held: key, pressed: key }]);
@@ -1941,6 +1941,7 @@ fn a_blocked_blow_moves_the_man() {
             }
             if met == 1 {
                 moved = moved.max(f.x - from);
+                seen += (w.kits[f.kit].clips[f.clip].name == "blocked") as u32;
             }
             if f.st == St::Stun {
                 break;
@@ -1949,6 +1950,7 @@ fn a_blocked_blow_moves_the_man() {
         assert!(met >= 2, "{hero}: one blow on the shield and the next found nothing");
         assert!((3..=5).contains(&held), "{hero}: they stood still for {held}");
         assert!((10.0..34.0).contains(&moved), "{hero}: sent him back {moved}");
+        assert!(seen >= 8, "{hero}: the shield is seen to give for {seen} ticks");
     }
 }
 

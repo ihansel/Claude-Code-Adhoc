@@ -12,7 +12,7 @@ use haymaker_forge::mesh::Mesh;
 use haymaker_forge::model::Model;
 use haymaker_forge::scenery::{self, Way};
 use crate::lift::Trick;
-use haymaker_forge::sets::{self, stamp, Piece, SET_SCALE};
+use haymaker_forge::sets::{stamp, Piece, SET_SCALE};
 use haymaker_forge::skin::{stature, Bind, Mat};
 use haymaker_forge::{letter, props};
 use std::collections::{HashMap, HashSet};
@@ -304,10 +304,7 @@ impl Art {
         if let Some(g) = self.geo.get(&key) {
             return *g;
         }
-        let m = match p.kit.as_str() {
-            "skyline" | "rooftops" | "harbor" => scenery::far(&q, row),
-            _ => scenery::mesh(&sets::sculpt(&q), Way { row, px: 0.006, wall: true, thing: false }),
-        };
+        let m = scenery::piece(&q, row);
         self.tris += m.i.len() / 3;
         let g = Geo::new(&m);
         self.geo.insert(key, g);

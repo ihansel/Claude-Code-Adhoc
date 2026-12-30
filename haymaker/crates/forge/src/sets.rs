@@ -10,6 +10,7 @@ use serde_json::Value;
 use std::collections::BTreeMap;
 
 mod cannery;
+mod castle;
 mod club;
 mod tower;
 
@@ -371,6 +372,20 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
         "hoist" => tower::hoist(&mut b, p),
         "lamproom" => tower::lamproom(&mut b, p),
         "lens" => tower::lens(&mut b, p),
+        "rampart" => castle::rampart(&mut b, p),
+        "gatehouse" => castle::gatehouse(&mut b, p),
+        "tower" => castle::tower(&mut b, p),
+        "hall" => castle::hall(&mut b, p),
+        "palisade" => castle::palisade(&mut b, p),
+        "cottage" => castle::cottage(&mut b, p),
+        "tree" => castle::tree(&mut b, p),
+        "brazier" => castle::brazier(&mut b),
+        "torch" => {
+            let x = b.w * 0.5;
+            castle::torch(&mut b, x, 1.6, 0.0)
+        }
+        "banner" => castle::banner(&mut b, p),
+        "stakes" => castle::stakes(&mut b),
         _ => b.wall(WALL, 0.0, 0.0, p.w.max(60.0) / SET_PPM, 3.9, 0.0, Bump::Brick(0.30, 0.13)),
     }
     for q in &mut b.parts {
@@ -381,7 +396,7 @@ pub fn sculpt(p: &Piece) -> Vec<Part> {
 /// Kits the Workshop can offer.
 /// Arguments that only touch the palette.
 pub const COLOURS: [&str; 3] = ["color", "neon", "paint"];
-pub const KITS: [&str; 33] = ["lifeboat", "cannery", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "breach", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
+pub const KITS: [&str; 44] = ["rampart", "gatehouse", "tower", "hall", "palisade", "cottage", "tree", "brazier", "torch", "banner", "stakes", "lifeboat", "cannery", "chains", "drape", "bandstand", "bar", "booth", "foyer", "palm", "ropes", "beacon", "ferry", "reef", "shop", "alley", "warehouse", "icehouse", "tramcab", "boxcar", "rail", "tunnel", "parapet", "breach", "hut", "lighthouse", "post", "nets", "bollards", "arch", "shaft", "hoist", "lamproom", "lens"];
 
 fn shop(b: &mut B, p: &Piece) {
     let w = b.w;

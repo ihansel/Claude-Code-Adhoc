@@ -44,11 +44,13 @@ pub mod mat {
 #[serde(default, deny_unknown_fields)]
 pub struct Look {
     pub build: Build,
-    /// bare, tank, singlet, crop, tee, shirt, longsleeve, hoodie
+    /// bare, tank, singlet, crop, tee, shirt, longsleeve, hoodie, mail
     pub top: String,
     /// none, vest, jacket, coat, cloak (a jacket with a boat cloak from the
     /// shoulders), oilskin (buttoned to the chin, a cape to it, candle fat in
-    /// `eye` down the cape and along the hem), robe, gown (cut as a fish's tail, scales and all), lifevest, plate
+    /// `eye` down the cape and along the hem), robe, gown (cut as a fish's tail, scales and all), lifevest, plate,
+    /// breastplate (its lips gilt in the accent colour), tabard (over mail, to
+    /// the knee: `over`, hemmed in `over2`)
     pub over: String,
     /// Sleeve length of the outer layer, 0 none .. 1 wrist.
     pub sleeve: f32,
@@ -71,7 +73,8 @@ pub struct Look {
     /// and gums `over2`, teeth `eye`, eyes `glow`), welder (a mask with a grin painted on it in the lip colour),
     /// lantern (a ship's lamp for a head: the glass is `glow`), bicorne (laced
     /// in the accent colour), drowned (no shape left in it, a brim that hangs,
-    /// and candle fat in `eye` run down over all of it)
+    /// and candle fat in `eye` run down over all of it), and in steel: greathelm,
+    /// nasal, kettle, sallet; crown (in the accent colour, its stones `glow`)
     pub hat: String,
     /// Any of: stubble, moustache, handlebar, walrus, goatee, chops, beard,
     /// bigbeard, seabeard (to the belt, and it swings), bolt (a moustache waxed into lightning), lens (a lamp for a
@@ -106,7 +109,11 @@ pub struct Look {
     /// in `glow`), jaws (a shark's, worn as a collar: `leather`, teeth `over2`),
     /// starfish (in the hair, over the near ear), mitt (a boxing glove on the
     /// near hand only, in the accent colour), hull (rubber waders up over the
-    /// belly to the ribs, in the colour of the legs; its `mark` is in `legs2`)
+    /// belly to the ribs, in the colour of the legs; its `mark` is in `legs2`),
+    /// cape (to the heels, lined with `over2`), shield and roundshield (on the
+    /// far forearm: `over`, charged with `over2`), greaves, scabbard, coif (a hood
+    /// of mail), plume (on a helm, in the accent colour), pale (a stripe of
+    /// `over2` down a tabard)
     pub gear: Vec<String>,
     /// Printed on the back of what they wear over the rest, small on its
     /// breast, and large on an apron, a bib or a hull: none, rook, moon, undertow,

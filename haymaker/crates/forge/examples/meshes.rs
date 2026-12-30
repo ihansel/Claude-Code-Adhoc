@@ -74,10 +74,7 @@ fn main() {
             if !seen.insert(id.clone()) {
                 continue;
             }
-            let far = matches!(q.kit.as_str(), "skyline" | "rooftops" | "harbor");
-            jobs.push((format!("piece {k}/{} {:08x}", q.kit, sets::stamp(&id)), Box::new(move || {
-                if far { scenery::far(&q, 0) } else { scenery::mesh(&sets::sculpt(&q), Way { row: 0, px: 0.006, wall: true, thing: false }) }
-            })));
+            jobs.push((format!("piece {k}/{} {:08x}", q.kit, sets::stamp(&id)), Box::new(move || scenery::piece(&q, 0))));
         }
     }
 

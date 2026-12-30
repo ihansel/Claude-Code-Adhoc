@@ -1,5 +1,6 @@
 //! Sculpts for things: weapons, crates, food, the odd frozen fish.
 
+use crate::arms;
 use crate::look::mat;
 use crate::math::*;
 use crate::sdf::*;
@@ -17,6 +18,11 @@ fn rod(a: V3, b: V3, r1: f32, r2: f32) -> Prim {
     Prim::bone(a, b, r1, r2, 0.0)
 }
 
+/// The number a model's name ends in.
+fn worn(model: &str) -> usize {
+    model.bytes().last().map_or(0, |b| if b.is_ascii_digit() { (b - b'0') as usize } else { 0 })
+}
+
 /// How far a round thing may be from round, in metres: what is made of a hundred
 /// others doesn't have to be as fine as one that is held up to the light.
 pub fn fine(model: &str) -> f32 {
@@ -24,14 +30,15 @@ pub fn fine(model: &str) -> f32 {
 }
 
 /// Every model there is.
-pub const MODELS: [&str; 71] = [
+pub const MODELS: [&str; 87] = [
     "pipe", "oar", "knife", "bottle", "swordfish", "baton", "mic", "note", "anchor", "hatch", "hatch1", "hatch2",
     "harpoon", "iron", "coil0", "coil1", "coil2", "coil3", "flare", "crate", "barrel", "drum", "pot", "net", "heap",
     "fish", "winch", "drumwheel", "press", "press_jaw", "tin", "bigtin", "matin", "tinlid", "blown", "filleter",
     "redglove", "car0", "car1", "car2", "car3", "car4", "hubcap", "fender", "icebox", "bin", "chips", "dumplings",
     "apple", "purse", "star", "i_fist", "i_heart", "i_boot", "i_star", "i_ring", "i_flame", "i_bomb", "i_clock",
     "i_shield", "i_spike", "i_pipe", "i_wind", "plank", "shard", "gallows", "gibbet", "wrecklamp", "darklamp", "link",
-    "puddle",
+    "puddle", "sword", "greatsword", "dagger", "axe", "mace", "spear", "halberd", "torch", "shield", "shield1",
+    "shield2", "roundshield", "roundshield1", "roundshield2", "chest", "ham",
 ];
 
 /// Weapons lie along +X with the grip at the origin; everything else stands on
@@ -413,6 +420,19 @@ pub fn parts(model: &str) -> Vec<Part> {
             }
             v
         }
+        "sword" => arms::sword(),
+        "greatsword" => arms::greatsword(),
+        "dagger" => arms::dagger(),
+        "axe" => arms::axe(),
+        "mace" => arms::mace(),
+        "spear" => arms::spear(),
+        "halberd" => arms::halberd(),
+        "torch" => arms::torch(),
+        // Carried like a door. The number is how much of a fight they have seen.
+        "shield" | "shield1" | "shield2" => arms::shield(false, worn(model)),
+        "roundshield" | "roundshield1" | "roundshield2" => arms::shield(true, worn(model)),
+        "chest" => arms::chest(),
+        "ham" => arms::ham(),
         "plank" => vec![part(mat::WOOD).add(at(Shape::Box(v3(0.14, 0.022, 0.03), 0.006), 0.0, 0.0, 0.0)).bump(Bump::Hair(0.02, 80.0), M3::ID, V3::ZERO)],
         "shard" => vec![part(mat::METAL).add(at(ell(0.07, 0.035, 0.03), 0.0, 0.0, 0.0))],
         "gallows" => crate::gallows::gallows(false),

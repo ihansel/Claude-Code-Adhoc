@@ -21,7 +21,8 @@ const EARLY: f64 = 0.06;
 /// slowly; it never falls further and further behind.
 const MOST: f64 = 6.0;
 /// A pause longer than this many milliseconds was no frame: a page brought back
-/// or a stage being built. Nobody wants to have missed the part in between.
+/// or a stage being built. Nobody wants to have missed the part in between. Two
+/// of them in a row are a machine that is that slow.
 const PAUSE: f64 = 250.0;
 
 #[derive(Clone, Debug, Default)]
@@ -33,6 +34,8 @@ pub struct Beat {
     /// number of them or a whole fraction of one.
     even: Option<f64>,
     skip: bool,
+    /// The last frame was that long.
+    long: bool,
 }
 
 impl Beat {
@@ -44,7 +47,8 @@ impl Beat {
     /// A frame, `dt` milliseconds after the last. Says how many ticks to run
     /// before it is drawn, and how far to draw from the last but one to the last.
     pub fn frame(&mut self, dt: f64) -> (u32, f32) {
-        let on = if std::mem::take(&mut self.skip) || dt > PAUSE {
+        let long = std::mem::replace(&mut self.long, dt > PAUSE);
+        let on = if std::mem::take(&mut self.skip) || dt > PAUSE && !long {
             self.even.unwrap_or(1.0).min(1.0)
         } else {
             self.watch(dt);
@@ -183,6 +187,12 @@ mod tests {
             assert!(b.frame(190.0).0 <= 6);
         }
         assert!(b.frame(TICK).0 <= 2);
+    }
+    #[test]
+    fn three_frames_a_second_are_no_pause() {
+        let mut b = Beat::default();
+        let n: u32 = (0..30).map(|_| b.frame(333.0).0).sum();
+        assert!(n >= 29 * 6, "{n} ticks in ten seconds");
     }
     #[test]
     fn nobody_misses_what_happened_behind_a_loading_screen() {

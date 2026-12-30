@@ -138,6 +138,9 @@ impl Art {
             }
             keep
         });
+        // Lowest first, in whatever order the map held them: which signs flicker
+        // goes by the number of their row (`scenery::mesh`).
+        free.sort_unstable_by(|a, b| b.cmp(a));
     }
 
     // ---- people -------------------------------------------------------------

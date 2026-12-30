@@ -984,6 +984,7 @@ impl App {
             let (top, step) = match rows.len() { 0..=6 => (198.0, 24.0), 7 => (186.0, 24.0), 8 => (184.0, 21.0), _ => (177.0, 19.5) };
             for (i, t) in rows.iter().enumerate() {
                 let y = top + i as f32 * step;
+                let t = self.data.story.word(t);
                 let q = ease(((self.t - 60.0 - i as f32 * 2.0) / 9.0).clamp(0.0, 1.0)).max((self.t > 90.0) as i32 as f32);
                 if i == sel {
                     let p = 1.0 + 0.03 * (self.clock * 0.13).sin();
@@ -1055,6 +1056,7 @@ impl App {
         let mut u = Ui::new(&self.ty);
         u.rect(0.0, 0.0, W, H, PAPER, 1.0);
         let ask = if train { "WHO IS TRAINING?" } else if self.long { "WHO STAYS UP?" } else if self.pal && lock[0] > 0 { "AND WHO GOES ALONG?" } else { "WHO GOES TO THE POINT?" };
+        let ask = self.data.story.word(ask);
         let aw = self.ty.width(Face::Head, ask) * 1.15 + 64.0;
         u.fill(Fin::Brush, -14.0, 7.0, aw * ease((self.t / 12.0).min(1.0)), 31.0, al4(INK, 1.0), al4(INK, 1.0), 0.0, 0.0);
         u.scaled(Face::Head, 16.0, 28.6, ask, Al::L, WHITE.alpha((self.t / 12.0).min(1.0)), 1.15);
@@ -1932,7 +1934,7 @@ impl App {
                 u.text(Face::Small, W / 2.0, 134.0, &format!("SCORE {}    BEST COMBO {}    TIME {}:{:02}    CONTINUES {}", h.e.score, h.best, s / 60, s % 60, self.camp.credits), Al::C, WHITE.alpha(k));
             }
         }
-        u.text(Face::Small, W / 2.0, H - 13.0, "TIDEBREAKERS runs on HAYMAKER, a beat-em-up engine written from scratch in Rust.", Al::C, ink(INK).bare());
+        u.text(Face::Small, W / 2.0, H - 13.0, &format!("{} runs on HAYMAKER, a beat-em-up engine written from scratch in Rust.", self.data.story.title), Al::C, ink(INK).bare());
         out.push(Page::Flat(u.q));
     }
 

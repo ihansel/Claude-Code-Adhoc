@@ -485,9 +485,12 @@ pub fn hoists(v: &mut View, w: &World, art: &mut Art, alpha: f32, t: f32) {
         let ran = if r.ran > 0 { r.ran as f32 - 1.0 + alpha } else { 0.0 };
         let turn = 46.0 * (1.0 - (-ran / 34.0).exp());
         let row = v.bones.rigid(&M3::rot_z(-turn + 0.3), V3::ZERO, 1.0);
-        let mut b = Body::new(wheel, paint, row, hub);
-        b.ink = 0.9;
-        v.bodies.push(b);
+        // One that is sculpted in the game's own file has its wheel on it.
+        if w.data.items.get(&h.item).is_none_or(|i| !i.model.starts_with(':')) {
+            let mut b = Body::new(wheel, paint, row, hub);
+            b.ink = 0.9;
+            v.bodies.push(b);
+        }
         let top = |x: f32| v3(x, 7.2, world(0.0, 0.0, h.z).z);
         if let Some((x, y, lean)) = w.slung(n, alpha) {
             let foot = world(x, 0.0, h.z);

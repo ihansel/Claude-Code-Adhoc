@@ -57,24 +57,26 @@ fn who(two: &[&str]) -> Vec<Entry> {
 }
 
 /// One stage from door to door, and what it boils down to.
-pub fn trace(g: &Rc<GameData>, kits: &Rc<Vec<Kit>>, st: &str, two: &[&str], seed: u32, most: u64) -> (u64, u64) {
+pub fn trace(g: &Rc<GameData>, kits: &Rc<Vec<Kit>>, st: &str, two: &[&str], seed: u32, most: u64) -> (u64, u64, u64) {
     let mut w = World::new(g.clone(), kits.clone(), st, &who(two), seed);
     let mut b: Vec<Bot> = two.iter().enumerate().map(|(n, _)| Bot::new(0.8 - n as f32 * 0.2)).collect();
-    let mut h = Fnv(0xcbf2_9ce4_8422_2325);
+    // One that knows only what a player could, and one that knows every field: a
+    // rewrite that moves fields about changes the second and never the first.
+    let (mut seen, mut h) = (Fnv(0xcbf2_9ce4_8422_2325), Fnv(0xcbf2_9ce4_8422_2325));
     while w.run.phase != Phase::Done && !w.run.over && w.tick < most {
         let i: Vec<Input> = b.iter_mut().enumerate().map(|(n, b)| b.play(&w, n)).collect();
         w.step(&i);
         w.paused = false;
         for e in w.events.drain(..) {
-            let _ = write!(h, "{e:?}");
+            let _ = write!(seen, "{e:?}");
         }
-        let _ = write!(h, "{:x}", w.hash());
+        let _ = write!(seen, "{:x}", w.hash());
         // All of it now and then: Debug prints a float so that it reads back exactly.
         if w.tick % 16 == 0 {
             let _ = write!(h, "{:?}{:?}{:?}{:?}{:?}", w.actors, w.things, w.props, w.fires, w.rng);
         }
     }
-    (h.0, w.tick)
+    (seen.0, h.0, w.tick)
 }
 
 /// What a tick costs: time, and what it asks the heap for. The bot is timed

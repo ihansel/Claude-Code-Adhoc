@@ -848,8 +848,8 @@ fn main() {
                 let g = Rc::new(load());
                 let kits: Rc<Vec<Kit>> = Rc::new(g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).unwrap()).collect());
                 let two: Vec<&str> = two.iter().map(|s| s.as_str()).collect();
-                let (h, t) = trace::trace(&g, &kits, s, &two, 4242, 60 * 60 * 5);
-                format!("{s} {} {t} {h:016x}", two.join("+"))
+                let (seen, all, t) = trace::trace(&g, &kits, s, &two, 4242, 60 * 60 * 5);
+                format!("{s} {} {t} {seen:016x} {all:016x}", two.join("+"))
             });
             match a.get(2) {
                 Some(f) if std::path::Path::new(f).exists() => {

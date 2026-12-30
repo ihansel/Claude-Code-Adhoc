@@ -32,5 +32,5 @@ pub use stage::*;
 pub use story::*;
 pub use check::{CUES, MOODS, WAYS};
 pub use files::*;
-pub(crate) use typed::Step;
+pub use typed::{typed, way, Step};
 pub use load::*;

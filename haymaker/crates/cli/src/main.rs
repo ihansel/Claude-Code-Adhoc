@@ -1,9 +1,12 @@
 //! The bench: check data, playtest with bots, render sound, put the build
 //! together.
 
+mod new;
+mod schema;
 mod trace;
 
 use haymaker_core::bot::Bot;
+use haymaker_core::data::{typed, way};
 use haymaker_core::kit::Kit;
 use haymaker_core::stage::{Entry, Phase};
 use haymaker_core::*;
@@ -552,6 +555,13 @@ fn brawl(st: &str, h: &str, runs: u32, skill: f32) -> Brawl {
     c
 }
 
+/// The first in the order of the files who comes in a wave: somebody to hit.
+fn trouble(g: &GameData) -> Option<String> {
+    let mut all: Vec<_> = g.fighters.iter().filter(|(_, f)| !f.hero).collect();
+    all.sort_by_key(|(_, f)| f.order);
+    all.first().map(|(k, _)| k.to_string())
+}
+
 /// Which presses land on somebody who stands still, from how far away: one
 /// letter for each press, a dot where it found nothing but air.
 fn reach(h: &str, foe: &str) -> Vec<String> {
@@ -575,7 +585,7 @@ fn reach(h: &str, foe: &str) -> Vec<String> {
         let mut row = format!("{h:8} {name:28}");
         for from in FROM {
             let e = Entry { fighter: h.into(), lives: 9, ..Entry::default() };
-            let mut w = World::new(g.clone(), kits.clone(), "fishmarket", &[e], 5);
+            let mut w = World::new(g.clone(), kits.clone(), g.story.nodes.iter().map(|n| &n.stage).find(|s| !s.is_empty()).unwrap_or_else(|| quit("the story has no stage to stand on")), &[e], 5);
             (w.calm, w.still) = (true, true);
             for _ in 0..180 {
                 w.step(&[Input::default()]);
@@ -766,9 +776,45 @@ fn main() {
         }
         return;
     }
+    if a.get(1).is_some_and(|s| s == "new") {
+        match new::new(a.get(2).map_or("", |s| s)) {
+            Ok(s) => println!("{s}"),
+            Err(e) => quit(&e),
+        }
+        return;
+    }
+    if a.get(1).is_some_and(|s| s == "schema") {
+        // The shape of the data files, for an editor: schema [folder, or one of them]
+        let all = schema::schemas();
+        match a.get(2) {
+            Some(n) if !n.contains('/') && all.iter().any(|s| s.0 == n) => println!("{:#}", all.iter().find(|s| s.0 == n).unwrap().1),
+            Some(to) => {
+                std::fs::create_dir_all(to).unwrap_or_else(|e| quit(&format!("{to}: {e}")));
+                for (n, s) in &all {
+                    std::fs::write(format!("{to}/{n}.json"), format!("{s:#}\n")).unwrap_or_else(|e| quit(&format!("{to}: {e}")));
+                }
+                println!("{} schemas in {to}", all.len());
+            }
+            None => println!("{}", all.iter().map(|(n, s)| format!("{n:8} {}", s["title"].as_str().unwrap_or(""))).collect::<Vec<_>>().join("\n")),
+        }
+        return;
+    }
     let g = load();
     match a.get(1).map(|s| s.as_str()).unwrap_or("check") {
         "check" => {
+            // The sound is not the simulation's business, so it is looked at here.
+            let mut bad = vec![];
+            fn hear<T: serde::de::DeserializeOwned + Default>(v: &serde_json::Value, file: &str, bad: &mut Vec<String>) -> T {
+                typed(v, |p, e| bad.push(format!("{file}: {}: {e}", way(p))))
+            }
+            hear::<std::collections::BTreeMap<String, haymaker_synth::sfx::Patch>>(&g.sfx, "sounds.jsonc", &mut bad);
+            hear::<haymaker_synth::song::Band>(&g.band, "band.jsonc", &mut bad);
+            for (k, v) in &g.songs {
+                hear::<haymaker_synth::song::Song>(v, &format!("songs/{k}.jsonc"), &mut bad);
+            }
+            if !bad.is_empty() {
+                quit(&bad.join("\n"));
+            }
             // Every fighter compiled and sculpted, as the game does it at load.
             let ids: Vec<String> = g.fighters.keys().cloned().collect();
             let t0 = std::time::Instant::now();
@@ -952,6 +998,9 @@ fn main() {
         }
         "night" => {
             // How long bots last in the long night: night [nights] [skill]
+            if g.night.places.is_empty() {
+                quit("this game has no long night: there are no places in night.jsonc");
+            }
             let runs: u32 = a.get(2).and_then(|s| s.parse().ok()).unwrap_or(8);
             let skill: f32 = a.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.8);
             let heroes: Vec<String> = g.fighters.iter().filter(|(_, f)| f.hero).map(|(k, _)| k.clone()).collect();
@@ -1060,7 +1109,7 @@ fn main() {
         }
         "reach" => {
             // What lands on whom from how far: reach [foe]
-            let foe = a.get(2).cloned().unwrap_or("grit".into());
+            let foe = a.get(2).cloned().or_else(|| trouble(&g)).unwrap_or_else(|| quit("there is nobody to hit"));
             let ids: Vec<String> = g.fighters.iter().filter(|f| f.1.hero).map(|f| f.0.clone()).collect();
             println!("{:37}  36, 52, 68, 84, 100 and 120 units away", "");
             for l in parallel(&ids, |h| reach(h, &foe)).into_iter().flatten() {
@@ -1079,6 +1128,6 @@ fn main() {
                 println!("{name:26} {sum:6.1} cm in all   worst tick {worst:5.1} cm at {when}");
             }
         }
-        x => eprintln!("unknown command {x}. Try: check, play, night, crowd, brawl, feet, reach, apply, dist, songs, sounds"),
+        x => eprintln!("unknown command {x}. Try: new, check, schema, play, night, crowd, brawl, lull, feet, reach, apply, dist, songs, sounds, trace, bench"),
     }
 }

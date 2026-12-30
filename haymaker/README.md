@@ -109,6 +109,7 @@ For code: [the simulation](docs/EXTEND-sim.md), [enemies' heads](docs/EXTEND-ai.
     $H bench                     # what a tick costs, a save, and going back eight frames
     $H record fight.json lighthouse rook+juno   # write a fight down
     $H replay fight.json         # play it again: is it the same to the bit?
+    node web/same.mjs           # does the built page fight the same fight as the bench?
     $H songs read                # look for notes that clash with their chord
     $H songs folder              # render the music to WAV
     cargo test --profile quick   # every move, every stage, every road through the story

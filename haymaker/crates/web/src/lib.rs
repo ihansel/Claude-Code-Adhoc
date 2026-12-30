@@ -133,3 +133,16 @@ pub unsafe extern "C" fn cmd(p: *mut u8, n: usize) {
     };
     env::reply(r.to_string().as_bytes());
 }
+
+/// Plays a fight that was written down by the bench. 0 if it is the same one to
+/// the bit, else the tick by which it was not; -1 if it cannot be read. For
+/// `web/same.mjs`, which is how we know the page plays what the bench measures.
+#[no_mangle]
+pub unsafe extern "C" fn replay(p: *mut u8, n: usize) -> i32 {
+    use haymaker_core::{data::{Files, GameData}, kit::Kit, replay::Replay};
+    let Ok(r) = serde_json::from_slice::<Replay>(&take(p, n)) else { return -1 };
+    let Ok(g) = GameData::load(&Files::default()) else { return -1 };
+    let kits: Option<Vec<Kit>> = g.fighters.iter().map(|(k, f)| Kit::build(k, f, &g.anims).ok()).collect();
+    let Some(kits) = kits else { return -1 };
+    r.play(&std::rc::Rc::new(g), &std::rc::Rc::new(kits), |_| {}).map_or_else(|t| t as i32, |_| 0)
+}

@@ -29,7 +29,7 @@ Lengths are stage units: the screen is 640 x 360 of them, and 80 make a metre. T
 | `tints` | Named sets of palette changes: the classic recoloured tougher version |
 | `kin` | The rest of the gang, so that four of them are four people. See below |
 | `beaten` | Who they turn into at half their health. See below |
-| `stats` | `hp walk run depth jump power weight poise guard grab score`. `poise` is how much they shrug off before flinching. `guard` is a shield: it takes that much from the front, then breaks and drops what they `wields` |
+| `stats` | `hp walk run depth jump power weight poise guard grab score`. `poise` is how much they shrug off before flinching. `guard` is a shield: it takes that much from the front, then breaks and drops what they `wields`. A hero's grows back over eight seconds, and is spent by blocking |
 | `binds` | Which move answers which input |
 | `moves` | See below |
 | `brain` | How they fight when nobody is holding the pad. `flees` makes them run off after that many frames, and `sack` lists the items that spill out when somebody stops them. `ring` is how near they wait for a turn. For a boss: `opener`, `floors`, `answer`, `juggles`. All of it in [EXTEND-ai.md](EXTEND-ai.md) |
@@ -48,15 +48,15 @@ clothes sculpt the body again.
 | Field | Takes |
 |---|---|
 | `hair` | `bald buzz short flattop slicked spiky mohawk undercut ponytail topknot bun braid twintails bob long waves mane curly afro dreads shock quiff whip loaf fallen` |
-| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne fishhead drowned` |
+| `hat` | `none beanie cap bucket bandana durag captain hood souwester helmet diver hankie topper welder lantern bicorne fishhead drowned greathelm nasal kettle sallet crown` |
 | `top` | `bare tank singlet crop tee shirt longsleeve hoodie mail` |
-| `over` | `none vest jacket coat cloak robe gown lifevest plate bell oilskin`; `sleeve` sets its length, 0 to 1 |
+| `over` | `none vest jacket coat cloak robe gown lifevest plate bell oilskin breastplate tabard`; `sleeve` sets its length, 0 to 1 |
 | `legs` | `jeans cargo baggy bells camo shorts trunks tights overalls` |
 | `shoes` | `boots ankle sneakers waders heels bare` |
 | `hands` | `bare wraps gloves fingerless gauntlets opera boxing rubbers` |
 | `face` | Any of `stubble moustache handlebar walrus goatee chops beard bigbeard seabeard mask kerchief gasmask shades goggles eyepatch scar lipstick warpaint stripesface plaster cigar wisps bulbnose hooknose brokennose broadnose bolt lens ruddy freckles mole fulllips heavylids stare smirk sour pebbles roundcheeks` |
 | `blacks` | How the shadows lie on the face: `plain half jaw shards weathered soot under brim night fringe lamplit slash salt` |
-| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo blackwork stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe rows spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt pins hull lifering` |
+| `gear` | Any of `belt disc clasp studs title sash rope chain scarf suspenders bandolier satchel pouches pockets backpack tank apron padr padl epaulets armband bracers kneepads longwraps rings earrings badge tattoo blackwork stripe stripes plaid floral legcamo highcollar turtle tight panel long torn nofringe rows spikes fur knives loot candle anchor legplaid loadline bands toecaps horns headlamp jaws starfish mitt pins hull lifering peg cape shield roundshield greaves scabbard coif plume pale` |
 | `mark` | `none rook moon tide bones loadline`: printed in `over2` on the back of a vest, jacket, coat or robe and small on its breast, in black on the bib of an `apron` or of `overalls`, or in `legs2` on a `hull` |
 
 `disc`, `clasp`, `studs` and `title` (a champion's plate) are buckles for the `belt`. `padr` and `padl` are
@@ -295,7 +295,7 @@ changing a wave: more than about one tick in six with three bodies in one heap i
 | `stark` | Print it in ink and paper, keeping only the hottest colours |
 | `floor` `sky` | `asphalt deck flags tiles water void`, and `night stormsky` |
 | `floor.shadow` | What lies between the great lamp and the ground: `window crane rigging pillars`. It is never seen, only its shadow, in black across the floor |
-| `far` `mid` | Scrolling backdrops: `skyline harbor sea rooftops` |
+| `far` `mid` | Scrolling backdrops: `skyline harbor sea rooftops hills keep` |
 | `wall` `front` | Scenery behind the fight, and in front of it |
 | `lamps` | Real lights: they light the fighters. `mode`: `steady buzz flame ember pulse` |
 | `props` | Things to break. `holds` is what falls out |
@@ -311,8 +311,9 @@ printed in five colours, `["ink", "cool wash", "warm wash", "paper", "spot"]`, a
 washes from cool to warm. The spot colour is for neon, graffiti and lifebuoys. People and effects
 keep their own colours, which is why they stand out. Leave `page` out and it is mixed from the light.
 
-Scenery kits: `shop alley warehouse icehouse cannery chains tramcab boxcar rail tunnel parapet hut lighthouse
-post nets bollards arch ferry lifeboat reef beacon drape bandstand bar booth foyer palm ropes shaft hoist lamproom lens breach`. Each takes `x`, `w` and a `color`. Many take a
+Scenery kits: `shop alley warehouse icehouse factory chains tramcab boxcar rail tunnel parapet hut lighthouse
+post nets bollards arch ferry lifeboat reef beacon drape bandstand bar booth foyer palm ropes shaft hoist lamproom lens breach made rampart
+gatehouse tower hall palisade cottage tree brazier torch banner stakes`. Each takes `x`, `w` and a `color`. Many take a
 `sign`, a `neon` colour, and more: look at how the shipped stages use them.
 
 A fight starts when the camera reaches `x`. `waves` is a list of lists of arrivals:

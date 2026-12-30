@@ -269,7 +269,7 @@ impl Look {
     /// Whoever films a face steps back by as much.
     pub fn headroom(&self, k: Option<&Kin>) -> f32 {
         let hat = k.and_then(|k| k.hat.as_ref()).unwrap_or(&self.hat);
-        let over = match hat.as_str() { "fishhead" => 0.26, "drowned" => 0.07, "bicorne" => 0.05, _ => return 0.0 };
+        let over = match hat.as_str() { "fishhead" => 0.26, "drowned" => 0.07, "bicorne" => 0.05, w if w.starts_with(':') => 0.09, _ => return 0.0 };
         over * self.build.head * self.build.height / 1.82
     }
     pub fn has(&self, g: &str) -> bool {

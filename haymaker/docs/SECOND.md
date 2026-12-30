@@ -96,7 +96,8 @@ them. A set stands on y = 0 and its face looks towards +z.
   wrote the lists; what it wrote is plain data, and is what is kept.
 
 The sun is the night kit's moon: `"sky":{"kit":"night","stars":0,"moon":408,"moon_y":126,"moon_r":92}` prints a disc
-in the colour of the paper.
+in the colour of the paper. One with a radius of 900 is a white sky, which is the daylight of the belfry; any other sky
+of that kit is dark, whatever `mood.sky` says.
 
 ## 6. The inks
 

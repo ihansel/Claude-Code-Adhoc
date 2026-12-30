@@ -9,7 +9,7 @@
   },
   // Her paint runs, and the starfish has gone back to sea.
   "beaten": {"blacks":"soot","gear":["earrings"]},
-  "stats": {"hp":380,"walk":1.6,"run":4.4,"depth":1.1,"weight":1.5,"poise":40,"grab":false,"score":8000},
+  "stats": {"hp":368,"walk":1.6,"run":4.4,"depth":1.1,"weight":1.5,"poise":40,"grab":false,"score":8000},
   "wields": "mic",
   "moves": {
     "stand":  {"clip":"swing","windup":13,"trail":"item","cues":[{"at":5,"sfx":"whoosh"}],"glide":[{"at":4,"to":9,"vx":2.4}],"hits":[{"at":6,"to":13,"joint":"item","r":14,"dmg":3,"stun":26,"push":3.4,"stop":9,"react":"high","sfx":"hit_metal"}]},

@@ -12,7 +12,7 @@
   "shake": 1.0,
   "knockback": 1.0,
   "hero_damage": 1.15,
-  "enemy_damage": 0.51,
+  "enemy_damage": 0.485,
   "enemy_hp": 0.84,
   "buffer": 12,          // ticks an early press is remembered
   "chain_window": 26,    // ticks to continue a combo after a hit

@@ -12,7 +12,7 @@ use serde_json::{json, Map, Value};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 
-const SOURCES: [&str; 14] = [
+const SOURCES: [&str; 15] = [
     include_str!("../../core/src/data/hazard.rs"),
     include_str!("../../core/src/data/tuning.rs"),
     include_str!("../../core/src/data/moves.rs"),
@@ -20,6 +20,7 @@ const SOURCES: [&str; 14] = [
     include_str!("../../core/src/data/item.rs"),
     include_str!("../../core/src/data/stage.rs"),
     include_str!("../../core/src/data/story.rs"),
+    include_str!("../../core/src/data/shell.rs"),
     include_str!("../../core/src/night.rs"),
     include_str!("../../forge/src/look.rs"),
     include_str!("../../forge/src/rig.rs"),
@@ -67,7 +68,7 @@ fn defaults() -> BTreeMap<&'static str, Value> {
     }
     of![Tuning Mob Block Lunge Flight Meter Spite Duet HazardKind Stats Hit Glide Cue Beam Throw Shot Move Binds Tactic Brain Exit Ring Strike Fighter ItemDef Hung
         Spawn Encounter Tie PropAt Lesson Hazard Lamp Mood Bonus Brake Sluice Sling Hoist House Reef Stage
-        Cast Line Node Vista Panel Pick Story Rank Perk Show Night Place Folk Twist
+        Cast Line Node Vista Panel Pick Story Rank Shell Effect Stroke Perk Show Night Place Folk Twist
         Look Kin Stature Build Piece Song Track Band Inst Patch Layer Syl]
 }
 
@@ -247,6 +248,7 @@ pub fn schemas() -> Vec<(&'static str, Value)> {
         shape::<Named<HazardKind>>("hazards", "hazards.jsonc"),
         shape::<Named<Perk>>("perks", "perks.jsonc"),
         shape::<Story>("story", "story.jsonc"),
+        shape::<Shell>("shell", "shell.jsonc"),
         shape::<Night>("night", "night.jsonc"),
         shape::<Tuning>("tuning", "tuning.jsonc"),
         shape::<Song>("song", "songs/*.jsonc"),

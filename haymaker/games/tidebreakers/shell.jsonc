@@ -1,0 +1,10 @@
+// What this game says for the engine's own words, and what its long combos are called.
+{
+  "words": {
+    "WHO GOES?": "WHO GOES TO THE POINT?",
+    "GAME OVER": "THE LIGHT STAYS OUT",
+    "It is not over yet.": "The Marigold is still out there.",
+    "THE END": "THE LIGHT IS ON"
+  },
+  "combos": [[8, "NICE"], [15, "SALTY"], [25, "SAVAGE"], [40, "TIDAL"], [60, "TIDEBREAKER"]]
+}

@@ -115,7 +115,7 @@
     memo.clear(); names = null;
     const e = {};
     for (const k of new Set([...Object.keys(shipped), ...Object.keys(files)])) if (files[k] !== shipped[k]) e[k] = files[k] === undefined ? null : files[k];
-    HM.setEdits(e);
+    if (!HM.setEdits(e)) say('This browser has no room to keep your changes: they last until you leave the page.', true);
     if (changed.some((k) => k === 'band.jsonc')) HM.audio.forget();
     for (const k of changed) if (k.startsWith('songs/')) HM.audio.forget(k.slice(6, -6));
     chrome();

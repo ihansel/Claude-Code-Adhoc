@@ -16,7 +16,8 @@ write first and where the time goes.
 
 | File | Size | What is in it |
 |---|---|---|
-| `story.jsonc` | 6 KB | Title, the road from panel to stage to panel, what is said, and the game's own words for the engine's |
+| `story.jsonc` | 6 KB | Title, the road from panel to stage to panel, and what is said |
+| `shell.jsonc` | 0.3 KB | The game's own words for the engine's |
 | `tuning.jsonc` | 1 KB | A few dozen numbers that make it slower and heavier than the kit |
 | `items.jsonc` | 9 KB | Twenty things: six weapons, the bells, food, what can be broken |
 | `sounds.jsonc` | 2 KB | Four sounds. The other hundred are the kit's |
@@ -122,8 +123,8 @@ each other; the boss is in a mode whose second step is too close to the first. `
 ## 9. The story
 
 `story.jsonc` last, when it is known who these people are. Every panel needs a picture, and a scene is
-quickly made of pieces the stages already have. The scenes `title select ferry dawn` must exist. `words`
-swaps what the engine says for what this game would say: `"SALTY":"GRIM"`.
+quickly made of pieces the stages already have. The scenes `title select ferry dawn` must exist. In
+`shell.jsonc`, `words` swaps what the engine says for what this game would say, and `combos` names its long combos.
 
 ## 10. Look, play, look
 

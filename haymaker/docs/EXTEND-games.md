@@ -25,6 +25,7 @@ changes** under Files, save that and `$H --game mygame apply changes.json`.
 | `scenes/title.jsonc` | Wanted: it stands behind the title. `select`, `ferry` (game over) and `dawn` (credits) are shown there if they exist, and `title` if not |
 | `songs/<id>.jsonc` | No. Stages name theirs; `title select story over clear dawn` are asked for by the engine. A missing one of those is silence |
 | `shapes.jsonc` | No. Things built of parts, to be used again |
+| `shell.jsonc` | No. Other words for the engine's (`"GAME OVER"`, `"OVERBOARD!"`), names for combos, the title's list, own effects: [EXTEND-shell.md](EXTEND-shell.md) |
 | `perks.jsonc` | Only for `perk` nodes |
 | `night.jsonc` | Only for the Long Night. Without places in it the title does not offer it |
 | `tuning.jsonc` `anims.jsonc` `sounds.jsonc` `band.jsonc` | No. They are in the kit; write only what is different |

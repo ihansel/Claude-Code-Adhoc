@@ -105,7 +105,7 @@
     if (!box) return;
     raf = requestAnimationFrame(pad);
     if (!HM.input) return;
-    const b = HM.input.poll(1)[0], hit = b & ~held; held = b;
+    const p = HM.input.poll(1)[0], b = p & 65535, hit = b & ~held | p >>> 16; held = b;
     if (hit & (BTN.left | BTN.up)) go(at - 1);
     if (hit & (BTN.right | BTN.down | BTN.hit)) go(at + 1);
     if (hit & (BTN.special | BTN.dodge | BTN.start | BTN.jump)) leaving = true;

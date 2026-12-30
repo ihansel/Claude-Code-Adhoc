@@ -1,0 +1,18 @@
+// The screens around the fights, for every game: a game's own shell.jsonc lies
+// over this one. See docs/EXTEND-shell.md.
+{
+  // What the engine would say, and what is said here. Every word on a screen can
+  // be changed like this, and so can those that fly off a blow. {} is filled in.
+  "words": {},
+  // What is on the title's list. CONTINUE, READ YOUR COMIC and THE LONG NIGHT show
+  // when there is something to go on with, to read, or a night with places in it.
+  "title": ["CONTINUE", "READ YOUR COMIC", "1 PLAYER", "WITH A PARTNER", "2 PLAYERS", "THE LONG NIGHT", "TRAINING", "OPTIONS", "CREDITS"],
+  // Another song or scene where a screen asks for one by these names:
+  // title select story over clear dawn, and title select ferry dawn.
+  "songs": {},
+  "scenes": {},
+  // From how many blows a combo is called what.
+  "combos": [[8, "NICE"], [15, "SAVAGE"], [30, "UNREAL"]],
+  // What blows ("fx" of a hit) and cues of a game's own look and sound like.
+  "fx": {}
+}

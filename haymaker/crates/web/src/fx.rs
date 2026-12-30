@@ -1,10 +1,13 @@
 //! Sparks, dust, trails, splinters, rain. Nothing here can change a fight.
 
+use crate::house;
+use haymaker_core::data::Shell;
 use crate::render::*;
 use haymaker_core::sim::*;
 use haymaker_forge::color::{hex, Rgb};
 use haymaker_forge::math::*;
 use std::collections::{HashMap, VecDeque};
+use std::rc::Rc;
 
 #[derive(Clone, Debug)]
 pub struct Bit {
@@ -53,16 +56,12 @@ pub struct Pop {
     pub kind: u8,
     pub t: f32,
     pub id: u32,
+    max: f32,
 }
 impl Pop {
     /// Ticks until it is gone; the last ten of them it fades.
     pub fn life(&self) -> f32 {
-        match self.kind {
-            0 => 40.0,
-            1 => 30.0,
-            _ if self.text == "OVERBOARD!" => 40.0,
-            _ => 60.0,
-        }
+        self.max
     }
 }
 
@@ -128,6 +127,10 @@ pub struct Fx {
     said: u32,
     /// Whether the player allows flashes.
     pub flashy: bool,
+    /// What this game says its own blows and cues look like, and what they
+    /// want of others: a sound, and a jump of the page.
+    pub looks: Rc<Shell>,
+    pub asks: Vec<(String, f32)>,
     pub bolt: f32,
     next_bolt: f32,
     pub thunder: bool,
@@ -171,6 +174,8 @@ impl Fx {
             shouts: vec![],
             said: 0,
             flashy: true,
+            looks: house::now(),
+            asks: vec![],
             bolt: 0.0,
             next_bolt: 120.0,
             thunder: false,
@@ -341,7 +346,7 @@ impl Fx {
         }
         self.said += 1;
         self.shouts.clear();
-        self.shouts.push(Shout { at, text, c, size, lean, t: 0.0, max, id: self.said });
+        self.shouts.push(Shout { at, text: house::told(text), c, size, lean, t: 0.0, max, id: self.said });
     }
     /// A number, or a word that says what has happened and what to do about it.
     pub fn pop(&mut self, x: f32, y: f32, z: f32, text: String, kind: u8) {
@@ -358,9 +363,48 @@ impl Fx {
             self.shouts.retain(|s| s.size >= 1.0);
         }
         self.said += 1;
-        self.pops.push(Pop { x, y, z, text, kind, t: 0.0, id: self.said });
+        let max = match kind {
+            0 => 40.0,
+            1 => 30.0,
+            _ if text == "OVERBOARD!" => 40.0,
+            _ => 60.0,
+        };
+        self.pops.push(Pop { x, y, z, text: house::told(text), kind, t: 0.0, id: self.said, max });
     }
 
+    /// Draws what `shell.jsonc` says about a blow or a cue of that name.
+    pub fn show(&mut self, name: &str, x: f32, y: f32, z: f32, dir: f32, power: f32) {
+        let looks = self.looks.clone();
+        let Some(l) = looks.fx.get(name) else { return };
+        for s in &l.draw {
+            let (c, r) = (hex(&s.c), s.r + s.grow * power);
+            match s.what.as_str() {
+                "crack" => self.crack(x, y, z, r, c, s.t),
+                "rays" => self.rays(x, y, z, r, c, s.t),
+                "ring" => self.ring(x, y, z, r, c, s.t, false),
+                "floor" => self.ring(x, 1.0, z, r, c, s.t, true),
+                "streaks" => self.streaks(s.n, x, y, z, dir, c, s.speed),
+                "light" => self.light(x, y, z, r, c, 1.5, s.t),
+                "page" => self.panel(x, y, z, c, s.t),
+                "embers" => self.embers(x, y, z, s.n),
+                "dust" => self.dust(x, z, r > 20.0, 0.0),
+                "splash" => self.splash(x, z),
+                _ => {
+                    self.burst(x, y, z, r, c, s.t);
+                }
+            }
+        }
+        if !l.words.is_empty() && !self.shouts.iter().any(|s| s.t < 9.0) {
+            let s = l.words[self.rng.int(l.words.len() as u32) as usize].clone();
+            let c = if l.c.is_empty() { hex("#ffd23e") } else { hex(&l.c) };
+            self.word(world(x + dir * 24.0, y.max(70.0) + 76.0, z), s, c, if l.size > 0.0 { l.size } else { 0.66 }, 17.0);
+        }
+        self.kick = self.kick.max(l.kick);
+        self.white = self.white.max(l.flash * if self.flashy { 1.0 } else { 0.3 });
+        if !l.sound.is_empty() || l.shake > 0.0 {
+            self.asks.push((l.sound.clone(), l.shake));
+        }
+    }
     pub fn hit(&mut self, w: &World, x: f32, y: f32, z: f32, dir: f32, fx: &str, power: f32) {
         self.flurry = if w.hush > 0 { Some(self.flurry.unwrap_or(0.0)) } else { None };
         // The camera takes the punch too.
@@ -369,6 +413,17 @@ impl Fx {
         if power > 0.5 {
             self.shove[1].v -= power * 0.012;
         }
+        let looks = self.looks.clone();
+        let fx = match looks.fx.get(fx) {
+            Some(l) => {
+                self.show(fx, x, y, z, dir, power);
+                if l.like.is_empty() {
+                    return;
+                }
+                l.like.as_str()
+            }
+            None => fx,
+        };
         let gold = hex("#ffc24a");
         let hot = hex("#ff7a3a");
         let cyan = hex("#7fe9ff");

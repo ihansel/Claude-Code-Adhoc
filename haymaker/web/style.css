@@ -6,8 +6,11 @@ html, body { height: 100%; margin: 0; background: var(--night); color: var(--ink
 #stage { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; background: #0b090c; overflow: hidden; touch-action: none; }
 #game { display: block; outline: none; image-rendering: auto; }
 #load { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: linear-gradient(172deg, #0e0b10 0 61%, #ffc23a 61.2% 63%, #d9261c 63.2%); }
-#load p { margin: 0; color: var(--dim); max-width: 60ch; padding: 0 20px; text-align: center; white-space: pre-wrap; }
+#load p { margin: 0; color: var(--dim); max-width: 60ch; padding: 0 20px; text-align: center; white-space: pre-wrap; overflow-wrap: anywhere; }
 #load .mark { color: var(--ink); font-weight: 900; font-size: clamp(34px, 8vw, 84px); letter-spacing: -.02em; line-height: 1; font-style: italic; transform: rotate(-3deg) skewX(-4deg); text-shadow: 3px 4px 0 #d9261c; }
+#load .row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 10px; }
+#load button { min-height: 44px; padding: 0 16px; border: 2px solid var(--ink); background: #0e0b10; color: var(--ink); font: 700 14px/1 inherit; font-family: inherit; cursor: pointer; }
+#load button:hover { border-color: var(--tide); color: var(--tide); }
 .track { width: min(320px, 60vw); height: 10px; margin-top: 4px; border: 2px solid var(--ink); background: #0e0b10; transform: skewX(-22deg); overflow: hidden; }
 #bar { height: 100%; background: var(--tide); transform: scaleX(0); transform-origin: 0 0; transition: transform .2s; }
 #tools { position: absolute; right: 10px; top: 10px; display: flex; gap: 6px; opacity: 0; transition: opacity .25s; }

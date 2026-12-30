@@ -139,9 +139,6 @@ pub struct Story {
     /// The marks a fight is given, the best first: the first of them that asks
     /// for nothing that was not done.
     pub ranks: Vec<Rank>,
-    /// What the engine says in words of its own, and what this game says there
-    /// instead: `"SALTY": "GRIM"`.
-    pub words: BTreeMap<String, String>,
 }
 
 /// What a mark asks for. Whatever is left out is not asked.
@@ -176,10 +173,6 @@ pub struct Fought {
     pub combo: u32,
 }
 impl Story {
-    /// The engine's own word for something, unless the game has a better one.
-    pub fn word<'a>(&'a self, ours: &'a str) -> &'a str {
-        self.words.get(ours).map_or(ours, |w| w)
-    }
     /// The mark for a fight, and what the next one up still asked for.
     pub fn rank(&self, f: &Fought) -> (String, Option<(String, Vec<String>)>) {
         let short = |r: &Rank| -> Vec<String> {

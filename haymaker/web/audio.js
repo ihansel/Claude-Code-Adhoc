@@ -8,8 +8,9 @@ function makeAudio(renderSong) {
   const songs = new Map();          // name -> {base, battle, back, once}
   let want = '', now = null, level = [0, 0], mix = [0.8, 0.7], live = 0;
 
+  // A phone call leaves it 'interrupted' and not 'suspended': anything but running is woken.
   const start = () => {
-    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+    if (ctx) { if (ctx.state !== 'running' && ctx.state !== 'closed') ctx.resume().catch(() => {}); return; }
     const AC = self.AudioContext || self.webkitAudioContext;
     if (!AC) return;
     ctx = new AC({ latencyHint: 'interactive' });

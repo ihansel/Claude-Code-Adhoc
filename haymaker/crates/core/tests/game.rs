@@ -520,6 +520,10 @@ fn mistakes_are_named() {
         ("story.jsonc", "\"next\":\"s1\"", "\"next\":\"s99\"", "story.jsonc: nodes[0].next: no node called \"s99\""),
         ("story.jsonc", "\"stage\":\"tram\"", "\"stage\":\"trm\"", ".stage: no file in stages/ called \"trm\"; did you mean \"tram\"?"),
         ("story.jsonc", "\"text\":\"@moe\"", "\"text\":\"@mo\"", "scenes.moe[1].text: lead_lines."),
+        ("shell.jsonc", "\"words\"", "\"wrds\"", "shell.jsonc: wrds: unknown field; did you mean \"words\"?"),
+        ("shell.jsonc", "\"title\": [", "\"title\": [\"OPTION\", ", "shell.jsonc: title[0]: no choice called \"OPTION\"; did you mean \"OPTIONS\"?"),
+        ("shell.jsonc", "\"words\": {", "\"words\": {\"STAGE {}\": \"PART\", ", "shell.jsonc: words.STAGE {}: \"PART\" has to have as many {} as that"),
+        ("shell.jsonc", "\"fx\": {}", "\"fx\": {\"goo\": {\"like\": \"wett\"}}", "shell.jsonc: fx.goo.like: no choice called \"wett\"; did you mean \"wet\"?"),
         ("night.jsonc", "\"who\":\"grit\"", "\"who\":\"grot\"", "no fighter called \"grot\"; did you mean \"grit\"?"),
         ("anims.jsonc", "\"hip\"", "\"hipp\"", "no channel called \"hipp\"; did you mean \"hip\"?"),
     ];

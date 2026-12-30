@@ -141,7 +141,7 @@ impl Snd {
             _ => {}
         }
         let now = self.now;
-        let b = self.bank.get_mut(n).unwrap();
+        let Some(b) = self.bank.get_mut(n) else { return };
         // Two of the same on one tick would only be louder.
         if b.2 == now && now > 0 {
             return;

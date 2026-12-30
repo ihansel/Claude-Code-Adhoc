@@ -187,6 +187,7 @@ impl Check<'_> {
             self.perk("perks.jsonc", k, p);
         }
         self.story("story.jsonc", &g.story);
+        self.shell("shell.jsonc", &g.shell);
         self.night("night.jsonc", &g.night);
         self.item("tuning.jsonc", format_args!("spite.drop"), &g.tuning.spite.drop);
         if !g.fighters.values().any(|f| f.hero) {
@@ -523,6 +524,41 @@ impl Check<'_> {
             };
             if let Some(k) = not {
                 self.say(file, format_args!("{id}.show.play[{n}]"), format!("{k} has no move \"{what}\""));
+            }
+        }
+    }
+
+    fn shell(&mut self, file: &str, s: &Shell) {
+        for (n, r) in s.title.iter().enumerate() {
+            self.word(file, format_args!("title[{n}]"), r, &ROWS);
+        }
+        // These three come and go: a save, a comic, and a night with places in it.
+        if s.title.iter().all(|r| [ROWS[0], ROWS[1], ROWS[5]].contains(&r.as_str())) {
+            self.say(file, format_args!("title"), "needs a row that is always there".into());
+        }
+        for (k, w) in &s.words {
+            if k.matches("{}").count() != w.matches("{}").count() {
+                self.say(file, format_args!("words.{k}"), format!("\"{w}\" has to have as many {{}} as that"));
+            }
+        }
+        for (k, v) in &s.songs {
+            self.word(file, format_args!("songs"), k, &SONGS);
+            self.song(file, format_args!("songs.{k}"), v);
+        }
+        for (k, v) in &s.scenes {
+            self.word(file, format_args!("scenes"), k, &SCENES);
+            self.name(file, format_args!("scenes.{k}"), "scene", v, keys(&self.g.scenes));
+        }
+        for (k, l) in &s.fx {
+            self.word(file, format_args!("fx.{k}.like"), &l.like, &LOOKS);
+            self.paint(file, format_args!("fx.{k}.c"), &l.c);
+            self.sound(file, format_args!("fx.{k}.sound"), &l.sound);
+            for (n, d) in l.draw.iter().enumerate() {
+                self.word(file, format_args!("fx.{k}.draw[{n}].what"), &d.what, &STROKES);
+                self.paint(file, format_args!("fx.{k}.draw[{n}].c"), &d.c);
+                if d.t <= 0.0 {
+                    self.say(file, format_args!("fx.{k}.draw[{n}].t"), "needs a tick or more".into());
+                }
             }
         }
     }

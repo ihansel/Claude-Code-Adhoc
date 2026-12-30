@@ -17,7 +17,8 @@ const PADS = ['A', 'B', 'X', 'Y', 'LB', 'RB', 'LT', 'RT', 'BACK', 'START', 'LEFT
 const SAID = { Space: 'SPACE', Enter: 'ENTER', Escape: 'ESC', NumpadEnter: 'NUM ENTER', Backslash: '\\', Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", BracketLeft: '[', BracketRight: ']', Minus: '-', Equal: '=', Backquote: '`' };
 
 function makeInput(stage, { load = () => null, save = () => {}, told = () => {} } = {}) {
-  const down = new Set(), mute = new Set();
+  // What is down, and what went down since the last look, up again or not.
+  const down = new Set(), hits = new Set(), mute = new Set();
   let maps = {}, back = {}, layout = null, asking = null, held = [];
   const copy = (o) => JSON.parse(JSON.stringify(o));
   const settle = () => {
@@ -39,19 +40,21 @@ function makeInput(stage, { load = () => null, save = () => {}, told = () => {} 
     }
     told(names(), true);
   };
-  let players = 1, touched = 0, hands = matchMedia('(pointer: coarse)').matches ? 2 : 0;
+  let players = 1, touched = 0, tapped = 0, hands = matchMedia('(pointer: coarse)').matches ? 2 : 0;
   const typing = (e) => e.target && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName));
   addEventListener('keydown', (e) => {
     if (typing(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (/^(BUTTON|SUMMARY)$/.test(e.target.tagName) && (e.code === 'Enter' || e.code === 'Space')) return;
     if (asking && asking.t !== 'pad' && !e.repeat) { e.preventDefault(); mute.add(e.code); give(e.code === 'Escape' && asking.a !== 'start' ? null : e.code); return; }
     if (asking && e.code === 'Escape') { mute.add(e.code); give(null); return; }
-    if (TABS4.some((t) => t !== 'pad' && back[t][e.code])) { e.preventDefault(); if (!e.repeat) down.add(e.code); }
+    if (TABS4.some((t) => t !== 'pad' && back[t][e.code])) { e.preventDefault(); if (!e.repeat) { down.add(e.code); hits.add(e.code); } }
   });
   addEventListener('keyup', (e) => { down.delete(e.code); mute.delete(e.code); });
-  addEventListener('blur', () => { down.clear(); touched = 0; });
+  addEventListener('blur', () => { down.clear(); hits.clear(); touched = tapped = 0; });
 
-  const read = (t) => { let b = 0; for (const c of down) if (back[t][c] && !mute.has(c)) b |= BTN[back[t][c]] | (back[t][c] === 'start' ? c === 'Escape' ? 1024 : 2048 : 0); return b; };
+  const bits = (t, keys) => { let b = 0; for (const c of keys) if (back[t][c] && !mute.has(c)) b |= BTN[back[t][c]] | (back[t][c] === 'start' ? c === 'Escape' ? 1024 : 2048 : 0); return b; };
+  // Held in the lower sixteen bits, pressed since the last look in the upper.
+  const read = (t) => bits(t, down) | bits(t, hits) << 16;
   let seen = [];
   const pads = () => {
     const out = [];
@@ -101,7 +104,7 @@ function makeInput(stage, { load = () => null, save = () => {}, told = () => {} 
   zone.addEventListener('pointerup', lift); zone.addEventListener('pointercancel', lift);
   for (const b of ui.querySelectorAll('.tb')) {
     const bit = BTN[b.dataset.b];
-    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); touched |= bit; b.classList.add('on'); });
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); touched |= bit; tapped |= bit; b.classList.add('on'); });
     const up = () => { touched &= ~bit; b.classList.remove('on'); };
     b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
   }
@@ -109,20 +112,24 @@ function makeInput(stage, { load = () => null, save = () => {}, told = () => {} 
   const thumbs = () => {
     let d = dir;
     if (dash > 0) { dash--; if (dash === 4 || dash === 3) d = 0; }
-    return d | touched;
+    d |= touched | tapped << 16; tapped = 0;
+    return d;
   };
 
   return {
     poll(n) {
       players = n;
       const g = pads();
-      if (asking) return [0, 0];
+      if (asking) { hits.clear(); return [0, 0]; }
       const k = read(players < 2 ? 'one' : 'left'), t = thumbs(), p = g.reduce((a, b) => a | b, 0);
+      const right = read('right'); hits.clear();
       // Whatever they last touched is what the road is painted for.
       const now = k ? 0 : p ? 1 : t ? 2 : hands;
       if (now !== hands) { hands = now; told(names(), false); }
-      if (players < 2) return [k | t | p, 0];
-      return g.length > 1 ? [k | t | g[0], read('right') | g[1]] : [k | t, read('right') | (g[0] || 0)];
+      // A second player's start button works before there is one.
+      const start = BTN.start | BTN.start << 16;
+      if (players < 2) return [k | t | p, right & start];
+      return g.length > 1 ? [k | t | g[0], right | g[1]] : [k | t, right | (g[0] || 0)];
     },
     /// Waits for the next key or button, which from then on does this. No
     /// action at all puts a whole page back as it was.
@@ -142,8 +149,7 @@ function makeInput(stage, { load = () => null, save = () => {}, told = () => {} 
       }
       if (!ui.hidden && who === 0 && strong > 0.3 && navigator.vibrate) { try { navigator.vibrate(Math.round(Math.min(70, ms * 0.45))); } catch (e) { /* not here */ } }
     },
-    join() { return down.has('Backslash') || down.has('NumpadEnter'); },
     touch(on) { ui.hidden = !on; },
-    clear() { down.clear(); },
+    clear() { down.clear(); hits.clear(); },
   };
 }

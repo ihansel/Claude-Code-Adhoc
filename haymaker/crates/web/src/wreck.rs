@@ -77,7 +77,7 @@ pub fn draw(v: &mut View, w: &World, art: &mut Art, now: f32) {
         }
     }
     if (0.0..64.0).contains(&ashore) {
-        boom(v, art, w.data.story.word("CRRRUNCH!"), (x, hw), w.cam * M, ashore);
+        boom(v, art, crate::house::say("CRRRUNCH!"), (x, hw), w.cam * M, ashore);
     }
     if ashore < 0.0 {
         lane(v, x, hw, deep, l.warn, t);

@@ -50,8 +50,6 @@
     "boss": ["Then the floor shook, and it was {foe}.","And there he stood, {foe}, and the day leaned away from him."],
     "last": ["It got quiet enough to hear the snow.","{foe} went down. The light did not.","That was all of them."]
   },
-  // Where the engine has a word of its own, and this game a better one.
-  "words": {"WHO GOES TO THE POINT?":"WHO GOES UP?","NICE":"CLEAN","SALTY":"GRIM","SAVAGE":"MERCILESS","TIDAL":"UNKIND","TIDEBREAKER":"DOOMSDAY","CRRRUNCH!":"DOOOOONG!","THE LONG NIGHT":"THE VIGIL"},
   "ranks": [
     {"mark":"S","taken":0.6,"falls":0,"over":0,"combo":12},
     {"mark":"A","taken":1.3,"falls":1,"over":60,"combo":7},

@@ -22,6 +22,7 @@ pub struct GameData {
     pub perks: BTreeMap<String, Perk>,
     pub night: crate::night::Night,
     pub story: Story,
+    pub shell: Shell,
     pub sfx: Value,
     pub band: Value,
     pub songs: BTreeMap<String, Value>,
@@ -85,9 +86,10 @@ impl GameData {
                     "perks" => g.perks = read!(),
                     "night" => g.night = read!(),
                     "story" => g.story = read!(),
+                    "shell" => g.shell = read!(),
                     "sounds" => g.sfx = v.clone(),
                     "band" => g.band = v.clone(),
-                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "items", "hazards", "perks", "night", "story", "sounds", "band", "shapes"]))),
+                    _ => bad.push(format!("{name}: no file of this name is read{}", instead(base, ["anims", "tuning", "items", "hazards", "perks", "night", "story", "shell", "sounds", "band", "shapes"]))),
                 },
                 Some(("fighters", id)) => {
                     // The one it starts from, and the one that starts from, and so on: the last is laid down first.

@@ -6,7 +6,9 @@
 use crate::app::*;
 use crate::hud::*;
 use crate::render::*;
-use crate::screens::caption;
+use crate::env;
+use crate::house::{self, say};
+use crate::screens::{bare, caption, Screen, BLANK, OK};
 use crate::studio::{Framing, Mood};
 use crate::text::*;
 use haymaker_forge::color::{hex, lerp3, Rgb};
@@ -19,11 +21,40 @@ fn c4(c: Rgb, a: f32) -> [f32; 4] {
 fn slam(t: f32, from: f32, len: f32) -> f32 {
     ease(((t - from) / len).clamp(0.0, 1.0))
 }
+
+pub const SCREEN: Screen = Screen { name: "cover", tick, draw: |a, v, out| { a.d_cover(out); bare(v) }, ..BLANK };
+
+pub fn enter(a: &mut App, to: Go) {
+    a.picture(house::scene("select"));
+    if a.camp.issue == 0 {
+        a.opts.issue += 1;
+        a.camp.issue = a.opts.issue;
+        a.save();
+    }
+    env::page("new", &a.camp.issue.to_string());
+    a.leaves = 0;
+    a.printed.clear();
+    a.scr = Scr::Cover { to };
+    a.music(house::song("story"));
+    a.sfx("thunder");
+}
+fn tick(a: &mut App, _: [u16; 2], any: u16) {
+    a.live(false);
+    if a.t == 8.0 || a.t == 26.0 {
+        a.snd.play("slam", 0.8, 0.0);
+    }
+    if any & OK != 0 && a.t > 30.0 || a.t > 210.0 {
+        if let Scr::Cover { to } = &a.scr {
+            a.go(to.clone());
+        }
+    }
+}
 impl App {
     pub fn d_cover(&mut self, out: &mut Vec<Page>) {
         let t = self.t;
         let heroes: Vec<(String, String)> = self.camp.heroes.iter().map(|h| (h.e.fighter.clone(), h.e.tint.clone())).collect();
-        let Some(lead) = heroes.first().and_then(|h| self.data.fighters.get(&h.0)).cloned() else { return };
+        let g = self.data.clone();
+        let Some(lead) = heroes.first().and_then(|h| g.fighters.get(&h.0)) else { return };
         let title = self.data.story.title.clone();
         let cap = (590.0 / (letter::measure(&title) / 6.0 + 0.6)).min(96.0);
         let (word, w, h) = self.word(&title, cap, [0.0, -0.12], [1.0, 0.95, 0.85], vec![], 0.0);
@@ -92,9 +123,9 @@ impl App {
                 u.rect(x - g, y - g, 62.0 + 2.0 * g, 58.0 + 2.0 * g, c, 1.0);
             }
             u.rect(x, y, 62.0, 16.0, BLOOD, 1.0);
-            u.text(Face::Small, x + 31.0, y + 11.6, "HAYMAKER", Al::C, WHITE.bare());
+            u.text(Face::Small, x + 31.0, y + 11.6, say("HAYMAKER"), Al::C, WHITE.bare());
             u.scaled(Face::Big, x + 31.0, y + 38.5, &format!("{}", self.camp.issue.max(1)), Al::C, WHITE.bare(), 0.84);
-            u.text(Face::Small, x + 31.0, y + 53.0, "ONE COIN", Al::C, GOLD.bare());
+            u.text(Face::Small, x + 31.0, y + 53.0, say("ONE COIN"), Al::C, GOLD.bare());
         }
         out.push(Page::Flat(u.q));
     }

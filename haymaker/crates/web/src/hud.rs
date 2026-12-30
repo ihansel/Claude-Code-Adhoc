@@ -1,6 +1,7 @@
 //! Everything drawn over a fight: bars, combos, cards, speech.
 
 use crate::art::*;
+use crate::house::say;
 use crate::render::*;
 use crate::studio::{Framing, Mood, Pic, Studio};
 use crate::text::{BLOOD, INK, PAPER, Al, Face, Ui, DIM, GOLD, WHITE};
@@ -280,7 +281,7 @@ impl Hud {
         if let Some(a) = w.find(self.foe.id).map(|i| &w.actors[i]) {
             self.foe.step(a.id, a.hp.max(0.0));
         }
-        if let Some(b) = w.actors.iter().filter(|a| a.boss && a.team == 1).max_by(|a, b| a.hp.partial_cmp(&b.hp).unwrap()) {
+        if let Some(b) = w.actors.iter().filter(|a| a.boss && a.team == 1).max_by(|a, b| a.hp.total_cmp(&b.hp)) {
             self.boss.step(b.id, b.hp.max(0.0));
         }
         self.barks.retain_mut(|b| {
@@ -552,7 +553,7 @@ impl Hud {
                 if x < mf - 16.0 {
                     u.grad(mx(60.0 + x, 16.0) + shy, my, 16.0, 4.4, [1.0; 3], [1.0; 3], 0.85, LEAN);
                 }
-                u.scaled(Face::Head, mx(204.0, 0.0), 40.4, "SUPER!", side, ink(lerp3([0.97, 0.93, 0.84], c, k)), 0.82);
+                u.scaled(Face::Head, mx(204.0, 0.0), 40.4, say("SUPER!"), side, ink(lerp3([0.97, 0.93, 0.84], c, k)), 0.82);
             } else {
                 bar(&mut u, mx(60.0, mf) + shy, my, mf, 4.4, lerp3(c, [1.0; 3], 0.35), lerp3(c, NIGHT, 0.2), 0.7);
             }
@@ -625,15 +626,8 @@ impl Hud {
                 let mx = |x: f32, wd: f32| if r { W - x - wd } else { x };
                 let side = if r { Al::R } else { Al::L };
                 let x = mx(18.0, 0.0) + if r { out } else { -out };
-                let word = match n {
-                    0..=7 => "",
-                    8..=14 => "NICE",
-                    15..=24 => "SALTY",
-                    25..=39 => "SAVAGE",
-                    40..=59 => "TIDAL",
-                    _ => "TIDEBREAKER",
-                };
-                let word = w.data.story.word(word);
+                let house = crate::house::now();
+                let word = house.combos.iter().rev().find(|c| n >= c.0).map_or("", |c| c.1.as_str());
                 let hot = clamp(n as f32 / 40.0, 0.0, 1.0);
                 let c2 = ink(if hot < 0.35 { PAPER } else if hot < 0.8 { [1.0, 0.77, 0.19] } else { [0.95, 0.20, 0.14] });
                 // Up out of the way, under the bars, and small.
@@ -646,7 +640,7 @@ impl Hud {
                 let side2 = side;
                 u.scaled(Face::Big, x, y + bump * 6.0, &num, side2, c2.alpha(fade), z);
                 let hx = if r { x - nw - 6.0 } else { x + nw + 6.0 };
-                u.text(Face::Head, hx, y, "HITS", side2, WHITE.alpha(fade));
+                u.text(Face::Head, hx, y, say("HITS"), side2, WHITE.alpha(fade));
                 if !word.is_empty() {
                     u.scaled(Face::Head, x, y + 18.0 - 3.0 * shy, word, side2, c2.alpha(fade), (1.15 + bump * 0.2) * (1.0 - 0.25 * shy));
                 }
@@ -689,7 +683,7 @@ impl Hud {
                 bar(&mut u, bx + bw - s, y, s, h, [1.0, 0.45, 0.33], [0.72, 0.06, 0.20], 0.0);
             }
         } else if solo && prompt && self.foe_t == 0 && (t / 40.0) as i32 % 3 != 0 {
-            u.text(Face::Small, W - 14.0, 16.0, "PLAYER 2 PRESS START", Al::R, DIM);
+            u.text(Face::Small, W - 14.0, 16.0, say("PLAYER 2 PRESS START"), Al::R, DIM);
         }
         // The gauges leave the page to a card.
         let away = self.cards.iter().fold(0.0f32, |m, c| match c.kind {
@@ -858,13 +852,13 @@ impl Hud {
                     let bw = 560.0 * ease((t0 / 14.0).min(1.0));
                     u.fill(Fin::Brush, W / 2.0 - 280.0, 84.0, bw, 66.0, al([0.04, 0.10, 0.24], 0.9 * e), al([0.10, 0.45, 0.62], 0.75 * e), 0.0, 0.0);
                     let sh = if t0 > 11.0 { (t0 * 2.4).sin() * 3.0 * (1.0 - ((t0 - 11.0) / 12.0).min(1.0)) } else { 0.0 };
-                    u.scaled(Face::Big, W / 2.0 + sh, 134.0, "STAGE CLEAR", Al::C, GOLD.alpha(k * e), 2.0 + 3.0 * (1.0 - ease(k)));
+                    u.scaled(Face::Big, W / 2.0 + sh, 134.0, say("STAGE CLEAR"), Al::C, GOLD.alpha(k * e), 2.0 + 3.0 * (1.0 - ease(k)));
                 }
                 CardKind::Go => {
                     if w.run.phase == Phase::Roam && (t0 / 14.0) as i32 % 3 != 2 {
                         let dx = (t * 0.25).sin() * 6.0;
                         u.fill(Fin::Brush, W - 146.0 + dx, 96.0, 128.0, 40.0, al(DARK, 0.75), al([0.55, 0.20, 0.02], 0.6), 0.0, 0.0);
-                        u.scaled(Face::Big, W - 128.0 + dx, 127.0, "GO", Al::L, GOLD, 1.35);
+                        u.scaled(Face::Big, W - 128.0 + dx, 127.0, say("GO"), Al::L, GOLD, 1.35);
                         for i in 0..2 {
                             let x = W - 66.0 + i as f32 * 15.0 + dx * 1.3;
                             for r in 0..24 {

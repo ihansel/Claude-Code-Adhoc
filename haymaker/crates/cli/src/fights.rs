@@ -150,7 +150,7 @@ pub fn reign(st: &str, h: &str, runs: u32, skill: f32) -> Reign {
         let mut w = World::new(g.clone(), kits.clone(), st, &[e], 31 + seed * 17);
         w.skip(n);
         let mut b = Bot::new(skill);
-        let (mut bell, mut first, mut was, mut from) = (0, 0, St::Idle, 0.0f32);
+        let (mut bell, mut first, mut was, mut from, mut both) = (0, 0, St::Idle, 0.0f32, 0.0f32);
         r.runs += 1;
         while w.run.enc == n && !w.run.over && w.tick < 60 * 60 * 5 {
             let i = b.play(&w, 0);
@@ -163,7 +163,14 @@ pub fn reign(st: &str, h: &str, runs: u32, skill: f32) -> Reign {
                 }
                 continue;
             };
-            let hp = f.hp / f.max_hp;
+            // Two on a line are one: what they have left together, and the line is a blow of theirs.
+            let tied = |a: &&Actor| w.run.tether.as_ref().is_some_and(|t| t.ends.contains(&a.id));
+            let pair: Vec<&Actor> = w.foes().filter(|a| a.boss && a.alive()).filter(tied).collect();
+            if pair.len() == 2 {
+                both = pair.iter().map(|a| a.max_hp).sum();
+            }
+            let hp = if both > 0.0 { pair.iter().map(|a| a.hp).sum::<f32>() / both } else { f.hp / f.max_hp };
+            let hauls = w.run.tether.as_ref().is_some_and(|t| t.haul != haymaker_core::tether::Haul::Loose);
             if bell == 0 {
                 if f.st != St::Enter && w.run.speak.is_empty() {
                     (bell, from) = (w.tick, hp);
@@ -173,7 +180,8 @@ pub fn reign(st: &str, h: &str, runs: u32, skill: f32) -> Reign {
             }
             r.air += (f.st == St::Fly) as u32;
             r.out += matches!(f.st, St::Hit | St::Stun | St::Down | St::GetUp | St::Fly) as u32;
-            if f.st == St::Attack && was != St::Attack {
+            let st = if hauls || pair.iter().any(|a| a.st == St::Attack) { St::Attack } else { f.st };
+            if st == St::Attack && was != St::Attack {
                 from = hp;
                 r.blows += 1;
                 if first == 0 {
@@ -182,7 +190,7 @@ pub fn reign(st: &str, h: &str, runs: u32, skill: f32) -> Reign {
                 }
             }
             r.worst = r.worst.max(from - hp);
-            was = f.st;
+            was = st;
         }
         let p = w.actors.iter().find(|a| a.player == Some(0)).unwrap();
         r.won += (bell > 0 && !w.foes().any(|f| f.boss && f.alive())) as u32;

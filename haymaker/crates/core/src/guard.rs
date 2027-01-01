@@ -41,7 +41,10 @@ impl World {
     /// How much of a blow a boss takes: nothing takes him past the next of his
     /// `floors` before he has had his say. The blow that gets there is the last
     /// of its string, whoever throws it.
-    pub(crate) fn bottoms(&self, v: &mut Actor, dmg: f32) -> f32 {
+    pub(crate) fn bottoms(&mut self, v: &mut Actor, dmg: f32) -> f32 {
+        if let Some(left) = self.shared(v, dmg) {
+            return left;
+        }
         let Some(at) = self.kits[v.kit].def.brain.floors.get(v.mind.phase).filter(|_| v.boss && !self.calm) else { return dmg };
         let low = v.max_hp * at;
         if v.hp - dmg > low {

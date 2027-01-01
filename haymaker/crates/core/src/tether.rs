@@ -61,6 +61,10 @@ pub struct Tether {
     pub cut: u32,
     /// Ticks until they think of it again.
     pub wait: u32,
+    /// How many of their `floors` are behind them, and whether they stand on
+    /// one and owe the street a run for it.
+    pub phase: usize,
+    pub owed: bool,
     yank: u32,
     caught: Vec<u32>,
     over: Vec<u32>,
@@ -70,7 +74,7 @@ impl World {
     /// Ties somebody who has just come in to whoever came in before them.
     pub fn tie(&mut self, id: u32) {
         let Some(def) = self.run.def.encounters.get(self.run.enc).and_then(|e| e.tie.clone()) else { return };
-        let t = self.run.tether.get_or_insert_with(|| Tether { wait: def.every / 2, def, hum: 999, ..Tether::default() });
+        let t = self.run.tether.get_or_insert_with(|| Tether { wait: def.first.unwrap_or(def.every / 2), owed: def.first.is_some(), def, hum: 999, ..Tether::default() });
         let Some(e) = t.ends.iter_mut().find(|e| **e == 0) else { return };
         *e = id;
         if let Some(i) = self.find(id) {
@@ -90,6 +94,30 @@ impl World {
     fn ends(&self) -> Option<(usize, usize)> {
         let t = self.run.tether.as_ref()?;
         Some((self.find(t.ends[0])?, self.find(t.ends[1])?)).filter(|&(a, b)| self.actors[a].alive() && self.actors[b].alive())
+    }
+
+    /// How much of a blow one of the two takes: nothing takes them together past
+    /// the next of their `floors` before the line has come down the street. None
+    /// if the line has no say in it.
+    pub(crate) fn shared(&mut self, v: &mut Actor, dmg: f32) -> Option<f32> {
+        let t = self.run.tether.as_ref().filter(|t| t.def.every > 0 && !self.calm)?;
+        let k = t.ends.iter().position(|e| *e == v.id)?;
+        let at = *t.def.floors.get(t.phase)?;
+        let m = self.find(t.ends[1 - k]).filter(|&i| self.actors[i].alive())?;
+        let (both, low) = (v.hp + self.actors[m].hp, (v.max_hp + self.actors[m].max_hp) * at);
+        if both - dmg > low {
+            return None;
+        }
+        let t = self.run.tether.as_mut()?;
+        (t.owed, t.wait) = (true, 0);
+        v.inv = v.inv.max(34);
+        self.actors[m].inv = self.actors[m].inv.max(34);
+        Some((both - low).clamp(0.0, dmg))
+    }
+
+    /// Whether somebody on the line is about to run it and will not be stopped.
+    pub(crate) fn braced(&self, id: u32) -> bool {
+        self.run.tether.as_ref().is_some_and(|t| t.owed && t.haul != Haul::Run && t.ends.contains(&id))
     }
 
     /// Where the line is, at this depth of the street, while it is being run.
@@ -202,6 +230,15 @@ impl World {
         }
         self.pull(t, a, b);
         self.trip(t, a, b);
+        // They owe the street a run, and nobody keeps them from it: on their feet
+        // blows ring off them (`braced`), and off them there is nothing to hit.
+        if t.owed && t.haul != Haul::Run {
+            for i in [a, b] {
+                if !(self.actors[i].free() && self.actors[i].grounded()) {
+                    self.actors[i].inv = self.actors[i].inv.max(2);
+                }
+            }
+        }
         // The plan.
         let ready = |a: &Actor| a.free() && a.grounded();
         let (ra, rb) = (ready(&self.actors[a]), ready(&self.actors[b]));
@@ -240,7 +277,7 @@ impl World {
             }
             Haul::Brace if !ra || !rb => {
                 step(t, Haul::Loose);
-                t.wait = t.def.every / 2;
+                t.wait = if t.owed { 60 } else { t.def.every / 2 };
             }
             Haul::Brace => {
                 if t.t == 14 {
@@ -249,6 +286,12 @@ impl World {
                 }
                 if t.t >= BRACE {
                     step(t, Haul::Run);
+                    // That was their say: the floors they stand on are done with.
+                    t.owed = false;
+                    let (both, all) = (self.actors[a].hp + self.actors[b].hp, self.actors[a].max_hp + self.actors[b].max_hp);
+                    while t.def.floors.get(t.phase).is_some_and(|at| both <= all * at + 0.01) {
+                        t.phase += 1;
+                    }
                     self.sfx("whoosh", t.x);
                     self.events.push(Ev::Shake(3.0));
                 }

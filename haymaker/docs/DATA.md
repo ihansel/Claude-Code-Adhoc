@@ -414,13 +414,15 @@ that the floor is `whole` there, whatever `brink` says. With a `brink`, arrivals
 
 A `tie` ties the first two to come in to each other, whoever they are, and makes one boss of them:
 
-    "tie": {"name":"THE BENDS","title":"TWO MEN, ONE BREATH","len":170,"dmg":13,"every":520,"call":"HEAVE!"}
+    "tie": {"name":"THE BENDS","title":"TWO MEN, ONE BREATH","len":170,"dmg":13,"every":520,"first":40,"floors":[0.66,0.33],"call":"HEAVE!"}
 
 | field | |
 |---|---|
 | `name`, `title` | On the card, and over the two bars |
 | `len`, `color` | How far apart they can get, and what the line looks like |
 | `every`, `speed`, `call` | How often they take a side of the road each and run the length of it with the line between them (0 for never), how fast, and what one shouts to the other first. Jump it |
+| `first` | Ticks until the first run. With it the fight opens on the line: until they have run, blows ring off them and do not move them |
+| `floors` | Shares of their health, the two together. No string of blows takes them past the next one: the line comes down the street first, and until it does nothing more is lost |
 | `dmg` | What that does. Running into it at any other time, when it is tight, does two fifths of it; being dragged off your feet by the other one, more |
 | `jump`, `cleared`, `caught`, `tripped`, `yanked`, `short`, `clash` | What is called out: before the line comes; over whoever jumped it, whoever it caught, and whoever ran into it; over the one who is pulled along, standing or running; and when their heads meet. Each has a default |
 | `bleed`, `alone`, `last` | The share of their health whoever is left loses every second, down to a twentieth; what is written over them, and what they say |

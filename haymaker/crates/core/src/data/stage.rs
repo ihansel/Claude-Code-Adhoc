@@ -67,6 +67,12 @@ pub struct Tie {
     pub dmg: f32,
     /// Ticks between one run down the street with it and the next; 0 for never.
     pub every: u32,
+    /// Ticks until the first run; left out, half of `every`.
+    pub first: Option<u32>,
+    /// Shares of their health, the two together, past which no string of blows
+    /// takes them: at each the line comes down the street first, and nothing
+    /// touches them until it does.
+    pub floors: Vec<f32>,
     pub speed: f32,
     /// What one shouts to the other before that.
     pub call: String,
@@ -89,7 +95,7 @@ pub struct Tie {
 }
 impl Default for Tie {
     fn default() -> Self {
-        Tie { name: String::new(), title: String::new(), len: 170.0, color: "#ff5a2a".into(), dmg: 14.0, every: 520, speed: 5.2, call: "NOW!".into(), bleed: 0.02, alone: "ONE BREATH LEFT".into(), last: "...".into(), jump: "JUMP!".into(), cleared: "CLEARED IT!".into(), caught: "CLOTHESLINED!".into(), tripped: "TRIPPED!".into(), yanked: "YANKED!".into(), short: "END OF THE LINE!".into(), clash: "CLANG!".into() }
+        Tie { name: String::new(), title: String::new(), len: 170.0, color: "#ff5a2a".into(), dmg: 14.0, every: 520, first: None, floors: vec![], speed: 5.2, call: "NOW!".into(), bleed: 0.02, alone: "ONE BREATH LEFT".into(), last: "...".into(), jump: "JUMP!".into(), cleared: "CLEARED IT!".into(), caught: "CLOTHESLINED!".into(), tripped: "TRIPPED!".into(), yanked: "YANKED!".into(), short: "END OF THE LINE!".into(), clash: "CLANG!".into() }
     }
 }
 

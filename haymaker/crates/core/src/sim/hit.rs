@@ -724,7 +724,7 @@ impl World {
         let (kits, stop) = (self.kits.clone(), v.stop);
         let kit = &kits[v.kit];
         let ct = v.ct as u32;
-        if v.st == St::Attack && kit.moves[v.mv].armor.is_some_and(|w| ct >= w[0] && ct <= w[1]) {
+        if v.st == St::Attack && kit.moves[v.mv].armor.is_some_and(|w| ct >= w[0] && ct <= w[1]) || self.braced(v.id) {
             v.stop = stop / 2;
             self.events.push(Ev::Hit { x: at.0, y: at.1, z: at.2, dir, fx: "armor".into(), power: 0.3, dmg: 0.0, team });
             return true;

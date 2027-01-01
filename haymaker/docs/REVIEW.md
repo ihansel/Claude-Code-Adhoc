@@ -78,6 +78,7 @@ What they had to ask the engine for is in [SECOND.md](SECOND.md).
 
 15. **The last man stood about.** He lost his turn, posed, and queued for a turn against nobody. His next blow comes after 3 ticks (median; 8 before), 90 % within 17 (30).
 16. **A boss could be deleted.** Big Moe lost up to 78 % in one combo; now at most 26 %, after which he answers. He lasts 38 to 51 seconds, 21 to 28 before.
+    Two bosses on one line share their floors, and their answer is the line: the divers last 30 to 39 seconds, 16 to 22 before, and are helpless 15 % of that and not 40.
 17. **A blocked blow moved nobody.** Both freeze, and the guard slides 15 to 27 units.
 18. **Two on one spot**: 4.3 % of the time, 2.2 % now.
 
@@ -101,7 +102,6 @@ Ranked by what they would cost the next game.
 | Saved Workshop edits are whole files | One changed number freezes the rest of that file at that day | Keep the difference; the function exists |
 | Kits are compiled with the platform's own mathematics | They came out equal because joints are rounded; a fighter edited tomorrow may sit on an edge | The cure of 1, some 20 calls |
 | Bodies lie across each other 6.9 % of the time | The one complaint about fights that is not better | Start at `strew` in `sim/hit.rs` |
-| Two bosses tied together (`bulkhead`) can still lose 66 % in one go | The cure of 16 is per fighter | A floor on their common health |
 | The bot does not know a shield | Its numbers for shield bearers are those of a clumsy player | Go round, or throw |
 | With 40 sounds going the newest is dropped | The newest belongs to the blow on the page | Drop the quietest |
 | Garments and hats are arms of a `match` | An unknown one is caught by `check`, but adding one is Rust | A table; a day, guarded by the fingerprints |

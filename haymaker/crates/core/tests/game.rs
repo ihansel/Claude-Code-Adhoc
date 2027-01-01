@@ -108,8 +108,25 @@ fn two_on_a_line() {
         assert!(runs > 2, "they never run");
         assert!(if jump { over > 0 && caught == 0 } else { caught > 0 && over == 0 }, "jump {jump}: {caught} caught, {over} over");
     }
+    // No string of blows takes the two of them past a floor: the line comes first.
+    let mut w = begin(5);
+    let [a, b] = w.run.tether.as_ref().unwrap().ends;
+    let i = w.find(a).unwrap();
+    let all: f32 = w.actors.iter().filter(|o| o.boss).map(|o| o.max_hp).sum();
+    let floor = w.run.tether.as_ref().unwrap().def.floors[0];
+    for _ in 0..3 {
+        let mut v = std::mem::take(&mut w.actors[i]);
+        let at = (v.x, 60.0, v.z);
+        w.wound(&mut v, &Hit::default(), all, 1.0, 0, 0, at);
+        w.actors[i] = v;
+    }
+    let left: f32 = w.actors.iter().filter(|o| o.boss).map(|o| o.hp).sum();
+    assert!((left - all * floor).abs() < 0.01 && w.run.tether.as_ref().unwrap().owed, "{left} of {all} left, and the floor is at {floor}");
+    assert!(w.find(b).is_some_and(|k| w.actors[k].alive()));
     // One goes up, both go up; and it takes two last blows to end it.
     let mut w = begin(4);
+    // Once they have had their first run: until then nothing moves them.
+    w.run.tether.as_mut().unwrap().owed = false;
     let [a, b] = w.run.tether.as_ref().unwrap().ends;
     let (i, k) = (w.find(a).unwrap(), w.find(b).unwrap());
     (w.actors[k].x, w.actors[k].z) = (w.actors[i].x - 100.0, w.actors[i].z);
@@ -126,6 +143,8 @@ fn two_on_a_line() {
         went |= w.find(b).is_some_and(|k| w.actors[k].st == St::Fly);
     }
     assert!(went, "the other end stayed where it was");
+    // With every floor behind them.
+    w.run.tether.as_mut().unwrap().phase = 9;
     let mut ends = 0;
     for id in [a, b] {
         w.events.clear();

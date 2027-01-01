@@ -46,7 +46,7 @@
     {"x":1460,"boss":true,"before":"divers","after":"divers_down","start":["music:boss","page:deep"],
       // Two divers, one air hose. Run into it tight and it trips you; jump it when
       // they bring it down the street; knock one of them flying and both go.
-      "tie":{"name":"THE BENDS","title":"TWO MEN, ONE BREATH","len":170,"dmg":13,"every":520,"call":"HEAVE!","last":"...HHHHK"},
+      "tie":{"name":"THE BENDS","title":"TWO MEN, ONE BREATH","len":170,"dmg":13,"every":520,"first":40,"floors":[0.66,0.33],"call":"HEAVE!","last":"...HHHHK"},
       "waves":[[{"who":"bulkhead","from":"right","hp":1.7,"z":30},{"who":"bulkhead","tint":"abyss","from":"right","hp":1.7,"z":90,"delay":30}]]}
   ]
 }

@@ -89,13 +89,31 @@ What they had to ask the engine for is in [SECOND.md](SECOND.md).
 21. **An edit that brings the engine down locked the player out**, because edits are applied at every start. There is a button that starts without them.
 22. **Functions of 300 lines and files of 2600.** `step_actor`, `wound` and `attacking` were some 300 lines each, now 141, 59 and 62; `body.rs` 2645, now 428 and seven rooms.
 
-@PAINT@
+### It drew more than it showed
+
+Counted by wrapping the WebGL context, at the same ticks before and after. There are no milliseconds here, because there was no graphics card to take them on.
+
+23. **A lost graphics card ended the game.** Phones take it from any page put in the background. Everything on the card is made again and the fight goes on.
+24. **A thousand uniform calls a frame**, fifteen per body per pass. A body is one row now: 730 calls to 262 in a street fight, 1934 to 743 in a super; all
+    GL calls 2936 to 1661.
+25. **Every body sent two whole skeletons**, 12 kB for the sake of a smear that only shows on limbs that move fast. Bone data a frame: 381 kB to 36 kB.
+    Past 96 bodies the 97th was quietly given somebody else's bones; there is room for 16 384 bones now.
+26. **Everybody was posed twice on the card** for the same smear. A bound taken on the CPU skips it for whoever is slow: 149 of 157 bodies in a dark street.
+27. **Which neon sign was lit depended on the order of a hash map**, so two builds drew two pictures of the same tick.
+28. **The look was in the shaders.** Fifteen settings in `style.jsonc`, compiled in as constants so they cost nothing; `"comic": false` is an honest plain
+    renderer. [EXTEND-look.md](EXTEND-look.md) says what draws what.
+
+41 pictures of both games, before against after: no pixel off by more than 2 levels of 255.
+
 ## Still open
 
 Ranked by what they would cost the next game.
 
 | What | Why it matters | What it takes |
 |---|---|---|
+| The scene target is about 60 bytes a pixel | 55 MB at 720p, 220 MB at 1440p: too much for a phone | Two samples above 1440 lines (`samples` is data); then a leaner format |
+| The shadow pass draws the walls again every frame | 111 000 triangles that have not moved | Keep their depth, draw only people. A day |
+| Three ink shells round everybody are the largest thing on the page | 292 000 triangles against 141 000 of people | One shell fewer, drawn from the distance to the edge. It changes the line, so it is a decision about the look |
 | `think` in `ai.rs`, 400 lines of early returns | The order of the returns is the design, and nobody can see it | Cut in three: must, whose turn, where to |
 | One thing in one hand | A shield is clothing: it cannot be dropped, thrown or drawn by a pose | A second slot, about a day |
 | Everybody has two arms and two legs | No horse, no wolf | A second skeleton and solver. Not before a game asks |
@@ -103,5 +121,6 @@ Ranked by what they would cost the next game.
 | Kits are compiled with the platform's own mathematics | They came out equal because joints are rounded; a fighter edited tomorrow may sit on an edge | The cure of 1, some 20 calls |
 | Bodies lie across each other 6.9 % of the time | The one complaint about fights that is not better | Start at `strew` in `sim/hit.rs` |
 | The bot does not know a shield | Its numbers for shield bearers are those of a clumsy player | Go round, or throw |
+| `render.rs` and `view.rs` are 1534 and 1771 lines | The last two large files | Split along the seams the review names; two hours, mechanical |
 | With 40 sounds going the newest is dropped | The newest belongs to the blow on the page | Drop the quietest |
 | Garments and hats are arms of a `match` | An unknown one is caught by `check`, but adding one is Rust | A table; a day, guarded by the fingerprints |

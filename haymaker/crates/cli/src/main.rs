@@ -915,7 +915,9 @@ fn main() {
             let d = std::path::Path::new(&a[2]);
             std::fs::create_dir_all(d).unwrap();
             std::fs::copy(&a[3], d.join("haymaker.wasm")).expect("engine");
-            for f in std::fs::read_dir("web").unwrap().flatten().filter(|f| f.path().is_file()) {
+            // The page and what it loads; not the tools that stand next to it.
+            let page = |f: &std::fs::DirEntry| f.path().is_file() && f.path().extension().is_some_and(|e| e == "html" || e == "css" || e == "js");
+            for f in std::fs::read_dir("web").unwrap().flatten().filter(page) {
                 std::fs::copy(f.path(), d.join(f.file_name())).unwrap();
             }
             // The page was written for the game that came with the engine; any other puts its own name on it.

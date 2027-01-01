@@ -66,7 +66,8 @@ milliseconds as "about", and nothing here is a measurement of a real graphics ca
     the story's data.
 12. **The town was in the walls.** UNDERTOW was painted on every shop, WHO GOES TO THE POINT? was in the menu code. Words, songs, looks and combo names are data.
 13. **Only harbours could be built.** Arms, armour and a castle; and hats, armour, weapons and scenery can be written out as parts, with
-    `shapes.jsonc` for what stands more than once.
+    `shapes.jsonc` for what stands more than once. Every sky was printed as night and the only weather was rain: a sky can be a `day`
+    now, and `mood.fall` is rain, snow, ash or embers.
 14. **A setting could be a lie.** `brain.ring` was in the documentation and in the data, and read by nobody. `haymaker deaf` turns each of the
     tuning's 92 numbers to something absurd and names those no fight notices. Twelve are left, all of them about pictures, sound or score. On its first
     run it found one that brought the game down (`mob.reach` over 120).

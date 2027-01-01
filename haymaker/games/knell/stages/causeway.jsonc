@@ -9,7 +9,7 @@
     "haze":"#c8562a","haze_amount":0.5,"sky":["#a8381c","#d8642a","#f09a3c","#ffdc8c"],
     "page":["#120606","#84281a","#dc7f28","#f8e4b2","#c8141c"],
     "pages":{"tenth":["#0e0508","#5e1626","#b84a24","#f4d29c","#ffb01e"],"eleventh":["#08040c","#3a1a3e","#8e3040","#ecc8a0","#ff5a1e"]},
-    "rain":0.0,"wind":0.8,"wet":0.0,"light":"lamp","saturation":1.1,"contrast":1.14
+    "rain":1.0,"fall":"embers","wind":0.8,"wet":0.0,"light":"lamp","saturation":1.1,"contrast":1.14
   },
   "sky": {"kit":"night","stars":0.0,"moon":408,"moon_y":126,"moon_r":92},
   "far": [], "mid": [],

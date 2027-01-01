@@ -64,6 +64,16 @@ allocations, and `passes` as `[width, height, orders, triangles]`. The gauge (ke
 
 One batch draws them all, so a hundred more cost their pixels and nothing else.
 
+Weather is such shapes: `mood.rain` says how much, `mood.fall` what. Snow, ash and embers are one function (`Fx::fall`) and three
+lines of numbers (`Fall::of` in `fx.rs`): how many, how fast, how far they swing and drift, size, colours. Another kind is
+another line there and its name in `data::FALLS` (`stage.rs`). Only rain wets anybody.
+
+## Adding a sky
+
+`sky.kit` is one of `SKIES` in `check.rs`, turned into a number in `view.rs` (`sky_kind`) and read as `uKind` in `sky.frag`. That shader
+makes two pictures: `c` in full colour, which the plain look shows, and `t`, how light it is, which the ink look prints.
+`night` lays `t` on in fixed dark bands; `day` takes it from `mood.sky`. A new kind should set both.
+
 ## Adding a material or a pattern
 
 A vertex carries a material (which eight shades of its palette row) and a pattern (`pattern.glsl`).

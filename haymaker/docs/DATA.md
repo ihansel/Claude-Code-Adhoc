@@ -291,9 +291,9 @@ changing a wave: more than about one tick in six with three bodies in one heap i
 |---|---|
 | `name` `place` `clock` | The title. `name` is set in type and dropped into the street, in as many lines as make it biggest; its sides take the spot colour of `mood.page` |
 | `length` `depth` | Size of the walkable street |
-| `mood` | Light, haze, sky, rain, wind, wet floor, storm, `drift` for stages that move, `page`, more sets of inks by name in `pages`, and `slab`, how strong the light is that a fight stands against (1 if left out, 0 for none), and `light`, what that light falls through: `lamp` (if left out), `blinds`, `door`, `arch`, `headlamps`, `beam` or `spot` |
+| `mood` | Light, haze, sky, `rain` (how much falls) and `fall` (what: `rain` if left out, `snow`, `ash` or `embers`), wind, wet floor, storm, `drift` for stages that move, `page`, more sets of inks by name in `pages`, and `slab`, how strong the light is that a fight stands against (1 if left out, 0 for none), and `light`, what that light falls through: `lamp` (if left out), `blinds`, `door`, `arch`, `headlamps`, `beam` or `spot` |
 | `stark` | Print it in ink and paper, keeping only the hottest colours |
-| `floor` `sky` | `asphalt deck flags tiles water void`, and `night stormsky` |
+| `floor` `sky` | `asphalt deck flags tiles water void`, and `night day stormsky void`. A `night` is printed dark whatever `mood.sky` says; a `day` is as light as the four colours there, from the top down |
 | `floor.shadow` | What lies between the great lamp and the ground: `window crane rigging pillars`. It is never seen, only its shadow, in black across the floor |
 | `far` `mid` | Scrolling backdrops: `skyline harbor sea rooftops hills keep` |
 | `wall` `front` | Scenery behind the fight, and in front of it |
@@ -537,7 +537,7 @@ The engine asks for four by name: `title`, `select` (where heroes are picked), `
 
 `beacon` is a great lamp that cuts its light out of the page: `[along, height, seconds a turn, degrees wide]`. Whatever its
 beam is on is printed in colour, and the rest in ink. The wall piece `beacon` is the tower to go with it, `out` when it is
-dark. A wall piece with `go` moves along by itself, that many units a tick. In `sky`, beside `moon`, `moon_y` and `moon_r` say how high
+dark. A wall piece with `go` moves along by itself, that many units a tick. In `sky`, beside `moon` (by `day` a sun), `moon_y` and `moon_r` say how high
 it hangs and how big it is, and `moon_rise` how far it still has to come up while we look (below zero, from under the horizon).
 
 ## `tuning.jsonc`

@@ -97,8 +97,8 @@ them. A set stands on y = 0 and its face looks towards +z.
   `"@banner 2.36"`. That made 38 KB of stages into 16.
 
 The sun is the night kit's moon: `"sky":{"kit":"night","stars":0,"moon":408,"moon_y":126,"moon_r":92}` prints a disc
-in the colour of the paper. One with a radius of 900 is a white sky, which is the daylight of the belfry; any other sky
-of that kit is dark, whatever `mood.sky` says.
+in the colour of the paper, and the rest of that kit is dark, whatever `mood.sky` says. The belfry has `"sky":{"kit":"day"}`,
+which is as light as `mood.sky`. What is in the air is `mood.rain` and `mood.fall`: embers over the road, snow in the belfry.
 
 ## 6. The inks
 

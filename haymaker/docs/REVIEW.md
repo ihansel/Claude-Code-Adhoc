@@ -4,6 +4,8 @@ Eight reviewers, one per part, each asked to rank what they found by what it cos
 game, to measure before and after, and to mend what they could. What they mended is marked **mended**. What is
 left is under [Still open](#still-open), with what it would take.
 
+The reviewers' own notes, with file names and line numbers, are in [review/](review/README.md).
+
 Times come from a shared machine of four cores without a graphics card. Counts and hashes are exact; read
 milliseconds as "about", and nothing here is a measurement of a real graphics card.
 

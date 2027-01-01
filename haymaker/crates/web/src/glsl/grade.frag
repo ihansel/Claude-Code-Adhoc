@@ -3,7 +3,7 @@
 in vec2 vU;
 uniform sampler2D uScene, uBloom, uDepth;
 uniform vec2 uPx;
-uniform float uSat, uCon, uWhite, uDanger, uKick, uGrey, uT, uExposure, uFadeAmt, uFocus;
+uniform float uSat, uCon, uWhite, uDanger, uKick, uGrey, uT, uExposure, uFadeAmt;
 uniform vec3 uTint, uFade, uShadowTint;
 uniform vec3 uPage[5];  // as displayed: ink, wash 1, wash 2, paper, spot
 uniform vec3 uWere[5];  // the inks being painted over

@@ -1,7 +1,7 @@
 in vec3 vW, vN, vQ, vM;
 flat in ivec3 vT;
 flat in vec2 vR;
-uniform float uWet, uCheap, uPart;
+uniform float uWet, uCheap;
 uniform vec4 uLamp[4];    // brightness of sixteen lamp groups
 uniform vec3 uCut;        // see-through hole: x, y, radius
 uniform vec3 uBars;       // the corner the bars are in: its right edge, its foot, how much of a fight there is

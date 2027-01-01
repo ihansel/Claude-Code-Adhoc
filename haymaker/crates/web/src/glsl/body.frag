@@ -1,4 +1,4 @@
-uniform float uTone;
+uniform float uFlat;
 in vec3 vW, vN, vQ, vH, vM, vF;
 in float vJ;            // how far the jaw has carried this point, on the face map
 flat in ivec3 vT;
@@ -884,7 +884,7 @@ void main() {
   alb = mix(alb, over, ink);
   vec3 amb = mix(uGround, uSky, .62), key = mix(uKey, vec3(lum(uKey)), .45);
   vec3 lightc = amb * .52 + key * .90;
-  if (uTone > 0.) lightc = mix(vec3(1.), lightc / max(lum(lightc), .02), .30) * uTone;
+  if (uFlat > 0.) lightc = mix(vec3(1.), lightc / max(lum(lightc), .02), .30) * uFlat;
   // And what is lit is lit: paper white and full colour next to the black.
   alb = mix(alb, max(mix(vec3(lum(alb)), alb, 1.22), 0.), few);
   lightc *= 1. + .26 * few * lit * (1. - uDusk);

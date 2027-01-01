@@ -904,7 +904,7 @@ impl Gfx {
         p.f("uT", v.t);
         p.f("uFlash", v.flash);
         p.f("uFlip", 1.0);
-        p.f("uTone", t.flat);
+        p.f("uFlat", t.flat);
         p.f3("uSpot", linear(t.page[4]));
     }
     /// The lamps that matter most at a point.
@@ -1195,7 +1195,7 @@ impl Gfx {
         self.light(p, v, l);
         p.tex("uMirror", 3, self.mirror.tex);
         p.f2("uRes", [self.size[0] as f32, self.size[1] as f32]);
-        let t: Vec<[f32; 3]> = g.tone.to_vec();
+        let t = g.tone;
         for (i, n) in ["uTone[0]", "uTone[1]", "uTone[2]", "uTone[3]", "uTone[4]", "uTone[5]"].into_iter().enumerate() {
             p.f3(n, t[i]);
         }

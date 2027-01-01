@@ -2,6 +2,7 @@
 // played; `@key` is theirs to say, in lead_lines.
 {
   "title": "KNELL", "subtitle": "EVERY STROKE, A SHORTER DAY.",
+  "about": "Knell, a side-scrolling beat-em-up you play in the browser with keyboard, gamepad or touch, for one or two players. A gatekeeper with sword and shield and an old reaper with a scythe fight up a causeway and through a belfry to stop the bell that shortens the day. It looks like an animated comic printed in five inks. It is a second game made from data alone on Haymaker, an engine written from scratch in Rust, and includes the Workshop, a live editor.",
   "villain": "dolor",
   "start": "intro",
   "nodes": [

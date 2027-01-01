@@ -715,7 +715,7 @@ fn apply(from: &str) -> Result<String, String> {
 
 /// The page of a game: its id, which keeps what it saves in the browser apart
 /// from other games', and its name on the tab and over the loading bar.
-fn titled(page: &str, id: &str, title: &str, sub: &str) -> String {
+fn titled(page: &str, id: &str, title: &str, sub: &str, about: &str) -> String {
     if page.contains(&format!("data-game=\"{id}\"")) {
         return page.into();
     }
@@ -724,7 +724,7 @@ fn titled(page: &str, id: &str, title: &str, sub: &str) -> String {
     for (from, to, new) in [
         ("data-game=\"", "\"", id.to_string()),
         ("<title>", "</title>", safe(title)),
-        ("<meta name=\"claude:search\" content=\"", "\"", safe(&format!("{title}. {sub} A side-scrolling beat-em-up for one or two players, on the Haymaker engine."))),
+        ("<meta name=\"claude:search\" content=\"", "\"", safe(&if about.is_empty() { format!("{title}. {sub} A side-scrolling beat-em-up for one or two players, on the Haymaker engine.") } else { about.to_string() })),
         ("<p class=\"mark\">", "</p>", safe(title)),
         ("<p id=\"note\">", "</p>", "Loading".into()),
     ] {
@@ -922,7 +922,7 @@ fn main() {
             }
             // The page was written for the game that came with the engine; any other puts its own name on it.
             let page = std::fs::read_to_string("web/index.html").expect("page");
-            let page = titled(&page, game(), &g.story.title, &g.story.subtitle);
+            let page = titled(&page, game(), &g.story.title, &g.story.subtitle, &g.story.about);
             std::fs::write(d.join("index.html"), page).unwrap();
             println!("{} holds the game: engine {:.2} MB", d.display(), std::fs::metadata(&a[3]).unwrap().len() as f32 / 1e6);
         }

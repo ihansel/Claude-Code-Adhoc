@@ -123,6 +123,9 @@ impl Default for Pick {
 pub struct Story {
     pub title: String,
     pub subtitle: String,
+    /// A few plain sentences on what the game is, for whoever finds the page
+    /// before they have played it.
+    pub about: String,
     /// Whose face is behind the hero on the cover.
     pub villain: String,
     pub start: String,

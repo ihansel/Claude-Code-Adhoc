@@ -464,6 +464,9 @@ Three small files most games leave to the kit.
 ## `story.jsonc`
 
 
+`title` and `subtitle` are on the title page. `about` is a few plain sentences on what the game is: the built page carries
+them for whoever finds it before playing.
+
 `villain` is whose face is behind the hero on the cover.
 
 `nodes` is the road: `panels` (pictures with text), `stage`, `choice` (each option names

@@ -297,6 +297,9 @@ pub enum Sh {
     Crest = 18,
     /// Steam from a vent.
     Jet = 19,
+    /// A flake on the wind, with a little ink along one side so that a white
+    /// one shows on paper.
+    Flake = 20,
 }
 /// A flat shape that faces the lens. In the scene, places and sizes are metres;
 /// on the page they are page pixels and depth is ignored.
@@ -433,7 +436,8 @@ impl Tone {
             sat: or1(m.saturation),
             con: or1(m.contrast),
             wet: m.wet,
-            rain: m.rain,
+            // Only water makes rings in a puddle and runs down a coat.
+            rain: if m.fall.is_empty() || m.fall == "rain" { m.rain } else { 0.0 },
             wind: m.wind,
             exposure: 1.0,
             flat: 1.0,

@@ -4,7 +4,7 @@
 
 use crate::art::*;
 use crate::bob::Bob;
-use crate::fx::Fx;
+use crate::fx::{Fall, Fx};
 use crate::gl::Geo;
 use crate::render::*;
 use crate::studio::pant;
@@ -988,6 +988,7 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     v.sky_kind = match def.sky.kit.as_str() {
         "stormsky" => 1,
         "void" => 2,
+        "day" => 3,
         _ => 0,
     };
     v.sea = def.far.iter().find(|p| p.kit == "sea").map(|p| linear(hex(p.str("color", "#1f3a5a"))));
@@ -1469,7 +1470,10 @@ pub fn build(w: &World, art: &mut Art, st: &StageArt, crew: &Crew, fx: &mut Fx, 
     }
     fx.draw(&mut v);
     if m.rain > 0.0 {
-        fx.rain(&mut v, t, m.rain, m.wind);
+        match Fall::of(&m.fall) {
+            None => fx.rain(&mut v, t, m.rain, m.wind),
+            Some(f) => fx.fall(&mut v, &f, t, m.rain, m.wind),
+        }
     }
     if m.drift > 0.0 && fx.plate.is_none() {
         rush(&mut v, rode, m.drift, w.run.phase == Phase::Fight, w.pace_of_train());

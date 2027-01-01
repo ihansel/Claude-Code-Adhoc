@@ -135,6 +135,7 @@ void main() {
     c = mix(c, INKC, edge(dash) * edge(d - .02));
     c = mix(c, INKC, edge(mix(.016, .040, step(0., p.x)) * smoothstep(-.02, .2, y) - d)); hot = 0.;
   }
+  else if (k == 20) { a = edge(1. - r); c = mix(c, INKC, edge(length(u - vec2(-.16, .22)) - pr)); hot = 0.; }
   else if (k == 12) { float e = abs(u.x) + abs(u.y); a = smoothstep(1., 1. - aa * 2., e); }
   else if (k == 13) {
     float y = u.y * .5 + .5, x = u.x / (.55 + .45 * y), n = noise(vec2(x * 6. + seed * 31., seed * 7.));

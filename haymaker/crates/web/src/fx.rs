@@ -838,8 +838,7 @@ impl Fx {
         }
     }
 
-    /// Falling rain, brightest where a lamp catches it, and what it does to
-    /// the ground.
+    /// Falling rain, and what it does to the ground.
     pub fn rain(&self, v: &mut View, t: f32, amount: f32, wind: f32) {
         if self.plate.is_some() {
             return;
@@ -847,8 +846,7 @@ impl Fx {
         let n = (amount * 210.0) as i32;
         let slant = 0.10 + wind * 0.16;
         let mid = v.cam.at.x;
-        let lamps: Vec<(V3, f32, [f32; 3])> = v.lights.iter().map(|l| (l.at, l.r, l.c)).collect();
-        for i in 0..n {
+        for i in (0..n).step_by(3) {
             let (h, k) = (hash2(i, 1, 9), hash2(i, 2, 9));
             let z = -0.3 + k * k * 9.0;
             let sp = 0.17 + k * 0.05;
@@ -856,18 +854,6 @@ impl Fx {
             // Drops belong to the street, not to the lens.
             let x = (hash2(i, 3, 9) * 14.0 + y * slant - mid).rem_euclid(14.0) - 7.0 + mid;
             let at = v3(x, y, z);
-            let mut c = [0.30, 0.38, 0.50];
-            for (p, r, l) in &lamps {
-                let d = *p - at;
-                let e = 1.0 - (d.x * d.x + d.y * d.y + d.z * d.z * 0.2) / (r * r);
-                if e > 0.0 {
-                    let e = e * e * 0.9;
-                    c = [c[0] + l[0] * e, c[1] + l[1] * e, c[2] + l[2] * e];
-                }
-            }
-            if i % 3 != 0 {
-                continue;
-            }
             let near = z > 4.0;
             let a = if near { 0.16 } else { 0.24 };
             let mut p = Prim::on(Sh::Streak, at, if near { 0.34 } else { 0.21 }, if near { 0.0085 } else { 0.0060 }, [0.93, 0.92, 0.86, a * 3.4]);
@@ -887,5 +873,68 @@ impl Fx {
             p.seed = hash2(i, c, 23);
             v.fx.push(p);
         }
+    }
+
+    /// Whatever comes down slower than rain, or goes up.
+    pub fn fall(&self, v: &mut View, f: &Fall, t: f32, amount: f32, wind: f32) {
+        if self.plate.is_some() {
+            return;
+        }
+        let mid = v.cam.at.x;
+        for i in 0..(amount * f.many) as i32 {
+            let h = |k: i32| hash2(i, k, 31);
+            let (size, z) = (mix(f.size[0], f.size[1], h(1) * h(1)), -0.3 + h(2) * h(2) * 9.0);
+            // The big ones are in more of a hurry, and mind the wind less.
+            let big = mix(0.8, 1.25, h(1));
+            let y = (h(3) * 31.0 - t * f.speed * big).rem_euclid(5.6) - 0.5;
+            let sway = f.sway * (t * mix(0.02, 0.05, h(4)) + h(5) * 6.28).sin();
+            let x = (h(6) * 14.0 + t * wind * f.drift / big + sway - mid).rem_euclid(14.0) - 7.0 + mid;
+            // Turning over as it goes, it is now a disc and now a line.
+            let turn = t * mix(0.03, 0.09, h(7)) + h(8) * 6.28;
+            let thin = mix(1.0, turn.sin().abs().max(0.25), f.flat);
+            let (c, k) = (f.c[0], h(9));
+            let c: Rgb = std::array::from_fn(|i| mix(c[i], f.c[1][i], k));
+            // What burns goes out and comes back as the air gets at it. It gets
+            // smaller, not fainter: on this page everything has an edge.
+            let live = if f.burns { noise2(t * 0.06, i as f32 * 3.7, 5) * 1.5 } else { 1.0 };
+            if live < 0.35 {
+                continue;
+            }
+            let size = size * live;
+            let mut p = Prim::on(if f.burns { Sh::Disc } else { Sh::Flake }, v3(x, y, z), size, size * thin, [c[0], c[1], c[2], 1.0]);
+            p.rot = turn * 0.6;
+            p.p = f.rim;
+            v.fx.push(p);
+        }
+    }
+}
+
+/// Weather that is not rain. Lengths in metres, times in ticks.
+pub struct Fall {
+    /// How many there are in the picture with `mood.rain` at 1.
+    many: f32,
+    /// How fast they sink; under zero they rise.
+    speed: f32,
+    /// How far they swing to either side, and how far a wind of 1 carries them.
+    sway: f32,
+    drift: f32,
+    size: [f32; 2],
+    /// How much of a leaf they are: 0 for a ball.
+    flat: f32,
+    /// Their colours, as printed.
+    c: [Rgb; 2],
+    /// Where the ink begins along one side of them, 1.3 for none.
+    rim: f32,
+    burns: bool,
+}
+impl Fall {
+    /// The names are `data::FALLS`. Nothing for rain.
+    pub fn of(name: &str) -> Option<Fall> {
+        Some(match name {
+            "snow" => Fall { many: 420.0, speed: 0.014, sway: 0.16, drift: 0.012, size: [0.014, 0.036], flat: 0.15, c: [[0.97, 0.97, 0.95], [0.90, 0.94, 0.97]], rim: 0.98, burns: false },
+            "ash" => Fall { many: 260.0, speed: 0.007, sway: 0.24, drift: 0.008, size: [0.012, 0.034], flat: 0.9, c: [[0.46, 0.43, 0.43], [0.20, 0.18, 0.20]], rim: 1.3, burns: false },
+            "embers" => Fall { many: 300.0, speed: -0.011, sway: 0.13, drift: 0.016, size: [0.014, 0.034], flat: 0.6, c: [[1.0, 0.42, 0.10], [1.0, 0.78, 0.30]], rim: 1.3, burns: true },
+            _ => return None,
+        })
     }
 }

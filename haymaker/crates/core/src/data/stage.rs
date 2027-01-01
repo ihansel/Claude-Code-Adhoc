@@ -139,6 +139,9 @@ pub use haymaker_forge::sets::Piece;
 /// What the light behind a fight falls through.
 pub const LIGHTS: [&str; 7] = ["lamp", "blinds", "door", "arch", "headlamps", "beam", "spot"];
 
+/// What the weather can be made of.
+pub const FALLS: [&str; 4] = ["rain", "snow", "ash", "embers"];
+
 pub(crate) fn full() -> f32 {
     1.0
 }
@@ -160,7 +163,9 @@ pub struct Mood {
     pub page: Vec<String>,
     /// Other sets of five, by name, for the cue `page:<name>`.
     pub pages: BTreeMap<String, Vec<String>>,
+    /// How much falls, and what: one of [`FALLS`]; left out, rain.
     pub rain: f32,
+    pub fall: String,
     pub wind: f32,
     pub wet: f32,
     pub storm: bool,

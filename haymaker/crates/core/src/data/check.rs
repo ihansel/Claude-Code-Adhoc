@@ -19,7 +19,7 @@ pub const CUES: [&str; 14] = ["thunder", "lamp", "lens", "dark", "light", "tunne
 pub const MOODS: [&str; 8] = ["calm", "angry", "hurt", "laugh", "smug", "shock", "sad", "grim"];
 const GRIPS: [&str; 13] = ["collar", "nape", "neck", "chest", "back", "belt", "waist", "thigh", "ear", "ankle_r", "ankle_l", "wrist_r", "wrist_l"];
 const FLOORS: [&str; 6] = ["asphalt", "deck", "flags", "tiles", "water", "void"];
-const SKIES: [&str; 3] = ["night", "stormsky", "void"];
+const SKIES: [&str; 4] = ["night", "day", "stormsky", "void"];
 const FAR: [&str; 6] = ["skyline", "harbor", "sea", "rooftops", "hills", "keep"];
 const STATS: [&str; 8] = ["power", "hp", "speed", "meter", "regain", "throw", "weapon", "reach"];
 const FLAGS: [&str; 6] = ["shock_finish", "burn_air", "blast_throw", "slow_dodge", "echo_parry", "thorns"];
@@ -413,6 +413,7 @@ impl Check<'_> {
         }
         let m = &s.mood;
         self.name(file, format_args!("mood.light"), "light", &m.light, LIGHTS.into_iter());
+        self.name(file, format_args!("mood.fall"), "weather", &m.fall, FALLS.into_iter());
         for (k, c) in [("key", &m.key), ("ambient", &m.ambient), ("rim", &m.rim), ("haze", &m.haze)] {
             self.paint(file, format_args!("mood.{k}"), c);
         }

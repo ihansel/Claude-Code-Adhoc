@@ -23,7 +23,7 @@ void main() {
   // and it is cut out below.
   if (!storm) {
     vec2 q = (p + vec2(uCam * .4, 0.)) * .42, i = floor(q); float h = hash(i);
-    if (h > .985 - uStars * .02) { float d = length(fract(q) - .5 - (vec2(hash(i + 3.), hash(i + 8.)) - .5) * .6); c += vec3(.75, .85, 1.) * smoothstep(.20 * hash(i + 5.) + .05, .0, d) * (.6 + .5 * sin(uT * 2. + h * 900.)) * (1. - y) * (1. - k) * 2.; }
+    if (uKind != 3 && h > .985 - uStars * .02) { float d = length(fract(q) - .5 - (vec2(hash(i + 3.), hash(i + 8.)) - .5) * .6); c += vec3(.75, .85, 1.) * smoothstep(.20 * hash(i + 5.) + .05, .0, d) * (.6 + .5 * sin(uT * 2. + h * 900.)) * (1. - y) * (1. - k) * 2.; }
     if (uMoon.x > 0.) {
       vec2 d = p - uMoon.xy; float r = length(d) * 21. / uMoon.z;
       c += vec3(.30, .38, .60) * (exp(-r * .020) * .55 + exp(-r * .07) * .7);
@@ -58,6 +58,13 @@ void main() {
   float dry = noise(p * vec2(.05, .55)) - .5, warm = smoothstep(.10, .30, (uS3.r - uS3.b) / max(uS3.r, .01)) * step(.62, y + dry * .16);
   float t = .15 + .08 * floor(clamp(y + dry * .20, 0., .99) * 3.) + warm * .22;
   t += step(.5, k + dry * .35) * (storm ? .10 : -.07) + step(.5, k) * step(.62, under + dry * .3) * .09;
+  if (uKind == 3) {
+    // By day the air is as light as its own four colours, laid on in a few flat
+    // washes; clouds are paper, with a wash along the foot of them.
+    vec3 g = grad((floor(clamp(y + dry * .20, 0., .99) * 5.) + .5) / 5.);
+    t = pow(lum(g), .4545); warm = smoothstep(.10, .30, (g.r - g.b) / max(g.r, .01));
+    t += step(.5, k + dry * .35) * .12 - step(.5, k) * step(.62, under + dry * .3) * .20;
+  }
   if (uMoon.x > 0.) t = mix(t, .92, smoothstep(.3, -.3, length(p - uMoon.xy) - uMoon.z + .7));
   if (uSea == 1 && p.y > hz) {
     t = lum(c) < .035 ? .12 : lum(c) < .16 ? .30 : .80;

@@ -90,7 +90,8 @@ in the Files tab, save the text, and run:
 [docs/SECOND.md](docs/SECOND.md) is how the second game, `games/knell/`, was made.
 [docs/ANIMATION.md](docs/ANIMATION.md) covers posing.
 For code: [the simulation](docs/EXTEND-sim.md), [enemies' heads](docs/EXTEND-ai.md),
-[streets and machinery](docs/EXTEND-place.md), [art and sound](docs/EXTEND-forge.md).
+[streets and machinery](docs/EXTEND-place.md), [art and sound](docs/EXTEND-forge.md),
+[the renderer and its look](docs/EXTEND-look.md), [screens, words and the Workshop's commands](docs/EXTEND-shell.md).
 [docs/REVIEW.md](docs/REVIEW.md) is a hard look at all of it: what was wrong, what is mended, what is not.
 [docs/DESIGN.md](docs/DESIGN.md) covers what was borrowed from which classic, and why.
 

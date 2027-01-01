@@ -451,10 +451,17 @@ optional. It works in the `parts` of a piece of kit `made` and, between semicolo
 `model` that begins with `:`. Shapes may be made of shapes. The words a part is written in are in
 [SECOND.md](SECOND.md), section 3. `haymaker check` names every part it cannot read.
 
-## `story.jsonc`
+## `shell.jsonc`, `style.jsonc`, `hazards.jsonc`
 
-`words` puts other words in the engine's mouth: `{"DEFLECT!": "TURNED!"}`. On the left is what the
-engine says, on the right what this game says there.
+Three small files most games leave to the kit.
+
+| File | Holds | Read more |
+|---|---|---|
+| `shell.jsonc` | Other words for the engine's (`"words": {"DEFLECT!": "TURNED!"}`), the title's rows, names of long combos, which songs and scenes the screens use, looks for blows of your own | [EXTEND-shell.md](EXTEND-shell.md) |
+| `style.jsonc` | The hand everything is drawn in: ink, weight of line, how bright the flats are, the paper, the frame of the page; `"comic": false` for a plain look | [EXTEND-look.md](EXTEND-look.md) |
+| `hazards.jsonc` | The kinds of trouble a street can have: what each does, how it warns, how it is drawn | [EXTEND-place.md](EXTEND-place.md) |
+
+## `story.jsonc`
 
 
 `villain` is whose face is behind the hero on the cover.
